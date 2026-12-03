@@ -108,34 +108,25 @@ export const ALLOWED: Allowed[] = [
     reason:
       'Google service-account OAuth grant requires an RS256-signed JWT; vendor-owned, tracked in the vendor register (US-702).',
   },
-  ...(
-    [
-      ['setup-mfa', 1],
-      ['verify-mfa', 1],
-      ['disable-mfa', 1],
-      ['regenerate-backup-codes', 1],
-    ] as const
-  ).map(
-    ([fn, count]): Allowed => ({
-      file: `supabase/functions/${fn}/index.ts`,
-      rule: 'sha1',
-      count,
-      reason:
-        'TOTP HMAC-SHA1 (RFC 6238): authenticator apps expect it; HMAC-SHA1 is not Shor-exposed. Accepted risk, consolidated in US-702.',
-    })
-  ),
+  {
+    file: 'supabase/functions/_shared/totp.ts',
+    rule: 'sha1',
+    count: 2,
+    reason:
+      'TOTP HMAC-SHA1 (RFC 6238) and the otpauth:// algorithm=SHA1 parameter: authenticator apps expect it; HMAC-SHA1 is not Shor-exposed. Accepted risk; the one copy since US-702.',
+  },
   {
     file: 'supabase/functions/_shared/encryption.ts',
     rule: 'pbkdf2',
     count: 2,
     reason:
-      'enc:v1 key derivation. Superseded by the HKDF keyring + enc:v2 (US-693/US-694), removed in US-697.',
+      'enc:v1 key derivation. Superseded by the HKDF keyring + enc:v2 (US-693/US-694), removed in US-720.',
   },
   {
     file: 'src/lib/encryption.ts',
     rule: 'pbkdf2',
     count: 2,
     reason:
-      'Browser mirror of enc:v1 kept only for the envelope-compatibility test; no production importer (US-066). Removed in US-697.',
+      'Browser mirror of enc:v1 kept only for the envelope-compatibility test; no production importer (US-066). Removed in US-720.',
   },
 ];

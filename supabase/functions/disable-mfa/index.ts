@@ -4,7 +4,7 @@ import { getCorsHeaders } from '../_shared/cors.ts';
 import { loadKeyring } from '../_shared/keyring.ts';
 import { findBackupCode, isBackupCodeShaped } from '../_shared/mfa-backup-codes.ts';
 import { requireAuth, getClientIP } from '../_shared/auth.ts';
-import { decode as base32Decode } from "https://deno.land/std@0.168.0/encoding/base32.ts";
+import { verifyTotp } from '../_shared/totp.ts';
 import { successResponse, errorResponse, handleUnexpectedError } from '../_shared/response.ts';
 import { decryptField } from '../_shared/encryption.ts';
 
@@ -12,61 +12,6 @@ import { decryptField } from '../_shared/encryption.ts';
  * Disable MFA
  * Requires verification of current MFA code before disabling
  */
-
-const TOTP_DIGITS = 6;
-const TOTP_PERIOD = 30;
-const TOTP_ALGORITHM = 'SHA-1';
-
-// HMAC-based OTP generation
-async function generateHOTP(secret: Uint8Array, counter: bigint): Promise<string> {
-  const counterBuffer = new ArrayBuffer(8);
-  const counterView = new DataView(counterBuffer);
-  counterView.setBigUint64(0, counter, false);
-
-  const key = await crypto.subtle.importKey(
-    'raw',
-    secret as BufferSource,
-    { name: 'HMAC', hash: TOTP_ALGORITHM },
-    false,
-    ['sign']
-  );
-
-  const signature = await crypto.subtle.sign('HMAC', key, counterBuffer);
-  const hmac = new Uint8Array(signature);
-
-  const offset = hmac[hmac.length - 1] & 0x0f;
-  const code =
-    ((hmac[offset] & 0x7f) << 24) |
-    ((hmac[offset + 1] & 0xff) << 16) |
-    ((hmac[offset + 2] & 0xff) << 8) |
-    (hmac[offset + 3] & 0xff);
-
-  const otp = (code % Math.pow(10, TOTP_DIGITS)).toString().padStart(TOTP_DIGITS, '0');
-  return otp;
-}
-
-async function generateTOTP(secret: string, timestamp?: number): Promise<string> {
-  const secretBytes = base32Decode(secret);
-  const time = timestamp || Math.floor(Date.now() / 1000);
-  const counter = BigInt(Math.floor(time / TOTP_PERIOD));
-  return generateHOTP(secretBytes, counter);
-}
-
-async function verifyTOTP(secret: string, code: string, tolerance = 1): Promise<boolean> {
-  const time = Math.floor(Date.now() / 1000);
-  const currentWindow = Math.floor(time / TOTP_PERIOD);
-
-  for (let i = -tolerance; i <= tolerance; i++) {
-    const windowTime = (currentWindow + i) * TOTP_PERIOD;
-    const validCode = await generateTOTP(secret, windowTime);
-    if (validCode === code) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
 
 serve(async (req) => {
   const corsHeaders = getCorsHeaders(req.headers.get('origin'));
@@ -115,7 +60,7 @@ serve(async (req) => {
     } else {
       // Decrypt the at-rest TOTP secret (passes through legacy plaintext).
       const totpSecret = (await decryptField(mfaSettings.totp_secret, { field: 'user_mfa_settings.totp_secret', rowId: user.id })) as string;
-      isValid = await verifyTOTP(totpSecret, normalizedCode);
+      isValid = await verifyTotp(totpSecret, normalizedCode);
     }
 
     // Log verification attempt

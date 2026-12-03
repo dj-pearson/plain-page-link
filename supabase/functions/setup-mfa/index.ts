@@ -4,7 +4,7 @@ import { getCorsHeaders } from '../_shared/cors.ts';
 import { loadKeyring } from '../_shared/keyring.ts';
 import { generateBackupCodes, hashBackupCodes } from '../_shared/mfa-backup-codes.ts';
 import { requireAuth, getClientIP } from '../_shared/auth.ts';
-import { encode as base32Encode } from "https://deno.land/std@0.168.0/encoding/base32.ts";
+import { generateTotpSecret, totpUri as buildTotpUri } from '../_shared/totp.ts';
 import { successResponse, errorResponse, handleUnexpectedError } from '../_shared/response.ts';
 import { encryptField } from '../_shared/encryption.ts';
 
@@ -12,22 +12,6 @@ import { encryptField } from '../_shared/encryption.ts';
  * Setup MFA (Multi-Factor Authentication)
  * Generates TOTP secret, QR code URL, and backup codes
  */
-
-// Generate a cryptographically secure random secret
-function generateSecret(length = 20): Uint8Array {
-  const array = new Uint8Array(length);
-  crypto.getRandomValues(array);
-  return array;
-}
-
-
-
-// Generate TOTP URI for authenticator apps
-function generateTotpUri(secret: string, email: string, issuer = 'AgentBio'): string {
-  const encodedIssuer = encodeURIComponent(issuer);
-  const encodedEmail = encodeURIComponent(email);
-  return `otpauth://totp/${encodedIssuer}:${encodedEmail}?secret=${secret}&issuer=${encodedIssuer}&algorithm=SHA1&digits=6&period=30`;
-}
 
 serve(async (req) => {
   const corsHeaders = getCorsHeaders(req.headers.get('origin'));
@@ -56,9 +40,8 @@ serve(async (req) => {
       return errorResponse('MFA is already enabled. Please disable it first to set up again.', 'AUTH_MFA_ALREADY_ENABLED', req, 400);
     }
 
-    // Generate TOTP secret (20 bytes = 160 bits, recommended for SHA1)
-    const secretBytes = generateSecret(20);
-    const secret = base32Encode(secretBytes);
+    // TOTP secret: 160 random bits, base32 (US-702: _shared/totp.ts)
+    const secret = generateTotpSecret();
 
     // Generate backup codes
     // US-704: 80-bit codes, stored keyed (HMAC-SHA-384) once PII_KEYRING is set.
@@ -67,7 +50,7 @@ serve(async (req) => {
 
     // Generate TOTP URI for QR code (uses the plaintext secret; only ever
     // returned to the enrolling user, never persisted in plaintext).
-    const totpUri = generateTotpUri(secret, user.email || 'user');
+    const totpUri = buildTotpUri(secret, user.email || 'user');
 
     // Encrypt the TOTP secret at rest: enc:v2 bound to this user's
     // user_mfa_settings row (US-694), or enc:v1 until PII_KEYRING is set.

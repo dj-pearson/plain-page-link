@@ -47,7 +47,7 @@ from env or a row) is invisible to it and has to be caught in review.
 | --- | --- | --- | --- | --- | --- |
 | Supabase JWTs (anon, service_role, sessions) | HS256 (HMAC-SHA256), shared `JWT_SECRET` | `generate-supabase-keys.js` (alg; 32-byte default secret); verified by GoTrue/Kong; strength rule `supabase/functions/_shared/secret-strength.ts` (Node copy `scripts/lib/secret-strength.mjs`) | us (choice) / vendor (implementation) | **Safe: symmetric, by decision (US-700, 2026-12-03).** A MAC is untouched by Shor; a 256-bit secret keeps ~128-bit strength against Grover. The key generator refuses a supplied secret under 256 estimated bits (and the docs' published placeholder) unless `--allow-weak-secret`; the edge-functions server logs a SECURITY WARNING at boot when its `JWT_SECRET` is weaker | **Decision: do not switch to Supabase's asymmetric ES256/RS256 signing keys** — Shor breaks both — until GoTrue supports ML-DSA (FIPS 204) JOSE/COSE signing. Review quarterly (next: 2027-03) |
 | OAuth state + PKCE verifier | HMAC-SHA256; S256 challenge | `supabase/functions/oauth-proxy/oauth.ts` (`signState`, `derivePkceVerifier`, `resolveStateSecret`, `pkceChallenge`) | us | Safe (MAC). `OAUTH_STATE_SECRET` is used only when it carries 256 bits (32 random bytes; US-700, was 32 characters); otherwise the fallback derived from the service-role key under the `oauth-state-v1:` label, with a warning in the log | Keep the derived fallback for deployments without the secret; the keyring's `oauth-state` subkey can replace both later |
-| TOTP | HMAC-SHA1, 6 digits, 30 s (RFC 6238) | `supabase/functions/setup-mfa/index.ts:57`, `supabase/functions/verify-mfa/index.ts:20`, `supabase/functions/disable-mfa/index.ts:17`, `supabase/functions/regenerate-backup-codes/index.ts:20` | us (RFC-constrained) | Safe as a MAC. SHA-1 kept for authenticator compatibility (**allowlisted**) | Consolidate into `_shared/totp.ts`; accepted risk (US-702) |
+| TOTP | HMAC-SHA1, 6 digits, 30 s, ±1 step (RFC 6238); 160-bit secret stored `enc:v2` | `supabase/functions/_shared/totp.ts` (the one copy since US-702), used by setup-mfa, verify-mfa, disable-mfa, regenerate-backup-codes; RFC 6238/4226 vectors in `totp.test.ts` | us (RFC-constrained) | **Safe as a MAC; accepted risk (US-702, 2026-12-03).** HMAC is not Shor-exposed; Grover leaves the 160-bit key at ~80 bits against a code good for ~90 s, and verification is rate-limited and locks out. SHA-1 kept because authenticator apps assume it (**allowlisted**) | Keep. Revisit only if authenticator apps widely support SHA-256 TOTP, or when moving users to native Supabase MFA (US-085) |
 | Google Indexing API service-account grant | RS256 (RSASSA-PKCS1-v1_5, SHA-256) | `supabase/functions/google-indexing/index.ts:36,82,89` | vendor | **Shor** (**allowlisted**) | Vendor register; switch when Google offers a PQ grant (US-702) |
 | Inbound Stripe webhooks | HMAC-SHA256 via Stripe SDK, SubtleCrypto provider | `supabase/functions/stripe-webhook/index.ts:37,57` | vendor | Safe (MAC) | Keep |
 | Inbound Resend webhooks | HMAC-SHA256 (Svix scheme) | `supabase/functions/_shared/resend-webhook.ts:65-66` | vendor | Safe (MAC) | Keep |
@@ -67,21 +67,67 @@ X25519MLKEM768 (ML-KEM-768, FIPS 203, combined with X25519).
 | App → Postgres | Postgres TLS | us | **Classical.** PostgreSQL ≤ 17 (the Supabase images) can only use one EC curve; no version offers ML-KEM by default | `sslmode=verify-full` now; PQ needs PostgreSQL 18+ on OpenSSL 3.5+ with `ssl_groups` set explicitly (`TLS_PQC.md` leg 7) |
 | HSTS | `public/_headers:18` | us | `max-age=31536000; includeSubDomains` | Consider `preload` (US-699) |
 
-## 4. Vendor register (summary; full register in US-702)
+## 4. Vendor register
 
-| Vendor | Our quantum-vulnerable surface | Ask / watch |
-| --- | --- | --- |
-| Cloudflare | Edge TLS, origin TLS | PQ-to-origin enabled on the zone |
-| Supabase (self-hosted) | GoTrue JWT algorithm options; gateway TLS | Stay on HS256; watch for ML-DSA JWT support |
-| Google | RS256 service-account grant; OIDC ID tokens | PQ signature roadmap |
-| Stripe, Resend | TLS only (webhooks are HMAC) | Both offer X25519MLKEM768 (vendor-stated; confirm via the US-699 probe) |
-| OIDC identity providers (Okta, Azure AD, Google) | Token endpoint TLS; RS256 ID tokens | PQ roadmap |
+US-702. Cryptography we depend on but do not control. "Published" is what
+the vendor says; "Measured" is what our own probes saw. Nothing here is
+counted as safe until it is measured. Review dates are the quarterly review
+below.
+
+| Vendor | Hosts we use | Our quantum-vulnerable surface | PQ status | What to ask / watch | Reviewed |
+| --- | --- | --- | --- | --- | --- |
+| Cloudflare | agentbio.net, www (edge); api.cloudflare.com (deploy hook) | Browser TLS at the edge; edge→origin TLS | Published: hybrid X25519MLKEM768 to supporting browsers and, opt-in, to origins. Measured: weekly by `pqc-tls-probe.yml` (US-699) | Keep `origin_post_quantum_encryption` = `preferred` (`TLS_PQC.md` leg 4) | 2026-12-03 |
+| Supabase (self-hosted, our own Contabo host) | api.agentbio.net | GoTrue JWTs (HS256, a MAC: safe); Kong/Traefik TLS; Postgres TLS (classical, `TLS_PQC.md` leg 7) | Ours to configure: Traefik ≥ v3.4 / Go ≥ 1.24 for hybrid TLS; PostgreSQL 18 + OpenSSL 3.5 for PQ Postgres TLS | Watch GoTrue for ML-DSA JWT support; stay on HS256 meanwhile (US-700) | 2026-12-03 |
+| Stripe | api.stripe.com; inbound webhooks | TLS to the API; webhooks are HMAC-SHA256 (safe) | Measured: pending the first `pq-runtime.yml` run (US-715) | Ask for their PQ TLS roadmap if the measurement shows X25519 | 2026-12-03 |
+| Resend | api.resend.com; inbound webhooks (Svix HMAC) | TLS to the API (lead and subscriber email content) | Measured: pending (US-715) | As Stripe | 2026-12-03 |
+| OpenAI, Anthropic, Lovable AI gateway | api.openai.com, api.anthropic.com, ai.gateway.lovable.dev | TLS carrying listing and profile text to the model | Measured: pending (US-715) | Avoid sending lead PII to them; ask for PQ TLS roadmap | 2026-12-03 |
+| Google | oauth2/accounts/www/indexing/analyticsdata/analyticsadmin/chromeuxreport.googleapis.com | **RS256 service-account grant we sign** (`google-indexing/index.ts`, allowlisted); RS256 ID tokens; OAuth tokens over TLS | Published: hybrid ML-KEM on Google front ends. No PQ alternative to the RS256 JWT grant yet. Measured: pending (US-715) | Switch the grant when Google offers an ML-DSA or symmetric alternative; until then the private key lives only in the edge app's environment | 2026-12-03 |
+| Microsoft (Bing Webmaster, Entra ID SSO) | ssl.bing.com, api.bing.microsoft.com, login.microsoftonline.com | OAuth tokens over TLS; RS256 ID tokens (decoded, not verified; the TLS leg is the exposure) | Measured: pending (US-715) | PQ TLS roadmap for Entra ID token endpoints | 2026-12-03 |
+| Apple (Sign in with Apple) | appleid.apple.com | OAuth token exchange over TLS (the client secret is an ES256 JWT Apple requires, generated offline and set in the environment; it expires within 6 months); Apple-signed ID tokens | Measured: pending (US-715) | PQ roadmap for Sign in with Apple; the ES256 client secret is Apple-mandated (Shor-exposed, vendor-owned) | 2026-12-03 |
+| Yandex | oauth.yandex.ru, api.webmaster.yandex.net | OAuth tokens over TLS | Measured: pending (US-715) | Low priority: SEO data only | 2026-12-03 |
+| Zapier, Make | hooks.zapier.com, hook.{us1,eu1,eu2}.make.com | **Lead PII sent to agents' webhooks** over TLS | Measured: pending (US-715) | Highest-value outbound leg after Resend: decide with US-715 whether PII calls need an ML-KEM egress | 2026-12-03 |
+| Slack | hooks.slack.com | SEO alerts over TLS (no PII) | Measured: pending (US-715) | Low priority | 2026-12-03 |
+| Enterprise customers' IdPs (Okta, Entra ID, Google) | chosen by the customer (`DYNAMIC_DESTINATIONS`) | Token-endpoint TLS; RS256 ID tokens | Not measurable centrally | Ask in the enterprise security questionnaire | 2026-12-03 |
+
+The host list is `VENDOR_HOSTS` in `scripts/pq-tls-probe/vendor-groups.mjs`;
+a test fails when a function starts calling a host not on it, so add a row
+here in the same change.
 
 ## 5. Review
 
-Quarterly, and whenever NIST, NSA or CISA publish new guidance: re-run the
-inventory, update this file's date, and check NIST IR 8547 dates, ML-DSA JOSE
-status, and the Deno, Traefik and OpenSSL versions in use.
+Quarterly (first week of March, June, September and December), and whenever
+NIST, NSA or CISA publish new guidance. Record each review in the log below
+and update "Last reviewed" at the top.
+
+Checklist:
+
+- [ ] **NIST IR 8547**: are 2030 (deprecated) and 2035 (disallowed) still the
+      dates for RSA/ECC? Any new date for SHA-1 or 112-bit security?
+- [ ] **FIPS 203/204/205, CNSA 2.0**: any new parameter guidance (ML-KEM-1024
+      for NSS, ML-DSA levels)?
+- [ ] **ML-DSA in JOSE/JWT** (IETF COSE/JOSE drafts): is there an RFC, and does
+      GoTrue support it? Until then, stay on HS256 (US-700).
+- [ ] **Runtime versions**: Deno in the `Dockerfile` (pinned by digest), Traefik
+      and its Go version on Contabo, OpenSSL on the host, PostgreSQL. Does each
+      offer and lead with X25519MLKEM768? (`TLS_PQC.md`, US-698/US-715)
+- [ ] **Probes**: the last `pqc-tls-probe.yml` and `pq-runtime.yml` runs are
+      green; copy new measurements into "Measured vendor key exchange".
+- [ ] **Vendor register**: re-check each row's PQ status and update its
+      review date. Add rows for any new host in `VENDOR_HOSTS`.
+- [ ] **Allowlist**: every entry in `src/test/cryptoPolicy.ts` is still needed;
+      remove the ones whose use is gone.
+- [ ] **Keys**: `get_crypto_migration_status()` (v1 / plaintext / held = 0?),
+      `get_crypto_kid_status()` and `get_lookup_hash_status()`; any kid due
+      for retirement (`KEY_ROTATION.md`)?
+- [ ] **Backups**: the latest backup was made by `scripts/backup-encrypt.sh`
+      and a `verify` of it passes (US-701).
+- [ ] **Open stories**: walk the open `pqc` stories in `prd.json`.
+
+Review log:
+
+| Date | By | Outcome |
+| --- | --- | --- |
+| 2026-12-03 | US-692…US-721 programme | Inventory built; register and checklist created (US-702). Next review: 2027-03. |
 
 ## Measured vendor key exchange
 
