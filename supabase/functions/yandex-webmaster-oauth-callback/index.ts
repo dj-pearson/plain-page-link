@@ -94,6 +94,11 @@ serve(async (req) => {
     // Calculate expiration time
     const expiresAt = new Date(Date.now() + expires_in * 1000).toISOString();
 
+    // US-703: seal first, choosing the id the tokens are bound to, so a sealing
+    // failure (no key configured) leaves the existing connection active.
+    const credentialId = crypto.randomUUID();
+    const sealedTokens = await sealOAuthTokens('yandex_webmaster_oauth_credentials', credentialId, { access_token, refresh_token });
+
     // Deactivate any existing active credentials for this user
     const { error: deactivateError } = await supabase
       .from('yandex_webmaster_oauth_credentials')
@@ -106,14 +111,12 @@ serve(async (req) => {
     }
 
     // Store credentials in database
-    // US-703: the id is chosen here so the sealed tokens can be bound to it.
-    const credentialId = crypto.randomUUID();
     const { data: credential, error: insertError } = await supabase
       .from('yandex_webmaster_oauth_credentials')
       .insert({
         id: credentialId,
         user_id: userId,
-        ...(await sealOAuthTokens('yandex_webmaster_oauth_credentials', credentialId, { access_token, refresh_token })),
+        ...sealedTokens,
         token_type,
         expires_at: expiresAt,
         is_active: true,

@@ -6664,3 +6664,15 @@ Owner actions:
 - US-700: Do NOT switch Supabase to asymmetric (ES256/RS256) JWT signing keys, even if the dashboard suggests it. Re-check quarterly for ML-DSA support in GoTrue (next: 2027-03).
 - US-700: After deploy, check the edge-functions container log for "SECURITY WARNING: JWT_SECRET is too weak". No line = fine (also fine if JWT_SECRET is not set there). If it appears, plan a JWT_SECRET rotation: openssl rand -base64 32, then node generate-supabase-keys.js "<new secret>", update GoTrue/Kong/functions/Cloudflare env together (signs everyone out once).
 - US-700: Check the oauth-proxy log for "OAUTH_STATE_SECRET is too weak". If it appears, set OAUTH_STATE_SECRET to `openssl rand -base64 32` in Coolify. Social sign-ins started in the 10 minutes around that change may need one retry.
+
+- US-703 [pqc] (slice 1) Search-console and analytics OAuth tokens (Google Search Console, GA4, Bing, Yandex) are sealed as enc:v2 on every write and opened on every read, bound to their row. A token that will not open asks the user to reconnect; it is never sent to the provider. Rows connected before this deploy stay plaintext until US-713.
+Final: deno check clean, smoke 85 functions OK, tsc clean, full vitest green. Independent review: no blocking findings; taken from the nits: seal before deactivating the old connection, deploy doc line, and get_active_gsc_credential handed to US-713.
+
+Owner actions:
+- US-703: Ships with the edge-functions redeploy. Nothing to set beyond PII_ENCRYPTION_KEY (already required) or PII_KEYRING.
+- US-703: Smoke after deploy: Dashboard -> SEO / Search Console -> reconnect Google, then run a sync. It should work as before.
+- US-703: Existing connections keep working unchanged; they are encrypted when US-713 lands, or sooner when the user reconnects.
+
+Opened:
+- US-713 [pqc] Backfill plaintext OAuth tokens, re-wrap them, report them in get_crypto_migration_status, close their column grants
+- US-714 [pqc] Enterprise SSO client secret written through an edge function and stored as enc:v2

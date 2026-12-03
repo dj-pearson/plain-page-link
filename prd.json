@@ -11120,7 +11120,8 @@
         "A backfill seals existing plaintext rows idempotently, tested; a row refreshed between read and write is not overwritten",
         "REWRAP_FIELDS and apply_pii_rewrap cover the 8 token fields; the US-703 exclusion in pii-rewrap.test.ts is removed",
         "get_crypto_migration_status() reports plaintext/v1/v2 per token column",
-        "anon/authenticated cannot select the token columns (verify:schema)"
+        "anon/authenticated cannot select the token columns (verify:schema)",
+        "get_active_gsc_credential() (baseline; no callers) returns the stored tokens raw, which are now ciphertext: drop it, or revoke it from every role but service_role"
       ],
       "priority": 2,
       "passes": false,

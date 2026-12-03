@@ -51,7 +51,7 @@ variables lives in **`.env.example`** — treat it as the source of truth. Summa
 | `RESEND_API_KEY` | ✅ (email) | https://resend.com/api-keys |
 | `FROM_EMAIL` | ⬜ | Verified sender (default noreply@agentbio.net) |
 | `COMPANY_POSTAL_ADDRESS` | ✅ (marketing email) | CAN-SPAM postal address printed in every free-tool drip footer (US-447). Not a secret, but set on the same deployment. Unset = the footer has no address line |
-| `PII_ENCRYPTION_KEY` | ✅ | At-rest encryption: lead and contact email/phone, MFA seeds (and opening profile phones stored encrypted before US-706). See §2.1 |
+| `PII_ENCRYPTION_KEY` | ✅ | At-rest encryption: lead and contact email/phone, MFA seeds, search-console/analytics OAuth tokens until `PII_KEYRING` is set (US-703; without either, connecting Google, Bing or Yandex fails) (and opening profile phones stored encrypted before US-706). See §2.1 |
 | `PII_KEYRING` / `PII_ACTIVE_KID` | ⬜ (✅ once US-694 ships) | Post-quantum keyring (US-693): `kid:base64` entries of 32 random bytes each, plus the active kid. Keep `PII_ENCRYPTION_KEY` too until US-697. See §2.3 |
 | `SITE_URL` | ⬜ | Base URL for links in emails |
 
