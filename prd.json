@@ -4989,9 +4989,7 @@
       "round": 2,
       "title": "Competitor prices on /for-real-estate-agents are hard-coded and unsourced",
       "description": "The ForRealEstateAgents comparison table states Linktree $24 and Beacons $10 a month, with nothing behind either figure. Competitor pricing changes and is a comparative-advertising risk. Source and date the figures, or remove the price row for competitors.",
-      "acceptanceCriteria": [
-        "Each competitor price is removed, or shown with a source and a date"
-      ],
+      "acceptanceCriteria": ["Each competitor price is removed, or shown with a source and a date"],
       "priority": 2,
       "passes": true,
       "notes": " (follow-up from US-310) DONE in round 11 as US-501."
@@ -5566,9 +5564,7 @@
       "round": 4,
       "title": "Only the author can edit the content of a timeline row",
       "description": "There is no edit UI today. Content edits are now impossible anyway, because only task_completed_at is grantable. If an edit-note feature is added, it needs its own column grant and an author-only policy (auth.uid() = user_id). The owner-or-assignee rule should not be reused for it.",
-      "acceptanceCriteria": [
-        "Any future content edit is author-only and agent-authored-only"
-      ],
+      "acceptanceCriteria": ["Any future content edit is author-only and agent-authored-only"],
       "priority": 2,
       "passes": false,
       "notes": "This is a design guard, not current work. (follow-up from US-349)"
@@ -5658,10 +5654,7 @@
       "round": 4,
       "title": "Bring tsconfig.node.json up to date so vite.config.ts type-checks",
       "description": "`tsc -p tsconfig.node.json` fails with TS6307 because vite.config.ts imports ./src/config/{homepage-seo,sw-version,vendor-chunks}, none of which are in its include list. It also fails on vitest .d.ts files, because no target is set. Add those files (or src/config/*.ts) to the include list, set target ES2020 and skipLibCheck, and run it in CI.",
-      "acceptanceCriteria": [
-        "npx tsc --noEmit -p tsconfig.node.json exits 0",
-        "CI runs it"
-      ],
+      "acceptanceCriteria": ["npx tsc --noEmit -p tsconfig.node.json exits 0", "CI runs it"],
       "priority": 2,
       "passes": true,
       "notes": "Pre-existing problem, found while verifying US-352. (follow-up from US-352) DONE in round 5 as US-376."
@@ -6009,9 +6002,7 @@
       "round": 5,
       "title": "Use get_agent_contacts in the other per-lead callers where they batch",
       "description": "submit-lead, notify-lead, submit-review and the stripe-webhook dunning path still call getAgentContact. Each handles one agent per request, so they gain little. Only switch a caller if it ever loops over agents.",
-      "acceptanceCriteria": [
-        "No loop over agents calls getAgentContact per agent"
-      ],
+      "acceptanceCriteria": ["No loop over agents calls getAgentContact per agent"],
       "priority": 2,
       "passes": false,
       "notes": "Low priority. Recorded so the next audit does not redo the investigation. (follow-up from US-378)"
@@ -6878,10 +6869,7 @@
       "round": 8,
       "title": "Settings route (52.8 KB beyond layout)",
       "description": "Settings is the next heaviest route after Leads. Measure its closure and apply load-on-open to any tabs or dialogs that are closed on first render.",
-      "acceptanceCriteria": [
-        "Before/after closure numbers",
-        "Settings.test.tsx passes"
-      ],
+      "acceptanceCriteria": ["Before/after closure numbers", "Settings.test.tsx passes"],
       "priority": 2,
       "passes": false,
       "notes": " (follow-up from US-431) Slice done in round 11 as US-498."
@@ -7403,9 +7391,7 @@
       "round": 9,
       "title": "Crawler/prerender response still names /manifest.json on profile pages",
       "description": "Humans get the swap from React. Browsers that read the manifest before the bundle runs, and the crawler HTML from functions/_lib/profile-route.ts injectSocialTags, still carry index.html's /manifest.json. Rewrite the manifest link in injectSocialTags for profile responses.",
-      "acceptanceCriteria": [
-        "The crawler HTML for /:username links /:username/manifest.json"
-      ],
+      "acceptanceCriteria": ["The crawler HTML for /:username links /:username/manifest.json"],
       "priority": 2,
       "passes": true,
       "notes": " (follow-up from US-460) DONE in round 13 as US-540."
@@ -7450,10 +7436,7 @@
       "round": 10,
       "title": "Delete dead useSecureListings.ts",
       "description": "The lane brief reports src/hooks/useSecureListings.ts as dead code. Confirm it has no importers and delete it, so nobody copies its older patterns.",
-      "acceptanceCriteria": [
-        "No importers remain",
-        "tsc and the listings suites still pass"
-      ],
+      "acceptanceCriteria": ["No importers remain", "tsc and the listings suites still pass"],
       "priority": 2,
       "passes": true,
       "notes": " (follow-up from US-472) DONE in round 11 as US-494."
@@ -7552,9 +7535,7 @@
       "round": 10,
       "title": "US-283 slice: custom_css decision",
       "description": "Remove profiles.custom_css from src/types/theme.ts and the UI, or build a sanitised path, and record the decision. This needs an owner decision if it means building a sanitised path.",
-      "acceptanceCriteria": [
-        "Decision recorded and implemented"
-      ],
+      "acceptanceCriteria": ["Decision recorded and implemented"],
       "priority": 2,
       "passes": false,
       "notes": " (follow-up from US-474) OWNER DECISION 2026-11-08: agents CAN add custom CSS. Keep the feature: make it work on the public page, scoped to the profile and sanitised (no url()/@import to other origins, no breaking out of the profile container), within plan limits. First slice (sanitised, scoped custom CSS on the public page) done in round 12 as US-514."
@@ -7613,10 +7594,7 @@
       "round": 10,
       "title": "Lead detail first open: trim the 54.6 KB LeadDetailModal chunk",
       "description": "Since US-476 the detail chunk loads on first open, warmed when a lead row is hovered. It still pulls date-fns (format), useContacts through AddLeadToClientsButton, keyDates and LeadListingCard. Some of these could load only when their section expands.",
-      "acceptanceCriteria": [
-        "Detail chunk closure measured before/after",
-        "No behaviour change"
-      ],
+      "acceptanceCriteria": ["Detail chunk closure measured before/after", "No behaviour change"],
       "priority": 2,
       "passes": false,
       "notes": " (follow-up from US-476) date-vendor slice done in round 15 as US-574."
@@ -8131,10 +8109,7 @@
       "round": 12,
       "title": "Remove the dead custom_css field from src/types/theme.ts",
       "description": "src/types/theme.ts:39,64 declares custom_css on the theme settings types, but the real home is profiles.custom_css. Remove those fields or point them at the profile column, so nobody builds a second path.",
-      "acceptanceCriteria": [
-        "No theme-settings type declares custom_css",
-        "tsc passes"
-      ],
+      "acceptanceCriteria": ["No theme-settings type declares custom_css", "tsc passes"],
       "priority": 2,
       "passes": false,
       "notes": " (follow-up from US-514)"
@@ -8239,9 +8214,7 @@
       "round": 12,
       "title": "Settings copy should follow the server's DIGEST_LOCAL_HOUR when an operator changes it",
       "description": "The UI assumes 7am is the default (DEFAULT_DIGEST_HOUR). If an operator sets DIGEST_LOCAL_HOUR to something else, agents who never chose an hour are told 7am but get the email at the operator's hour. Either pin the default in config the frontend can read, or always store the hour once the agent sees it.",
-      "acceptanceCriteria": [
-        "What Settings shows as the default hour matches what the job does"
-      ],
+      "acceptanceCriteria": ["What Settings shows as the default hour matches what the job does"],
       "priority": 2,
       "passes": false,
       "notes": " (follow-up from US-518)"
@@ -8510,9 +8483,7 @@
       "round": 13,
       "title": "Measure the CSS each dashboard route adds",
       "description": "The check weighs JS only. Route-level CSS in the manifest's `css` arrays is not counted yet.",
-      "acceptanceCriteria": [
-        "CSS beyond entry + layout is reported per route and budgeted"
-      ],
+      "acceptanceCriteria": ["CSS beyond entry + layout is reported per route and budgeted"],
       "priority": 2,
       "passes": false,
       "notes": "Low priority. Tailwind ships almost all CSS in the entry stylesheet. (follow-up from US-535)"
@@ -10981,6 +10952,22 @@
       "priority": 3,
       "passes": false,
       "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+    },
+    {
+      "id": "US-703",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC 12: encrypt search-console OAuth tokens at rest as enc:v2",
+      "description": "Found by the US-692 inventory: gsc_oauth_credentials, bing_webmaster_oauth_credentials, yandex_webmaster_oauth_credentials and the GA4 equivalent store access and refresh tokens in plaintext. They are written by gsc-oauth and the *-oauth-callback functions and read by the *-sync and gsc-fetch-properties functions. These are long-lived credentials to the owner's Google, Bing and Yandex accounts. Encrypt on write with the US-694 enc:v2 envelope (AAD = table:column:row), decrypt on read, backfill existing rows, and keep the columns unreadable by anon and authenticated.",
+      "acceptanceCriteria": [
+        "Every write path stores enc:v2 tokens; every read path decrypts (tests for both)",
+        "A backfill encrypts existing plaintext rows idempotently; get_crypto_migration_status (US-695) counts plaintext rows too",
+        "Column grants: anon/authenticated cannot select the token columns (verify:schema)",
+        "CRYPTOGRAPHY.md row updated"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md. Depends on US-694."
     }
   ]
 }
