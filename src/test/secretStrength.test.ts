@@ -63,6 +63,21 @@ describe('secret strength (US-700)', () => {
     }
   });
 
+  it('a random hex key that happens to contain 123456 or abcdef is not refused, a chosen one still is', () => {
+    const tail = 'f3a9c27e18d04b6e9a51c8d2e7b3046f19c8a2d5e07b4c3f6a1d9e82b5c7';
+    for (const key of [
+      `123456${tail.slice(0, 58)}`,
+      `${tail.slice(0, 29)}abcdef${tail.slice(29, 58)}`,
+    ]) {
+      expect(key).toHaveLength(64);
+      for (const impl of [deno, node]) expect(impl.isStrongSecret(key)).toBe(true);
+    }
+    for (const impl of [deno, node]) {
+      expect(impl.isStrongSecret('Password123456-and-some-more-words-to-pad-it-out!!')).toBe(false);
+      expect(impl.isStrongSecret('mysecretkey' + tail)).toBe(false);
+    }
+  });
+
   it('the two copies are the same code', () => {
     const strip = (s: string) =>
       s

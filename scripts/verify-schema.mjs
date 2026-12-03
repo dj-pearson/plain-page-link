@@ -5271,6 +5271,87 @@ check('apply_lookup_rehash is a compare-and-swap that does not hide edits (US-71
 });
 
 // ---------------------------------------------------------------------------
+// US-713: the browser cannot read the OAuth token columns, and
+// apply_oauth_token_seal replaces a plaintext token only while the column
+// still holds it, without bumping updated_at.
+// ---------------------------------------------------------------------------
+check('OAuth tokens are not browser-readable, and sealing them is a compare-and-swap (US-713)', () => {
+  const out = [];
+  for (const t of ['gsc', 'ga4', 'bing_webmaster', 'yandex_webmaster']) {
+    for (const role of ['anon', 'authenticated']) {
+      for (const col of ['access_token', 'refresh_token']) {
+        const can = q(`SELECT has_column_privilege('${role}', 'public.${t}_oauth_credentials', '${col}', 'SELECT')`)[0];
+        if (can !== 'f') out.push(`${role} can select ${t}_oauth_credentials.${col}`);
+      }
+    }
+    const meta = q(`SELECT has_column_privilege('authenticated', 'public.${t}_oauth_credentials', 'is_active', 'SELECT')`)[0];
+    if (meta !== 't') out.push(`authenticated lost SELECT on ${t}_oauth_credentials.is_active`);
+  }
+  if (q(`SELECT count(*) FROM pg_proc WHERE proname = 'get_active_gsc_credential'`)[0] !== '0')
+    out.push('get_active_gsc_credential (returns tokens raw) still exists');
+
+  const user = '00000000-0713-4000-8000-000000000001';
+  const cred = '00000000-0713-4000-8000-000000000002';
+  const seal = (old, nw) => JSON.stringify([{ row_id: cred, old, new: nw }]);
+  let rows;
+  try {
+    rows = q(`
+      BEGIN;
+      INSERT INTO auth.users (id) VALUES ('${user}');
+      SET LOCAL session_replication_role = replica;
+      INSERT INTO public.gsc_oauth_credentials (id, user_id, access_token, refresh_token, expires_at, scope, updated_at)
+        VALUES ('${cred}', '${user}', 'plain-access', 'plain-refresh', now(), 'webmasters', '2020-01-01');
+      SET LOCAL session_replication_role = origin;
+      SELECT 'stale=' || count(*) FROM public.apply_oauth_token_seal('gsc_oauth_credentials.access_token', '${seal('other', 'enc:v2:k:a')}');
+      SELECT 'sealed=' || count(*) FROM public.apply_oauth_token_seal('gsc_oauth_credentials.access_token', '${seal('plain-access', 'enc:v2:k:a')}');
+      SELECT 'row=' || access_token || '|' || refresh_token || '|' || (updated_at = '2020-01-01')
+        FROM public.gsc_oauth_credentials WHERE id = '${cred}';
+      SELECT 'rewrap=' || count(*) FROM public.apply_pii_rewrap('gsc_oauth_credentials.refresh_token', '[]');
+      SET LOCAL request.jwt.claim.role = 'service_role';
+      SELECT 'status=' || count(*) FROM public.get_crypto_migration_status() WHERE field LIKE '%oauth_credentials.%';
+      SET LOCAL agentbio.pii_rewrap = 'on';
+      UPDATE public.gsc_oauth_credentials SET is_active = false, refresh_token = 'enc:v2:k:b' WHERE id = '${cred}';
+      SELECT 'bumped=' || (updated_at > '2020-01-01') FROM public.gsc_oauth_credentials WHERE id = '${cred}';
+      ROLLBACK;
+    `);
+  } catch (e) {
+    return [
+      ...out,
+      `apply_oauth_token_seal check raised: ${String(e.stderr || e.message)
+        .split('\n')
+        .filter((l) => l.includes('ERROR'))
+        .join('; ')}`,
+    ];
+  }
+  const v = Object.fromEntries(rows.map((r) => r.split(/=(.*)/s).slice(0, 2)));
+  if (v.stale !== '0') out.push('apply_oauth_token_seal wrote over a token that had changed');
+  if (v.sealed !== '1') out.push('apply_oauth_token_seal did not seal a current plaintext token');
+  if (v.row !== 'enc:v2:k:a|plain-refresh|true') out.push(`sealing bumped updated_at or touched another column (${v.row})`);
+  if (v.rewrap !== '0') out.push('apply_pii_rewrap does not accept the OAuth token fields');
+  if (v.status !== '8') out.push('get_crypto_migration_status does not report the 8 OAuth token fields');
+  if (v.bumped !== 'true') out.push('with the flag set, an edit alongside a token change escaped updated_at');
+  for (const [label, sql] of [
+    ['a sealed value as the old one', seal('enc:v1:x', 'enc:v2:k:a')],
+    ['a plaintext new value', seal('plain-access', 'still-plain')],
+    ['an empty old value', seal('', 'enc:v2:k:a')],
+  ]) {
+    try {
+      q(`BEGIN; SELECT public.apply_oauth_token_seal('gsc_oauth_credentials.access_token', '${sql}'); ROLLBACK;`);
+      out.push(`apply_oauth_token_seal accepted ${label}`);
+    } catch {
+      /* refused, as it should be */
+    }
+  }
+  try {
+    q(`BEGIN; SELECT public.apply_oauth_token_seal('leads.encrypted_email', '[]'); ROLLBACK;`);
+    out.push('apply_oauth_token_seal accepted a non-token field');
+  } catch {
+    /* refused */
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // US-710: the trigger that refuses ciphertext in profiles.phone from the
 // browser, whatever the case or leading whitespace, including through a
 // SECURITY DEFINER function it calls; the service role is exempt.

@@ -2659,6 +2659,32 @@ export type Database = {
           },
         ];
       };
+      lead_retired_ciphertexts: {
+        Row: {
+          created_at: string;
+          digest: string;
+          lead_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          digest: string;
+          lead_id: string;
+        };
+        Update: {
+          created_at?: string;
+          digest?: string;
+          lead_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'lead_retired_ciphertexts_lead_id_fkey';
+            columns: ['lead_id'];
+            isOneToOne: false;
+            referencedRelation: 'leads';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       lead_routing_rules: {
         Row: {
           assigned_to: string | null;
@@ -9141,6 +9167,18 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: string;
       };
+      apply_lookup_rehash: {
+        Args: { _rows: Json; _table: string };
+        Returns: string[];
+      };
+      apply_oauth_token_seal: {
+        Args: { _field: string; _rows: Json };
+        Returns: string[];
+      };
+      apply_pii_rewrap: {
+        Args: { _field: string; _rows: Json };
+        Returns: string[];
+      };
       assert_caller_is: { Args: { p_user_id: string }; Returns: undefined };
       assert_caller_is_admin: {
         Args: Record<PropertyKey, never>;
@@ -9244,6 +9282,10 @@ export type Database = {
         Args: { p_email: string; p_requested: string; p_user_id: string };
         Returns: string;
       };
+      duplicated_pii_ciphertexts: {
+        Args: { _values: string[] };
+        Returns: string[];
+      };
       find_duplicate_content: {
         Args: Record<PropertyKey, never>;
         Returns: Record<string, unknown>[];
@@ -9268,10 +9310,6 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: string;
       };
-      get_active_gsc_credential: {
-        Args: { p_user_id: string };
-        Returns: Record<string, unknown>[];
-      };
       get_agent_contacts: {
         Args: { p_user_ids: string[] };
         Returns: Record<string, unknown>[];
@@ -9292,6 +9330,10 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: number;
       };
+      get_crypto_migration_status: {
+        Args: Record<PropertyKey, never>;
+        Returns: Record<string, unknown>[];
+      };
       get_encrypted_fields: {
         Args: { p_table_name: string };
         Returns: string[];
@@ -9302,6 +9344,10 @@ export type Database = {
       };
       get_lead_timeline: {
         Args: { _lead_id: string; _limit?: number; _offset?: number };
+        Returns: Record<string, unknown>[];
+      };
+      get_lookup_hash_status: {
+        Args: Record<PropertyKey, never>;
         Returns: Record<string, unknown>[];
       };
       get_open_alerts_count: {
@@ -9593,7 +9639,12 @@ export type Database = {
         };
         Returns: string;
       };
+      lookup_rehash_candidates: {
+        Args: { _after: string; _limit: number; _prefix: string; _table: string };
+        Returns: Record<string, unknown>[];
+      };
       normalize_agent_url: { Args: { p_url: string }; Returns: string };
+      pii_rewrap_skip: { Args: { _new: Json; _old: Json }; Returns: boolean };
       plan_limit: { Args: { _key: string; _user_id: string }; Returns: number };
       plan_limit_label: { Args: { _key: string }; Returns: string };
       plan_usage: {

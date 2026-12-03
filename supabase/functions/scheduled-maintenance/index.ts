@@ -8,6 +8,7 @@ import { successResponse, errorResponse, handleUnexpectedError } from '../_share
 import { getSiteUrl } from '../_shared/env.ts';
 import { hasLookupKeys, lookupKeysFromEnv } from '../_shared/lookup-hash.ts';
 import { rehashLookupHashes, summarizeRehashReport, supabaseRehashStore } from '../_shared/lookup-rehash.ts';
+import { sealOAuthTokenBacklog, summarizeSealReport, supabaseSealStore } from '../_shared/oauth-token-seal.ts';
 import { digestSchedule, runDigests, summarizeDigestReport } from './digests.ts';
 import { isMissingColumn, supabaseDigestStore } from './digest-store.ts';
 import {
@@ -18,7 +19,7 @@ import {
 } from './overdue.ts';
 import { processDueDeletions, supabaseDeletionStore } from '../_shared/account-deletion.ts';
 import { createSubscriptionApi } from '../_shared/stripe-subscriptions.ts';
-import { decryptField, isEncrypted } from '../_shared/encryption.ts';
+import { decryptField, encryptField, isEncrypted } from '../_shared/encryption.ts';
 import { loadKeyring } from '../_shared/keyring.ts';
 import { decryptV2, encryptV2 } from '../_shared/envelope.ts';
 import { rewrapPii, summarizeRewrapReport, supabaseRewrapStore } from '../_shared/pii-rewrap.ts';
@@ -320,6 +321,27 @@ serve(async (req) => {
         // Unsaved rows stay unhashed and are retried next run; reported
         // failed so the 207 shows it.
         if (report.failed > 0) {
+          throw new Error(`${summary}: ${report.errors.slice(0, 10).join('; ').slice(0, 500)}`);
+        }
+        return summary;
+      })
+    );
+
+    // ---------------------------------------------------------------------
+    // 2c'. Seal the OAuth tokens stored in plaintext before US-703 (US-713).
+    //     Runs before the re-wrap, so a token sealed as enc:v1 (no keyring
+    //     yet) is picked up by it later. Bounded per run.
+    // ---------------------------------------------------------------------
+    results.push(
+      await run('oauth_token_seal', async () => {
+        const report = await sealOAuthTokenBacklog(supabaseSealStore(supabase), {
+          encrypt: (plain, ctx) => encryptField(plain, ctx),
+          decrypt: (value, ctx) => decryptField(value, ctx),
+        });
+        const summary = summarizeSealReport(report);
+        // A token that could not be sealed stays as it was and is retried;
+        // reported failed so the 207 shows it. Reasons are fixed strings.
+        if (report.errors.length > 0) {
           throw new Error(`${summary}: ${report.errors.slice(0, 10).join('; ').slice(0, 500)}`);
         }
         return summary;

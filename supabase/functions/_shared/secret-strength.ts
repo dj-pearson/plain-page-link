@@ -60,7 +60,11 @@ export function estimateSecretBits(secret: string | null | undefined): number {
   if (new Set(s).size < MIN_DISTINCT_CHARS) return 0;
   if (distinctTrigramRatio(s) < MIN_DISTINCT_TRIGRAM_RATIO) return 0;
   const lower = s.toLowerCase();
-  if (WEAK_FRAGMENTS.some((f) => lower.includes(f))) return 0;
+  // A run like 123456 or abcdef turns up by chance in about 1 in 140,000
+  // random 64-char hex keys; in hex it is not evidence of a chosen word, and
+  // the distinct-character and trigram checks above catch real sequences.
+  const hex = /^[0-9a-f]+$/.test(lower);
+  if (WEAK_FRAGMENTS.some((f) => !(hex && /^[0-9a-f]+$/.test(f)) && lower.includes(f))) return 0;
   let alphabet: number;
   if (/^[0-9a-f]+$/.test(s) || /^[0-9A-F]+$/.test(s)) {
     alphabet = 16;

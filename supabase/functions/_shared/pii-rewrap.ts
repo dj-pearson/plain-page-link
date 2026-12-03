@@ -32,6 +32,16 @@ export const REWRAP_FIELDS: readonly EncryptedField[] = [
   'contacts.encrypted_phone',
   // profiles.phone is not re-wrapped: it is unsealed to plaintext (US-706, profile-phone-unseal.ts).
   'user_mfa_settings.totp_secret',
+  // US-713: the OAuth tokens (sealed on write since US-703; the plaintext
+  // backlog by oauth-token-seal.ts).
+  'gsc_oauth_credentials.access_token',
+  'gsc_oauth_credentials.refresh_token',
+  'ga4_oauth_credentials.access_token',
+  'ga4_oauth_credentials.refresh_token',
+  'bing_webmaster_oauth_credentials.access_token',
+  'bing_webmaster_oauth_credentials.refresh_token',
+  'yandex_webmaster_oauth_credentials.access_token',
+  'yandex_webmaster_oauth_credentials.refresh_token',
 ];
 
 export interface V1Row {

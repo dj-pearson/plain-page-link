@@ -10882,7 +10882,7 @@
       ],
       "priority": 2,
       "passes": false,
-      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md.\n\nFrom US-695 review (2026-12-03): get_crypto_migration_status and duplicated_pii_ciphertexts scan the six columns without an index; fine at today's size, revisit if leads/contacts grow past ~10^6 rows.\n\nPrerequisites widened by US-696's split: also needs US-711 and US-712 (lookup hashes off PII_ENCRYPTION_KEY) before the key can be retired."
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md.\n\nFrom US-695 review (2026-12-03): get_crypto_migration_status and duplicated_pii_ciphertexts scan the six columns without an index; fine at today's size, revisit if leads/contacts grow past ~10^6 rows.\n\nPrerequisites widened by US-696's split: also needs US-711 and US-712 (lookup hashes off PII_ENCRYPTION_KEY) before the key can be retired.\n\nPrerequisites widened by US-712's split (2026-12-03): also needs US-717 (v1 suppressions re-derived or guarded) and US-718 (no v1 hashing; senders on PII_KEYRING alone)."
     },
     {
       "id": "US-698",
