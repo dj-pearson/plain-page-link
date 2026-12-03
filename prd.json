@@ -10877,7 +10877,8 @@
         "Every value get_crypto_migration_status() reports as held (a copy of another cell's v1 ciphertext) is settled before v1 decryption is removed: the copy in the contact is cleared or replaced, and the original re-wrapped. Note: profiles.phone ciphertext is readable by anyone, so anyone can create such copies of another agent's phone and keep it held; decide that case explicitly",
         "v1 values pasted by the browser into leads.encrypted_* or contacts.encrypted_* stop opening once v1 decryption is removed; until then a locked lead's old v1 value pasted into another of the owner's leads is not caught (pre-existing; US-254 only checks contacts)",
         "pii-crypto's values-only `encrypt` request (enc:v1, kept for cached pre-US-705 bundles) is removed: a request without targets is refused (US-705).",
-        "The rotation runbook keeps a retired kid in PII_KEYRING for at least 24 months after it stopped signing unsubscribe links (v2 links already sent verify only under the kid they name), and says so beside the kid list (US-696 review)."
+        "The rotation runbook keeps a retired kid in PII_KEYRING for at least 24 months after it stopped signing unsubscribe links (v2 links already sent verify only under the kid they name), and says so beside the kid list (US-696 review).",
+        "The runbook says a retired kid stays in PII_KEYRING while any b2.<kid> MFA backup code issued under it may still be in use (US-704): removing it, or unsetting the keyring, silently invalidates those codes"
       ],
       "priority": 2,
       "passes": false,
@@ -10988,8 +10989,8 @@
         "No regression in setup/verify/disable/regenerate MFA tests"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md. Depends on US-693."
+      "passes": true,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md. Depends on US-693. VERIFIED 2026-12-03: supabase/functions/_shared/mfa-backup-codes.ts replaces the four copies. New codes: 16 symbols from a 32-symbol set (80 bits, byte % 32 unbiased), XXXX-XXXX-XXXX-XXXX. Stored b2.<kid>.<base64url HMAC-SHA-384> under the keyring's mfa-backup-codes subkey over agentbio/mfa-backup/v2|user id|code, verified with crypto.subtle.verify under the named kid; SHA-256 fallback without PII_KEYRING. Pre-US-704 entries (8 chars, unsalted SHA-256, matching the old first-dash normalization) keep verifying. Scope note: the app runs native Supabase MFA (US-085); its screens accept only 6-digit TOTP, so no screen offers backup codes, and the legacy row is dropped when a user migrates. That migration prompt is the 'regenerate' prompt; no new UI. Tests: 80-bit entropy, unbiased mapping, keyed and versioned (unsalted SHA-256 no longer matches a v2 entry), user binding, kid rotation, legacy acceptance, no-keyring fallback, TOTP/backup routing, malformed entries, source guard on the four functions. deno check, tsc, smoke 85 functions, full vitest 356 files / 3747 tests green. Review: no blocking findings."
     },
     {
       "id": "US-705",

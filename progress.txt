@@ -6676,3 +6676,10 @@ Owner actions:
 Opened:
 - US-713 [pqc] Backfill plaintext OAuth tokens, re-wrap them, report them in get_crypto_migration_status, close their column grants
 - US-714 [pqc] Enterprise SSO client secret written through an edge function and stored as enc:v2
+
+- US-704 [pqc] MFA backup codes (legacy MFA): one shared module instead of four copies. New codes carry 80 bits (XXXX-XXXX-XXXX-XXXX) and are stored as a keyed, versioned HMAC-SHA-384 bound to the user, so a leaked table cannot be guessed offline. Old codes keep working.
+Final: deno check, tsc, smoke (85 functions), full vitest (356 files / 3747 tests) green. Independent review: no blocking findings.
+
+Owner actions:
+- US-704: None. Ships with the edge-functions redeploy. Backup codes only exist for accounts still on the pre-US-085 MFA; those users are already prompted to move to native MFA, which retires them.
+- US-704: When rotating keys later, keep a retired kid in PII_KEYRING while MFA backup codes issued under it may be in use (now an acceptance criterion of US-697's runbook).
