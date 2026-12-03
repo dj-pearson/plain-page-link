@@ -6632,3 +6632,17 @@ Final: deno check over every non-test edge-function file exits 0; smoke of 85 fu
 
 Owner actions:
 - US-708: None to deploy separately (ships with the functions redeploy). After merge, "Edge Functions (deno check)" in verify-backend should be green on main for the first time since 2026-10-29; if it is red, the failure is now a real type error.
+
+- US-696 [pqc] (slice 1) Marketing unsubscribe tokens move to the keyring: new emails carry u2.<kid>.<HMAC-SHA-384> under the unsubscribe subkey once PII_KEYRING is set; links already sent (v1, PII_ENCRYPTION_KEY) keep working until 2028-12-03. Lookup hashes split out as US-711 (h2 writes + matching) and US-712 (backfill).
+Final: deno check exit 0 on every function, 352 files / 3681 tests pass, tsc clean, no migration. Independent review: 1 blocking finding (a malformed PII_KEYRING would have broken every opt-out, v1 included) fixed — the keyring is only read for v2 links.
+
+Owner actions:
+- US-696: Nothing new to set. Ships with the edge-functions redeploy. Once PII_KEYRING is set, drip emails carry the new links; old links in inboxes keep working.
+- US-696: When you rotate keys later, keep a retired kid in PII_KEYRING for 24 months; links signed under it only verify while it is there (US-697 writes this into the runbook).
+- US-696: Smoke after deploy: send yourself a listing-generator drip (free tool), click Unsubscribe in it, confirm the page says you are unsubscribed.
+
+Opened:
+- US-711 [pqc] Lookup hashes written as h2 (HMAC-SHA-384, lookup subkey) and matched across v1/h2
+- US-712 [pqc] Backfill h2 lookup hashes so no hashing reads PII_ENCRYPTION_KEY
+Updated:
+- US-697 now also needs US-711 and US-712, and must keep retired kids 24 months for sent unsubscribe links.

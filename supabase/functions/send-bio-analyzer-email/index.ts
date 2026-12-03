@@ -17,6 +17,7 @@ import {
   unsubscribeSecret,
   type UnsubscribeLinks,
 } from '../_shared/marketing-unsubscribe.ts';
+import { loadKeyring } from '../_shared/keyring.ts';
 import { BIO_DRIP_SEQUENCE_NUMBERS, bioDripSubject } from '../_shared/bio-drip-emails.ts';
 
 interface BioAnalyzerEmailData {
@@ -125,7 +126,7 @@ serve(async (req) => {
     }
     const subject = `${plainData.firstName}, Your 3 Optimized Instagram Bios + Action Plan Inside`
 
-    const unsubscribe = await unsubscribeLinks('bio', captureId, secret, {
+    const unsubscribe = await unsubscribeLinks('bio', captureId, { secret, keyring: loadKeyring() }, {
       siteUrl: getSiteUrl(),
       functionsUrl: getFunctionsUrl(),
     })

@@ -10852,18 +10852,16 @@
       "id": "US-696",
       "lane": "pqc",
       "round": 21,
-      "title": "PQC 5: lookup hashes and unsubscribe tokens move to their own subkeys (HMAC-SHA-384)",
+      "title": "PQC 5 (slice 1): unsubscribe tokens move to the keyring's unsubscribe subkey (HMAC-SHA-384)",
       "description": "leads/contacts email_hash and phone_hash, and marketing unsubscribe tokens, are HMAC-SHA256 keyed from PII_ENCRYPTION_KEY itself, so rotating the encryption key breaks duplicate detection and every unsubscribe link already sent. Move them to HMAC-SHA-384 (CNSA 2.0 hash) under the US-693 lookup and unsubscribe subkeys, with a version and kid prefix (h2:<kid>:), plus a field tag in the MAC input (email vs phone, since both share the lookup subkey). Writes use h2. Duplicate checks compare against both versions until the backfill finishes. The backfill recomputes h2 from decrypted values in the same pass as US-695 where possible. The unsubscribe endpoint keeps accepting v1 tokens for 24 months, since links already sitting in inboxes must keep working (CAN-SPAM/GDPR).",
       "acceptanceCriteria": [
-        "New leads/contacts get h2 hashes; duplicate detection finds a match across v1 and h2 during the transition (test)",
         "Unsubscribe links already sent (v1 tokens) still work; new emails carry v2 tokens (test)",
-        "Lookup-hash columns stay unreadable by anon/authenticated (US-559 grants unchanged; verify:schema passes)",
-        "After the backfill, no code path reads PII_ENCRYPTION_KEY for hashing",
-        "Lookups and unsubscribe verification try every kid via hmacKeysAll, so changing PII_ACTIVE_KID breaks neither duplicate detection nor links already sent (test)"
+        "Unsubscribe verification tries the kid each token names via hmacKeysAll, so changing PII_ACTIVE_KID breaks no link already sent (test)",
+        "Lookup hashes moved to US-711 (h2 writes + matching across versions) and US-712 (backfill; no hashing reads PII_ENCRYPTION_KEY)"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+      "passes": true,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md.\n\nVERIFIED 2026-12-03 (slice 1): marketing-unsubscribe.ts signs `u2.<kid>.<96 hex>` = HMAC-SHA-384 under hmacKey(keyring,'unsubscribe') over `agentbio/unsubscribe/v2|list|capture` when PII_KEYRING is set (v1 before); verifyUnsubscribe checks a v2 token under the kid it names (any kid in the ring, constant-time crypto.subtle.verify) and a v1 token under PII_ENCRYPTION_KEY until V1_TOKENS_ACCEPTED_UNTIL 2028-12-03; parseUnsubscribeRequest keeps a v2 token's kid case. Four drip senders and email-unsubscribe pass { secret, keyring: loadKeyring() }. Suppression hashes (email_suppressions.email_hash) are lookup hashes and stay on PII_ENCRYPTION_KEY until US-711/US-712. Tests: 7 new (format, binding, kid rotation/retirement, keyring-only, v1 cutoff, fallback, parsing); existing v1 tests pinned before the cutoff. deno check (all files) exit 0; vitest 352 files / 3679; tsc clean; no migration. Remaining slices: US-711, US-712. REVIEW: 1 blocking (email-unsubscribe loaded PII_KEYRING on every request, so a malformed keyring would have broken v1 opt-outs too) fixed: the keyring is read only for a v2 token, a keyring error returns 503 and is logged; test pins it. Also acted on: one key derived per verify (the named kid only), scheduled senders load the keyring once per run so a bad keyring fails the run loudly. Kid retention for sent links added to US-697."
     },
     {
       "id": "US-697",
@@ -10878,11 +10876,12 @@
         "The re-wrap job (US-695) also moves enc:v2 values off a kid that is no longer active, so a rotation needs no other tool",
         "Every value get_crypto_migration_status() reports as held (a copy of another cell's v1 ciphertext) is settled before v1 decryption is removed: the copy in the contact is cleared or replaced, and the original re-wrapped. Note: profiles.phone ciphertext is readable by anyone, so anyone can create such copies of another agent's phone and keep it held; decide that case explicitly",
         "v1 values pasted by the browser into leads.encrypted_* or contacts.encrypted_* stop opening once v1 decryption is removed; until then a locked lead's old v1 value pasted into another of the owner's leads is not caught (pre-existing; US-254 only checks contacts)",
-        "pii-crypto's values-only `encrypt` request (enc:v1, kept for cached pre-US-705 bundles) is removed: a request without targets is refused (US-705)."
+        "pii-crypto's values-only `encrypt` request (enc:v1, kept for cached pre-US-705 bundles) is removed: a request without targets is refused (US-705).",
+        "The rotation runbook keeps a retired kid in PII_KEYRING for at least 24 months after it stopped signing unsubscribe links (v2 links already sent verify only under the kid they name), and says so beside the kid list (US-696 review)."
       ],
       "priority": 2,
       "passes": false,
-      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md.\n\nFrom US-695 review (2026-12-03): get_crypto_migration_status and duplicated_pii_ciphertexts scan the six columns without an index; fine at today's size, revisit if leads/contacts grow past ~10^6 rows."
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md.\n\nFrom US-695 review (2026-12-03): get_crypto_migration_status and duplicated_pii_ciphertexts scan the six columns without an index; fine at today's size, revisit if leads/contacts grow past ~10^6 rows.\n\nPrerequisites widened by US-696's split: also needs US-711 and US-712 (lookup hashes off PII_ENCRYPTION_KEY) before the key can be retired."
     },
     {
       "id": "US-698",
@@ -11080,6 +11079,36 @@
         "verify:schema behavioural check for the trigger"
       ],
       "notes": "Post-quantum programme follow-up to US-706."
+    },
+    {
+      "lane": "pqc",
+      "round": 21,
+      "priority": 2,
+      "passes": false,
+      "notes": "Post-quantum programme follow-up: slice of US-696. Plan: docs/security/POST_QUANTUM_PLAN.md.",
+      "id": "US-711",
+      "title": "PQC 5b: lookup hashes written as h2 (HMAC-SHA-384 under the lookup subkey) and matched across v1 and h2",
+      "description": "leads/contacts email_hash and phone_hash and email_suppressions.email_hash are HMAC-SHA256 keyed from PII_ENCRYPTION_KEY (_shared/spam-guard.ts emailLookupHash/phoneLookupHash, _shared/contact-lookup-hashes.ts). Write h2:<kid>:<hex> = HMAC-SHA-384 under hmacKey(keyring,'lookup') with a field tag in the MAC input (email vs phone). Every lookup (submit-lead duplicate check, pii-crypto contact matching US-629, isSuppressed, resend-webhook suppressions, email-unsubscribe) asks for the v1 hash and the h2 hash under every kid (hmacKeysAll), so a match is found during the transition and after a change of active kid. Check SQL functions and triggers that compare or clear these hashes (20261108000629 contact lookup hashes, 20261203000695) for length/format assumptions.",
+      "acceptanceCriteria": [
+        "New leads/contacts/suppressions get h2 hashes once PII_KEYRING is set (test)",
+        "Duplicate detection, contact matching and suppression find a match whether the stored hash is v1 or h2, under any kid in the ring (tests)",
+        "Lookup-hash columns stay unreadable by anon/authenticated (US-559 grants unchanged); verify:schema passes"
+      ]
+    },
+    {
+      "lane": "pqc",
+      "round": 21,
+      "priority": 2,
+      "passes": false,
+      "notes": "Post-quantum programme follow-up: slice of US-696. Plan: docs/security/POST_QUANTUM_PLAN.md.",
+      "id": "US-712",
+      "title": "PQC 5c: backfill h2 lookup hashes so no hashing reads PII_ENCRYPTION_KEY",
+      "description": "After US-711, recompute h2 hashes for existing leads, contacts and email_suppressions (leads/contacts from decrypted values, in or beside the US-695 re-wrap pass; suppressions cannot be recomputed from a hash, so keep v1 suppression hashes matchable until they age out or are re-derived from the capture's address where it still exists). Then stop computing v1 hashes for lookups.",
+      "acceptanceCriteria": [
+        "Scheduled backfill with progress reporting; second run is a no-op (test)",
+        "After the backfill no code path reads PII_ENCRYPTION_KEY for hashing, except matching v1 suppressions for as long as they must be honoured (documented)",
+        "docs/security/CRYPTOGRAPHY.md updated"
+      ]
     }
   ]
 }

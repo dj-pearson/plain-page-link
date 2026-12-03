@@ -29,6 +29,7 @@
  * never made.
  */
 import { emailLookupHash } from './spam-guard.ts';
+import { hmacKey, type Keyring } from './keyring.ts';
 
 export const UNSUBSCRIBE_LISTS = ['listing', 'bio'] as const;
 export type UnsubscribeList = (typeof UNSUBSCRIBE_LISTS)[number];
@@ -40,7 +41,22 @@ export const CAPTURE_TABLE: Record<UnsubscribeList, 'listing_email_captures' | '
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** v1: hex HMAC-SHA256 under PII_ENCRYPTION_KEY (US-425). */
 const TOKEN_RE = /^[0-9a-f]{64}$/;
+/** v2: `u2.<kid>.<hex HMAC-SHA-384>` under the keyring's unsubscribe subkey (US-696). */
+const TOKEN_V2_RE = /^u2\.([A-Za-z0-9][A-Za-z0-9_-]{0,15})\.([0-9a-f]{96})$/;
+
+/**
+ * v1 links already sitting in inboxes keep working until this date, 24 months
+ * after v2 shipped (CAN-SPAM requires an opt-out to work for at least 30 days
+ * after sending; a drip email can be read long after that). Remove v1 after it.
+ */
+export const V1_TOKENS_ACCEPTED_UNTIL = new Date('2028-12-03T00:00:00Z');
+
+/** Whether a (parsed) token is v2, i.e. needs the keyring to verify. */
+export function isV2UnsubscribeToken(token: string): boolean {
+  return TOKEN_V2_RE.test(token);
+}
 
 export function isUnsubscribeList(value: unknown): value is UnsubscribeList {
   return typeof value === 'string' && (UNSUBSCRIBE_LISTS as readonly string[]).includes(value);
@@ -60,6 +76,7 @@ function hex(buffer: ArrayBuffer): string {
   return Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** A v1 token. Only for keyrings not yet configured, and to verify links already sent. */
 export async function signUnsubscribe(list: UnsubscribeList, captureId: string, secret: string): Promise<string> {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(
@@ -74,6 +91,31 @@ export async function signUnsubscribe(list: UnsubscribeList, captureId: string, 
   return hex(sig);
 }
 
+function v2Message(list: UnsubscribeList, captureId: string): Uint8Array {
+  return new TextEncoder().encode(`agentbio/unsubscribe/v2|${list}|${captureId.toLowerCase()}`);
+}
+
+/**
+ * A v2 token (US-696): HMAC-SHA-384 (CNSA 2.0) under the keyring's
+ * `unsubscribe` subkey for `kid`, so it no longer depends on
+ * PII_ENCRYPTION_KEY and survives a change of active kid.
+ */
+export async function signUnsubscribeV2(
+  list: UnsubscribeList,
+  captureId: string,
+  keyring: Keyring,
+  kid = keyring.activeKid
+): Promise<string> {
+  const sig = await crypto.subtle.sign('HMAC', await hmacKey(keyring, 'unsubscribe', kid), v2Message(list, captureId) as BufferSource);
+  return `u2.${kid}.${hex(sig)}`;
+}
+
+function hexToBytes(value: string): Uint8Array {
+  const out = new Uint8Array(value.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(value.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+
 /** Constant-time comparison of two equal-format hex strings. */
 function safeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
@@ -82,14 +124,39 @@ function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+export interface UnsubscribeKeys {
+  /** PII_ENCRYPTION_KEY: verifies v1 tokens until V1_TOKENS_ACCEPTED_UNTIL. */
+  secret?: string;
+  /** The keyring (US-693): signs and verifies v2 tokens. */
+  keyring?: Keyring | null;
+}
+
+/**
+ * Whether `token` is a real link for this list and capture. A v2 token is
+ * checked under the kid it names, which must still be in the keyring, so a
+ * change of PII_ACTIVE_KID breaks no link already sent. A v1 token is checked
+ * against PII_ENCRYPTION_KEY until V1_TOKENS_ACCEPTED_UNTIL.
+ */
 export async function verifyUnsubscribe(
   list: UnsubscribeList,
   captureId: string,
   token: string,
-  secret: string
+  keys: UnsubscribeKeys,
+  now: Date = new Date()
 ): Promise<boolean> {
-  if (!UUID_RE.test(captureId) || !TOKEN_RE.test(token)) return false;
-  return safeEqual(await signUnsubscribe(list, captureId, secret), token);
+  if (!UUID_RE.test(captureId)) return false;
+  const v2 = TOKEN_V2_RE.exec(token);
+  if (v2) {
+    if (!keys.keyring) return false;
+    // Only the kid the token names is derived; it must still be in the ring.
+    if (!keys.keyring.kids.includes(v2[1])) return false;
+    const key = await hmacKey(keys.keyring, 'unsubscribe', v2[1]);
+    // crypto.subtle.verify compares in constant time.
+    return crypto.subtle.verify('HMAC', key, hexToBytes(v2[2]) as BufferSource, v2Message(list, captureId) as BufferSource);
+  }
+  if (!TOKEN_RE.test(token) || !keys.secret) return false;
+  if (now.getTime() >= V1_TOKENS_ACCEPTED_UNTIL.getTime()) return false;
+  return safeEqual(await signUnsubscribe(list, captureId, keys.secret), token);
 }
 
 export interface UnsubscribeRequest {
@@ -110,7 +177,10 @@ export function parseUnsubscribeRequest(url: URL, body: unknown): UnsubscribeReq
   const token = url.searchParams.get('t') ?? b.token;
   if (!isUnsubscribeList(list)) return null;
   if (typeof captureId !== 'string' || !UUID_RE.test(captureId)) return null;
-  if (typeof token !== 'string' || !TOKEN_RE.test(token.toLowerCase())) return null;
+  if (typeof token !== 'string') return null;
+  // A v2 token keeps its kid's case; a v1 token is hex in either case.
+  if (TOKEN_V2_RE.test(token)) return { list, captureId: captureId.toLowerCase(), token };
+  if (!TOKEN_RE.test(token.toLowerCase())) return null;
   return { list, captureId: captureId.toLowerCase(), token: token.toLowerCase() };
 }
 
@@ -121,13 +191,20 @@ export interface UnsubscribeLinks {
   oneClickUrl: string;
 }
 
+/**
+ * The links for one email. With a keyring they carry a v2 token; without one
+ * (before PII_KEYRING is set) a v1 token under `keys.secret`.
+ */
 export async function unsubscribeLinks(
   list: UnsubscribeList,
   captureId: string,
-  secret: string,
+  keys: UnsubscribeKeys,
   origins: { siteUrl: string; functionsUrl: string }
 ): Promise<UnsubscribeLinks> {
-  const token = await signUnsubscribe(list, captureId, secret);
+  let token: string;
+  if (keys.keyring) token = await signUnsubscribeV2(list, captureId, keys.keyring);
+  else if (keys.secret) token = await signUnsubscribe(list, captureId, keys.secret);
+  else throw new Error('No key to sign an unsubscribe link with');
   const query = new URLSearchParams({ l: list, c: captureId.toLowerCase(), t: token }).toString();
   return {
     pageUrl: `${origins.siteUrl}/unsubscribe?${query}`,

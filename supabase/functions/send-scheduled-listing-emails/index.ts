@@ -16,6 +16,7 @@ import {
   unsubscribeSecret,
   type UnsubscribeLinks,
 } from '../_shared/marketing-unsubscribe.ts';
+import { loadKeyring } from '../_shared/keyring.ts';
 import { safeHtmlText } from '../_shared/public-email.ts';
 import { maskEmail } from '../_shared/log-redaction.ts';
 import { LISTING_DRIP, LISTING_DRIP_DAY, LISTING_UNSUBSCRIBE_REASON } from '../_shared/listing-drip.ts';
@@ -83,6 +84,9 @@ serve(async (req) => {
     if (!secret) {
       throw new Error('PII_ENCRYPTION_KEY is not set; refusing to send drip email without an unsubscribe link');
     }
+    // US-696: read once per run, so an invalid PII_KEYRING fails the run
+    // loudly instead of skipping every capture one by one.
+    const keyring = loadKeyring();
 
     // Get pending emails from database function
     const { data: pendingEmails, error: queryError } = await supabase.rpc('get_pending_listing_emails');
@@ -144,7 +148,7 @@ serve(async (req) => {
           continue;
         }
 
-        const unsubscribe = await unsubscribeLinks('listing', capture.id, secret, {
+        const unsubscribe = await unsubscribeLinks('listing', capture.id, { secret, keyring }, {
           siteUrl: SITE_URL,
           functionsUrl: getFunctionsUrl(),
         });

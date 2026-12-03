@@ -25,10 +25,12 @@ import { getClientIP } from '../_shared/client-ip.ts';
 import { emailLookupHash } from '../_shared/spam-guard.ts';
 import {
   CAPTURE_TABLE,
+  isV2UnsubscribeToken,
   parseUnsubscribeRequest,
   unsubscribeSecret,
   verifyUnsubscribe,
 } from '../_shared/marketing-unsubscribe.ts';
+import { loadKeyring, type Keyring } from '../_shared/keyring.ts';
 
 serve(async (req) => {
   const origin = req.headers.get('origin');
@@ -61,7 +63,23 @@ serve(async (req) => {
       return json(503, { error: 'Unsubscribe is temporarily unavailable. Please reply to the email instead.' });
     }
 
-    if (!(await verifyUnsubscribe(request.list, request.captureId, request.token, secret))) {
+    // v2 tokens (US-696) under any kid still in PII_KEYRING; v1 under the secret
+    // until 2028-12-03. The keyring is read only for a v2 token, so a mistake in
+    // PII_KEYRING cannot stop the v1 links already in inboxes from working.
+    let keyring: Keyring | null = null;
+    if (isV2UnsubscribeToken(request.token)) {
+      try {
+        keyring = loadKeyring();
+      } catch (err) {
+        console.error('[email-unsubscribe] PII_KEYRING is invalid; cannot verify v2 unsubscribe links:', (err as Error).message);
+        return json(503, { error: 'Unsubscribe is temporarily unavailable. Please reply to the email instead.' });
+      }
+      if (!keyring) {
+        console.error('[email-unsubscribe] a v2 unsubscribe link arrived but PII_KEYRING is not set');
+        return json(503, { error: 'Unsubscribe is temporarily unavailable. Please reply to the email instead.' });
+      }
+    }
+    if (!(await verifyUnsubscribe(request.list, request.captureId, request.token, { secret, keyring }))) {
       return json(403, { error: 'This unsubscribe link is not valid.', code: 'FORBIDDEN' });
     }
 

@@ -18,6 +18,7 @@ import {
   unsubscribeSecret,
   type UnsubscribeLinks,
 } from '../_shared/marketing-unsubscribe.ts';
+import { loadKeyring } from '../_shared/keyring.ts';
 import { LISTING_UNSUBSCRIBE_REASON } from '../_shared/listing-drip.ts';
 
 import { HttpError, errorStatus } from '../_shared/http-error.ts';
@@ -119,7 +120,7 @@ serve(async (req) => {
     if (listingError) throw listingError;
     if (!listing) throw new HttpError('Nothing to send for this capture', 404, 'NOT_FOUND');
 
-    const unsubscribe = await unsubscribeLinks('listing', captureId, secret, {
+    const unsubscribe = await unsubscribeLinks('listing', captureId, { secret, keyring: loadKeyring() }, {
       siteUrl: SITE_URL,
       functionsUrl: getFunctionsUrl(),
     });

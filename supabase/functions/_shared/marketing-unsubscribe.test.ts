@@ -21,11 +21,17 @@ import {
   unsubscribeLinks,
   unsubscribeSecret,
   verifyUnsubscribe,
+  signUnsubscribeV2,
+  isV2UnsubscribeToken,
+  V1_TOKENS_ACCEPTED_UNTIL,
   type SuppressionClient,
 } from './marketing-unsubscribe.ts';
 import { emailLookupHash } from './spam-guard.ts';
+import { parseKeyring } from './keyring.ts';
 
 const SECRET = 'test-secret-value';
+const V1 = { secret: SECRET };
+const BEFORE_CUTOFF = new Date('2027-06-01T00:00:00Z');
 const CAPTURE = '3f2b6c1e-9a4d-4e8b-8c2f-1a2b3c4d5e6f';
 const OTHER = '11111111-2222-4333-8444-555555555555';
 const ORIGINS = { siteUrl: 'https://agentbio.net', functionsUrl: 'https://functions.agentbio.net' };
@@ -38,20 +44,20 @@ describe('unsubscribe tokens', () => {
   it('verifies a token for the list and capture it was made for', async () => {
     const token = await signUnsubscribe('listing', CAPTURE, SECRET);
     expect(token).toMatch(/^[0-9a-f]{64}$/);
-    expect(await verifyUnsubscribe('listing', CAPTURE, token, SECRET)).toBe(true);
-    expect(await verifyUnsubscribe('listing', CAPTURE.toUpperCase(), token, SECRET)).toBe(true);
+    expect(await verifyUnsubscribe('listing', CAPTURE, token, V1, BEFORE_CUTOFF)).toBe(true);
+    expect(await verifyUnsubscribe('listing', CAPTURE.toUpperCase(), token, V1, BEFORE_CUTOFF)).toBe(true);
   });
 
   it('rejects the token on another capture, another list, or another key', async () => {
     const token = await signUnsubscribe('listing', CAPTURE, SECRET);
-    expect(await verifyUnsubscribe('listing', OTHER, token, SECRET)).toBe(false);
-    expect(await verifyUnsubscribe('bio', CAPTURE, token, SECRET)).toBe(false);
-    expect(await verifyUnsubscribe('listing', CAPTURE, token, 'another-secret')).toBe(false);
+    expect(await verifyUnsubscribe('listing', OTHER, token, V1, BEFORE_CUTOFF)).toBe(false);
+    expect(await verifyUnsubscribe('bio', CAPTURE, token, V1, BEFORE_CUTOFF)).toBe(false);
+    expect(await verifyUnsubscribe('listing', CAPTURE, token, { secret: 'another-secret' }, BEFORE_CUTOFF)).toBe(false);
   });
 
   it('rejects malformed tokens and capture ids without throwing', async () => {
-    expect(await verifyUnsubscribe('listing', CAPTURE, 'abc', SECRET)).toBe(false);
-    expect(await verifyUnsubscribe('listing', 'not-a-uuid', 'a'.repeat(64), SECRET)).toBe(false);
+    expect(await verifyUnsubscribe('listing', CAPTURE, 'abc', V1, BEFORE_CUTOFF)).toBe(false);
+    expect(await verifyUnsubscribe('listing', 'not-a-uuid', 'a'.repeat(64), V1, BEFORE_CUTOFF)).toBe(false);
   });
 
   it('is not the same value as the lead email hash made with the same key', async () => {
@@ -62,7 +68,7 @@ describe('unsubscribe tokens', () => {
 
 describe('unsubscribeLinks / headers / footer', () => {
   it('points the body link at /unsubscribe and the header at the one-click function', async () => {
-    const links = await unsubscribeLinks('bio', CAPTURE, SECRET, ORIGINS);
+    const links = await unsubscribeLinks('bio', CAPTURE, { secret: SECRET }, ORIGINS);
     const page = new URL(links.pageUrl);
     expect(page.origin + page.pathname).toBe('https://agentbio.net/unsubscribe');
     expect(page.searchParams.get('l')).toBe('bio');
@@ -70,11 +76,11 @@ describe('unsubscribeLinks / headers / footer', () => {
     const oneClick = new URL(links.oneClickUrl);
     expect(oneClick.origin + oneClick.pathname).toBe('https://functions.agentbio.net/email-unsubscribe');
     expect(oneClick.search).toBe(page.search);
-    expect(await verifyUnsubscribe('bio', CAPTURE, page.searchParams.get('t')!, SECRET)).toBe(true);
+    expect(await verifyUnsubscribe('bio', CAPTURE, page.searchParams.get('t')!, V1, BEFORE_CUTOFF)).toBe(true);
   });
 
   it('sends RFC 8058 one-click headers', async () => {
-    const links = await unsubscribeLinks('listing', CAPTURE, SECRET, ORIGINS);
+    const links = await unsubscribeLinks('listing', CAPTURE, { secret: SECRET }, ORIGINS);
     expect(unsubscribeHeaders(links)).toEqual({
       'List-Unsubscribe': `<${links.oneClickUrl}>`,
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
@@ -82,7 +88,7 @@ describe('unsubscribeLinks / headers / footer', () => {
   });
 
   it('escapes the ampersands in the footer href', async () => {
-    const links = await unsubscribeLinks('listing', CAPTURE, SECRET, ORIGINS);
+    const links = await unsubscribeLinks('listing', CAPTURE, { secret: SECRET }, ORIGINS);
     const html = unsubscribeFooterHtml(links, 'Because.');
     expect(html).toContain(links.pageUrl.replace(/&/g, '&amp;'));
     expect(html).toContain('>Unsubscribe</a>');
@@ -109,7 +115,7 @@ describe('postal address in the drip footer (US-447, CAN-SPAM)', () => {
 
   it('prints the configured address in both the HTML and the text footer', async () => {
     stubEnv({ COMPANY_POSTAL_ADDRESS: '123 Main St\nSalt Lake City, UT 84101' });
-    const links = await unsubscribeLinks('listing', CAPTURE, SECRET, ORIGINS);
+    const links = await unsubscribeLinks('listing', CAPTURE, { secret: SECRET }, ORIGINS);
     expect(unsubscribeFooterHtml(links, 'Because.')).toContain('AgentBio, 123 Main St, Salt Lake City, UT 84101');
     expect(unsubscribeFooterText(links, 'Because.')).toBe(
       `Because. Unsubscribe: ${links.pageUrl}\nAgentBio, 123 Main St, Salt Lake City, UT 84101`
@@ -117,14 +123,14 @@ describe('postal address in the drip footer (US-447, CAN-SPAM)', () => {
   });
 
   it('escapes the address for HTML', async () => {
-    const links = await unsubscribeLinks('bio', CAPTURE, SECRET, ORIGINS);
+    const links = await unsubscribeLinks('bio', CAPTURE, { secret: SECRET }, ORIGINS);
     const html = unsubscribeFooterHtml(links, 'Because.', 'PO Box 1 <b>&</b>');
     expect(html).toContain('PO Box 1 &lt;b&gt;&amp;&lt;/b&gt;');
     expect(html).not.toContain('<b>');
   });
 
   it('omits the line rather than printing a placeholder when no address is set', async () => {
-    const links = await unsubscribeLinks('bio', CAPTURE, SECRET, ORIGINS);
+    const links = await unsubscribeLinks('bio', CAPTURE, { secret: SECRET }, ORIGINS);
     expect(unsubscribeFooterHtml(links, 'Because.')).not.toContain('AgentBio,');
     expect(unsubscribeFooterText(links, 'Because.')).toBe(`Because. Unsubscribe: ${links.pageUrl}`);
   });
@@ -248,4 +254,83 @@ describe('every free-tool drip sender checks for an opt-out and links one', () =
       expect(src).not.toMatch(/\/unsubscribe["'`]/);
     });
   }
+});
+
+describe('v2 unsubscribe tokens (US-696)', () => {
+  const key = (seed: number) =>
+    btoa(String.fromCharCode(...Uint8Array.from({ length: 32 }, (_, i) => (i * 17 + seed * 11 + 1) & 0xff)));
+  const RING_A = parseKeyring(`kA:${key(1)}`, 'kA');
+  const RING_AB = parseKeyring(`kA:${key(1)},kb:${key(2)}`, 'kb'); // kb now active, kA still held
+  const RING_B = parseKeyring(`kb:${key(2)}`, 'kb'); // kA retired
+
+  it('new links carry a v2 token: u2.<kid>.<HMAC-SHA-384 hex>', async () => {
+    const links = await unsubscribeLinks('listing', CAPTURE, { secret: SECRET, keyring: RING_A }, ORIGINS);
+    const token = new URL(links.pageUrl).searchParams.get('t')!;
+    expect(token).toMatch(/^u2\.kA\.[0-9a-f]{96}$/);
+    expect(new URL(links.oneClickUrl).searchParams.get('t')).toBe(token);
+    expect(await verifyUnsubscribe('listing', CAPTURE, token, { keyring: RING_A })).toBe(true);
+  });
+
+  it('is bound to the list and capture', async () => {
+    const token = await signUnsubscribeV2('listing', CAPTURE, RING_A);
+    expect(await verifyUnsubscribe('bio', CAPTURE, token, { keyring: RING_A })).toBe(false);
+    expect(await verifyUnsubscribe('listing', OTHER, token, { keyring: RING_A })).toBe(false);
+    const flipped = token.slice(0, -1) + (token.endsWith('0') ? '1' : '0');
+    expect(await verifyUnsubscribe('listing', CAPTURE, flipped, { keyring: RING_A })).toBe(false);
+  });
+
+  it('a change of active kid breaks no link already sent; retiring the kid does', async () => {
+    const sent = await signUnsubscribeV2('bio', CAPTURE, RING_A);
+    expect(await verifyUnsubscribe('bio', CAPTURE, sent, { keyring: RING_AB })).toBe(true);
+    expect(await verifyUnsubscribe('bio', CAPTURE, sent, { keyring: RING_B })).toBe(false);
+    // A token naming a kid under another kid's MAC does not verify.
+    const relabelled = sent.replace('u2.kA.', 'u2.kb.');
+    expect(await verifyUnsubscribe('bio', CAPTURE, relabelled, { keyring: RING_AB })).toBe(false);
+  });
+
+  it('does not depend on PII_ENCRYPTION_KEY, and is refused without a keyring', async () => {
+    const token = await signUnsubscribeV2('listing', CAPTURE, RING_A);
+    expect(await verifyUnsubscribe('listing', CAPTURE, token, { keyring: RING_A })).toBe(true);
+    expect(await verifyUnsubscribe('listing', CAPTURE, token, { secret: SECRET })).toBe(false);
+  });
+
+  it('keeps accepting v1 links already sent until the cutoff, then refuses them', async () => {
+    const v1 = await signUnsubscribe('listing', CAPTURE, SECRET);
+    const keys = { secret: SECRET, keyring: RING_A };
+    expect(await verifyUnsubscribe('listing', CAPTURE, v1, keys, BEFORE_CUTOFF)).toBe(true);
+    const justBefore = new Date(V1_TOKENS_ACCEPTED_UNTIL.getTime() - 1);
+    expect(await verifyUnsubscribe('listing', CAPTURE, v1, keys, justBefore)).toBe(true);
+    expect(await verifyUnsubscribe('listing', CAPTURE, v1, keys, V1_TOKENS_ACCEPTED_UNTIL)).toBe(false);
+    expect(V1_TOKENS_ACCEPTED_UNTIL.toISOString()).toBe('2028-12-03T00:00:00.000Z');
+  });
+
+  it('falls back to a v1 token before the keyring is set, and refuses to sign with neither', async () => {
+    const links = await unsubscribeLinks('bio', CAPTURE, { secret: SECRET, keyring: null }, ORIGINS);
+    expect(new URL(links.pageUrl).searchParams.get('t')).toMatch(/^[0-9a-f]{64}$/);
+    await expect(unsubscribeLinks('bio', CAPTURE, {}, ORIGINS)).rejects.toThrow();
+  });
+
+  it('parses a v2 token keeping its kid\'s case, and rejects malformed ones', async () => {
+    const token = await signUnsubscribeV2('listing', CAPTURE, RING_A);
+    const url = new URL(`https://x.test/?l=listing&c=${CAPTURE}&t=${token}`);
+    expect(parseUnsubscribeRequest(url, null)).toEqual({ list: 'listing', captureId: CAPTURE, token });
+    for (const bad of ['u2.kA.abc', 'u2..' + 'a'.repeat(96), `u2.kA.${'A'.repeat(96)}`, `u3.kA.${'a'.repeat(96)}`]) {
+      expect(parseUnsubscribeRequest(new URL(`https://x.test/?l=listing&c=${CAPTURE}&t=${encodeURIComponent(bad)}`), null)).toBeNull();
+    }
+  });
+
+  it('tells a v2 token from a v1 one, so the endpoint reads the keyring only for v2', async () => {
+    expect(isV2UnsubscribeToken(await signUnsubscribeV2('bio', CAPTURE, RING_A))).toBe(true);
+    expect(isV2UnsubscribeToken(await signUnsubscribe('bio', CAPTURE, SECRET))).toBe(false);
+  });
+
+  it('the endpoint never loads the keyring for a v1 link (a bad PII_KEYRING cannot break old links)', () => {
+    const src = readFileSync(join(process.cwd(), 'supabase/functions/email-unsubscribe/index.ts'), 'utf-8');
+    const gate = src.indexOf('if (isV2UnsubscribeToken(request.token))');
+    expect(gate).toBeGreaterThan(-1);
+    const loads = [...src.matchAll(/loadKeyring\(\)/g)].map((m) => m.index!);
+    expect(loads.length).toBe(1);
+    expect(loads[0]).toBeGreaterThan(gate);
+    expect(src.slice(gate, loads[0])).toContain('try {');
+  });
 });

@@ -9,6 +9,7 @@ import {
   unsubscribeLinks,
   unsubscribeSecret,
 } from '../_shared/marketing-unsubscribe.ts';
+import { loadKeyring } from '../_shared/keyring.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7'
 import { sendEmail } from '../_shared/email.ts'
 import { maskEmail } from '../_shared/log-redaction.ts'
@@ -48,6 +49,9 @@ serve(async (req) => {
     if (!secret) {
       throw new Error('PII_ENCRYPTION_KEY is not set; refusing to send drip email without an unsubscribe link')
     }
+    // US-696: read once per run, so an invalid PII_KEYRING fails the run
+    // loudly instead of skipping every capture one by one.
+    const keyring = loadKeyring()
 
     // US-479: this used to look back exactly 7 days, while email 7 is due on
     // day 7, so email 7 never sent (US-449). The window now runs past the last
@@ -99,7 +103,7 @@ serve(async (req) => {
             continue
           }
 
-          const unsubscribe = await unsubscribeLinks('bio', capture.id, secret, {
+          const unsubscribe = await unsubscribeLinks('bio', capture.id, { secret, keyring }, {
             siteUrl: getSiteUrl(),
             functionsUrl: getFunctionsUrl(),
           })
