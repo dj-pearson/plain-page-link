@@ -12,10 +12,11 @@
 --                               delete or edited address changes it. Computed
 --                               in the database; nothing is sent back but the
 --                               digest.
---   maintenance_memos           task -> the digest it last finished on. The job
---                               mixes in the active kid, the kid list and
---                               whether the legacy key is set, so a key change
---                               also forces a scan.
+--   maintenance_memos           task -> where the scan is, and the digest of the
+--                               last pass that changed nothing (JSON). The job
+--                               mixes in a probe of the keys, so a key change
+--                               also forces a pass. A pass larger than one
+--                               run's budget resumes run to run.
 --
 -- Both are service role only.
 
@@ -40,12 +41,14 @@ STABLE
 SECURITY INVOKER
 SET search_path = public, pg_temp
 AS $$
+  -- Each row as <length>:<value>, so no choice of address can make two
+  -- different row sets read the same (an address may hold ',' or '=').
   SELECT encode(sha256(convert_to(concat_ws('|',
-    (SELECT count(*)::text || ':' || coalesce(string_agg(email_hash, ',' ORDER BY email_hash), '')
+    (SELECT count(*)::text || ':' || coalesce(string_agg(length(email_hash)::text || ':' || email_hash, ',' ORDER BY email_hash), '')
        FROM public.email_suppressions),
-    (SELECT count(*)::text || ':' || coalesce(string_agg(id::text || '=' || coalesce(lower(email), ''), ',' ORDER BY id), '')
+    (SELECT count(*)::text || ':' || coalesce(string_agg(id::text || ':' || length(coalesce(email, ''))::text || ':' || coalesce(email, ''), ',' ORDER BY id), '')
        FROM public.listing_email_captures),
-    (SELECT count(*)::text || ':' || coalesce(string_agg(id::text || '=' || coalesce(lower(email), ''), ',' ORDER BY id), '')
+    (SELECT count(*)::text || ':' || coalesce(string_agg(id::text || ':' || length(coalesce(email, ''))::text || ':' || coalesce(email, ''), ',' ORDER BY id), '')
        FROM public.instagram_bio_email_captures)
   ), 'UTF8')), 'hex');
 $$;

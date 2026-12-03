@@ -39,7 +39,7 @@ function fakeStore(captures: Record<CaptureTable, CaptureRow[]>, suppressions: M
       return JSON.stringify([
         [...suppressions.keys()].sort(),
         ...(['listing_email_captures', 'instagram_bio_email_captures'] as const).map((t) =>
-          [...captures[t]].sort((a, b) => a.id.localeCompare(b.id)).map((c) => `${c.id}=${c.email.toLowerCase()}`)
+          [...captures[t]].sort((a, b) => a.id.localeCompare(b.id)).map((c) => `${c.id}:${c.email.length}:${c.email}`)
         ),
       ]);
     },
@@ -166,9 +166,10 @@ describe('rehashEmailSuppressions (US-717)', () => {
     );
     const partial = await rehashEmailSuppressions(store, K1, SECRET, { startAfter: id(3), maxRows: 3, pageSize: 2 });
     expect(partial.truncated).toBe(true);
-    expect(partial.collapsed).toBe(2); // rows 4 and 5 (the listing table's share of 3 is 2)
-    const rest = await rehashEmailSuppressions(store, K1, SECRET, { startAfter: id(3) });
-    expect(rest).toMatchObject({ after: 0, truncated: false });
+    // Rows 4 and 5, then round to row 1; the next run resumes at row 2.
+    expect(partial.collapsed).toBe(3);
+    const rest = await rehashEmailSuppressions(store, K1, SECRET, { maxRows: 3, pageSize: 2 });
+    expect(rest).toMatchObject({ collapsed: 2, after: 0 });
   });
 
   it('with an opt-out no capture holds, later runs write nothing', async () => {
@@ -257,27 +258,82 @@ describe('rehashEmailSuppressions skips when nothing can change (US-719)', () =>
     }
   });
 
-  it('remembers nothing after a run that was cut short or that collapsed something', async () => {
-    const emails = [1, 2, 3].map((n) => `p${n}@example.com`);
-    const suppressions = new Map<string, Row>([[(await v1('bounced@example.com'))!, row('2025-01-01')]]);
-    for (const e of emails) suppressions.set((await v1(e))!, row('2025-01-01'));
-    const { store, reads } = fakeStore(
-      {
-        listing_email_captures: emails.map((email, i) => ({ id: id(i + 1), email })),
-        instagram_bio_email_captures: [],
-      },
-      suppressions
-    );
-    const partial = await rehashEmailSuppressions(store, K1, SECRET, { startAfter: id(0), maxRows: 2, pageSize: 1 });
-    expect(partial.truncated).toBe(true);
-    const rest = await rehashEmailSuppressions(store, K1, SECRET, { startAfter: id(0) });
-    expect(rest).toMatchObject({ skipped: false, collapsed: 2 });
-    // The pass that collapsed did not set the memo; the next, finding nothing, does.
-    const third = await rehashEmailSuppressions(store, K1, SECRET, { startAfter: id(0) });
-    expect(third).toMatchObject({ skipped: false, collapsed: 0 });
+  it('over more captures than one run reads, completes the pass across runs and then skips', async () => {
+    const suppressions = new Map([[(await v1('bounced@example.com'))!, row('2025-01-01', 'bounce', 'resend')]]);
+    const captures: Record<CaptureTable, CaptureRow[]> = {
+      listing_email_captures: [1, 2, 3, 4].map((n) => ({ id: id(n), email: `l${n}@example.com` })),
+      instagram_bio_email_captures: [5, 6, 7].map((n) => ({ id: id(n), email: `i${n}@example.com` })),
+    };
+    const { store, reads } = fakeStore(captures, suppressions);
+    const opts = { maxRows: 2, pageSize: 2 };
+    let scanned = 0;
+    let runs = 0;
+    let last;
+    do {
+      last = await rehashEmailSuppressions(store, K1, SECRET, opts);
+      scanned += last.scanned;
+      runs += 1;
+    } while (last.truncated && runs < 10);
+    expect(last.truncated).toBe(false);
+    expect(scanned).toBe(7); // every capture once, none twice
+    expect(runs).toBeLessThanOrEqual(5);
+
     const n = reads.captures;
-    const fourth = await rehashEmailSuppressions(store, K1, SECRET, { startAfter: id(0) });
-    expect(fourth.skipped).toBe(true);
+    const next = await rehashEmailSuppressions(store, K1, SECRET, opts);
+    expect(next.skipped).toBe(true);
     expect(reads.captures).toBe(n);
+  });
+
+  it('exactly as many captures as the budget: one pass, and the next run skips', async () => {
+    const { store, reads } = await orphanSetup(); // 1 + 1 captures
+    const first = await rehashEmailSuppressions(store, K1, SECRET, { maxRows: 2, pageSize: 1 });
+    const n = reads.captures;
+    const second = await rehashEmailSuppressions(store, K1, SECRET, { maxRows: 2, pageSize: 1 });
+    // Either the first run saw the end, or the second finishes the pass with no capture read.
+    expect(first.truncated ? second.scanned : 0).toBe(0);
+    const third = await rehashEmailSuppressions(store, K1, SECRET, { maxRows: 2, pageSize: 1 });
+    expect(third.skipped).toBe(true);
+    expect(reads.captures).toBeLessThanOrEqual(n + 3);
+  });
+
+  it('a change part-way through a multi-run pass starts the pass again', async () => {
+    const suppressions = new Map([[(await v1('bounced@example.com'))!, row('2025-01-01', 'bounce', 'resend')]]);
+    const captures: Record<CaptureTable, CaptureRow[]> = {
+      listing_email_captures: [1, 2, 3, 4].map((n) => ({ id: id(n), email: `l${n}@example.com` })),
+      instagram_bio_email_captures: [],
+    };
+    const { store } = fakeStore(captures, suppressions);
+    const opts = { maxRows: 2, pageSize: 2 };
+    await rehashEmailSuppressions(store, K1, SECRET, opts); // rows 1, 2
+    // An address arrives behind the scan: only a fresh pass would reach it.
+    captures.listing_email_captures.push({ id: id(0), email: 'bounced@example.com' });
+    let collapsed = 0;
+    for (let i = 0; i < 6; i++) collapsed += (await rehashEmailSuppressions(store, K1, SECRET, opts)).collapsed;
+    expect(collapsed).toBe(1);
+    expect(suppressions.size).toBe(1);
+    expect([...suppressions.keys()][0]).toBe(await h2(K1, 'bounced@example.com'));
+  });
+
+  it('a key replaced under the same kid, or a corrected legacy key, makes the next run scan again', async () => {
+    const sameNameNewKey = parseKeyring(`k1:${key(9)}`, 'k1');
+    for (const [ring, secret] of [
+      [sameNameNewKey, SECRET],
+      [K1, 'corrected-legacy-secret-value'],
+    ] as const) {
+      const { store, reads } = await orphanSetup();
+      await rehashEmailSuppressions(store, K1, SECRET, { startAfter: id(0) });
+      const n = reads.captures;
+      const next = await rehashEmailSuppressions(store, ring, secret, { startAfter: id(0) });
+      expect(next.skipped).toBe(false);
+      expect(reads.captures).toBeGreaterThan(n);
+    }
+  });
+
+  it('a garbled memo is ignored, not trusted', async () => {
+    const { store, reads } = await orphanSetup();
+    await store.setMemo('{not json');
+    const run = await rehashEmailSuppressions(store, K1, SECRET, { startAfter: id(0) });
+    expect(run.skipped).toBe(false);
+    expect(reads.captures).toBeGreaterThan(0);
   });
 });

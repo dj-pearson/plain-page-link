@@ -19,7 +19,10 @@
  * remaining row is one no capture can move (US-719): after a full pass with
  * no collapse, the state it ran on is remembered (maintenance_memos), and
  * later runs skip the capture tables until an opt-out or capture is added,
- * removed or edited, or the keys change.
+ * removed or edited, or the keys change. The scan resumes where the last run
+ * stopped, so a pass over more captures than one run reads completes over
+ * several runs. On a busy free tool a new capture arrives between most runs,
+ * so the skip rarely applies there; that costs no more than before.
  *
  * No Deno globals, so vitest covers it (suppression-rehash.test.ts).
  */
@@ -47,7 +50,7 @@ export interface SuppressionRehashStore {
   collapse(target: string, old: string[]): Promise<boolean>;
   /** US-719: a digest of every opt-out and capture (suppression_rehash_state). */
   state(): Promise<string>;
-  /** US-719: the memo this task last stored, or null. */
+  /** US-719: the memo this task last stored (JSON, see Memo), or null. */
   getMemo(): Promise<string | null>;
   setMemo(value: string): Promise<void>;
 }
@@ -66,10 +69,11 @@ export interface SuppressionRehashReport {
 }
 
 export interface SuppressionRehashOptions {
-  /** Capture rows read this run, split between the tables. Default 2000. */
+  /** Capture rows read this run (the scan resumes there next run). Default 2000. */
   maxRows?: number;
   /** Captures per read (at most 200). Default 50. */
   pageSize?: number;
+  /** Where a first scan starts in the first capture table (no memo yet). Default: its beginning. */
   startAfter?: string;
 }
 
@@ -77,13 +81,69 @@ export interface SuppressionRehashOptions {
 const IN_CHUNK = 30;
 
 /**
- * What a full pass depends on: the rows (from the database) and the keys
- * (active kid, every kid, whether the legacy secret is set). Never a key.
+ * What a full pass depends on: the rows (a digest from the database) and the
+ * keys. The keys go in as the lookup forms of a fixed probe address under
+ * every kid and the legacy secret, so replacing a key's value under the same
+ * name, or correcting PII_ENCRYPTION_KEY, also forces a new pass. Never a key.
  */
-async function memoFor(dbState: string, keyring: Keyring, legacy: boolean): Promise<string> {
-  const text = JSON.stringify({ v: 1, db: dbState, active: keyring.activeKid, kids: [...keyring.kids].sort(), legacy });
+async function stateDigest(dbState: string, keys: LookupKeys): Promise<string> {
+  const probe = await lookupHashCandidates(keys, 'email', 'memo-probe@agentbio.invalid');
+  const text = JSON.stringify({ v: 2, db: dbState, active: keys.keyring?.activeKid ?? null, probe: [...probe].sort() });
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Where the scan is: a capture table (index into CAPTURE_TABLES) and the last id read there (null: none yet). */
+type Pos = [number, string | null];
+
+/**
+ * The memo kept in maintenance_memos. The scan resumes at `pos` each run, so
+ * a pass over captures larger than one run's budget completes over several
+ * runs. `wrap` is the state digest the current pass started on, at `start`;
+ * a pass that gets back to `start` with the state unchanged and nothing
+ * collapsed sets `clean`, and runs skip while the digest equals it.
+ */
+interface Memo {
+  clean?: string;
+  wrap?: string;
+  start?: Pos;
+  pos?: Pos;
+  wrapped?: boolean;
+}
+
+function isPos(v: unknown): v is Pos {
+  return (
+    Array.isArray(v) &&
+    v.length === 2 &&
+    Number.isInteger(v[0]) &&
+    v[0] >= 0 &&
+    v[0] < CAPTURE_TABLES.length &&
+    (v[1] === null || typeof v[1] === 'string')
+  );
+}
+
+function parseMemo(raw: string | null): Memo {
+  if (!raw) return {};
+  try {
+    const m = JSON.parse(raw) as Record<string, unknown>;
+    return {
+      clean: typeof m.clean === 'string' ? m.clean : undefined,
+      wrap: typeof m.wrap === 'string' ? m.wrap : undefined,
+      start: isPos(m.start) ? m.start : undefined,
+      pos: isPos(m.pos) ? m.pos : undefined,
+      wrapped: m.wrapped === true,
+    };
+  } catch {
+    return {};
+  }
+}
+
+function comparePos(a: Pos, b: Pos): number {
+  if (a[0] !== b[0]) return a[0] - b[0];
+  if (a[1] === b[1]) return 0;
+  if (a[1] === null) return -1;
+  if (b[1] === null) return 1;
+  return a[1] < b[1] ? -1 : 1;
 }
 
 export async function rehashEmailSuppressions(
@@ -106,67 +166,86 @@ export async function rehashEmailSuppressions(
 
   const keys: LookupKeys = { keyring, legacySecret: legacySecret || null };
   // Taken before the scan: a row added while it runs changes the state, so
-  // the next run scans again.
-  const memo = await memoFor(await store.state(), keyring, keys.legacySecret !== null);
-  if ((await store.getMemo()) === memo) {
+  // the pass it belongs to cannot be counted clean.
+  const digest = await stateDigest(await store.state(), keys);
+  const memo = parseMemo(await store.getMemo());
+  if (memo.clean === digest) {
     report.skipped = true;
     return report;
   }
 
   const maxRows = options.maxRows ?? 2000;
   const pageSize = Math.min(options.pageSize ?? 50, 200);
-  const start = options.startAfter ?? crypto.randomUUID();
+  let pos: Pos = memo.pos ?? [0, options.startAfter ?? null];
+  // A new state starts a new pass from wherever the scan is.
+  const sameWrap = memo.wrap === digest && memo.start !== undefined;
+  const start: Pos = sameWrap ? memo.start! : pos;
+  let wrapped = sameWrap ? memo.wrapped === true : false;
+  let complete = false;
+  let budget = maxRows;
   const seen = new Set<string>();
-  let carry = 0;
 
-  for (const [index, table] of CAPTURE_TABLES.entries()) {
-    let budget = Math.floor(maxRows / CAPTURE_TABLES.length) + (index === 0 ? maxRows % CAPTURE_TABLES.length : 0) + carry;
-    carry = 0;
-    let exhausted = false;
-    for (const pass of [0, 1] as const) {
-      let after: string | null = pass === 0 ? start : null;
-      for (;;) {
-        if (budget <= 0) {
-          report.truncated = true;
-          exhausted = true;
-          break;
-        }
-        let page = await store.listCaptures(table, after, Math.min(pageSize, budget));
-        if (pass === 1) page = page.filter((r) => r.id <= start);
-        if (page.length === 0) break;
-        after = page[page.length - 1].id;
-        budget -= page.length;
-        report.scanned += page.length;
-
-        // Each address once per run, whichever table it is in.
-        const byEmail = new Map<string, { target: string; candidates: string[] }>();
-        for (const row of page) {
-          const email = normaliseForLookup('email', row.email);
-          if (!email || seen.has(email)) continue;
-          seen.add(email);
-          const target = await writeLookupHash(keys, 'email', email);
-          if (!target) continue;
-          byEmail.set(email, { target, candidates: await lookupHashCandidates(keys, 'email', email) });
-        }
-        const all = [...byEmail.values()].flatMap((e) => e.candidates);
-        const found = new Set<string>();
-        for (let i = 0; i < all.length; i += IN_CHUNK) {
-          for (const h of await store.findSuppressions(all.slice(i, i + IN_CHUNK))) found.add(h);
-        }
-        for (const { target, candidates } of byEmail.values()) {
-          const old = candidates.filter((h) => h !== target && found.has(h));
-          if (old.length === 0) continue;
-          if (await store.collapse(target, old)) report.collapsed += 1;
-        }
-        if (pass === 1 && after >= start) break;
-      }
-      if (exhausted) break;
+  while (budget > 0) {
+    if (wrapped && comparePos(pos, start) >= 0) {
+      complete = true;
+      break;
     }
-    carry = Math.max(budget, 0);
+    const [t, after] = pos;
+    let page = await store.listCaptures(CAPTURE_TABLES[t], after, Math.min(pageSize, budget));
+    // Back in the table the pass started in: read only up to where it started.
+    if (wrapped && t === start[0]) page = page.filter((r) => start[1] !== null && r.id <= start[1]);
+    if (page.length === 0) {
+      if (wrapped && t === start[0]) {
+        complete = true;
+        break;
+      }
+      if (t + 1 < CAPTURE_TABLES.length) {
+        pos = [t + 1, null];
+      } else {
+        pos = [0, null];
+        wrapped = true;
+      }
+      continue;
+    }
+    pos = [t, page[page.length - 1].id];
+    budget -= page.length;
+    report.scanned += page.length;
+
+    // Each address once per run, whichever table it is in.
+    const byEmail = new Map<string, { target: string; candidates: string[] }>();
+    for (const row of page) {
+      const email = normaliseForLookup('email', row.email);
+      if (!email || seen.has(email)) continue;
+      seen.add(email);
+      const target = await writeLookupHash(keys, 'email', email);
+      if (!target) continue;
+      byEmail.set(email, { target, candidates: await lookupHashCandidates(keys, 'email', email) });
+    }
+    const all = [...byEmail.values()].flatMap((e) => e.candidates);
+    const found = new Set<string>();
+    for (let i = 0; i < all.length; i += IN_CHUNK) {
+      for (const h of await store.findSuppressions(all.slice(i, i + IN_CHUNK))) found.add(h);
+    }
+    for (const { target, candidates } of byEmail.values()) {
+      const old = candidates.filter((h) => h !== target && found.has(h));
+      if (old.length === 0) continue;
+      if (await store.collapse(target, old)) report.collapsed += 1;
+    }
   }
+  if (!complete && wrapped && comparePos(pos, start) >= 0) complete = true;
+  report.truncated = !complete;
   report.after = await store.countNotUnder(prefix);
-  // A full wrap that changed nothing: the same state can never change anything.
-  if (!report.truncated && report.collapsed === 0) await store.setMemo(memo);
+  // A collapse changes the state, so the next run starts a new pass anyway.
+  const clean = complete && report.collapsed === 0;
+  await store.setMemo(
+    JSON.stringify(
+      clean
+        ? { clean: digest, pos }
+        : complete
+          ? { pos }
+          : { wrap: digest, start, pos, wrapped }
+    )
+  );
   return report;
 }
 
