@@ -1,8 +1,9 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.7";
 import { getCorsHeaders } from '../_shared/cors.ts';
+import { loadKeyring } from '../_shared/keyring.ts';
+import { findBackupCode, isBackupCodeShaped } from '../_shared/mfa-backup-codes.ts';
 import { requireAuth, getClientIP } from '../_shared/auth.ts';
-import { encode as base64Encode } from "https://deno.land/std@0.168.0/encoding/base64.ts";
 import { decode as base32Decode } from "https://deno.land/std@0.168.0/encoding/base32.ts";
 import { successResponse, errorResponse, handleUnexpectedError } from '../_shared/response.ts';
 import { decryptField } from '../_shared/encryption.ts';
@@ -66,15 +67,6 @@ async function verifyTOTP(secret: string, code: string, tolerance = 1): Promise<
   return false;
 }
 
-async function verifyBackupCode(code: string, hashedCodes: string[]): Promise<boolean> {
-  const normalizedCode = code.replace(/-/g, '').toUpperCase();
-  const encoder = new TextEncoder();
-  const data = encoder.encode(normalizedCode);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  const hash = base64Encode(hashBuffer);
-
-  return hashedCodes.includes(hash);
-}
 
 serve(async (req) => {
   const corsHeaders = getCorsHeaders(req.headers.get('origin'));
@@ -118,8 +110,8 @@ serve(async (req) => {
     let isValid = false;
 
     // Check backup code first
-    if (normalizedCode.replace(/-/g, '').length === 8) {
-      isValid = await verifyBackupCode(normalizedCode, mfaSettings.backup_codes);
+    if (isBackupCodeShaped(normalizedCode)) {
+      isValid = (await findBackupCode(normalizedCode, mfaSettings.backup_codes, user.id, loadKeyring())) !== -1;
     } else {
       // Decrypt the at-rest TOTP secret (passes through legacy plaintext).
       const totpSecret = (await decryptField(mfaSettings.totp_secret, { field: 'user_mfa_settings.totp_secret', rowId: user.id })) as string;

@@ -1,8 +1,9 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.7";
 import { getCorsHeaders } from '../_shared/cors.ts';
+import { loadKeyring } from '../_shared/keyring.ts';
+import { findBackupCode, isBackupCodeShaped } from '../_shared/mfa-backup-codes.ts';
 import { requireAuth, getClientIP } from '../_shared/auth.ts';
-import { encode as base64Encode } from "https://deno.land/std@0.168.0/encoding/base64.ts";
 import { decode as base32Decode } from "https://deno.land/std@0.168.0/encoding/base32.ts";
 import { successResponse, errorResponse, handleUnexpectedError } from '../_shared/response.ts';
 import { decryptField } from '../_shared/encryption.ts';
@@ -76,17 +77,6 @@ async function verifyTOTP(secret: string, code: string, tolerance = 1): Promise<
   return false;
 }
 
-// Verify backup code
-async function verifyBackupCode(code: string, hashedCodes: string[]): Promise<{ valid: boolean; index: number }> {
-  const normalizedCode = code.replace(/-/g, '').toUpperCase();
-  const encoder = new TextEncoder();
-  const data = encoder.encode(normalizedCode);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  const hash = base64Encode(hashBuffer);
-
-  const index = hashedCodes.indexOf(hash);
-  return { valid: index !== -1, index };
-}
 
 serve(async (req) => {
   const corsHeaders = getCorsHeaders(req.headers.get('origin'));
@@ -161,12 +151,11 @@ serve(async (req) => {
     let method = 'totp';
     let backupCodeIndex = -1;
 
-    // Check if it's a backup code (format: XXXX-XXXX or XXXXXXXX, 8 chars)
-    if (normalizedCode.replace(/-/g, '').length === 8) {
-      const result = await verifyBackupCode(normalizedCode, mfaSettings.backup_codes);
-      isValid = result.valid;
+    // A backup code: 16 characters (US-704) or 8 (issued before it).
+    if (isBackupCodeShaped(normalizedCode)) {
+      backupCodeIndex = await findBackupCode(normalizedCode, mfaSettings.backup_codes, user.id, loadKeyring());
+      isValid = backupCodeIndex !== -1;
       method = 'backup_code';
-      backupCodeIndex = result.index;
     } else {
       // Decrypt the stored TOTP secret (passes through legacy plaintext
       // for accounts enrolled before at-rest encryption was applied).

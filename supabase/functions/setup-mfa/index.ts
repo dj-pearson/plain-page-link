@@ -1,9 +1,10 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.7";
 import { getCorsHeaders } from '../_shared/cors.ts';
+import { loadKeyring } from '../_shared/keyring.ts';
+import { generateBackupCodes, hashBackupCodes } from '../_shared/mfa-backup-codes.ts';
 import { requireAuth, getClientIP } from '../_shared/auth.ts';
 import { encode as base32Encode } from "https://deno.land/std@0.168.0/encoding/base32.ts";
-import { encode as base64Encode } from "https://deno.land/std@0.168.0/encoding/base64.ts";
 import { successResponse, errorResponse, handleUnexpectedError } from '../_shared/response.ts';
 import { encryptField } from '../_shared/encryption.ts';
 
@@ -19,36 +20,7 @@ function generateSecret(length = 20): Uint8Array {
   return array;
 }
 
-// Generate backup codes (10 codes, 8 characters each)
-function generateBackupCodes(count = 10): string[] {
-  const codes: string[] = [];
-  const charset = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // Excluding confusing chars
 
-  for (let i = 0; i < count; i++) {
-    const array = new Uint8Array(8);
-    crypto.getRandomValues(array);
-    let code = '';
-    for (let j = 0; j < 8; j++) {
-      code += charset[array[j] % charset.length];
-    }
-    // Format as XXXX-XXXX for readability
-    codes.push(`${code.slice(0, 4)}-${code.slice(4)}`);
-  }
-
-  return codes;
-}
-
-// Hash backup codes for secure storage
-async function hashBackupCodes(codes: string[]): Promise<string[]> {
-  const hashes: string[] = [];
-  for (const code of codes) {
-    const encoder = new TextEncoder();
-    const data = encoder.encode(code.replace('-', ''));
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    hashes.push(base64Encode(hashBuffer));
-  }
-  return hashes;
-}
 
 // Generate TOTP URI for authenticator apps
 function generateTotpUri(secret: string, email: string, issuer = 'AgentBio'): string {
@@ -89,8 +61,9 @@ serve(async (req) => {
     const secret = base32Encode(secretBytes);
 
     // Generate backup codes
-    const backupCodes = generateBackupCodes(10);
-    const hashedBackupCodes = await hashBackupCodes(backupCodes);
+    // US-704: 80-bit codes, stored keyed (HMAC-SHA-384) once PII_KEYRING is set.
+    const backupCodes = generateBackupCodes();
+    const hashedBackupCodes = await hashBackupCodes(backupCodes, user.id, loadKeyring());
 
     // Generate TOTP URI for QR code (uses the plaintext secret; only ever
     // returned to the enrolling user, never persisted in plaintext).

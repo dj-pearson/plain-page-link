@@ -1,8 +1,9 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.7";
 import { getCorsHeaders } from '../_shared/cors.ts';
+import { loadKeyring } from '../_shared/keyring.ts';
+import { findBackupCode, generateBackupCodes, hashBackupCodes, isBackupCodeShaped } from '../_shared/mfa-backup-codes.ts';
 import { requireAuth, getClientIP } from '../_shared/auth.ts';
-import { encode as base64Encode } from "https://deno.land/std@0.168.0/encoding/base64.ts";
 import { decode as base32Decode } from "https://deno.land/std@0.168.0/encoding/base32.ts";
 import { successResponse, errorResponse, handleUnexpectedError } from '../_shared/response.ts';
 import { decryptField } from '../_shared/encryption.ts';
@@ -44,34 +45,8 @@ async function verifyTOTP(secret: string, code: string, tolerance = 1): Promise<
   return false;
 }
 
-async function verifyBackupCode(code: string, hashedCodes: string[]): Promise<boolean> {
-  const normalized = code.replace(/-/g, '').toUpperCase();
-  const hashBuffer = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalized));
-  return hashedCodes.includes(base64Encode(hashBuffer));
-}
 
-function generateBackupCodes(count = 10): string[] {
-  const codes: string[] = [];
-  const charset = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  for (let i = 0; i < count; i++) {
-    const array = new Uint8Array(8);
-    crypto.getRandomValues(array);
-    let code = '';
-    for (let j = 0; j < 8; j++) code += charset[array[j] % charset.length];
-    codes.push(`${code.slice(0, 4)}-${code.slice(4)}`);
-  }
-  return codes;
-}
 
-async function hashBackupCodes(codes: string[]): Promise<string[]> {
-  const hashes: string[] = [];
-  for (const code of codes) {
-    const data = new TextEncoder().encode(code.replace('-', ''));
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    hashes.push(base64Encode(hashBuffer));
-  }
-  return hashes;
-}
 
 serve(async (req) => {
   const corsHeaders = getCorsHeaders(req.headers.get('origin'));
@@ -109,8 +84,9 @@ serve(async (req) => {
 
     const normalizedCode = code.replace(/\s/g, '');
     let isValid = false;
-    if (normalizedCode.replace(/-/g, '').length === 8) {
-      isValid = await verifyBackupCode(normalizedCode, mfaSettings.backup_codes);
+    const keyring = loadKeyring();
+    if (isBackupCodeShaped(normalizedCode)) {
+      isValid = (await findBackupCode(normalizedCode, mfaSettings.backup_codes, user.id, keyring)) !== -1;
     } else {
       const totpSecret = (await decryptField(mfaSettings.totp_secret, { field: 'user_mfa_settings.totp_secret', rowId: user.id })) as string;
       isValid = await verifyTOTP(totpSecret, normalizedCode);
@@ -134,8 +110,9 @@ serve(async (req) => {
 
     await supabase.rpc('reset_mfa_failed_attempts', { p_user_id: user.id });
 
-    const backupCodes = generateBackupCodes(10);
-    const hashedBackupCodes = await hashBackupCodes(backupCodes);
+    // US-704: 80-bit codes, stored keyed (HMAC-SHA-384) once PII_KEYRING is set.
+    const backupCodes = generateBackupCodes();
+    const hashedBackupCodes = await hashBackupCodes(backupCodes, user.id, keyring);
 
     const { error: updateError } = await supabase
       .from('user_mfa_settings')
