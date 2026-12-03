@@ -4380,6 +4380,75 @@ check('team owners cannot change max_seats/owner_id and admins cannot insert acc
 //      every photo of an unpublished page or draft listing (US-592). anon must
 //      list nothing; a signed-in agent lists their own folder and no other.
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// US-695: apply_pii_rewrap swaps enc:v1 for enc:v2 only where the column still
+// holds the old value, without bumping updated_at, clearing the contact
+// fingerprints or writing a per-row audit row, and records the lead's retired
+// ciphertext for the US-254 lock. The flag it sets must not hide an edit.
+// ---------------------------------------------------------------------------
+check('apply_pii_rewrap is a compare-and-swap that does not hide edits (US-695)', () => {
+  const user = '00000000-0695-4000-8000-000000000001';
+  const lead = '00000000-0695-4000-8000-000000000002';
+  const contact = '00000000-0695-4000-8000-000000000003';
+  const out = [];
+  let rows;
+  try {
+    rows = q(`
+      BEGIN;
+      INSERT INTO auth.users (id) VALUES ('${user}');
+      SET LOCAL session_replication_role = replica;
+      INSERT INTO public.leads (id, user_id, lead_type, name, encrypted_email, updated_at)
+        VALUES ('${lead}', '${user}', 'buyer', 'Rewrap', 'enc:v1:lead', '2020-01-01');
+      INSERT INTO public.contacts (id, user_id, first_name, relationship, encrypted_email, email_hash, lookup_hashed_at, updated_at)
+        VALUES ('${contact}', '${user}', 'Rewrap', 'past_client', 'enc:v1:contact', 'h', '2020-01-02', '2020-01-01');
+      SET LOCAL session_replication_role = origin;
+      SELECT 'audit0=' || count(*) FROM public.audit_logs WHERE resource_id = '${lead}';
+      SELECT 'stale=' || count(*) FROM public.apply_pii_rewrap('leads.encrypted_email',
+        '[{"row_id":"${lead}","old":"enc:v1:other","new":"enc:v2:k:a"}]');
+      SELECT 'lead=' || count(*) FROM public.apply_pii_rewrap('leads.encrypted_email',
+        '[{"row_id":"${lead}","old":"enc:v1:lead","new":"enc:v2:k:a"}]');
+      SELECT 'contact=' || count(*) FROM public.apply_pii_rewrap('contacts.encrypted_email',
+        '[{"row_id":"${contact}","old":"enc:v1:contact","new":"enc:v2:k:b"}]');
+      SELECT 'leadrow=' || encrypted_email || '|' || (updated_at = '2020-01-01') FROM public.leads WHERE id = '${lead}';
+      SELECT 'contactrow=' || encrypted_email || '|' || coalesce(email_hash, '-') || '|' || (updated_at = '2020-01-01')
+        FROM public.contacts WHERE id = '${contact}';
+      SELECT 'audit1=' || count(*) FROM public.audit_logs WHERE resource_id = '${lead}';
+      SELECT 'retired=' || count(*) FROM public.lead_retired_ciphertexts
+        WHERE lead_id = '${lead}' AND digest = sha256(convert_to('enc:v1:lead', 'UTF8'));
+      SET LOCAL agentbio.pii_rewrap = 'on';
+      UPDATE public.leads SET name = 'Edited' WHERE id = '${lead}';
+      SELECT 'audit2=' || count(*) FROM public.audit_logs WHERE resource_id = '${lead}';
+      SELECT 'bumped=' || (updated_at > '2020-01-01') FROM public.leads WHERE id = '${lead}';
+      ROLLBACK;
+    `);
+  } catch (e) {
+    return [`apply_pii_rewrap check raised: ${String(e.stderr || e.message).split('\n').filter((l) => l.includes('ERROR')).join('; ')}`];
+  }
+  const v = Object.fromEntries(rows.map((r) => r.split(/=(.*)/s).slice(0, 2)));
+  const a0 = Number(v.audit0);
+  if (v.stale !== '0') out.push('apply_pii_rewrap wrote over a value that had changed');
+  if (v.lead !== '1' || v.contact !== '1') out.push('apply_pii_rewrap did not swap a current enc:v1 value');
+  if (v.leadrow !== 'enc:v2:k:a|true') out.push('a lead re-wrap bumped updated_at or did not write');
+  if (v.contactrow !== 'enc:v2:k:b|h|true') out.push('a contact re-wrap cleared its fingerprints or bumped updated_at');
+  if (Number(v.audit1) !== a0) out.push('a re-wrap wrote a per-row audit row');
+  if (v.retired !== '1') out.push("a lead re-wrap did not record the retired ciphertext's digest");
+  if (Number(v.audit2) !== a0 + 1 || v.bumped !== 'true') {
+    out.push('with the re-wrap flag set, an ordinary edit escaped the audit log or updated_at');
+  }
+  for (const [label, sql] of [
+    ['a v2 -> plaintext move', `'[{"row_id":"${lead}","old":"enc:v2:x","new":"plain"}]'`],
+    ['a duplicated row id', `'[{"row_id":"${lead}","old":"enc:v1:a","new":"enc:v2:a"},{"row_id":"${lead}","old":"enc:v1:b","new":"enc:v2:b"}]'`],
+  ]) {
+    try {
+      q(`BEGIN; SELECT public.apply_pii_rewrap('leads.encrypted_email', ${sql}); ROLLBACK;`);
+      out.push(`apply_pii_rewrap accepted ${label}`);
+    } catch {
+      /* refused, as it should be */
+    }
+  }
+  return out;
+});
+
 check('media buckets are not listable beyond the owner (US-592)', () => {
   const out = [];
   const a = '00000000-dead-beef-0000-0000000059a1';

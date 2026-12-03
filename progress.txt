@@ -6583,3 +6583,14 @@ Opened:
 - US-705 [pqc] Browser-initiated encryption writes enc:v2 (slice 2 of US-694)
 - US-706 [pqc] Agent phone is shown as ciphertext in lead auto-replies and on the public profile
 - US-707 [pqc] decrypt_leads/decrypt_contacts return ciphertext to the browser when a value will not open
+
+- US-695 [pqc] Re-wrap every enc:v1 value as enc:v2 (scheduled-maintenance task pii_rewrap; supabase/functions/_shared/pii-rewrap.ts; migration 20261203000695_pii_rewrap.sql), with admin-only get_crypto_migration_status()
+Final: verify:schema passes on a fresh Postgres (new behavioural check for apply_pii_rewrap), 348 files / 3627 tests pass, tsc clean, deno check clean, eslint no new findings. Independent review: 2 blocking findings fixed (a re-wrapped lead's old v1 value pasted into a contact later would have opened; held/failed rows could starve later fields every run).
+
+Owner actions:
+- US-695: Apply migration 20261203000695_pii_rewrap.sql, then redeploy the edge-functions Coolify app. Nothing happens until PII_KEYRING is set (US-693); after that the hourly scheduled-maintenance run re-wraps up to 1000 values per run (PII_REWRAP_MAX_ROWS to change it).
+- US-695: Watch the pii_rewrap line in the scheduled-maintenance result ("enc:v1 left: N"). Finished when each column's v1 equals its held count (normally 0) in get_crypto_migration_status(); record that date in docs/security/CRYPTOGRAPHY.md. Until US-705 ships, dashboard saves still write enc:v1, and the job keeps sweeping them. Steps: docs/deploy/DEPLOYMENT.md §2.4.
+- US-695: A non-zero "held" means copied ciphertext (for example a locked lead's email pasted into a contact before US-254). Leave it; US-697 settles it.
+
+Updated:
+- US-697 [pqc] gains: kid-to-kid re-wrap for rotation, settling held copies (including cross-agent copies of profiles.phone), and a note on locked-lead v1 values pasted into another lead.

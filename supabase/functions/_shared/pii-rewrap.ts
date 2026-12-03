@@ -40,8 +40,11 @@ export interface V1Row {
 }
 
 export interface RewrapStore {
-  /** Up to `limit` rows of `field` holding an enc:v1 value, rowId ascending, after `afterRowId`. */
-  listV1(field: EncryptedField, afterRowId: string | null, limit: number): Promise<V1Row[]>;
+  /**
+   * Up to `limit` rows of `field` holding an enc:v1 value, rowId ascending,
+   * with afterRowId < rowId <= upToRowId (either bound may be null).
+   */
+  listV1(field: EncryptedField, afterRowId: string | null, upToRowId: string | null, limit: number): Promise<V1Row[]>;
   /** Which of these values occur in more than one encrypted cell. Must throw on error (fail closed). */
   duplicated(values: string[]): Promise<Set<string>>;
   /** Compare-and-swap; returns the row ids actually updated. */
@@ -78,8 +81,17 @@ export interface RewrapReport {
 export interface RewrapOptions {
   /** Rows read per page (and written per apply call). */
   batchSize?: number;
-  /** Rows read in total this run, across all fields. */
+  /** Values decrypted (re-wrapped or failed) this run, across all fields. */
   maxRows?: number;
+  /** Rows read this run, held copies included. Default 5 x maxRows. */
+  maxScan?: number;
+  /**
+   * Where this run starts: the field to begin with and a row id to begin
+   * after, wrapping round to the start of each field. Random by default, so
+   * a run of held or undecryptable rows cannot hold every run up at the same
+   * place (they are re-read each run, never re-wrapped).
+   */
+  start?: { fieldIndex: number; rowId: string };
 }
 
 const V1 = 'enc:v1:';
@@ -89,10 +101,6 @@ function emptyField(): FieldReport {
   return { scanned: 0, rewrapped: 0, changed: 0, held: 0, failed: 0 };
 }
 
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 export async function rewrapPii(
   store: RewrapStore,
   deps: RewrapDeps,
@@ -100,61 +108,93 @@ export async function rewrapPii(
 ): Promise<RewrapReport> {
   const batchSize = Math.max(1, Math.min(options.batchSize ?? 100, 500));
   let budget = Math.max(0, options.maxRows ?? 1000);
+  let scanBudget = Math.max(0, options.maxScan ?? budget * 5);
+  const start = options.start ?? {
+    fieldIndex: crypto.getRandomValues(new Uint32Array(1))[0] % REWRAP_FIELDS.length,
+    rowId: crypto.randomUUID(),
+  };
   const report: RewrapReport = { fields: {}, truncated: false, errors: [] };
 
-  for (const field of REWRAP_FIELDS) {
+  for (let f = 0; f < REWRAP_FIELDS.length; f++) {
+    const field = REWRAP_FIELDS[(start.fieldIndex + f) % REWRAP_FIELDS.length];
     const fr = (report.fields[field] = emptyField());
-    let after: string | null = null;
 
-    while (true) {
-      if (budget <= 0) {
-        report.truncated = true;
-        return report;
-      }
-      const requested = Math.min(batchSize, budget);
-      const page = await store.listV1(field, after, requested);
-      if (page.length === 0) break;
-      budget -= page.length;
-      fr.scanned += page.length;
-      after = page[page.length - 1].rowId;
-
-      // A failure here stops the run: without it a copy could be re-wrapped.
-      const held = await store.duplicated([...new Set(page.map((r) => r.value))]);
-
-      const writes: { row_id: string; old: string; new: string }[] = [];
-      for (const row of page) {
-        if (!row.value.startsWith(V1)) continue; // the store filters; never act on anything else
-        if (held.has(row.value)) {
-          fr.held++;
-          continue;
+    // Two passes: from the start row to the end, then from the beginning up to it.
+    for (const [from, upTo] of [
+      [start.rowId, null],
+      [null, start.rowId],
+    ] as const) {
+      let after: string | null = from;
+      while (true) {
+        if (budget <= 0 || scanBudget <= 0) {
+          report.truncated = true;
+          return report;
         }
-        const ctx: FieldContext = { field, rowId: row.rowId };
-        try {
-          const plain = await deps.decrypt(row.value, ctx);
-          if (typeof plain !== 'string' || plain.startsWith(V1) || plain.startsWith(V2)) {
-            throw new Error('did not decrypt to plaintext');
-          }
-          const sealed = await deps.encrypt(plain, ctx);
-          if (!sealed.startsWith(V2) || (await deps.decryptV2(sealed, ctx)) !== plain) {
-            throw new Error('the enc:v2 value did not round-trip');
-          }
-          writes.push({ row_id: row.rowId, old: row.value, new: sealed });
-        } catch (error) {
-          fr.failed++;
-          // Row id and reason only: never the value.
-          report.errors.push(`${field} ${row.rowId}: ${errorText(error)}`);
-        }
-      }
+        const requested = Math.min(batchSize, budget, scanBudget);
+        const page = await store.listV1(field, after, upTo, requested);
+        if (page.length === 0) break;
+        scanBudget -= page.length;
+        fr.scanned += page.length;
+        after = page[page.length - 1].rowId;
 
-      if (writes.length > 0) {
-        const updated = await store.apply(field, writes);
-        fr.rewrapped += updated.length;
-        fr.changed += writes.length - updated.length;
+        // A failure here stops the run: without it a copy could be re-wrapped.
+        const held = await store.duplicated([...new Set(page.map((r) => r.value))]);
+
+        const writes: { row_id: string; old: string; new: string }[] = [];
+        for (const row of page) {
+          if (!row.value.startsWith(V1)) continue; // the store filters; never act on anything else
+          if (held.has(row.value)) {
+            fr.held++;
+            continue;
+          }
+          budget--;
+          const ctx: FieldContext = { field, rowId: row.rowId };
+          // Fixed reasons only: an exception from a malformed envelope can
+          // quote parts of it, and this report ends up in logs.
+          const reason = await rewrapOne(deps, row.value, ctx);
+          if (typeof reason === 'string') {
+            fr.failed++;
+            report.errors.push(`${field} ${row.rowId}: ${reason}`);
+          } else {
+            writes.push({ row_id: row.rowId, old: row.value, new: reason.sealed });
+          }
+        }
+
+        if (writes.length > 0) {
+          const updated = await store.apply(field, writes);
+          fr.rewrapped += updated.length;
+          fr.changed += writes.length - updated.length;
+        }
+        if (page.length < requested) break;
       }
-      if (page.length < requested) break;
     }
   }
   return report;
+}
+
+/** The enc:v2 value for one enc:v1 value, or why there is none. */
+async function rewrapOne(deps: RewrapDeps, value: string, ctx: FieldContext): Promise<{ sealed: string } | string> {
+  let plain: string | null | undefined;
+  try {
+    plain = await deps.decrypt(value, ctx);
+  } catch {
+    return 'did not decrypt';
+  }
+  if (typeof plain !== 'string' || plain.startsWith(V1) || plain.startsWith(V2)) {
+    return 'did not decrypt to plaintext';
+  }
+  let sealed: string;
+  try {
+    sealed = await deps.encrypt(plain, ctx);
+  } catch {
+    return 'could not encrypt as enc:v2';
+  }
+  try {
+    if (sealed.startsWith(V2) && (await deps.decryptV2(sealed, ctx)) === plain) return { sealed };
+  } catch {
+    /* fall through */
+  }
+  return 'the enc:v2 value did not round-trip';
 }
 
 export function summarizeRewrapReport(report: RewrapReport): string {
@@ -174,11 +214,12 @@ export function summarizeRewrapReport(report: RewrapReport): string {
 /** The store above, against the real tables (service role). */
 export function supabaseRewrapStore(db: SupabaseClient): RewrapStore {
   return {
-    async listV1(field, afterRowId, limit) {
+    async listV1(field, afterRowId, upToRowId, limit) {
       const [table, column] = field.split('.');
       const key = field === 'user_mfa_settings.totp_secret' ? 'user_id' : 'id';
       let query = db.from(table).select(`${key}, ${column}`).like(column, `${V1}%`);
       if (afterRowId) query = query.gt(key, afterRowId);
+      if (upToRowId) query = query.lte(key, upToRowId);
       const { data, error } = await query.order(key, { ascending: true }).limit(limit);
       if (error) throw new Error(`reading ${field}: ${error.message}`);
       return ((data ?? []) as unknown as Record<string, unknown>[]).map((r) => ({

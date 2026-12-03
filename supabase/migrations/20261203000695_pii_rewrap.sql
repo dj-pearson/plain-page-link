@@ -6,12 +6,21 @@
 -- column still holds the old value. An edit made meanwhile wins; the row is
 -- picked up on a later run. Running it again finds nothing to do.
 --
--- 1. pii_rewrap_active(): set inside apply_pii_rewrap only. While it is on,
---    updated_at is not bumped (a re-wrap is not an edit; update_updated_at_column
---    and contacts_set_next_touch both check it), the per-row audit
---    trigger is skipped (one audit event per batch instead), and the contacts
---    lookup fingerprints are kept (the plaintext did not change).
--- 2. apply_pii_rewrap(field, rows): compare-and-swap, v1 -> v2 only.
+-- 1. pii_rewrap_skip(old, new): true only for an UPDATE made inside
+--    apply_pii_rewrap (a transaction-local flag) that changes nothing but
+--    encrypted columns, each from enc:v1 to enc:v2. For such an update
+--    updated_at is not bumped (a re-wrap is not an edit), the per-row audit
+--    row is skipped (one audit event per batch instead), and the contacts
+--    lookup fingerprints are kept (the plaintext did not change). Checking the
+--    shape of the change, not just the flag, means the flag cannot be used to
+--    hide an ordinary edit from the audit log.
+-- 2. apply_pii_rewrap(field, rows): compare-and-swap, v1 -> v2 only. For a
+--    lead it also records a SHA-256 digest of the retired v1 value in
+--    lead_retired_ciphertexts, and locked_lead_ciphertexts (US-254) matches
+--    those digests too. v1 is not bound to its row, so a locked lead's old
+--    v1 value pasted into a contact after the re-wrap would otherwise open
+--    there (the byte-equality check compares against the lead's current
+--    value, which is now v2).
 -- 3. duplicated_pii_ciphertexts(values): which enc:v1 values occur in more
 --    than one cell. Every enc:v1 encryption drew a fresh salt and IV, so a
 --    repeated value is a copy, never a coincidence. Copies are what the US-254
@@ -25,23 +34,32 @@
 -- All three functions that take arguments are service-role only.
 
 -- ---------------------------------------------------------------------------
--- 1. The re-wrap flag
+-- 1. Telling a re-wrap from an edit
 -- ---------------------------------------------------------------------------
 
-CREATE OR REPLACE FUNCTION public.pii_rewrap_active()
+CREATE OR REPLACE FUNCTION public.pii_rewrap_skip(_old jsonb, _new jsonb)
 RETURNS boolean
 LANGUAGE sql
 STABLE
 SET search_path = public, extensions, pg_temp
 AS $function$
-  -- Transaction-local; only apply_pii_rewrap sets it. Never honoured for
-  -- the API roles themselves.
+  -- The flag: transaction-local, set only by apply_pii_rewrap.
   SELECT coalesce(current_setting('agentbio.pii_rewrap', true), '') = 'on'
-     AND current_user NOT IN ('anon', 'authenticated');
+     -- Nothing but the encrypted columns (and the trigger-maintained
+     -- updated_at / next_touch_at) differs ...
+     AND (_old - ARRAY['encrypted_email', 'encrypted_phone', 'phone', 'totp_secret', 'updated_at', 'next_touch_at'])
+       = (_new - ARRAY['encrypted_email', 'encrypted_phone', 'phone', 'totp_secret', 'updated_at', 'next_touch_at'])
+     -- ... and every encrypted column that differs went enc:v1 -> enc:v2.
+     AND NOT EXISTS (
+       SELECT 1
+         FROM unnest(ARRAY['encrypted_email', 'encrypted_phone', 'phone', 'totp_secret']) AS k(col)
+        WHERE (_old ->> k.col) IS DISTINCT FROM (_new ->> k.col)
+          AND NOT (coalesce(_old ->> k.col, '') LIKE 'enc:v1:%' AND coalesce(_new ->> k.col, '') LIKE 'enc:v2:%')
+     );
 $function$;
 
-COMMENT ON FUNCTION public.pii_rewrap_active() IS
-  'US-695: true only inside apply_pii_rewrap. Triggers use it to tell a key re-wrap (same plaintext) from an edit.';
+COMMENT ON FUNCTION public.pii_rewrap_skip(jsonb, jsonb) IS
+  'US-695: true for an UPDATE inside apply_pii_rewrap that only moves encrypted columns from enc:v1 to enc:v2. Triggers use it to tell a key re-wrap (same plaintext) from an edit.';
 
 CREATE OR REPLACE FUNCTION public.update_updated_at_column()
 RETURNS trigger
@@ -49,8 +67,10 @@ LANGUAGE plpgsql
 AS $function$
 BEGIN
     -- US-695: a key re-wrap is not an edit.
-    IF public.pii_rewrap_active() THEN
-        RETURN NEW;
+    IF TG_OP = 'UPDATE' AND current_setting('agentbio.pii_rewrap', true) = 'on' THEN
+        IF public.pii_rewrap_skip(to_jsonb(OLD), to_jsonb(NEW)) THEN
+            RETURN NEW;
+        END IF;
     END IF;
     NEW.updated_at = NOW();
     RETURN NEW;
@@ -72,8 +92,10 @@ DECLARE
 BEGIN
     -- US-695: a key re-wrap rewrites ciphertext only; apply_pii_rewrap logs
     -- one event per batch instead of one per row.
-    IF TG_OP = 'UPDATE' AND public.pii_rewrap_active() THEN
-        RETURN NEW;
+    IF TG_OP = 'UPDATE' AND current_setting('agentbio.pii_rewrap', true) = 'on' THEN
+        IF public.pii_rewrap_skip(to_jsonb(OLD), to_jsonb(NEW)) THEN
+            RETURN NEW;
+        END IF;
     END IF;
 
     v_user_id := auth.uid();
@@ -142,8 +164,10 @@ BEGIN
 
   -- US-695: a re-wrap does not change the plaintext, so the fingerprints
   -- computed from it stay valid.
-  IF TG_OP = 'UPDATE' AND public.pii_rewrap_active() THEN
-    RETURN NEW;
+  IF TG_OP = 'UPDATE' AND current_setting('agentbio.pii_rewrap', true) = 'on' THEN
+    IF public.pii_rewrap_skip(to_jsonb(OLD), to_jsonb(NEW)) THEN
+      RETURN NEW;
+    END IF;
   END IF;
 
   IF TG_OP = 'UPDATE'
@@ -171,13 +195,91 @@ BEGIN
     NEW.next_touch_at := COALESCE(NEW.last_contacted_at, NEW.created_at, now())
       + make_interval(days => NEW.touch_frequency_days);
   END IF;
+  NEW.updated_at := now();
   -- US-695: a key re-wrap is not an edit.
-  IF NOT (TG_OP = 'UPDATE' AND public.pii_rewrap_active()) THEN
-    NEW.updated_at := now();
+  IF TG_OP = 'UPDATE' AND current_setting('agentbio.pii_rewrap', true) = 'on' THEN
+    IF public.pii_rewrap_skip(to_jsonb(OLD), to_jsonb(NEW)) THEN
+      NEW.updated_at := OLD.updated_at;
+    END IF;
   END IF;
   RETURN NEW;
 END;
 $function$;
+
+-- ---------------------------------------------------------------------------
+-- 2a. Retired lead ciphertext, still matched by the US-254 lock check
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS public.lead_retired_ciphertexts (
+  digest bytea PRIMARY KEY,
+  lead_id uuid NOT NULL REFERENCES public.leads(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS lead_retired_ciphertexts_lead_id_idx
+  ON public.lead_retired_ciphertexts (lead_id);
+
+COMMENT ON TABLE public.lead_retired_ciphertexts IS
+  'US-695: SHA-256 of each enc:v1 value a lead held before it was re-wrapped as enc:v2. locked_lead_ciphertexts matches these, so a locked lead''s old ciphertext pasted into a contact stays refused. Service role only; no browser access.';
+
+ALTER TABLE public.lead_retired_ciphertexts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.lead_retired_ciphertexts FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.lead_retired_ciphertexts TO service_role;
+
+CREATE OR REPLACE FUNCTION public.locked_lead_ciphertexts(_user_id uuid, _values text[])
+RETURNS SETOF text
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, extensions, pg_temp
+AS $function$
+DECLARE
+  v_matches uuid[];
+BEGIN
+  IF _user_id IS NULL OR _values IS NULL OR cardinality(_values) = 0 THEN
+    RETURN;
+  END IF;
+
+  -- The owner's leads holding one of these values now (US-254), or having
+  -- held it as enc:v1 before a re-wrap (US-695).
+  SELECT array_agg(DISTINCT m.id) INTO v_matches
+    FROM (
+      SELECT l.id
+        FROM public.leads l
+       WHERE l.user_id = _user_id
+         AND (l.encrypted_email = ANY(_values) OR l.encrypted_phone = ANY(_values))
+      UNION ALL
+      SELECT l.id
+        FROM unnest(_values) AS v(value)
+        JOIN public.lead_retired_ciphertexts r ON r.digest = sha256(convert_to(v.value, 'UTF8'))
+        JOIN public.leads l ON l.id = r.lead_id
+       WHERE l.user_id = _user_id
+    ) AS m;
+
+  IF v_matches IS NULL THEN
+    RETURN;
+  END IF;
+
+  RETURN QUERY
+  WITH locked AS (SELECT public.locked_lead_ids(_user_id, v_matches) AS id)
+  SELECT DISTINCT v.value
+    FROM public.leads l
+   CROSS JOIN LATERAL unnest(ARRAY[l.encrypted_email, l.encrypted_phone]) AS v(value)
+   WHERE l.id IN (SELECT id FROM locked)
+     AND v.value = ANY(_values)
+  UNION
+  SELECT v.value
+    FROM unnest(_values) AS v(value)
+    JOIN public.lead_retired_ciphertexts r ON r.digest = sha256(convert_to(v.value, 'UTF8'))
+   WHERE r.lead_id IN (SELECT id FROM locked);
+END;
+$function$;
+
+COMMENT ON FUNCTION public.locked_lead_ciphertexts(uuid, text[]) IS
+  'US-254: the given ciphertexts that belong, or before a US-695 re-wrap belonged, to one of the owner''s locked leads. pii-crypto refuses a contact holding one. Service role only.';
+
+REVOKE EXECUTE ON FUNCTION public.locked_lead_ciphertexts(uuid, text[]) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.locked_lead_ciphertexts(uuid, text[]) TO service_role;
 
 -- ---------------------------------------------------------------------------
 -- 2. Compare-and-swap, enc:v1 -> enc:v2 only
@@ -194,6 +296,8 @@ DECLARE
   v_table text;
   v_col text;
   v_key text;
+  v_ids uuid[];
+  v_olds text[];
   v_count integer;
 BEGIN
   CASE _field
@@ -235,16 +339,27 @@ BEGIN
 
   PERFORM set_config('agentbio.pii_rewrap', 'on', true);
 
-  RETURN QUERY EXECUTE format(
-    'UPDATE public.%1$I AS t SET %2$I = r.new
-       FROM jsonb_to_recordset($1) AS r(row_id uuid, old text, new text)
-      WHERE t.%3$I = r.row_id AND t.%2$I = r.old
-      RETURNING t.%3$I',
+  EXECUTE format(
+    'WITH u AS (
+       UPDATE public.%1$I AS t SET %2$I = r.new
+         FROM jsonb_to_recordset($1) AS r(row_id uuid, old text, new text)
+        WHERE t.%3$I = r.row_id AND t.%2$I = r.old
+        RETURNING t.%3$I AS row_id, r.old AS old
+     )
+     SELECT coalesce(array_agg(row_id), ''{}''), coalesce(array_agg(old), ''{}'') FROM u',
     v_table, v_col, v_key
-  ) USING _rows;
-  GET DIAGNOSTICS v_count = ROW_COUNT;
+  ) INTO v_ids, v_olds USING _rows;
+  v_count := cardinality(v_ids);
 
   PERFORM set_config('agentbio.pii_rewrap', 'off', true);
+
+  -- US-254 keeps refusing a contact holding a locked lead's retired v1 value.
+  IF v_table = 'leads' AND v_count > 0 THEN
+    INSERT INTO public.lead_retired_ciphertexts (digest, lead_id)
+    SELECT sha256(convert_to(o.old, 'UTF8')), o.row_id
+      FROM unnest(v_ids, v_olds) AS o(row_id, old)
+    ON CONFLICT (digest) DO NOTHING;
+  END IF;
 
   IF v_count > 0 THEN
     PERFORM public.log_audit_event(
@@ -260,6 +375,8 @@ BEGIN
       p_actor_id      => NULL
     );
   END IF;
+
+  RETURN QUERY SELECT unnest(v_ids);
 END;
 $function$;
 

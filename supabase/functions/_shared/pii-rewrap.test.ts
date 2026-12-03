@@ -18,9 +18,12 @@ let applyCalls: number;
 
 function memoryStore(hooks: { beforeApply?: () => void; duplicatedFails?: boolean } = {}): RewrapStore {
   return {
-    async listV1(field, after, limit) {
+    async listV1(field, after, upTo, limit) {
       return [...(db.get(field) ?? new Map()).entries()]
-        .filter(([rowId, v]) => typeof v === 'string' && v.startsWith('enc:v1:') && (!after || rowId > after))
+        .filter(
+          ([rowId, v]) =>
+            typeof v === 'string' && v.startsWith('enc:v1:') && (!after || rowId > after) && (!upTo || rowId <= upTo)
+        )
         .sort(([a], [b]) => (a < b ? -1 : 1))
         .slice(0, limit)
         .map(([rowId, value]) => ({ rowId, value: value as string }));
@@ -72,6 +75,7 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 const at = (field: EncryptedField, rowId: string): FieldContext => ({ field, rowId });
+const FROM_TOP = { fieldIndex: 0, rowId: id(0) };
 
 describe('rewrapPii', () => {
   it('moves every enc:v1 value to enc:v2 bound to its row, and a second run is a no-op', async () => {
@@ -184,15 +188,48 @@ describe('rewrapPii', () => {
     for (let i = 1; i <= 5; i++) db.get('leads.encrypted_email')!.set(id(i), await v1(`l${i}@x.co`));
     db.get('contacts.encrypted_email')!.set(id(9), await v1('c@x.co'));
 
-    const first = await rewrapPii(memoryStore(), deps, { batchSize: 2, maxRows: 3 });
+    const first = await rewrapPii(memoryStore(), deps, { batchSize: 2, maxRows: 3, start: FROM_TOP });
     expect(first.truncated).toBe(true);
     expect(first.fields['leads.encrypted_email']).toMatchObject({ scanned: 3, rewrapped: 3 });
     expect(summarizeRewrapReport(first)).toMatch(/more next run/);
 
-    const second = await rewrapPii(memoryStore(), deps, { batchSize: 2, maxRows: 3 });
+    const second = await rewrapPii(memoryStore(), deps, { batchSize: 2, maxRows: 3, start: FROM_TOP });
     expect(second.fields['leads.encrypted_email']).toMatchObject({ scanned: 2, rewrapped: 2 });
     expect(second.fields['contacts.encrypted_email']).toMatchObject({ scanned: 1, rewrapped: 1 });
     expect([...db.get('leads.encrypted_email')!.values()].every((v) => v!.startsWith('enc:v2:'))).toBe(true);
+  });
+
+  it('starts mid-field and wraps round, so every row is reached', async () => {
+    for (let i = 1; i <= 6; i++) db.get('contacts.encrypted_phone')!.set(id(i), await v1(`55${i}`));
+    const report = await rewrapPii(memoryStore(), deps, { batchSize: 2, start: { fieldIndex: 3, rowId: id(4) } });
+    expect(report.fields['contacts.encrypted_phone']).toMatchObject({ scanned: 6, rewrapped: 6 });
+    expect(report.truncated).toBe(false);
+  });
+
+  it('a backlog of undecryptable rows cannot starve the other fields', async () => {
+    const junk = (await v1('x')).slice(0, -6) + 'AAAAAA';
+    for (let i = 1; i <= 5; i++) db.get('leads.encrypted_email')!.set(id(i), `${junk}${i}`);
+    db.get('profiles.phone')!.set(id(7), await v1('555'));
+    // Same budget as the junk; runs start at different fields (random by default).
+    const r1 = await rewrapPii(memoryStore(), deps, { maxRows: 5, start: FROM_TOP });
+    expect(r1.fields['leads.encrypted_email']).toMatchObject({ failed: 5 });
+    expect(db.get('profiles.phone')!.get(id(7))).toMatch(/^enc:v1:/);
+    await rewrapPii(memoryStore(), deps, { maxRows: 5, start: { fieldIndex: 1, rowId: id(0) } });
+    expect(db.get('profiles.phone')!.get(id(7))).toMatch(/^enc:v2:/);
+  });
+
+  it('held copies cost no re-wrap budget', async () => {
+    const copied = await v1('copy@x.co');
+    for (let i = 1; i <= 4; i++) db.get('contacts.encrypted_email')!.set(id(i), copied);
+    db.get('contacts.encrypted_email')!.set(id(5), await v1('own@x.co'));
+    const report = await rewrapPii(memoryStore(), deps, { maxRows: 1, start: FROM_TOP });
+    expect(report.fields['contacts.encrypted_email']).toMatchObject({ held: 4, rewrapped: 1 });
+  });
+
+  it('reports a fixed reason, not the exception text, for a malformed envelope', async () => {
+    db.get('leads.encrypted_phone')!.set(id(1), 'enc:v1:' + btoa('{"ciphertext":"SECRETBYTES",'));
+    const report = await rewrapPii(memoryStore(), deps, { start: FROM_TOP });
+    expect(report.errors).toEqual([`leads.encrypted_phone ${id(1)}: did not decrypt`]);
   });
 
   it('covers exactly the enc:v2 fields', async () => {
