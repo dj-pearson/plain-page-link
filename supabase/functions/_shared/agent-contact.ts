@@ -17,6 +17,7 @@
  */
 
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
+import { decryptField } from './encryption.ts';
 
 export interface AgentContact {
   /** auth.users.email — the account's real address. Null if it cannot be resolved. */
@@ -24,6 +25,7 @@ export interface AgentContact {
   fullName: string | null;
   /** Display-only address the agent chose to publish; NOT the account address. */
   emailDisplay: string | null;
+  /** The agent's public business number, plaintext; null when there is none or it will not open (US-706). */
   phone: string | null;
   zapierWebhookUrl: string | null;
   notificationPreferences: Record<string, unknown> | null;
@@ -62,7 +64,7 @@ export async function getAgentContact(
     email: authUser?.user?.email ?? null,
     fullName: profile?.full_name ?? null,
     emailDisplay: profile?.email_display ?? null,
-    phone: profile?.phone ?? null,
+    phone: await agentPhone(profile?.phone ?? null, userId),
     zapierWebhookUrl: profile?.zapier_webhook_url ?? null,
     notificationPreferences:
       (profile?.notification_preferences as Record<string, unknown> | null) ?? null,
@@ -159,4 +161,27 @@ export function getAgentContacts(
         }
       : null;
   });
+}
+
+/**
+ * US-706: profiles.phone as plaintext. Rows written before US-706 hold
+ * ciphertext until the scheduled unseal moves them; this opens those for the
+ * row they belong to. A value that does not open is "no number": a visitor's
+ * auto-reply must never say "call me at enc:v1:...".
+ */
+export async function agentPhone(
+  stored: string | null,
+  userId: string,
+  decrypt: typeof decryptField = decryptField
+): Promise<string | null> {
+  const value = stored?.trim();
+  if (!value) return null;
+  if (!/^enc:v\d+:/.test(value)) return value;
+  try {
+    const plain = await decrypt(value, { field: 'profiles.phone', rowId: userId });
+    return typeof plain === 'string' && plain.trim() !== '' && !/^enc:v\d+:/.test(plain) ? plain.trim() : null;
+  } catch {
+    console.error('[agent-contact] the stored agent phone did not decrypt; leaving it out');
+    return null;
+  }
 }

@@ -83,8 +83,7 @@ export type PIIField =
   | 'leads.encrypted_email'
   | 'leads.encrypted_phone'
   | 'contacts.encrypted_email'
-  | 'contacts.encrypted_phone'
-  | 'profiles.phone';
+  | 'contacts.encrypted_phone';
 
 /**
  * Where a value will be stored (US-705). pii-crypto seals it for that column

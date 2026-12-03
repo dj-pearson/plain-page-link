@@ -15,6 +15,7 @@
 
 // Relative, not '@/': the Pages Functions bundle does not resolve the Vite alias.
 import { isPublicListingStatus, listingStatusLabel } from '../../src/lib/listingStatus';
+import { publicPhone } from '../../src/lib/publicPhone';
 import {
   AGENT_OFFER_LIMIT,
   agentListingOffers,
@@ -573,7 +574,7 @@ function listingFacts(listing: BodyListing): string[] {
  * stored text can never put anything but a number into the href.
  */
 function telHref(phone: string | null | undefined): string | null {
-  const trimmed = phone?.trim();
+  const trimmed = publicPhone(phone);
   if (!trimmed) return null;
   const digits = trimmed.replace(/\D/g, '');
   if (digits.length < 7 || digits.length > 15) return null;
@@ -666,12 +667,11 @@ export function buildProfileBody(
 
   if (options.showContact) {
     const tel = telHref(profile.phone);
+    const shownPhone = publicPhone(profile.phone);
     const mailto = mailtoHref(profile.email_display);
     const links: string[] = [];
-    if (tel && profile.phone) {
-      links.push(
-        `<li><a href="${escapeAttribute(tel)}">${escapeAttribute(profile.phone.trim())}</a></li>`
-      );
+    if (tel && shownPhone) {
+      links.push(`<li><a href="${escapeAttribute(tel)}">${escapeAttribute(shownPhone)}</a></li>`);
     }
     if (mailto && profile.email_display) {
       links.push(

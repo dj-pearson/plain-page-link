@@ -6615,3 +6615,14 @@ Owner actions:
 - US-705: Deploy in this order: (1) redeploy the edge-functions Coolify app (pii-crypto accepts targets), (2) then redeploy Cloudflare Pages. Pages first would fail every lead/contact/phone save until the functions catch up.
 - US-705: Smoke after both: add a lead with an email in the dashboard, open its contact details (must show the email), edit a contact's phone, save the profile phone. Once PII_KEYRING is set, new values start with enc:v2.
 - US-705: Older browser tabs keep sending values-only requests (enc:v1) until they reload; the hourly re-wrap job (US-695) sweeps those up. US-697 removes that path.
+
+- US-706 [pqc] The agent phone is public business data, stored as plaintext: no page, auto-reply or export shows enc: any more. Writers write plaintext; scheduled-maintenance task profile_phone_unseal moves existing encrypted rows back (supabase/functions/_shared/profile-phone-unseal.ts); public readers hide any value still encrypted (src/lib/publicPhone.ts); auto-reply and GDPR export decrypt.
+Final: 352 files / 3672 tests pass, tsc clean, deno check clean, eslint no new findings, no migration. Independent review: 1 blocking finding (rows that never open could stall the job) fixed with a random start and wrap-round; decision judged sound (profiles are anon-readable only when published).
+
+Owner actions:
+- US-706: Decision to confirm: the agent's phone (Profile > Contact Information) is treated as public, as the profile page already shows it. If you want a private agent number later, it gets its own encrypted column (see docs/security/CRYPTOGRAPHY.md).
+- US-706: Deploy with US-705: edge-functions Coolify app first, then Cloudflare Pages. No setting needed; PII_ENCRYPTION_KEY must stay set so old phones can be opened.
+- US-706: Watch the profile_phone_unseal line in the scheduled-maintenance result. Done when it says "no encrypted profile phones left". Until a row moves, that agent's page shows no phone (not ciphertext). Any "held" or "did not decrypt" agent fixes it by retyping their number. Steps: docs/deploy/DEPLOYMENT.md §2.5.
+
+Opened:
+- US-710 [pqc] Refuse ciphertext written into profiles.phone; retire decrypt_profile after the unseal

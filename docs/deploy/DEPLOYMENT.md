@@ -51,7 +51,7 @@ variables lives in **`.env.example`** — treat it as the source of truth. Summa
 | `RESEND_API_KEY` | ✅ (email) | https://resend.com/api-keys |
 | `FROM_EMAIL` | ⬜ | Verified sender (default noreply@agentbio.net) |
 | `COMPANY_POSTAL_ADDRESS` | ✅ (marketing email) | CAN-SPAM postal address printed in every free-tool drip footer (US-447). Not a secret, but set on the same deployment. Unset = the footer has no address line |
-| `PII_ENCRYPTION_KEY` | ✅ | At-rest encryption: lead email/phone, profile phone, MFA seeds. See §2.1 |
+| `PII_ENCRYPTION_KEY` | ✅ | At-rest encryption: lead and contact email/phone, MFA seeds (and opening profile phones stored encrypted before US-706). See §2.1 |
 | `PII_KEYRING` / `PII_ACTIVE_KID` | ⬜ (✅ once US-694 ships) | Post-quantum keyring (US-693): `kid:base64` entries of 32 random bytes each, plus the active kid. Keep `PII_ENCRYPTION_KEY` too until US-697. See §2.3 |
 | `SITE_URL` | ⬜ | Base URL for links in emails |
 
@@ -171,8 +171,8 @@ commas; `+`, `/` and `=` from `openssl rand -base64 32` are expected.
 ### 2.4 Re-wrapping legacy PII as enc:v2 (US-695)
 
 Once `PII_KEYRING` is set (§2.3), scheduled-maintenance's `pii_rewrap` task
-moves every `enc:v1` value (leads, contacts, `profiles.phone`, MFA TOTP
-secrets) to `enc:v2`, at most `PII_REWRAP_MAX_ROWS` rows per hourly run
+moves every `enc:v1` value (leads, contacts, MFA TOTP secrets) to
+`enc:v2`, at most `PII_REWRAP_MAX_ROWS` rows per hourly run
 (default 1000). It needs no action beyond applying migration
 `20261203000695_pii_rewrap.sql` and deploying the functions.
 
@@ -191,6 +191,26 @@ secrets) to `enc:v2`, at most `PII_REWRAP_MAX_ROWS` rows per hourly run
   the task's error; the task reports failed so the run returns 207.
 - Re-wrapping does not bump `updated_at` and writes one audit event per batch
   (`pii_rewrap`), not one per row.
+
+### 2.5 Agent phones back to plaintext (US-706)
+
+`profiles.phone` is the agent's public business number and is stored as
+plaintext (decision in `docs/security/CRYPTOGRAPHY.md`). scheduled-maintenance's
+`profile_phone_unseal` task opens each phone still stored encrypted, for its
+own row, and writes it back as plaintext, 500 per hourly run. No setting is
+needed. It runs with or without `PII_KEYRING`, but it needs `PII_ENCRYPTION_KEY`
+to open enc:v1 values.
+
+- **Done** when the task says `no encrypted profile phones left`, or
+  `get_crypto_migration_status()` shows `profiles.phone` with v1 and v2 equal
+  to its held count.
+- Until a row has moved, pages and auto-replies show **no number** for that
+  agent (never the ciphertext).
+- **Held** rows are copies of another cell's ciphertext; they stay encrypted
+  and show no number. The agent fixes it by typing their number again.
+- **A row that does not decrypt** is left alone and counted (`N did not
+  decrypt`) in the task's line. The agent fixes it by typing their number
+  again. Each run starts at a random row, so such rows never hold the rest up.
 
 ## 3. Deployment steps
 

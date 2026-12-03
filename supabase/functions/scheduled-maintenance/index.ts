@@ -20,6 +20,7 @@ import { decryptField, isEncrypted } from '../_shared/encryption.ts';
 import { loadKeyring } from '../_shared/keyring.ts';
 import { decryptV2, encryptV2 } from '../_shared/envelope.ts';
 import { rewrapPii, summarizeRewrapReport, supabaseRewrapStore } from '../_shared/pii-rewrap.ts';
+import { summarizeUnsealReport, supabaseUnsealStore, unsealProfilePhones } from '../_shared/profile-phone-unseal.ts';
 import {
   hashContactBacklog,
   summarizeContactHashReport,
@@ -358,6 +359,21 @@ serve(async (req) => {
           throw new Error(`${summary}: ${report.errors.slice(0, 10).join('; ').slice(0, 500)}`);
         }
         return summary;
+      })
+    );
+
+    // ---------------------------------------------------------------------
+    // 2e. profiles.phone back to plaintext (US-706). It is the agent's public
+    //     number; rows written encrypted before US-706 are opened for their
+    //     own row and written back, 500 per run. Copies are held back.
+    // ---------------------------------------------------------------------
+    results.push(
+      await run('profile_phone_unseal', async () => {
+        const report = await unsealProfilePhones(supabaseUnsealStore(supabase), (value, ctx) => decryptField(value, ctx));
+        // A row that will not open stays as it was (the page shows no number)
+        // until the agent types their number again; it is counted in the
+        // summary rather than failing every hourly run.
+        return summarizeUnsealReport(report);
       })
     );
 

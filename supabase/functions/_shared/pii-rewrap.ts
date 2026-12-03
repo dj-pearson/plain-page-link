@@ -30,7 +30,7 @@ export const REWRAP_FIELDS: readonly EncryptedField[] = [
   'leads.encrypted_phone',
   'contacts.encrypted_email',
   'contacts.encrypted_phone',
-  'profiles.phone',
+  // profiles.phone is not re-wrapped: it is unsealed to plaintext (US-706, profile-phone-unseal.ts).
   'user_mfa_settings.totp_secret',
 ];
 

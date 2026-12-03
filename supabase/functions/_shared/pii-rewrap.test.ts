@@ -82,7 +82,7 @@ describe('rewrapPii', () => {
     db.get('leads.encrypted_email')!.set(id(1), await v1('a@x.co'));
     db.get('leads.encrypted_phone')!.set(id(1), await v1('555-0101'));
     db.get('contacts.encrypted_email')!.set(id(2), await v1('c@x.co'));
-    db.get('profiles.phone')!.set(id(3), await v1('555-0303'));
+    db.set('profiles.phone', new Map([[id(3), await v1('555-0303')]]));
     db.get('user_mfa_settings.totp_secret')!.set(id(4), await v1('JBSWY3DPEHPK3PXP'));
     db.get('contacts.encrypted_phone')!.set(id(5), null);
 
@@ -100,6 +100,9 @@ describe('rewrapPii', () => {
       'JBSWY3DPEHPK3PXP'
     );
     expect(db.get('contacts.encrypted_phone')!.get(id(5))).toBeNull();
+    // US-706: profiles.phone is unsealed to plaintext, never re-wrapped.
+    expect(REWRAP_FIELDS).not.toContain('profiles.phone');
+    expect(db.get('profiles.phone')!.get(id(3))).toMatch(/^enc:v1:/);
 
     const before = JSON.stringify([...db.entries()].map(([f, t]) => [f, [...t.entries()]]));
     const calls = applyCalls;
@@ -158,9 +161,9 @@ describe('rewrapPii', () => {
   });
 
   it('refuses a v1 value that decrypts to ciphertext (double encryption)', async () => {
-    db.get('profiles.phone')!.set(id(1), await v1(await v1('555')));
+    db.get('contacts.encrypted_phone')!.set(id(1), await v1(await v1('555')));
     const report = await rewrapPii(memoryStore(), deps);
-    expect(report.fields['profiles.phone']).toMatchObject({ failed: 1, rewrapped: 0 });
+    expect(report.fields['contacts.encrypted_phone']).toMatchObject({ failed: 1, rewrapped: 0 });
   });
 
   it('does not write a new value that fails to round-trip', async () => {
@@ -175,13 +178,13 @@ describe('rewrapPii', () => {
   });
 
   it('leaves enc:v2 and legacy plaintext alone', async () => {
-    const already = await encryptV2('x', at('profiles.phone', id(1)), RING);
-    db.get('profiles.phone')!.set(id(1), already);
-    db.get('profiles.phone')!.set(id(2), '555-plain');
+    const already = await encryptV2('x', at('contacts.encrypted_phone', id(1)), RING);
+    db.get('contacts.encrypted_phone')!.set(id(1), already);
+    db.get('contacts.encrypted_phone')!.set(id(2), '555-plain');
     const report = await rewrapPii(memoryStore(), deps);
-    expect(report.fields['profiles.phone']).toMatchObject({ scanned: 0 });
-    expect(db.get('profiles.phone')!.get(id(1))).toBe(already);
-    expect(db.get('profiles.phone')!.get(id(2))).toBe('555-plain');
+    expect(report.fields['contacts.encrypted_phone']).toMatchObject({ scanned: 0 });
+    expect(db.get('contacts.encrypted_phone')!.get(id(1))).toBe(already);
+    expect(db.get('contacts.encrypted_phone')!.get(id(2))).toBe('555-plain');
   });
 
   it('stops at the per-run budget and picks up where it left off next run', async () => {
@@ -209,13 +212,13 @@ describe('rewrapPii', () => {
   it('a backlog of undecryptable rows cannot starve the other fields', async () => {
     const junk = (await v1('x')).slice(0, -6) + 'AAAAAA';
     for (let i = 1; i <= 5; i++) db.get('leads.encrypted_email')!.set(id(i), `${junk}${i}`);
-    db.get('profiles.phone')!.set(id(7), await v1('555'));
+    db.get('contacts.encrypted_phone')!.set(id(7), await v1('555'));
     // Same budget as the junk; runs start at different fields (random by default).
     const r1 = await rewrapPii(memoryStore(), deps, { maxRows: 5, start: FROM_TOP });
     expect(r1.fields['leads.encrypted_email']).toMatchObject({ failed: 5 });
-    expect(db.get('profiles.phone')!.get(id(7))).toMatch(/^enc:v1:/);
+    expect(db.get('contacts.encrypted_phone')!.get(id(7))).toMatch(/^enc:v1:/);
     await rewrapPii(memoryStore(), deps, { maxRows: 5, start: { fieldIndex: 1, rowId: id(0) } });
-    expect(db.get('profiles.phone')!.get(id(7))).toMatch(/^enc:v2:/);
+    expect(db.get('contacts.encrypted_phone')!.get(id(7))).toMatch(/^enc:v2:/);
   });
 
   it('held copies cost no re-wrap budget', async () => {
@@ -232,8 +235,12 @@ describe('rewrapPii', () => {
     expect(report.errors).toEqual([`leads.encrypted_phone ${id(1)}: did not decrypt`]);
   });
 
-  it('covers exactly the enc:v2 fields', async () => {
+  it('covers exactly the enc:v2 fields except profiles.phone, which is unsealed (US-706)', async () => {
     const { ENCRYPTED_FIELDS } = await import('./envelope');
-    expect([...REWRAP_FIELDS].sort()).toEqual(Object.keys(ENCRYPTED_FIELDS).sort());
+    expect([...REWRAP_FIELDS].sort()).toEqual(
+      Object.keys(ENCRYPTED_FIELDS)
+        .filter((f) => f !== 'profiles.phone')
+        .sort()
+    );
   });
 });

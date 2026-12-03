@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  agentPhone,
   readAgentContacts,
   AGENT_CONTACTS_BATCH,
   type AgentContactsRpc,
@@ -104,5 +105,43 @@ describe('get_agent_contacts migration', () => {
       /REVOKE EXECUTE ON FUNCTION public\.get_agent_contacts\(uuid\[\]\) FROM PUBLIC, anon, authenticated;/
     );
     expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.get_agent_contacts\(uuid\[\]\) TO service_role;/);
+  });
+});
+
+describe('agentPhone (US-706): the number a visitor\'s auto-reply shows', () => {
+  const AGENT = '6f1c2a54-9b0e-4c7f-8d2e-1a3b5c7d9e0f';
+
+  it('passes a plaintext number through', async () => {
+    const never = async () => {
+      throw new Error('should not decrypt plaintext');
+    };
+    expect(await agentPhone(' 801-555-0100 ', AGENT, never)).toBe('801-555-0100');
+    expect(await agentPhone(null, AGENT, never)).toBeNull();
+    expect(await agentPhone('', AGENT, never)).toBeNull();
+  });
+
+  it('opens a value written before US-706, for profiles.phone on the agent\'s row', async () => {
+    const calls: unknown[] = [];
+    const phone = await agentPhone('enc:v2:ka:abc', AGENT, async (v, ctx) => {
+      calls.push([v, ctx]);
+      return '801-555-0100';
+    });
+    expect(phone).toBe('801-555-0100');
+    expect(calls).toEqual([['enc:v2:ka:abc', { field: 'profiles.phone', rowId: AGENT }]]);
+  });
+
+  it('leaves the number out, never the ciphertext, when it will not open', async () => {
+    const quiet = console.error;
+    console.error = () => {};
+    try {
+      expect(
+        await agentPhone('enc:v1:x', AGENT, async () => {
+          throw new Error('bad tag');
+        })
+      ).toBeNull();
+      expect(await agentPhone('enc:v1:x', AGENT, async (v) => v)).toBeNull();
+    } finally {
+      console.error = quiet;
+    }
   });
 });

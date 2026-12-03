@@ -121,6 +121,20 @@ describe('usePublicProfile via get_public_profile_page (US-329)', () => {
     expect(data.settings.show_listings).toBe(true);
   });
 
+  it('never hands a page an encrypted phone (US-706)', async () => {
+    h.page = { ...PAGE, profile: { ...PAGE.profile, phone: 'enc:v1:eyJjIjoiIn0' } };
+    const { result } = renderHook(() => usePublicProfile('janedoe'), { wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data!.profile.phone).toBeNull();
+  });
+
+  it('passes a plaintext phone through', async () => {
+    h.page = { ...PAGE, profile: { ...PAGE.profile, phone: '801-555-0100' } };
+    const { result } = renderHook(() => usePublicProfile('janedoe'), { wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data!.profile.phone).toBe('801-555-0100');
+  });
+
   it('hands branding and open houses to their hooks, which then send nothing', async () => {
     const profile = renderHook(() => usePublicProfile('janedoe'), { wrapper });
     await waitFor(() => expect(profile.result.current.isSuccess).toBe(true));

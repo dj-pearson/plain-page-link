@@ -144,11 +144,20 @@ describe('useProfile', () => {
   });
 
   describe('updateProfile', () => {
-    it('encrypts a plaintext phone before saving', async () => {
+    it("saves the phone as plaintext: it is the agent's public number (US-706)", async () => {
       const { result } = renderHook(() => useProfile(), { wrapper });
       await waitFor(() => expect(result.current.isLoading).toBe(false));
-      await result.current.updateProfile.mutateAsync({ phone: '(555) 555-0199' });
-      expect(updatePayloads).toEqual([{ phone: 'enc:v1:(555) 555-0199' }]);
+      invokeOps.length = 0;
+      await result.current.updateProfile.mutateAsync({ phone: ' (555) 555-0199 ' });
+      expect(updatePayloads).toEqual([{ phone: '(555) 555-0199' }]);
+      expect(invokeOps).not.toContain('encrypt');
+    });
+
+    it('saves a cleared phone as null', async () => {
+      const { result } = renderHook(() => useProfile(), { wrapper });
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      await result.current.updateProfile.mutateAsync({ phone: '' });
+      expect(updatePayloads).toEqual([{ phone: null }]);
     });
 
     it('never encrypts a ciphertext again — it leaves phone out of the save', async () => {

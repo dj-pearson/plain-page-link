@@ -11019,8 +11019,8 @@
         "The decision on whether the agent phone is public or private data is recorded in docs/security/CRYPTOGRAPHY.md"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+      "passes": true,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md. VERIFIED 2026-12-03: DECISION: profiles.phone is the agent's public business number (published on the profile/listing pages, JSON-LD, auto-replies; anon SELECT on the column, rows visible only when is_published) and is stored as plaintext; recorded in docs/security/CRYPTOGRAPHY.md §1 and DEPLOYMENT.md §2.5. Writers: useProfile and useAuthStore.updateProfile write plaintext (US-237 guard kept: a ciphertext is never saved back); pii-crypto no longer encrypts profiles.phone; the re-wrap job skips it. Existing rows: scheduled-maintenance task profile_phone_unseal (_shared/profile-phone-unseal.ts) opens each for its own row and writes plaintext by compare-and-swap, holds copies (duplicated_pii_ciphertexts), 500 decrypts/run, random start with wrap-round. Readers never show ciphertext: src/lib/publicPhone.ts (usePublicProfile -> profile, listing, JSON-LD; functions/_lib/social-meta.ts), agentPhone in _shared/agent-contact.ts (auto-reply), decryptProfilePhone in _shared/gdpr-export.ts. Tests per reader plus 7 for the job. tsc clean; vitest 352 files / 3672 tests; eslint no new findings; deno check clean; no migration. REVIEW: 1 blocking (failed rows used the budget and runs always restarted at the lowest id, so unopenable rows could stall the job) fixed with a random start and wrap-round, and failures no longer fail every run; follow-ups opened as US-710."
     },
     {
       "id": "US-707",
@@ -11065,6 +11065,21 @@
       "priority": 2,
       "passes": false,
       "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md.\n\nOpened by the US-698 review (2026-12-03)."
+    },
+    {
+      "id": "US-710",
+      "lane": "pqc",
+      "round": 21,
+      "priority": 2,
+      "passes": false,
+      "title": "Refuse ciphertext written into profiles.phone, and retire decrypt_profile once the unseal is done",
+      "description": "Found in the US-706 review. profiles.phone is plaintext since US-706, but nothing stops a browser write of an enc: value into it. Anyone can read a published agent's phone ciphertext (anon SELECT) and paste it into their own profile: the victim's row is then a 'copy', held by profile_phone_unseal, and their page shows no number until they retype it. An agent can also paste an old enc:v1 value from elsewhere (e.g. a locked lead's) into profiles.phone and have pii-crypto decrypt_profile, or the unseal job once the original has moved, open it.",
+      "acceptanceCriteria": [
+        "A BEFORE INSERT/UPDATE trigger on profiles refuses NEW.phone LIKE 'enc:%' from anon/authenticated (service role exempt), shipped only after the pre-US-706 browser bundle is gone (it still encrypts the phone)",
+        "pii-crypto's decrypt_profile op and decryptOwnProfilePhone are removed once get_crypto_migration_status shows no encrypted profiles.phone left; the dashboard reads the phone from get_own_profile",
+        "verify:schema behavioural check for the trigger"
+      ],
+      "notes": "Post-quantum programme follow-up to US-706."
     }
   ]
 }

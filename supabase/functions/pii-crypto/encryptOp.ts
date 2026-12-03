@@ -19,13 +19,15 @@
  */
 import type { EncryptedField, FieldContext } from '../_shared/envelope.ts';
 
-/** The columns the dashboard writes. MFA secrets are server-only. */
+/**
+ * The columns the dashboard writes. MFA secrets are server-only, and
+ * profiles.phone is the agent's public number, stored as plaintext (US-706).
+ */
 export const BROWSER_ENCRYPT_FIELDS: readonly EncryptedField[] = [
   'leads.encrypted_email',
   'leads.encrypted_phone',
   'contacts.encrypted_email',
   'contacts.encrypted_phone',
-  'profiles.phone',
 ];
 
 // One page of leads is 2 fields x 50 rows; 200 leaves headroom. An enc:v1 value

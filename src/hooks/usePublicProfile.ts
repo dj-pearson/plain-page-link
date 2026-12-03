@@ -6,6 +6,7 @@ import type { PublicProfileFields } from '@/types/profile';
 import type { PublicListingFields } from '@/types/listing';
 import type { Database } from '@/integrations/supabase/types';
 import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
+import { publicPhone } from '@/lib/publicPhone';
 import { supabase } from '@/integrations/supabase/client';
 import { normalizeUsername } from '@/lib/username';
 import { publicProfileFilter } from '@/lib/profilePublishing';
@@ -138,6 +139,8 @@ function shapePublicProfilePage(raw: RawPublicProfilePage) {
     certifications: toStringList(profile.certifications),
     service_cities: toStringList(profile.service_cities),
     service_zip_codes: toStringList(profile.service_zip_codes),
+    // US-706: never ciphertext on the page, in JSON-LD or behind a call button.
+    phone: publicPhone(profile.phone),
   };
 
   return {

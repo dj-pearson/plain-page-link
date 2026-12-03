@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { logAuditEvent } from '@/lib/audit';
-import { encryptPII, decryptOwnProfilePhone, isEncryptedPII } from '@/lib/pii';
+import { decryptOwnProfilePhone, isEncryptedPII } from '@/lib/pii';
 import { logger } from '@/lib/logger';
 import { toProfile } from '@/types/profile';
 import { fetchOwnProfile } from '@/lib/ownProfile';
@@ -71,26 +71,19 @@ export function useProfile() {
     mutationFn: async (updates: Partial<Profile>) => {
       if (!user?.id) throw new Error('User not authenticated');
 
-      // Encrypt PII fields before save (transition: encrypts in place;
-      // decryptPII on read passes any legacy plaintext through).
-      const encryptedUpdates: Partial<Profile> = { ...updates };
+      // US-706: profiles.phone is the agent's public business number, stored
+      // as plaintext (docs/security/CRYPTOGRAPHY.md). A value that is still
+      // ciphertext is a read that never decrypted; saving it would write the
+      // ciphertext back over the number (US-237), so it is left out.
+      const profileUpdates: Partial<Profile> = { ...updates };
       if ('phone' in updates) {
-        if (isEncryptedPII(updates.phone)) {
-          // Already ciphertext — a read that never decrypted. Encrypting it
-          // again would bury the number under a second envelope (US-237).
-          delete encryptedUpdates.phone;
-        } else {
-          // US-705: sealed for this profile's row (enc:v2).
-          encryptedUpdates.phone = await encryptPII(updates.phone ?? null, {
-            field: 'profiles.phone',
-            rowId: user.id,
-          });
-        }
+        if (isEncryptedPII(updates.phone)) delete profileUpdates.phone;
+        else profileUpdates.phone = updates.phone?.trim() || null;
       }
 
       const { data, error } = await supabase
         .from('profiles')
-        .update(encryptedUpdates)
+        .update(profileUpdates)
         .eq('id', user.id)
         .select('id')
         .single();

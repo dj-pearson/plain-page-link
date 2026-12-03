@@ -459,6 +459,12 @@ describe('buildProfileBody (US-539)', () => {
     expect(html).not.toContain('onclick="');
   });
 
+  it('never renders an encrypted phone, as text or as a tel: link (US-706)', () => {
+    const html = body({ ...profile, phone: 'enc:v1:eyJjaXBoZXJ0ZXh0IjoiIn0', email_display: null });
+    expect(html).not.toContain('enc:v1');
+    expect(html).not.toContain('tel:');
+  });
+
   it('leaves contact links out when they are not allowed', () => {
     const html = body(
       { ...profile, phone: '801 555 0100', email_display: 'jane@x.com' },

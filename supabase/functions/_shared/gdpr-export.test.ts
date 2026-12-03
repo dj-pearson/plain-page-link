@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import {
   buildExportDocument,
   decryptPiiRows,
+  decryptProfilePhone,
   type Decrypt,
   collectSections,
   ExportIncompleteError,
@@ -242,7 +243,9 @@ describe('writeExportDocument (US-576)', () => {
   const tables = (): Record<string, Row[]> => {
     const t: Record<string, Row[]> = {};
     for (const spec of SECTIONS) t[spec.table] = spec.single ? [{ id: `${spec.key}-1` }] : rowsOf(3);
-    t.profiles = [{ id: 'u', bio: 'Line one\nline "two"', specialties: ['luxury', { nested: [1, null] }] }];
+    t.profiles = [
+      { id: 'u', bio: 'Line one\nline "two"', specialties: ['luxury', { nested: [1, null] }], phone: 'enc:v1:801' },
+    ];
     t.user_settings = [];
     t.leads = Array.from({ length: 25 }, (_, i) => ({
       id: String(i),
@@ -285,6 +288,8 @@ describe('writeExportDocument (US-576)', () => {
     expect(doc.leads[0]).toMatchObject({ email: 'plain:0@example.com', phone: 'plain:555-0' });
     expect(doc.leads[0]).not.toHaveProperty('encrypted_email');
     expect(doc.security.loginAttempts[0].device_fingerprint).toBe('[PRESENT]');
+    // US-706: the profile phone is exported as plaintext, never ciphertext.
+    expect(doc.profile.phone).toBe('plain:v1:801');
   });
 
   it('matches the in-memory document for truncated sections too', async () => {
@@ -478,6 +483,33 @@ describe('writeExportDocument (US-576)', () => {
       await expect(body.cancel()).resolves.toBeUndefined();
       expect(calls).toBe(1);
     });
+  });
+});
+
+describe('decryptProfilePhone (US-706)', () => {
+  it('opens an encrypted phone for profiles.phone on the profile row', async () => {
+    const calls: unknown[] = [];
+    const decrypt: Decrypt = async (v, ctx) => {
+      calls.push([v, ctx]);
+      return '801-555-0100';
+    };
+    expect(await decryptProfilePhone({ id: 'u-1', phone: 'enc:v2:ka:xyz', bio: 'b' }, decrypt)).toEqual({
+      id: 'u-1',
+      phone: '801-555-0100',
+      bio: 'b',
+    });
+    expect(calls).toEqual([['enc:v2:ka:xyz', { field: 'profiles.phone', rowId: 'u-1' }]]);
+  });
+
+  it('leaves plaintext and null alone, and exports null rather than ciphertext that will not open', async () => {
+    const never: Decrypt = async () => {
+      throw new Error('should not be called');
+    };
+    expect(await decryptProfilePhone({ id: 'u', phone: '801' }, never)).toEqual({ id: 'u', phone: '801' });
+    expect(await decryptProfilePhone({ id: 'u', phone: null }, never)).toEqual({ id: 'u', phone: null });
+    expect(await decryptProfilePhone({ id: 'u', phone: 'enc:v1:bad' }, never)).toEqual({ id: 'u', phone: null });
+    const still: Decrypt = async (v) => v;
+    expect(await decryptProfilePhone({ id: 'u', phone: 'enc:v1:x' }, still)).toEqual({ id: 'u', phone: null });
   });
 });
 

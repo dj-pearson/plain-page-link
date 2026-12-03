@@ -50,6 +50,7 @@ describe('parseEncryptRequest', () => {
   it.each([
     ['a target per value', { values: ['a', 'b'], targets: [{ field: 'leads.encrypted_email', rowId: LEAD }] }],
     ['an allowed field (MFA secrets are server-only)', { values: ['a'], targets: [{ field: 'user_mfa_settings.totp_secret', rowId: LEAD }] }],
+    ['a field the dashboard encrypts (profiles.phone is plaintext, US-706)', { values: ['a'], targets: [{ field: 'profiles.phone', rowId: LEAD }] }],
     ['a known field', { values: ['a'], targets: [{ field: 'leads.notes', rowId: LEAD }] }],
     ['a uuid row id', { values: ['a'], targets: [{ field: 'leads.encrypted_email', rowId: 'not-a-uuid' }] }],
     ['an array of targets', { values: ['a'], targets: 'leads.encrypted_email' }],
@@ -96,7 +97,7 @@ describe('runEncrypt', () => {
   it('fails closed when a value comes back unencrypted', async () => {
     const leaky: EncryptDeps = { ...deps, encryptField: async (v) => v };
     await expect(
-      runEncrypt(parse({ values: ['plain'], targets: [{ field: 'profiles.phone', rowId: LEAD }] }), leaky)
+      runEncrypt(parse({ values: ['plain'], targets: [{ field: 'contacts.encrypted_phone', rowId: LEAD }] }), leaky)
     ).rejects.toThrow('did not come back encrypted');
   });
 
@@ -105,7 +106,7 @@ describe('runEncrypt', () => {
     delete env.PII_ACTIVE_KID;
     enc.resetKeyringCacheForTests();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const [v] = await runEncrypt(parse({ values: ['x'], targets: [{ field: 'profiles.phone', rowId: LEAD }] }), deps);
+    const [v] = await runEncrypt(parse({ values: ['x'], targets: [{ field: 'contacts.encrypted_phone', rowId: LEAD }] }), deps);
     expect(v).toMatch(/^enc:v1:/);
   });
 });

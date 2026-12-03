@@ -268,6 +268,22 @@ export function decryptPiiRows(list: Row[], decrypt: Decrypt, table: 'leads' | '
   );
 }
 
+/**
+ * US-706: the profile with its phone as plaintext. Rows written before US-706
+ * hold ciphertext until the scheduled unseal moves them. A value that does not
+ * open is exported as null rather than as ciphertext.
+ */
+export async function decryptProfilePhone(profile: Row, decrypt: Decrypt): Promise<Row> {
+  const phone = profile.phone;
+  if (typeof phone !== 'string' || !/^enc:v\d+:/.test(phone)) return profile;
+  try {
+    const plain = await decrypt(phone, { field: 'profiles.phone', rowId: String(profile.id) });
+    return { ...profile, phone: typeof plain === 'string' && !/^enc:v\d+:/.test(plain) ? plain : null };
+  } catch {
+    return { ...profile, phone: null };
+  }
+}
+
 function exportUser(subject: ExportSubject) {
   return {
     id: subject.id,
@@ -297,7 +313,7 @@ export async function buildExportDocument(
   return {
     exportedAt: now.toISOString(),
     user: exportUser(subject),
-    profile: singles.profile ?? null,
+    profile: singles.profile ? await decryptProfilePhone(singles.profile as Row, decrypt) : null,
     settings: singles.settings ?? null,
     listings: rows.listings ?? [],
     openHouses: rows.openHouses ?? [],
@@ -500,7 +516,8 @@ export async function* exportDocumentChunks(
         const { data, error } = await reader.one(spec, subject.id);
         if (error) throw new Error(error.message || 'query failed');
         singleCounts[key] = data ? 1 : 0;
-        text = pretty(data ?? null, indent);
+        const single = key === 'profile' && data ? await decryptProfilePhone(data as Row, decrypt) : data;
+        text = pretty(single ?? null, indent);
       } catch (err) {
         recordFailure(key, err);
       }

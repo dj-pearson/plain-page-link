@@ -727,23 +727,9 @@ export const useAuthStore = create<AuthState>()(
         set({ isLoading: true, error: null });
 
         try {
-          // profiles.phone holds ciphertext only (US-705). Onboarding saves a
-          // typed phone through here, so seal it for this row before writing.
-          let row = updates;
-          // Loaded on demand: the store is in the entry bundle, pii is not.
-          if (typeof updates.phone === 'string' && updates.phone !== '') {
-            const { encryptPII, isEncryptedPII } = await import('@/lib/pii');
-            if (!isEncryptedPII(updates.phone)) {
-              row = {
-                ...updates,
-                phone: await encryptPII(updates.phone, { field: 'profiles.phone', rowId: user.id }),
-              };
-            }
-          }
-
           const { error: updateError } = await supabase
             .from('profiles')
-            .update(row)
+            .update(updates)
             .eq('id', user.id)
             .select('id')
             .single();
