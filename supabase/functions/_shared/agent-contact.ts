@@ -176,9 +176,13 @@ export async function agentPhone(
 ): Promise<string | null> {
   const value = stored?.trim();
   if (!value) return null;
-  if (!/^enc:v\d+:/.test(value)) return value;
+  if (!/enc:/i.test(value)) return value;
+  // US-710: only an exact, untrimmed envelope is opened. ' enc:v1:…' or
+  // 'ENC:…' is a pasted value, not the row's own sealed phone; opening it
+  // would make the auto-reply a decrypt oracle for any v1 ciphertext.
+  if (!/^enc:v\d+:/.test(stored as string)) return null;
   try {
-    const plain = await decrypt(value, { field: 'profiles.phone', rowId: userId });
+    const plain = await decrypt(stored as string, { field: 'profiles.phone', rowId: userId });
     return typeof plain === 'string' && plain.trim() !== '' && !/^enc:v\d+:/.test(plain) ? plain.trim() : null;
   } catch {
     console.error('[agent-contact] the stored agent phone did not decrypt; leaving it out');

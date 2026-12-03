@@ -6701,3 +6701,13 @@ Owner actions:
 
 Opened:
 - US-715 [pqc] Record the first per-vendor measurement; owner decision on an ML-KEM egress for PII calls
+
+- US-710 [pqc] (slice 1) The database refuses a browser write of an encrypted value into an agent's public phone (profiles.phone), whatever its case or leading spaces, including through any server function the browser calls. The visitor auto-reply no longer opens a pasted ciphertext. Retiring the old phone-decrypt path is US-716.
+Final: verify:schema on a fresh Postgres (new behavioural check, mutation-tested) passes except the pre-existing zip-routing check; deno check, tsc, full vitest (359 files / 3787 tests) green. Independent review: 1 blocking finding fixed (a ' enc:v1:' paste with a leading space bypassed the check and the auto-reply would decrypt it).
+
+Owner actions:
+- US-710: Apply migrations (supabase db push) with this deploy, after the edge functions. No other setting.
+- US-716 (later): run in the SQL editor `SELECT * FROM get_crypto_migration_status();` and report the profiles.phone count. When it is 0, US-716 removes the old decrypt path.
+
+Opened:
+- US-716 [pqc] Retire decrypt_profile once no profiles.phone ciphertext remains

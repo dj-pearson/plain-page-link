@@ -5177,10 +5177,9 @@ check('apply_pii_rewrap is a compare-and-swap that does not hide edits (US-695)'
 });
 
 // ---------------------------------------------------------------------------
-// US-710: the pending trigger that refuses ciphertext in profiles.phone. It is
-// gated (supabase/migrations/pending/README.md), so it is applied here inside
-// a transaction that is rolled back: the file is proven against the real
-// schema now, and moving it into supabase/migrations/ changes nothing here.
+// US-710: the trigger that refuses ciphertext in profiles.phone from the
+// browser, whatever the case or leading whitespace, including through a
+// SECURITY DEFINER function it calls; the service role is exempt.
 // ---------------------------------------------------------------------------
 check(
   'profiles.phone refuses ciphertext from the browser, not from the service role (US-710)',
@@ -5197,7 +5196,6 @@ check(
     try {
       rows = q(`
       BEGIN;
-      ${migration}
       INSERT INTO auth.users (id) VALUES ('${user}'), ('${sealed}');
       INSERT INTO public.profiles (id, username, full_name, phone) VALUES
         ('${user}', 'us710plain', 'Plain', '801-555-0100'),
@@ -5208,22 +5206,30 @@ check(
       BEGIN
         EXECUTE stmt;
         RETURN 'ok';
-      EXCEPTION WHEN check_violation THEN
-        RETURN 'refused';
+      EXCEPTION
+        WHEN check_violation THEN RETURN 'refused';
+        WHEN insufficient_privilege THEN RETURN 'denied';
       END $f$;
       CREATE FUNCTION us710_check.definer_write(uid uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER AS $f$
       BEGIN
         UPDATE public.profiles SET phone = 'enc:v2:k:via-definer' WHERE id = uid;
       END $f$;
-      GRANT USAGE ON SCHEMA us710_check TO authenticated, service_role;
-      GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA us710_check TO authenticated, service_role;
+      GRANT USAGE ON SCHEMA us710_check TO anon, authenticated, service_role;
+      GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA us710_check TO anon, authenticated, service_role;
       SET LOCAL ROLE authenticated;
       SET LOCAL request.jwt.claim.sub = '${user}';
       SELECT 'paste=' || us710_check.attempt($$UPDATE public.profiles SET phone = 'enc:v2:k:someone-else' WHERE id = '${user}'$$);
+      SELECT 'spaced=' || us710_check.attempt($$UPDATE public.profiles SET phone = ' enc:v1:pasted' WHERE id = '${user}'$$);
+      SELECT 'upper=' || us710_check.attempt($$UPDATE public.profiles SET phone = 'ENC:V1:pasted' WHERE id = '${user}'$$);
       SELECT 'plain=' || us710_check.attempt($$UPDATE public.profiles SET phone = '801-555-0199' WHERE id = '${user}'$$);
+      SELECT 'plainrow=' || phone FROM public.profiles WHERE id = '${user}';
       SELECT 'definer=' || us710_check.attempt($$SELECT us710_check.definer_write('${user}')$$);
       SET LOCAL request.jwt.claim.sub = '${sealed}';
       SELECT 'othercol=' || us710_check.attempt($$UPDATE public.profiles SET full_name = 'Still sealed', phone = phone WHERE id = '${sealed}'$$);
+      SELECT 'othercolrow=' || full_name FROM public.profiles WHERE id = '${sealed}';
+      RESET ROLE;
+      SET LOCAL ROLE anon;
+      SELECT 'anon=' || us710_check.attempt($$INSERT INTO public.profiles (id, username, full_name, phone) VALUES (gen_random_uuid(), 'us710anon', 'Anon', 'enc:v1:x')$$);
       RESET ROLE;
       SET LOCAL ROLE service_role;
       SELECT 'service=' || us710_check.attempt($$UPDATE public.profiles SET phone = 'enc:v2:k:unseal-job' WHERE id = '${user}'$$);
@@ -5243,7 +5249,12 @@ check(
     const out = [];
     if (v.paste !== 'refused')
       out.push(`an agent wrote an enc: value into their own profiles.phone (${v.paste})`);
-    if (v.plain !== 'ok') out.push(`an agent could not save a plain phone number (${v.plain})`);
+    if (v.spaced !== 'refused')
+      out.push(`a ' enc:' value with leading whitespace was accepted (${v.spaced})`);
+    if (v.upper !== 'refused') out.push(`an upper-case ENC: value was accepted (${v.upper})`);
+    if (v.plain !== 'ok' || v.plainrow !== '801-555-0199')
+      out.push(`an agent could not save a plain phone number (${v.plain}, ${v.plainrow})`);
+    if (v.anon === 'ok') out.push('anon inserted a profile with an enc: phone');
     if (v.definer !== 'refused')
       out.push(`a SECURITY DEFINER path let an agent write an enc: phone (${v.definer})`);
     if (v.othercol !== 'ok')

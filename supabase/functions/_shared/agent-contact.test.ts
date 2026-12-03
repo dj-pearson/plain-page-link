@@ -118,6 +118,10 @@ describe('agentPhone (US-706): the number a visitor\'s auto-reply shows', () => 
     expect(await agentPhone(' 801-555-0100 ', AGENT, never)).toBe('801-555-0100');
     expect(await agentPhone(null, AGENT, never)).toBeNull();
     expect(await agentPhone('', AGENT, never)).toBeNull();
+    // US-710: a pasted envelope that is not exact is never opened or shown.
+    expect(await agentPhone(' enc:v1:pasted', AGENT, never)).toBeNull();
+    expect(await agentPhone('ENC:v1:pasted', AGENT, never)).toBeNull();
+    expect(await agentPhone('call enc:v2:k:x', AGENT, never)).toBeNull();
   });
 
   it('opens a value written before US-706, for profiles.phone on the agent\'s row', async () => {

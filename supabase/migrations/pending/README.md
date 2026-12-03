@@ -36,25 +36,3 @@ Apply it only once all of the following hold:
 
 Applying it before (1) locks out every enrolled agent, since nothing will have
 upgraded their session to aal2.
-
-## 20261203000710_refuse_profile_phone_ciphertext.sql — US-710
-
-Refuses a browser write of an `enc:` value into `profiles.phone` (the agent's
-public number, plaintext since US-706). Apply it once:
-
-1. The Pages build with US-706 has been live for 7 days or more. Before
-   that, an agent with an old tab open could still have a bundle that
-   encrypts the phone on save; their save would be refused with "reload the
-   page and save again".
-2. That is all: the service-role unseal job is exempt, and a row that still
-   holds ciphertext can save its other fields.
-
-Apply:
-
-```bash
-git mv supabase/migrations/pending/20261203000710_refuse_profile_phone_ciphertext.sql supabase/migrations/
-supabase db push
-```
-
-verify:schema already exercises it (applied inside a transaction that is
-rolled back), so moving it needs no other change.
