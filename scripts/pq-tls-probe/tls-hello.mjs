@@ -148,7 +148,7 @@ export function parseServerHello(body) {
   const legacyVersion = r.u16();
   const random = r.bytes(32);
   r.vec8(); // legacy_session_id_echo
-  r.u16(); // cipher_suite
+  const cipherSuite = r.u16();
   r.u8(); // compression
   const ext = extensions(r);
   const hrr = random.every((b, i) => b === HRR_RANDOM[i]);
@@ -156,17 +156,34 @@ export function parseServerHello(body) {
   const version = sv && sv.length >= 2 ? (sv[0] << 8) | sv[1] : legacyVersion;
   const ks = ext.get(EXT_KEY_SHARE);
   const group = ks && ks.length >= 2 ? groupName((ks[0] << 8) | ks[1]) : null;
-  return { hrr, version, group };
+  return { hrr, version, group, cipherSuite };
 }
 
-/** A TLS 1.2 ServerKeyExchange -> the named curve of an ECDHE exchange, else null. */
-export function parseServerKeyExchange(body) {
-  if (body.length >= 3 && body[0] === 3) return groupName((body[1] << 8) | body[2]);
+/** TLS 1.2 suites whose ServerKeyExchange starts with ECParameters (0xC0xx, ChaCha20 ECDHE). */
+export function isEcdheSuite(cipherSuite) {
+  return (
+    cipherSuite >> 8 === 0xc0 ||
+    cipherSuite === 0xcca8 ||
+    cipherSuite === 0xcca9 ||
+    cipherSuite === 0xccac
+  );
+}
+
+/**
+ * A TLS 1.2 ServerKeyExchange -> the named curve of an ECDHE exchange, else
+ * null. Only read for ECDHE suites: a DHE exchange starts with the length of
+ * p, which for a 6144-bit prime also begins 0x03 and would read as a curve.
+ */
+export function parseServerKeyExchange(body, cipherSuite) {
+  if (!isEcdheSuite(cipherSuite)) return null;
+  // named_curve(3), group(2), then the point as a vec8 that must fit.
+  if (body.length >= 4 && body[0] === 3 && 4 + body[3] <= body.length)
+    return groupName((body[1] << 8) | body[2]);
   return null;
 }
 
 /** Splits one direction's byte stream into handshake messages, across records. */
-function handshakeStream(onMessage) {
+function handshakeStream(onMessage, onRecord = () => {}) {
   let raw = new Uint8Array(0);
   let hs = new Uint8Array(0);
   let seen = 0;
@@ -195,6 +212,7 @@ function handshakeStream(onMessage) {
         raw = raw.slice(5 + len);
         // TLS 1.3 encrypts everything after the hellos as type 23; a
         // ChangeCipherSpec (20) between them is compatibility noise.
+        onRecord(type);
         if (type !== RECORD_HANDSHAKE) continue;
         hs = concat(hs, payload);
         while (!done && hs.length >= 4) {
@@ -223,6 +241,7 @@ export function createHelloObserver() {
     hrr: false,
     hrrGroup: null,
     version: null,
+    cipherSuite: null,
     group: null,
     errors: [],
   };
@@ -258,6 +277,7 @@ export function createHelloObserver() {
         }
         state.version = sh.version;
         state.group = sh.group;
+        state.cipherSuite = sh.cipherSuite;
         if (sh.version === 0x0304) {
           server.stop();
           client.stop();
@@ -267,11 +287,20 @@ export function createHelloObserver() {
         state.version !== null &&
         state.version < 0x0304
       ) {
-        state.group = parseServerKeyExchange(body);
+        state.group = parseServerKeyExchange(body, state.cipherSuite);
         server.stop();
         client.stop();
       }
-    })
+    }),
+    // TLS 1.2: after the server's ChangeCipherSpec its Finished is encrypted
+    // but still record type 22. Stop before reading it (a resumed handshake
+    // has no ServerKeyExchange to stop on).
+    (type) => {
+      if (type === 20 && state.version !== null && state.version < 0x0304) {
+        server.stop();
+        client.stop();
+      }
+    }
   );
   return {
     client: (chunk) => client.feed(chunk),

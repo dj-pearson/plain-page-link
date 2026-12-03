@@ -15,7 +15,7 @@ for (const host of hosts) {
   try {
     const res = await fetch(`https://${host}/`, {
       redirect: 'manual',
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(10_000),
     });
     await res.body?.cancel();
     reached += 1;

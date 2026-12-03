@@ -70,7 +70,7 @@ function clientHello(opts: { sni: string; groups: number[]; shares: number[] }) 
   return handshake(1, body);
 }
 
-function serverHello(opts: { group: number; hrr?: boolean; tls12?: boolean }) {
+function serverHello(opts: { group: number; hrr?: boolean; tls12?: boolean; suite?: number }) {
   const exts = opts.tls12
     ? Buffer.alloc(0)
     : Buffer.concat([
@@ -85,7 +85,7 @@ function serverHello(opts: { group: number; hrr?: boolean; tls12?: boolean }) {
     u16(0x0303),
     random,
     vec8(Buffer.alloc(32, 2)),
-    u16(0x1301),
+    u16(opts.suite ?? 0x1301),
     Buffer.from([0]),
     vec16(exts),
   ]);
@@ -120,11 +120,13 @@ describe('ClientHello and ServerHello parsing (US-709)', () => {
       hrr: true,
       version: 0x0304,
       group: 'X25519MLKEM768',
+      cipherSuite: 0x1301,
     });
     expect(parseServerHello(serverHello({ group: X25519 }).subarray(4))).toEqual({
       hrr: false,
       version: 0x0304,
       group: 'X25519',
+      cipherSuite: 0x1301,
     });
   });
 
@@ -202,13 +204,41 @@ describe('createHelloObserver (US-709)', () => {
       record(
         22,
         Buffer.concat([
-          serverHello({ group: 0, tls12: true }),
+          serverHello({ group: 0, tls12: true, suite: 0xc02f }),
           handshake(11, Buffer.alloc(10)),
           serverKeyExchange(P256),
         ])
       )
     );
     expect(o.result()).toMatchObject({ tls: '1.2', group: 'secp256r1', postQuantum: false });
+  });
+
+  it('TLS 1.2 DHE: a ServerKeyExchange whose p length starts 0x03 is not read as a curve', () => {
+    const o = createHelloObserver();
+    o.client(record(22, clientHello({ sni: 'e.test', groups: [X25519], shares: [X25519] })));
+    const dhe = handshake(
+      12,
+      Buffer.concat([u16(0x0300), Buffer.alloc(0x300, 5), u16(1), Buffer.from([2])])
+    );
+    o.server(
+      record(22, Buffer.concat([serverHello({ group: 0, tls12: true, suite: 0x009e }), dhe]))
+    );
+    expect(o.result()).toMatchObject({ tls: '1.2', group: null });
+  });
+
+  it('TLS 1.2: stops at the server ChangeCipherSpec, before the encrypted Finished', () => {
+    const o = createHelloObserver();
+    o.client(record(22, clientHello({ sni: 'f.test', groups: [X25519], shares: [X25519] })));
+    // A resumed handshake: no ServerKeyExchange, then CCS and an encrypted
+    // Finished that happens to look like a ServerKeyExchange.
+    o.server(
+      Buffer.concat([
+        record(22, serverHello({ group: 0, tls12: true, suite: 0xc02f })),
+        record(20, Buffer.from([1])),
+        record(22, serverKeyExchange(P256)),
+      ])
+    );
+    expect(o.result()).toMatchObject({ tls: '1.2', group: null });
   });
 
   it('never throws on garbage; it just reports nothing', () => {
@@ -352,12 +382,17 @@ describe('VENDOR_HOSTS covers every host the edge functions call (US-709)', () =
 
   function sourceFiles(dir: string): string[] {
     return readdirSync(dir).flatMap((name) => {
+      if (name === 'node_modules') return [];
       const p = join(dir, name);
       if (statSync(p).isDirectory()) return sourceFiles(p);
       return /\.ts$/.test(name) && !/\.test\.ts$/.test(name) ? [p] : [];
     });
   }
 
+  // Limit: it sees literal https://host strings in supabase/functions only.
+  // Hosts built in template literals, read from env vars or the database are
+  // listed by hand (api.cloudflare.com, hooks.slack.com) or are
+  // DYNAMIC_DESTINATIONS.
   it('lists each one, or says why it is not called at run time', () => {
     const hosts = new Set<string>();
     for (const file of sourceFiles('supabase/functions')) {

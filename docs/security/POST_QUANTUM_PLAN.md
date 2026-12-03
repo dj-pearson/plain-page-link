@@ -79,9 +79,16 @@ comes from the first CI run (`pq-runtime.yml`, run summary). Then choose one:
    the pin when it starts with X25519MLKEM768.
 2. **Egress proxy for PII calls**: a TLS-originating proxy (Go 1.24+ leads
    with ML-KEM by default) for the calls that carry lead or contact data to a
-   classical vendor (Resend, Zapier webhooks). Costs a service to run and a
+   classical vendor (Resend, Zapier and Make webhooks). Costs a service to run and a
    second TLS hop it must verify; only worth it if one of those is classical
    and has not moved within a quarter.
+
+The largest PII leg, the functions' calls to Supabase (`api.agentbio.net`,
+Kong behind Traefik), needs neither option: it is fixed on the server side,
+where Traefik v3.4+ answers an X25519-only key share with a HelloRetryRequest
+for ML-KEM (`TLS_PQC.md` legs 2 and 6). Check that production `SUPABASE_URL`
+is that public host; if it is an internal `http://` address on the Coolify
+network, that leg never leaves the host and carries no TLS at all.
 
 Recorded decision: _pending (owner)_.
 

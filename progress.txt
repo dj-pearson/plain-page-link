@@ -6690,3 +6690,14 @@ Final: deno check, tsc, smoke (85 functions), full vitest (358 files / 3770 test
 Owner actions:
 - US-707: Redeploy edge functions (pii-crypto, gdpr-export) and Pages together. The browser already filters ciphertext, so order does not matter.
 - US-707: If an agent reports "could not be decrypted", check the audit log / edge logs for a keyring or kid problem before anything else. Do not edit the stored value.
+
+- US-709 [pqc] (slice 1) A weekly CI job measures which key exchange each vendor the edge functions call (Stripe, Resend, OpenAI, Anthropic, Google, Apple, Microsoft, Bing, Yandex, Zapier/Make/Slack webhooks, Cloudflare, our Supabase) actually negotiates with the production Deno, through a pass-through proxy that reads only the plaintext handshake. Finding: a vendor that asks for ML-KEM gets it (and keeps it for the life of the container); one that accepts X25519 stays classical.
+Final: tsc, eslint, full vitest (359 files / 3787 tests) green; local run against Go/OpenSSL controls with the real Deno 2.9.8 correct. Independent review: 2 blocking findings fixed (Make webhooks carry lead PII and were missing; follow-up story missing).
+
+Owner actions:
+- US-709: After merge, open Actions -> "PQ runtime probe" -> latest run on main -> summary "Key exchange per vendor". Nothing to do if it ran; US-715 copies the table into CRYPTOGRAPHY.md.
+- US-715 (decision, after that run): for any lead-data vendor that shows "no" under Post-quantum (Resend, Zapier, Make), choose: wait for Deno to lead with ML-KEM (recommended), or run an egress proxy. Options in docs/security/POST_QUANTUM_PLAN.md.
+- US-715: In Coolify, check the edge-functions SUPABASE_URL: public https://api.agentbio.net or an internal http:// address. Just report which; do not change it.
+
+Opened:
+- US-715 [pqc] Record the first per-vendor measurement; owner decision on an ML-KEM egress for PII calls

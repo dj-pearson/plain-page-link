@@ -11063,8 +11063,8 @@
         "Either the pinned Deno leads with an X25519MLKEM768 key share (pq-runtime.yml's client group order starts with it), or an owner decision on the egress-proxy option is recorded in POST_QUANTUM_PLAN.md"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md.\n\nOpened by the US-698 review (2026-12-03)."
+      "passes": true,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md.\n\nOpened by the US-698 review (2026-12-03).\n\nVERIFIED 2026-12-03 (slice 1: the measurement; the first recorded result and the owner decision moved to US-715). scripts/pq-tls-probe/vendor-groups.mjs is an HTTP CONNECT proxy on 127.0.0.1 that tunnels TLS end to end and reads the plaintext hellos (scripts/pq-tls-probe/tls-hello.mjs: record/handshake reassembly, HelloRetryRequest by its fixed random, TLS 1.3 key_share, TLS 1.2 group from an ECDHE ServerKeyExchange only, stop at the TLS 1.2 ChangeCipherSpec). pq-runtime.yml runs the image's own Deno fetch (fetch-hosts.ts) through it: two controls (Go PQ-only server must read X25519MLKEM768; the runner's OpenSSL 3.0 must read X25519), then every VENDOR_HOSTS entry on push to main, weekly and on demand, table in the run summary plus a vendor-groups artifact. A test fails when a function's source names an https host that is neither in VENDOR_HOSTS nor in NOT_CALLED_AT_RUNTIME; env-built and customer-chosen destinations are listed by hand or in DYNAMIC_DESTINATIONS. Checked locally with the real Deno 2.9.8: Go PQ-only -> X25519MLKEM768 after a HelloRetryRequest; OpenSSL 3.0 TLS 1.3 -> X25519; TLS 1.2 -> X25519 from the ServerKeyExchange; a failed --expect exits 1. Finding: rustls remembers a group a server asked for, per name, for the life of the process, so a vendor that sends a HelloRetryRequest once gets ML-KEM thereafter; a vendor that accepts X25519 stays classical. tsc, eslint (no new warnings), full vitest green. Independent review: 2 blocking findings fixed (Make webhooks carry lead PII and were listed as not called; the follow-up story was missing), plus DHE misread, encrypted Finished, proxy error/half-close handling, localhost family, env-built hosts."
     },
     {
       "id": "US-710",
@@ -11143,6 +11143,22 @@
       "priority": 2,
       "passes": false,
       "notes": "Post-quantum programme (2026-12-03). Split from US-703 (slice 1 sealed every write and opened every read of the OAuth token columns). Plan: docs/security/POST_QUANTUM_PLAN.md."
+    },
+    {
+      "id": "US-715",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC 7d: record the first per-vendor key-exchange measurement, and decide on an ML-KEM egress for PII calls",
+      "description": "US-709 built the measurement (pq-runtime.yml, step 'the group each vendor negotiates'; scripts/pq-tls-probe/vendor-groups.mjs). It can only run from CI: this sandbox's egress proxy terminates TLS. After the first run on main: copy its table, with its date, into docs/security/CRYPTOGRAPHY.md 'Measured vendor key exchange'. Then the owner picks an option in POST_QUANTUM_PLAN.md 'Outbound key exchange': wait for a Deno that leads with X25519MLKEM768, or run a TLS-originating egress proxy (Go 1.24+) for the calls that carry lead/contact PII to a vendor that stays classical (Resend, Zapier/Make webhooks).",
+      "acceptanceCriteria": [
+        "docs/security/CRYPTOGRAPHY.md holds the first pq-runtime.yml vendor table with its date and run link",
+        "Every PII-carrying vendor that negotiated a classical group is named, with the owner's decision recorded in POST_QUANTUM_PLAN.md (wait for Deno, or egress proxy)",
+        "Production SUPABASE_URL for the edge functions is confirmed as the public TLS host or an internal address, and TLS_PQC.md leg 6 says which",
+        "Either the pinned Deno leads with an X25519MLKEM768 key share (pq-runtime.yml's client group order starts with it), or the decision above is recorded"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md.\n\nOpened by US-709 (2026-12-03). Blocked on: the first CI run after merge, then an owner decision."
     }
   ]
 }

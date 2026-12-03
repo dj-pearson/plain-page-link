@@ -124,13 +124,11 @@ jobs:
           set -f
           hosts=$(node scripts/pq-tls-probe/vendor-groups.mjs --list-hosts)
           echo '### Key exchange per vendor (US-709)' >> "$GITHUB_STEP_SUMMARY"
-          rc=0
           # shellcheck disable=SC2086 # one argument per host is intended
           node scripts/pq-tls-probe/vendor-groups.mjs --summary "$GITHUB_STEP_SUMMARY" --json "$RUNNER_TEMP/vendor-groups.json" -- \
             docker run --rm --network host -e HTTPS_PROXY -e https_proxy -e NO_PROXY -e no_proxy \
             -v "$PWD/scripts/pq-tls-probe:/probe:ro" agentbio-edge-functions:probe \
-            deno run --allow-net --allow-env /probe/fetch-hosts.ts $hosts || rc=$?
-          exit "$rc"
+            deno run --allow-net --allow-env /probe/fetch-hosts.ts $hosts
 
       - name: Keep the vendor measurement
         if: always() && github.event_name != 'pull_request'

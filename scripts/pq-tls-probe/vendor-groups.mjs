@@ -54,7 +54,23 @@ export const VENDOR_HOSTS = Object.freeze([
   'api.bing.microsoft.com',
   'oauth.yandex.ru',
   'api.webmaster.yandex.net',
-  'hooks.zapier.com', // agents' Zapier webhooks
+  'hooks.zapier.com', // agents' Zapier webhooks: lead PII (submit-lead)
+  'hook.us1.make.com', // agents' Make webhooks: lead PII (isValidWebhookUrl)
+  'hook.eu1.make.com',
+  'hook.eu2.make.com',
+  'hooks.slack.com', // SEO alerts (send-seo-notification)
+  'api.cloudflare.com', // CLOUDFLARE_DEPLOY_HOOK_URL (trigger-rebuild)
+]);
+
+/**
+ * Destinations that cannot be measured centrally, because the customer or
+ * agent chooses the host: an enterprise customer's IdP token endpoint
+ * (sso-callback), and a webhook URL an agent typed (send-seo-notification's
+ * generic webhook_url). Their key exchange is whatever that server picks.
+ */
+export const DYNAMIC_DESTINATIONS = Object.freeze([
+  'enterprise SSO IdP token endpoints (sso-callback)',
+  'generic alert webhooks an agent configures (send-seo-notification)',
 ]);
 
 /** Hosts named in the functions' source that the functions do not call at run time. */
@@ -67,10 +83,7 @@ export const NOT_CALLED_AT_RUNTIME = Object.freeze({
   'functions.agentbio.net': 'this service itself',
   'schema.org': 'JSON-LD @context, not fetched',
   'developers.google.com': 'documentation link in a comment',
-  'hook.us1.make.com': 'CORS origin',
-  'hook.eu1.make.com': 'CORS origin',
-  'hook.eu2.make.com': 'CORS origin',
-  'hook.integromat.com': 'CORS origin',
+  'hook.integromat.com': 'CORS origin only; isValidWebhookUrl refuses it',
   'lh3.googleusercontent.com': 'image URL handed to the browser',
   'calendly.com': 'link handed to the browser',
 });
@@ -143,6 +156,8 @@ export function failedExpectations(rows, expect) {
 export function startObservingProxy() {
   const observations = [];
   const server = net.createServer((client) => {
+    // A reset before the CONNECT line is parsed must not kill the run.
+    client.on('error', () => {});
     let head = Buffer.alloc(0);
     const onHead = (chunk) => {
       head = Buffer.concat([head, chunk]);
@@ -152,6 +167,7 @@ export function startObservingProxy() {
         return;
       }
       client.off('data', onHead);
+      client.pause();
       const line = head.subarray(0, head.indexOf('\r\n')).toString('latin1');
       const m = /^CONNECT ([A-Za-z0-9.-]+):(\d{1,5}) HTTP\/1\.[01]$/.exec(line);
       if (!m) {
@@ -162,7 +178,9 @@ export function startObservingProxy() {
       const record = { target, error: null, seen: createHelloObserver() };
       observations.push(record);
       const rest = head.subarray(end + 4);
-      const upstream = net.connect(Number(m[2]), m[1], () => {
+      // The test servers bind 127.0.0.1 only; do not depend on ::1 fallback.
+      const host = m[1].toLowerCase() === 'localhost' ? '127.0.0.1' : m[1];
+      const upstream = net.connect(Number(m[2]), host, () => {
         client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
         if (rest.length) {
           record.seen.client(rest);
@@ -176,13 +194,16 @@ export function startObservingProxy() {
           record.seen.server(c);
           client.write(c);
         });
+        client.resume();
       });
       upstream.on('error', (err) => {
         record.error = err.code ?? err.message;
         client.destroy();
       });
       client.on('error', () => upstream.destroy());
-      upstream.on('close', () => client.destroy());
+      // Half-close passes through, so nothing still in flight is cut off.
+      upstream.on('end', () => client.end());
+      client.on('end', () => upstream.end());
       client.on('close', () => upstream.destroy());
     };
     client.on('data', onHead);
