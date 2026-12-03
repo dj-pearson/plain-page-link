@@ -4989,7 +4989,9 @@
       "round": 2,
       "title": "Competitor prices on /for-real-estate-agents are hard-coded and unsourced",
       "description": "The ForRealEstateAgents comparison table states Linktree $24 and Beacons $10 a month, with nothing behind either figure. Competitor pricing changes and is a comparative-advertising risk. Source and date the figures, or remove the price row for competitors.",
-      "acceptanceCriteria": ["Each competitor price is removed, or shown with a source and a date"],
+      "acceptanceCriteria": [
+        "Each competitor price is removed, or shown with a source and a date"
+      ],
       "priority": 2,
       "passes": true,
       "notes": " (follow-up from US-310) DONE in round 11 as US-501."
@@ -5564,7 +5566,9 @@
       "round": 4,
       "title": "Only the author can edit the content of a timeline row",
       "description": "There is no edit UI today. Content edits are now impossible anyway, because only task_completed_at is grantable. If an edit-note feature is added, it needs its own column grant and an author-only policy (auth.uid() = user_id). The owner-or-assignee rule should not be reused for it.",
-      "acceptanceCriteria": ["Any future content edit is author-only and agent-authored-only"],
+      "acceptanceCriteria": [
+        "Any future content edit is author-only and agent-authored-only"
+      ],
       "priority": 2,
       "passes": false,
       "notes": "This is a design guard, not current work. (follow-up from US-349)"
@@ -5654,7 +5658,10 @@
       "round": 4,
       "title": "Bring tsconfig.node.json up to date so vite.config.ts type-checks",
       "description": "`tsc -p tsconfig.node.json` fails with TS6307 because vite.config.ts imports ./src/config/{homepage-seo,sw-version,vendor-chunks}, none of which are in its include list. It also fails on vitest .d.ts files, because no target is set. Add those files (or src/config/*.ts) to the include list, set target ES2020 and skipLibCheck, and run it in CI.",
-      "acceptanceCriteria": ["npx tsc --noEmit -p tsconfig.node.json exits 0", "CI runs it"],
+      "acceptanceCriteria": [
+        "npx tsc --noEmit -p tsconfig.node.json exits 0",
+        "CI runs it"
+      ],
       "priority": 2,
       "passes": true,
       "notes": "Pre-existing problem, found while verifying US-352. (follow-up from US-352) DONE in round 5 as US-376."
@@ -6002,7 +6009,9 @@
       "round": 5,
       "title": "Use get_agent_contacts in the other per-lead callers where they batch",
       "description": "submit-lead, notify-lead, submit-review and the stripe-webhook dunning path still call getAgentContact. Each handles one agent per request, so they gain little. Only switch a caller if it ever loops over agents.",
-      "acceptanceCriteria": ["No loop over agents calls getAgentContact per agent"],
+      "acceptanceCriteria": [
+        "No loop over agents calls getAgentContact per agent"
+      ],
       "priority": 2,
       "passes": false,
       "notes": "Low priority. Recorded so the next audit does not redo the investigation. (follow-up from US-378)"
@@ -6869,7 +6878,10 @@
       "round": 8,
       "title": "Settings route (52.8 KB beyond layout)",
       "description": "Settings is the next heaviest route after Leads. Measure its closure and apply load-on-open to any tabs or dialogs that are closed on first render.",
-      "acceptanceCriteria": ["Before/after closure numbers", "Settings.test.tsx passes"],
+      "acceptanceCriteria": [
+        "Before/after closure numbers",
+        "Settings.test.tsx passes"
+      ],
       "priority": 2,
       "passes": false,
       "notes": " (follow-up from US-431) Slice done in round 11 as US-498."
@@ -7391,7 +7403,9 @@
       "round": 9,
       "title": "Crawler/prerender response still names /manifest.json on profile pages",
       "description": "Humans get the swap from React. Browsers that read the manifest before the bundle runs, and the crawler HTML from functions/_lib/profile-route.ts injectSocialTags, still carry index.html's /manifest.json. Rewrite the manifest link in injectSocialTags for profile responses.",
-      "acceptanceCriteria": ["The crawler HTML for /:username links /:username/manifest.json"],
+      "acceptanceCriteria": [
+        "The crawler HTML for /:username links /:username/manifest.json"
+      ],
       "priority": 2,
       "passes": true,
       "notes": " (follow-up from US-460) DONE in round 13 as US-540."
@@ -7436,7 +7450,10 @@
       "round": 10,
       "title": "Delete dead useSecureListings.ts",
       "description": "The lane brief reports src/hooks/useSecureListings.ts as dead code. Confirm it has no importers and delete it, so nobody copies its older patterns.",
-      "acceptanceCriteria": ["No importers remain", "tsc and the listings suites still pass"],
+      "acceptanceCriteria": [
+        "No importers remain",
+        "tsc and the listings suites still pass"
+      ],
       "priority": 2,
       "passes": true,
       "notes": " (follow-up from US-472) DONE in round 11 as US-494."
@@ -7535,7 +7552,9 @@
       "round": 10,
       "title": "US-283 slice: custom_css decision",
       "description": "Remove profiles.custom_css from src/types/theme.ts and the UI, or build a sanitised path, and record the decision. This needs an owner decision if it means building a sanitised path.",
-      "acceptanceCriteria": ["Decision recorded and implemented"],
+      "acceptanceCriteria": [
+        "Decision recorded and implemented"
+      ],
       "priority": 2,
       "passes": false,
       "notes": " (follow-up from US-474) OWNER DECISION 2026-11-08: agents CAN add custom CSS. Keep the feature: make it work on the public page, scoped to the profile and sanitised (no url()/@import to other origins, no breaking out of the profile container), within plan limits. First slice (sanitised, scoped custom CSS on the public page) done in round 12 as US-514."
@@ -7594,7 +7613,10 @@
       "round": 10,
       "title": "Lead detail first open: trim the 54.6 KB LeadDetailModal chunk",
       "description": "Since US-476 the detail chunk loads on first open, warmed when a lead row is hovered. It still pulls date-fns (format), useContacts through AddLeadToClientsButton, keyDates and LeadListingCard. Some of these could load only when their section expands.",
-      "acceptanceCriteria": ["Detail chunk closure measured before/after", "No behaviour change"],
+      "acceptanceCriteria": [
+        "Detail chunk closure measured before/after",
+        "No behaviour change"
+      ],
       "priority": 2,
       "passes": false,
       "notes": " (follow-up from US-476) date-vendor slice done in round 15 as US-574."
@@ -8109,7 +8131,10 @@
       "round": 12,
       "title": "Remove the dead custom_css field from src/types/theme.ts",
       "description": "src/types/theme.ts:39,64 declares custom_css on the theme settings types, but the real home is profiles.custom_css. Remove those fields or point them at the profile column, so nobody builds a second path.",
-      "acceptanceCriteria": ["No theme-settings type declares custom_css", "tsc passes"],
+      "acceptanceCriteria": [
+        "No theme-settings type declares custom_css",
+        "tsc passes"
+      ],
       "priority": 2,
       "passes": false,
       "notes": " (follow-up from US-514)"
@@ -8214,7 +8239,9 @@
       "round": 12,
       "title": "Settings copy should follow the server's DIGEST_LOCAL_HOUR when an operator changes it",
       "description": "The UI assumes 7am is the default (DEFAULT_DIGEST_HOUR). If an operator sets DIGEST_LOCAL_HOUR to something else, agents who never chose an hour are told 7am but get the email at the operator's hour. Either pin the default in config the frontend can read, or always store the hour once the agent sees it.",
-      "acceptanceCriteria": ["What Settings shows as the default hour matches what the job does"],
+      "acceptanceCriteria": [
+        "What Settings shows as the default hour matches what the job does"
+      ],
       "priority": 2,
       "passes": false,
       "notes": " (follow-up from US-518)"
@@ -8483,7 +8510,9 @@
       "round": 13,
       "title": "Measure the CSS each dashboard route adds",
       "description": "The check weighs JS only. Route-level CSS in the manifest's `css` arrays is not counted yet.",
-      "acceptanceCriteria": ["CSS beyond entry + layout is reported per route and budgeted"],
+      "acceptanceCriteria": [
+        "CSS beyond entry + layout is reported per route and budgeted"
+      ],
       "priority": 2,
       "passes": false,
       "notes": "Low priority. Tailwind ships almost all CSS in the entry stylesheet. (follow-up from US-535)"
@@ -10779,6 +10808,179 @@
       "priority": 2,
       "passes": false,
       "notes": "This was carried over from round 19 findings. It is the same class of bug as US-650, and the guard test's vh/dvh pair convention applies. (follow-up from US-678)"
+    },
+    {
+      "id": "US-692",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC 1: cryptographic inventory (CBOM) and a crypto-policy guard test",
+      "description": "There is no single record of which cryptography AgentBio uses, so nobody can say what a quantum or AI-assisted cryptanalytic break would expose. Write docs/security/CRYPTOGRAPHY.md as a cryptographic bill of materials: every primitive, file:line, what it protects, its quantum status (Shor-broken / Grover-weakened / safe), whether we or a vendor own it, and the target. Known today: AES-256-GCM with PBKDF2-SHA256 key derivation (_shared/encryption.ts, enc:v1), HMAC-SHA256 lookup hashes (spam-guard.ts), HMAC-SHA256 unsubscribe tokens (marketing-unsubscribe.ts), HMAC-SHA256 OAuth state + PKCE (oauth-proxy/oauth.ts), SHA-256 API-key and invite-token hashes, TOTP HMAC-SHA1 in three copies (setup/verify/disable-mfa, regenerate-backup-codes), HS256 Supabase JWTs (generate-supabase-keys.js), RS256 Google service-account JWT (google-indexing), inbound Stripe/Resend HMAC-SHA256, TLS everywhere. Then add a vitest guard that scans supabase/functions, functions and src for RSA*, ECDSA, ECDH, Ed25519/X25519 (outside TLS), SHA-1, MD5, AES-128 and PBKDF2, and fails on any use not listed in an allowlist that names the reason.",
+      "acceptanceCriteria": [
+        "docs/security/CRYPTOGRAPHY.md lists every primitive found, with file:line, its quantum status, the owner (us or a vendor) and the target",
+        "src/test/cryptoPolicy.test.ts fails when a new disallowed primitive is introduced outside its allowlist; verified by adding one temporarily",
+        "Every current use is allowlisted with a one-line reason (e.g. TOTP SHA-1: RFC 6238 authenticator compatibility; HMAC is not Shor-exposed)",
+        "Full vitest passes; tsc clean"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+    },
+    {
+      "id": "US-693",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC 2: a versioned PII keyring with 256-bit keys and per-purpose subkeys (HKDF-SHA-512)",
+      "description": "PII_ENCRYPTION_KEY is a password-style string (minimum only 16 characters, _shared/encryption.ts:36) and the same secret is used for three different things: the AES key (via PBKDF2), the lead/contact lookup HMAC (pii-crypto/index.ts:182, submit-lead/index.ts:282, scheduled-maintenance/index.ts:297) and the unsubscribe-token HMAC (marketing-unsubscribe.ts:55). It cannot be rotated without breaking every lookup hash and every unsubscribe link already sent. There is no key id, so the data cannot have two keys at once. Add _shared/keyring.ts: PII_KEYRING (kid -> base64 32 random bytes, at least one key) plus PII_ACTIVE_KID, with fail-closed validation (exactly 32 decoded bytes, no duplicate kids). Derive subkeys with HKDF-SHA-512 and distinct info labels ('agentbio/pii-aead/v2', 'agentbio/lookup/v2', 'agentbio/unsubscribe/v2', 'agentbio/oauth-state/v2'). This changes no stored data; it is the foundation for US-694 to US-697.",
+      "acceptanceCriteria": [
+        "_shared/keyring.ts parses PII_KEYRING/PII_ACTIVE_KID, refuses keys that are not exactly 32 bytes and refuses a missing active kid, with unit tests for each refusal",
+        "subkey(purpose, kid) uses HKDF-SHA-512 with a distinct info label per purpose; a test proves the subkeys differ per purpose and per kid",
+        "PII_ENCRYPTION_KEY still works for reading existing data (legacy path); nothing that writes data changes in this story",
+        ".env.example and docs/deploy/edge-functions.md give the generation command (openssl rand -base64 32) and the secret's format, never a value",
+        "Owner action listed: set PII_KEYRING and PII_ACTIVE_KID on the edge-functions deployment"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+    },
+    {
+      "id": "US-694",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC 3: enc:v2 envelope — AES-256-GCM under a HKDF keyring subkey, with a key id and AAD bound to the row",
+      "description": "enc:v1 runs a 100k-iteration PBKDF2 for every value it encrypts or decrypts. That cost already caps batch sizes (contact-lookup-hashes.ts:68, contactMatch.ts:37, pii-crypto/index.ts:66). Key stretching adds nothing for a random 256-bit key. v1 also carries no key id and no associated data, so ciphertext copied from one row decrypts in any other row: CLAUDE.md records a locked lead's ciphertext being copied into a contact and decrypted there. Add enc:v2:<kid>:<base64(iv||ct||tag)>: AES-256-GCM with a 96-bit random IV, under the US-693 pii-aead subkey, with AAD = 'table:column:row_id'. Encrypt new values as v2; decrypt both v1 and v2. Thread AAD through every encrypt/decrypt call site (leads, contacts, MFA secrets, any other enc: column found by US-692).",
+      "acceptanceCriteria": [
+        "New writes from submit-lead, pii-crypto, setup-mfa and every other encrypt site produce enc:v2 values with the active kid",
+        "v1 values still decrypt; a v2 value moved to another row or column fails to decrypt (test)",
+        "A v2 value under a kid not in the keyring fails closed with a clear error, never returns plaintext or empty",
+        "pii-crypto batch caps are re-evaluated now that no PBKDF2 runs on v2, with the new numbers justified in a comment",
+        "Full vitest passes; tsc clean; edge-function redeploy listed as an owner action (deploy only after US-693's secrets are set)"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+    },
+    {
+      "id": "US-695",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC 4: re-encrypt every enc:v1 value to enc:v2, and report what is left",
+      "description": "Ciphertext already stored stays on v1 (password-derived key, no AAD) until it is rewritten. Add a service-role-only, idempotent, batched re-encryption job in scheduled-maintenance or a dedicated function: decrypt v1, re-encrypt as v2 with the row's AAD, compare-and-swap on the old value so a concurrent edit is never overwritten. Expose remaining-v1 counts per table/column to admins (get_crypto_migration_status() SECURITY DEFINER, assert_caller_is_admin, search_path pinned, per CLAUDE.md).",
+      "acceptanceCriteria": [
+        "Running the job twice is a no-op the second time; an edited row is skipped, not clobbered (test)",
+        "get_crypto_migration_status() returns the v1 count per column, is admin-only and passes verify:schema",
+        "A migration, if needed, follows the REVOKE/GRANT and search_path rules; verify:schema passes against a fresh Postgres",
+        "Owner action: run the job until every count reads 0, then record the date in docs/security/CRYPTOGRAPHY.md"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+    },
+    {
+      "id": "US-696",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC 5: lookup hashes and unsubscribe tokens move to their own subkeys (HMAC-SHA-384)",
+      "description": "leads/contacts email_hash and phone_hash, and marketing unsubscribe tokens, are HMAC-SHA256 keyed from PII_ENCRYPTION_KEY itself, so rotating the encryption key breaks duplicate detection and every unsubscribe link already sent. Move them to HMAC-SHA-384 (CNSA 2.0 hash) under the US-693 lookup and unsubscribe subkeys, with a version prefix (h2:). Writes use h2. Duplicate checks compare against both versions until the backfill finishes. The backfill recomputes h2 from decrypted values in the same pass as US-695 where possible. The unsubscribe endpoint keeps accepting v1 tokens for 24 months, since links already sitting in inboxes must keep working (CAN-SPAM/GDPR).",
+      "acceptanceCriteria": [
+        "New leads/contacts get h2 hashes; duplicate detection finds a match across v1 and h2 during the transition (test)",
+        "Unsubscribe links already sent (v1 tokens) still work; new emails carry v2 tokens (test)",
+        "Lookup-hash columns stay unreadable by anon/authenticated (US-559 grants unchanged; verify:schema passes)",
+        "After the backfill, no code path reads PII_ENCRYPTION_KEY for hashing"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+    },
+    {
+      "id": "US-697",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC 6: retire PII_ENCRYPTION_KEY and write the key-rotation runbook",
+      "description": "With US-695 and US-696 complete, the legacy password-derived key protects nothing. Remove the v1 encrypt path. Keep v1 decrypt behind an explicit LEGACY_PII_KEY only until get_crypto_migration_status() reads zero everywhere. Write docs/security/KEY_ROTATION.md: add a kid, switch PII_ACTIVE_KID, run the re-encryption job, drop the old kid. Rehearse it in a test that rotates a keyring end to end.",
+      "acceptanceCriteria": [
+        "A test rotates kid A -> B over sample rows, and the data is readable under B alone",
+        "The code has no encrypt path that uses PII_ENCRYPTION_KEY; the policy test (US-692) forbids PBKDF2 for data keys",
+        "docs/security/KEY_ROTATION.md exists and names where secrets are stored, never their values"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+    },
+    {
+      "id": "US-698",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC 7: edge-functions runtime from Deno 1.42 to a current Deno 2.x that negotiates X25519MLKEM768",
+      "description": "The edge-functions image is FROM denoland/deno:1.42.0 (Dockerfile:2, April 2024). Its TLS stack predates hybrid post-quantum key exchange, so every outbound call (Supabase API, Postgres, Stripe, Resend, OpenAI, Google) is open to harvest-now-decrypt-later. Stripe, Resend and Cloudflare already offer X25519MLKEM768. Upgrade to a current pinned Deno 2.x release whose rustls offers X25519MLKEM768, fix what the upgrade breaks (std imports, Deno.serve, npm specifiers, edge-functions-server.ts, the import map), and prove the handshake. This is likely larger than one session: slice 1 is the upgrade plus a green local smoke of every function's import graph.",
+      "acceptanceCriteria": [
+        "Dockerfile pins an exact Deno 2.x version; deno check passes on edge-functions-server.ts and every supabase/functions/*/index.ts",
+        "A CI job builds the image and runs a probe inside it against a PQ-only test endpoint, showing X25519MLKEM768 negotiated (record the group in the log)",
+        "Full vitest passes; the existing edge-function unit tests are unchanged in behaviour",
+        "Owner action: redeploy functions.agentbio.net (Coolify) and smoke submit-lead, pii-crypto and stripe-webhook"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+    },
+    {
+      "id": "US-699",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC 8: scheduled CI probe of production TLS for hybrid PQ key exchange, plus an origin hardening runbook",
+      "description": "Browser-to-Cloudflare traffic already gets hybrid PQ from Cloudflare. Unverified: functions.agentbio.net and api.agentbio.net origins (Coolify/Traefik on Contabo), Cloudflare-to-origin legs, and Postgres connections. The cloud sandbox cannot check this because its egress proxy terminates TLS, so it must run in GitHub Actions. Add .github/workflows/pqc-tls-probe.yml (weekly + manual): Node 22+ with OpenSSL 3.5, connect to agentbio.net, www., api., functions. offering only X25519MLKEM768 and requiring TLS 1.3. It fails and names the host when a probe fails. Write docs/security/TLS_PQC.md covering: Traefik built on Go 1.24 or later (hybrid by default), minimum TLS 1.2 with 1.3 preferred, Cloudflare post-quantum to origin enabled, Postgres sslmode=verify-full, OpenSSL 3.5 or later on database hosts.",
+      "acceptanceCriteria": [
+        "The workflow runs on schedule and on dispatch, and fails with the host named when hybrid PQ is not negotiated",
+        "scripts/pqc-tls-probe.mjs is unit-testable (group and protocol parsing tested) and runnable locally",
+        "docs/security/TLS_PQC.md lists each leg (browser->CF, CF->origin, functions->Supabase, functions->vendors, app->Postgres) with its status and the owner action to close it"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+    },
+    {
+      "id": "US-700",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC 9: keep auth tokens on symmetric HS256 with a 256-bit secret, and enforce that",
+      "description": "Supabase JWTs (anon, service_role, user sessions) are HS256, a symmetric MAC that Shor's algorithm does not affect; with a 256-bit secret it keeps about 128-bit strength against Grover. Supabase's newer asymmetric signing keys (ES256/RS256) are exactly what Shor breaks, and there is no ML-DSA JOSE option in GoTrue yet. Record this decision. Make generate-supabase-keys.js refuse a supplied JWT_SECRET that decodes to fewer than 32 bytes. Raise resolveStateSecret (oauth-proxy/oauth.ts:64) to require 32 random bytes rather than 32 characters. Add a startup check in edge-functions-server.ts that warns loudly when JWT_SECRET is shorter than that.",
+      "acceptanceCriteria": [
+        "generate-supabase-keys.js rejects short secrets (test)",
+        "docs/security/CRYPTOGRAPHY.md records: do not switch to asymmetric JWT signing keys until ML-DSA (FIPS 204) JOSE/COSE support lands in GoTrue; review quarterly",
+        "The OAuth state secret is required to be at least 32 random bytes, with the derived fallback kept under its own label (test)"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+    },
+    {
+      "id": "US-701",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC 10: encrypt off-site database backups and data exports against harvest-now-decrypt-later",
+      "description": "Backups and GDPR/audit exports are the data most likely to be copied and stored by an attacker for years. Document and script backups (pg_dump of the self-hosted Supabase on Contabo) encrypted either symmetrically with AES-256 or to a hybrid ML-KEM-768+X25519 recipient (age 1.3 or later post-quantum recipients), never to an RSA or plain X25519-only recipient. Confirm export download links are short-lived and served over the PQ-capable TLS above.",
+      "acceptanceCriteria": [
+        "scripts/backup-encrypt.sh (or documented commands) produces an encrypted dump and a test restore succeeds",
+        "docs/security/CRYPTOGRAPHY.md records the backup cipher and where the recipient or secret key is stored (a reference, never the value)",
+        "Owner action: switch the Coolify backup job to the encrypted pipeline"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+    },
+    {
+      "id": "US-702",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC 11: vendor register, TOTP consolidation and a quarterly review",
+      "description": "We do not control some quantum-vulnerable cryptography: the Google service-account RS256 grant (google-indexing/index.ts:36), RS256 ID tokens from OIDC identity providers, and Cloudflare/Supabase/Stripe/Resend TLS. Keep a vendor register in CRYPTOGRAPHY.md with each vendor's published PQ roadmap and what to ask them. TOTP is duplicated in four functions with HMAC-SHA1 (RFC 6238; HMAC is not Shor-exposed, and authenticator apps need SHA-1). Consolidate those copies into _shared/totp.ts with tests and record the accepted risk. Add a quarterly review checklist covering NIST IR 8547 dates, ML-DSA JOSE status, and Deno/Traefik/OpenSSL versions.",
+      "acceptanceCriteria": [
+        "The vendor register lists each vendor, its quantum-vulnerable surface, its PQ status and its review date",
+        "_shared/totp.ts replaces the four copies, and the existing MFA tests pass unchanged",
+        "docs/security/CRYPTOGRAPHY.md has a dated quarterly review checklist"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
     }
   ]
 }

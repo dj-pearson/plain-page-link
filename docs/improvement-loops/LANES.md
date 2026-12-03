@@ -20,6 +20,7 @@ Each lane is one agent per round. A lane only looks inside its own scope.
 | `enterprise` | Teams/brokerage seats, roles, SSO/MFA, audit logs, admin, billing correctness, data export, reliability of scheduled jobs |
 | `marketing` | Landing, pricing, feature pages, signup funnel, activation and retention emails, referral |
 | `seo` | Technical SEO and GEO (being cited by AI answer engines): prerender, sitemaps, structured data, metadata, llms.txt, content structure |
+| `pqc` | Post-quantum readiness (US-692 to US-702): crypto inventory, PII keyring and `enc:v2`, lookup-hash keys, edge runtime TLS, TLS probes, JWT secret policy, backup encryption. Plan: `docs/security/POST_QUANTUM_PLAN.md` |
 | `mobile` | PWA on iOS and Android: installability, manifest, service worker, offline, touch targets, safe areas, push, path to store builds |
 
 ## Owner decisions
@@ -38,6 +39,11 @@ Each lane is one agent per round. A lane only looks inside its own scope.
   with 200 (home-screen icons rely on it).
 - 2026-11-07: **Silent updates stay.** The service worker keeps calling
   skipWaiting, so a deploy takes over open tabs without a Refresh prompt.
+
+- 2026-12-03: **Post-quantum programme opened** after the ONCD/NSA/CISA joint
+  statement of 2026-12-02. The `pqc` lane runs on its own loop; other lanes stay
+  paused. Data-changing steps go dual-read first and never drop the legacy key
+  until the migration status reads zero.
 
 ## One improvement per lane per round
 
