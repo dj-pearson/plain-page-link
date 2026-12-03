@@ -6738,3 +6738,11 @@ Owner actions:
 - US-713: Apply migrations (supabase db push), then redeploy edge functions. The job runs on the next scheduled-maintenance pass.
 - US-713: After a day, run `SELECT * FROM get_crypto_migration_status() WHERE field LIKE '%oauth%';`. The plaintext column should read 0. If it does not after several runs, check the scheduled-maintenance log for "oauth_token_seal".
 - No reconnects are needed; connected accounts keep syncing.
+
+- US-714 [pqc] The enterprise SSO client secret is now write-only from the browser and sealed at rest. Admins set it through a new sso-config-secret function, which encrypts it for its row and never returns it; the browser has no privilege on the column and sees only whether one is saved. sso-callback decrypts it, and a secret that will not open fails the login with a message telling an admin to re-enter it, logged to sso_audit_logs. Secrets saved before this are encrypted in place by the existing oauth_token_seal maintenance task. A failed secret save during create removes the half-made connection.
+Final: verify:schema on a fresh Postgres (new check, mutation-tested) all checks passed; tsc, deno check, types:check, smoke (86 functions), full vitest (365 files / 3829 tests) green. Independent review: one blocking finding (orphan row on a failed secret save) fixed; sso-initiate no longer selects *, failure audit-logged, comments updated.
+
+Owner actions:
+- US-714: Apply migrations (supabase db push), then deploy the new sso-config-secret function and redeploy sso-callback and sso-initiate.
+- US-714: If an SSO client secret may have been seen while it was stored in plaintext, rotate it at the identity provider and re-enter it in SSO settings.
+- US-714: After the next scheduled-maintenance pass, `SELECT * FROM get_crypto_migration_status() WHERE field LIKE 'enterprise_sso%';` should show plaintext 0.

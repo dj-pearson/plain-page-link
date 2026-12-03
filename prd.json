@@ -11172,8 +11172,8 @@
         "CRYPTOGRAPHY.md row updated"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Post-quantum programme (2026-12-03). Split from US-703 (slice 1 sealed every write and opened every read of the OAuth token columns). Plan: docs/security/POST_QUANTUM_PLAN.md."
+      "passes": true,
+      "notes": "Post-quantum programme (2026-12-03). Split from US-703 (slice 1 sealed every write and opened every read of the OAuth token columns). Plan: docs/security/POST_QUANTUM_PLAN.md. VERIFIED 2026-12-03: migration 20261203000714 revokes every browser privilege on enterprise_sso_config.oidc_client_secret (column grants for the rest, plus generated oidc_client_secret_set); new admin-only edge function sso-config-secret seals the secret for its row (enc:v2, enc:v1 until PII_KEYRING) and never echoes it; useSSO selects SSO_CONFIG_COLUMNS, sends the secret only to that function, and deletes a just-created row if the secret save fails (useSSO.create.test.tsx, useSSO.secret.test.ts); sso-callback opens it via _shared/sso-secret.ts and fails with an admin-facing 503 plus a login_failed audit row (sso-secret.test.ts); sso-initiate no longer selects *; legacy plaintext sealed by the oauth_token_seal task; pii_rewrap_skip ignores the generated column. verify:schema check (mutation-tested) on a fresh DB, tsc, full vitest 3829 passed, deno check, smoke 86 OK, types regenerated. Independent review: one blocking finding (orphan row on failed secret save) fixed."
     },
     {
       "id": "US-715",

@@ -54,7 +54,8 @@ serve(async (req) => {
     // Find SSO configuration for this domain
     const { data: ssoConfig, error: configError } = await supabase
       .from('enterprise_sso_config')
-      .select('*')
+      // Not the client secret (US-714): this function never needs it.
+      .select('id, sso_provider, organization_name, oidc_client_id, oidc_scopes, oidc_authorization_endpoint, active')
       .eq('organization_domain', domain)
       .eq('active', true)
       .single();

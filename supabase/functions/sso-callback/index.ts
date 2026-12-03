@@ -123,7 +123,16 @@ serve(async (req) => {
     const secret = await openSsoClientSecret(ssoConfig.oidc_client_secret, ssoConfig.id, (v, ctx) =>
       decryptField(v, ctx)
     );
-    if (secret.ok === false) throw new SsoError(secret.message, 500);
+    if (secret.ok === false) {
+      await supabase.from('sso_audit_logs').insert({
+        config_id: ssoConfig.id,
+        event_type: 'login_failed',
+        event_details: { reason: 'client_secret_unavailable' },
+        ip_address: clientIP,
+        user_agent: userAgent,
+      });
+      throw new SsoError(secret.message, 503);
+    }
 
     // Exchange code for tokens
     const tokens = await exchangeOIDCCode(

@@ -58,7 +58,9 @@ export function splitSecret<T extends SecretInput>(
 ): { row: Omit<T, 'oidc_client_secret'>; secret: string | null } {
   const { oidc_client_secret, ...row } = input;
   const secret =
-    typeof oidc_client_secret === 'string' && oidc_client_secret.trim() ? oidc_client_secret : null;
+    typeof oidc_client_secret === 'string' && oidc_client_secret.trim()
+      ? oidc_client_secret.trim()
+      : null;
   return { row, secret };
 }
 
@@ -218,7 +220,18 @@ export function useSSO() {
 
       if (error) throw error;
       const created = data as unknown as SSOConfig;
-      if (secret) await saveSSOClientSecret(created.id, secret);
+      if (secret) {
+        try {
+          await saveSSOClientSecret(created.id, secret);
+        } catch {
+          // Do not leave a connection with no secret behind: a retry would
+          // create a second one for the same domain.
+          await supabase.from('enterprise_sso_config').delete().eq('id', created.id);
+          throw new Error(
+            'The client secret could not be saved, so the SSO connection was not created. Please try again.'
+          );
+        }
+      }
       return created;
     },
     onSuccess: () => {
@@ -238,10 +251,19 @@ export function useSSO() {
         .single();
 
       if (error) throw error;
-      if (secret) await saveSSOClientSecret(id, secret);
+      if (secret) {
+        try {
+          await saveSSOClientSecret(id, secret);
+        } catch {
+          throw new Error(
+            'The other settings were saved, but the client secret was not. Please enter it again.'
+          );
+        }
+      }
       return data as unknown as SSOConfig;
     },
-    onSuccess: () => {
+    // The row may have changed even when the secret failed.
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['sso-configs'] });
     },
   });

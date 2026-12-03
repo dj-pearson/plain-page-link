@@ -117,7 +117,7 @@ BEGIN
     -- US-714: the enterprise SSO client secret.
     WHEN 'enterprise_sso_config.oidc_client_secret' THEN v_table := 'enterprise_sso_config'; v_col := 'oidc_client_secret';
     ELSE
-      RAISE EXCEPTION 'Not an OAuth token field: %', _field USING ERRCODE = 'invalid_parameter_value';
+      RAISE EXCEPTION 'Not an OAuth token or SSO secret field: %', _field USING ERRCODE = 'invalid_parameter_value';
   END CASE;
 
   IF _rows IS NULL OR jsonb_typeof(_rows) <> 'array' THEN
@@ -423,3 +423,6 @@ $function$;
 
 REVOKE EXECUTE ON FUNCTION public.get_crypto_migration_status() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_crypto_migration_status() TO authenticated, service_role;
+
+COMMENT ON FUNCTION public.apply_oauth_token_seal(text, jsonb) IS
+  'US-713/US-714: seal a plaintext OAuth token or SSO client secret (enc:v1/v2), compare-and-swap, without bumping updated_at. Service role only.';

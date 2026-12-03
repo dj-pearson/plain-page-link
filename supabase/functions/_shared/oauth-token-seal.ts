@@ -147,7 +147,7 @@ export function summarizeSealReport(report: SealReport): string {
     failed += r!.failed;
   }
   return (
-    `${sealed} OAuth token(s) sealed` +
+    `${sealed} OAuth token(s) / SSO secret(s) sealed` +
     (changed ? `, ${changed} refreshed meanwhile` : '') +
     (failed ? `, ${failed} could not be sealed` : '') +
     (report.truncated ? ' (more next run)' : '')

@@ -68,7 +68,7 @@ describe('sealOAuthTokenBacklog (US-713)', () => {
       'yandex_webmaster_oauth_credentials.refresh_token': { [id(3)]: null },
     });
     const first = await sealOAuthTokenBacklog(store, deps, { startAfter: FIRST });
-    expect(summarizeSealReport(first)).toBe('2 OAuth token(s) sealed');
+    expect(summarizeSealReport(first)).toBe('2 OAuth token(s) / SSO secret(s) sealed');
     const sealed = db.get('gsc_oauth_credentials.access_token')!.get(id(1))!;
     expect(sealed).toMatch(/^enc:v2:gsc_oauth_credentials\.access_token:/);
     expect(sealed).not.toContain('ya29.plain');
@@ -77,7 +77,7 @@ describe('sealOAuthTokenBacklog (US-713)', () => {
     expect(db.get('yandex_webmaster_oauth_credentials.refresh_token')!.get(id(3))).toBeNull();
 
     const second = await sealOAuthTokenBacklog(store, deps, { startAfter: FIRST });
-    expect(summarizeSealReport(second)).toBe('0 OAuth token(s) sealed');
+    expect(summarizeSealReport(second)).toBe('0 OAuth token(s) / SSO secret(s) sealed');
   });
 
   it('leaves a token refreshed between the read and the write', async () => {
