@@ -88,7 +88,12 @@ describe('OAuth state', () => {
   });
 
   it('resolves the signing secret, never running unsigned', () => {
-    expect(resolveStateSecret(SECRET, 'srk')).toBe(SECRET);
+    // US-700: 32 random bytes, not 32 characters.
+    const strong = 'q3Zt8Kx1VbN4pL7rW2yH9cF6mJ0dS5gA_eT-uXoIiQk'; // 43 base64url chars = 32 bytes
+    expect(resolveStateSecret(strong, 'srk')).toBe(strong);
+    expect(resolveStateSecret('a'.repeat(64), 'srk')).toBe('oauth-state-v1:srk');
+    // Long enough by the old rule (47 characters), but a phrase: ~230 bits.
+    expect(resolveStateSecret(SECRET, 'srk')).toBe('oauth-state-v1:srk');
     expect(resolveStateSecret('short', 'srk')).toBe('oauth-state-v1:srk');
     expect(resolveStateSecret(undefined, 'srk')).toBe('oauth-state-v1:srk');
     expect(resolveStateSecret(undefined, undefined)).toBeNull();

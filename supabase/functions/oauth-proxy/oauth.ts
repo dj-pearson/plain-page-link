@@ -18,6 +18,7 @@
  */
 
 import { decodeJwtPayload, type Decision } from '../_shared/sso.ts';
+import { isStrongSecret } from '../_shared/secret-strength.ts';
 
 export type OAuthProvider = 'google' | 'apple';
 
@@ -56,13 +57,15 @@ function timingSafeEqual(a: string, b: string): boolean {
 }
 
 /**
- * The key that signs state. OAUTH_STATE_SECRET when set; otherwise one derived
- * from the service-role key under its own label, so a deployment that has not
- * set the new secret keeps working without ever using the service-role key
- * itself as an HMAC key. Null when neither exists: refuse to run unsigned.
+ * The key that signs state. OAUTH_STATE_SECRET when it carries at least 256
+ * bits (32 random bytes; US-700: it was 32 *characters*, which "aaaa…" met);
+ * otherwise one derived from the service-role key under its own label, so a
+ * deployment that has not set the new secret keeps working without ever using
+ * the service-role key itself as an HMAC key. Null when neither exists:
+ * refuse to run unsigned. index.ts warns when a weak secret is ignored.
  */
 export function resolveStateSecret(oauthStateSecret: string | undefined, serviceRoleKey: string | undefined): string | null {
-  if (oauthStateSecret && oauthStateSecret.length >= 32) return oauthStateSecret;
+  if (isStrongSecret(oauthStateSecret)) return oauthStateSecret as string;
   if (serviceRoleKey) return `oauth-state-v1:${serviceRoleKey}`;
   return null;
 }

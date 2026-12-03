@@ -51,6 +51,25 @@ function report(error: unknown, context: Record<string, unknown>): void {
 }
 
 /**
+ * US-700: Supabase tokens are HS256 MACs under JWT_SECRET, kept symmetric on
+ * purpose (Shor breaks the ES256/RS256 alternative). That needs a 256-bit
+ * secret, so say so loudly at boot when the one in this container is weaker.
+ * Unset is normal here (GoTrue and Kong hold it). Never prints the value.
+ */
+async function checkSecrets(): Promise<void> {
+  try {
+    const { weakSecretWarning } = await import(`${FUNCTIONS_DIR}/_shared/secret-strength.ts`);
+    for (const name of ['JWT_SECRET', 'OAUTH_STATE_SECRET']) {
+      const warning = weakSecretWarning(name, Deno.env.get(name));
+      if (warning) console.error(`[edge-functions] SECURITY WARNING: ${warning}`);
+    }
+  } catch (e) {
+    console.error('[edge-functions] secret strength check unavailable:', e);
+  }
+}
+await checkSecrets();
+
+/**
  * The Coolify application publishes 8000, so that stays the default. PORT is
  * honoured so scripts/smoke-edge-functions.mjs can run this router beside a
  * development one without a collision.

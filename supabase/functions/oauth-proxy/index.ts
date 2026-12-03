@@ -27,6 +27,7 @@ import {
   tokenErrorForLog,
   verifyState,
 } from './oauth.ts';
+import { weakSecretWarning } from '../_shared/secret-strength.ts';
 
 // Configuration from environment variables
 const SITE_URL = getSiteUrl();
@@ -40,6 +41,9 @@ const APPLE_CLIENT_SECRET = Deno.env.get('APPLE_CLIENT_SECRET') || '';
 // Signs the OAuth state (US-249). Falls back to a key derived from the
 // service-role key so an unset secret does not break sign-in.
 const STATE_SECRET = resolveStateSecret(Deno.env.get('OAUTH_STATE_SECRET'), SUPABASE_SERVICE_ROLE_KEY);
+// US-700: a weak OAUTH_STATE_SECRET is not used; say so rather than ignore it silently.
+const STATE_SECRET_WARNING = weakSecretWarning('OAUTH_STATE_SECRET', Deno.env.get('OAUTH_STATE_SECRET'));
+if (STATE_SECRET_WARNING) console.warn(`[oauth-proxy] ${STATE_SECRET_WARNING} Using the derived fallback.`);
 
 const loginError = (code: string): Response => {
   const errorUrl = new URL(`${SITE_URL}/auth/login`);
