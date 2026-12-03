@@ -44,14 +44,15 @@ serve(async (req) => {
         headers: { 'Content-Type': 'application/json' },
       });
     }
-    // US-425: no marketing email without a working opt-out.
-    const secret = unsubscribeSecret()
-    if (!secret) {
-      throw new Error('PII_ENCRYPTION_KEY is not set; refusing to send drip email without an unsubscribe link')
-    }
-    // US-696: read once per run, so an invalid PII_KEYRING fails the run
+    // US-425: no marketing email without a working opt-out: v2 links need
+    // PII_KEYRING, v1 links PII_ENCRYPTION_KEY (US-718: either will do).
+    // US-696: the keyring is read once, so an invalid PII_KEYRING fails
     // loudly instead of skipping every capture one by one.
+    const secret = unsubscribeSecret()
     const keyring = loadKeyring()
+    if (!secret && !keyring) {
+      throw new Error('Neither PII_KEYRING nor PII_ENCRYPTION_KEY is set; refusing to send drip email without an unsubscribe link')
+    }
 
     // US-479: this used to look back exactly 7 days, while email 7 is due on
     // day 7, so email 7 never sent (US-449). The window now runs past the last

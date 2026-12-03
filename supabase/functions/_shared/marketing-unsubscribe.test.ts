@@ -463,3 +463,40 @@ describe('isSuppressed without PII_ENCRYPTION_KEY (US-717)', () => {
     expect(likeToRegExp(likePrefix('h2:a_b:')).test('h2:a_b:00')).toBe(true);
   });
 });
+
+describe('the email functions run on PII_KEYRING alone (US-718)', () => {
+  const key = btoa(String.fromCharCode(...Uint8Array.from({ length: 32 }, (_, i) => (i * 41 + 9) & 0xff)));
+  const ring = parseKeyring(`k1:${key}`, 'k1');
+  const CAPTURE = '0b6d3c55-2f6e-4a37-9c1e-6d1b2a3c4d5e';
+  const read = (fn: string) => readFileSync(join(process.cwd(), `supabase/functions/${fn}/index.ts`), 'utf-8');
+
+  it('links carry a v2 token that verifies with the keyring and no legacy secret', async () => {
+    const links = await unsubscribeLinks('bio', CAPTURE, { keyring: ring }, { siteUrl: 'https://s', functionsUrl: 'https://f' });
+    const token = new URL(links.pageUrl).searchParams.get('t')!;
+    expect(token.startsWith('u2.k1.')).toBe(true);
+    expect(await verifyUnsubscribe('bio', CAPTURE, token, { keyring: ring })).toBe(true);
+  });
+
+  it('each drip sender refuses only when neither key is set', () => {
+    for (const fn of [
+      'send-scheduled-bio-emails',
+      'send-listing-generator-email',
+      'send-scheduled-listing-emails',
+      'send-bio-analyzer-email',
+    ]) {
+      const src = read(fn);
+      expect(src, fn).toMatch(/if \(!secret && !keyring\) \{/);
+      expect(src, fn).not.toMatch(/if \(!secret\) \{/);
+      expect(src.indexOf('!secret && !keyring'), fn).toBeLessThan(src.indexOf('await isSuppressed(supabase'));
+    }
+  });
+
+  it('resend-webhook needs either key; email-unsubscribe needs the legacy key only for a v1 link', () => {
+    const webhook = read('resend-webhook');
+    expect(webhook).toContain('(!hashSecret && !keyring)');
+    expect(webhook.indexOf('loadKeyring()')).toBeLessThan(webhook.indexOf('(!hashSecret && !keyring)'));
+    const unsub = read('email-unsubscribe');
+    expect(unsub).toContain('if (!secret && !isV2UnsubscribeToken(request.token)) {');
+    expect(unsub).not.toMatch(/if \(!secret\) \{/);
+  });
+});

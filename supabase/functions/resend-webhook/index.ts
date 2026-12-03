@@ -38,13 +38,6 @@ serve(async (req) => {
   }
 
   const webhookSecret = Deno.env.get('RESEND_WEBHOOK_SECRET');
-  const hashSecret = unsubscribeSecret();
-  if (!webhookSecret || !webhookSecret.trim() || !hashSecret) {
-    // 503 makes Resend retry, so events received before the secret is set are
-    // not lost once it is.
-    console.error('[resend-webhook] RESEND_WEBHOOK_SECRET or PII_ENCRYPTION_KEY is not set');
-    return json(503, { error: 'Webhook not configured' });
-  }
   // h2 once PII_KEYRING is set (US-711). An invalid ring is a 503 (Resend
   // retries) rather than a silent fall back to v1.
   let keyring: Keyring | null;
@@ -52,6 +45,14 @@ serve(async (req) => {
     keyring = loadKeyring();
   } catch (err) {
     console.error('[resend-webhook] PII_KEYRING is invalid:', (err as Error).message);
+    return json(503, { error: 'Webhook not configured' });
+  }
+  // US-718: either key can fingerprint the address (h2 with the keyring).
+  const hashSecret = unsubscribeSecret();
+  if (!webhookSecret || !webhookSecret.trim() || (!hashSecret && !keyring)) {
+    // 503 makes Resend retry, so events received before the secret is set are
+    // not lost once it is.
+    console.error('[resend-webhook] RESEND_WEBHOOK_SECRET, or both PII_KEYRING and PII_ENCRYPTION_KEY, are not set');
     return json(503, { error: 'Webhook not configured' });
   }
   const lookupKeys = { keyring, legacySecret: hashSecret };

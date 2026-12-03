@@ -79,14 +79,15 @@ serve(async (req) => {
       });
     }
 
-    // US-425: no marketing email without a working opt-out.
-    const secret = unsubscribeSecret();
-    if (!secret) {
-      throw new Error('PII_ENCRYPTION_KEY is not set; refusing to send drip email without an unsubscribe link');
-    }
-    // US-696: read once per run, so an invalid PII_KEYRING fails the run
+    // US-425: no marketing email without a working opt-out: v2 links need
+    // PII_KEYRING, v1 links PII_ENCRYPTION_KEY (US-718: either will do).
+    // US-696: the keyring is read once, so an invalid PII_KEYRING fails
     // loudly instead of skipping every capture one by one.
+    const secret = unsubscribeSecret();
     const keyring = loadKeyring();
+    if (!secret && !keyring) {
+      throw new Error('Neither PII_KEYRING nor PII_ENCRYPTION_KEY is set; refusing to send drip email without an unsubscribe link');
+    }
 
     // Get pending emails from database function
     const { data: pendingEmails, error: queryError } = await supabase.rpc('get_pending_listing_emails');

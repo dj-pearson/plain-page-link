@@ -36,6 +36,30 @@ export function lookupKeysFromEnv(): LookupKeys {
 }
 
 /**
+ * US-718: the owner's confirmation that no v1 fingerprint is left on leads
+ * and contacts (`SELECT * FROM get_lookup_hash_status();` shows only h2 for
+ * leads.* and contacts.*). Set PII_LOOKUP_V1_RETIRED=true once it does.
+ */
+export function v1LookupRetiredFromEnv(): boolean {
+  return (Deno.env.get('PII_LOOKUP_V1_RETIRED') ?? '').trim().toLowerCase() === 'true';
+}
+
+/**
+ * The keys for leads and contacts lookups. Once PII_KEYRING is set and the
+ * owner has confirmed the backfill, v1 is neither computed nor matched there.
+ * email_suppressions keeps the full keys: its v1 rows that US-717 could not
+ * re-derive still need the legacy secret.
+ */
+export function forLeadsAndContacts(keys: LookupKeys, v1Retired: boolean): LookupKeys {
+  return keys.keyring && v1Retired ? { keyring: keys.keyring, legacySecret: null } : keys;
+}
+
+/** lookupKeysFromEnv(), for leads and contacts (US-718). */
+export function leadContactLookupKeysFromEnv(): LookupKeys {
+  return forLeadsAndContacts(lookupKeysFromEnv(), v1LookupRetiredFromEnv());
+}
+
+/**
  * The keyring for hashing, or null (logged) when PII_KEYRING is invalid, for a
  * caller that must still work on v1 then: recording an opt-out from a v1
  * unsubscribe link must not depend on the keyring being right.

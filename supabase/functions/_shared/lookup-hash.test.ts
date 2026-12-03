@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseKeyring } from './keyring';
 import {
+  forLeadsAndContacts,
   hasLookupKeys,
   lookupHashCandidates,
   normaliseForLookup,
@@ -103,5 +104,36 @@ describe('helpers', () => {
     expect(postgrestInList(['h2:k1:ab', 'cd'])).toBe('("h2:k1:ab","cd")');
     expect(() => postgrestInList(['a"b'])).toThrow();
     expect(() => postgrestInList(['a,b'])).toThrow();
+  });
+});
+
+describe('leads and contacts on PII_KEYRING alone (US-718)', () => {
+  it('drops v1 only when the keyring is set and the owner has confirmed the backfill', async () => {
+    const retired = forLeadsAndContacts(transition, true);
+    expect(retired).toEqual({ keyring: RING_K1, legacySecret: null });
+    const probe = await lookupHashCandidates(retired, 'email', 'dana@example.com');
+    expect(probe.length).toBe(1);
+    expect(probe.every((h) => h.startsWith('h2:'))).toBe(true);
+    expect(probe).not.toContain(await v1LookupHash('email', 'dana@example.com', SECRET));
+
+    expect(forLeadsAndContacts(transition, false)).toBe(transition);
+    // Without a keyring there would be nothing left to match: keep v1.
+    expect(forLeadsAndContacts(legacyOnly, true)).toBe(legacyOnly);
+  });
+
+  it('every leads/contacts lookup path uses leadContactLookupKeysFromEnv; only the opt-out job keeps v1', async () => {
+    const { readFileSync } = await import('node:fs');
+    const read = (f: string) => readFileSync(`supabase/functions/${f}/index.ts`, 'utf8');
+    for (const fn of ['submit-lead', 'pii-crypto']) {
+      expect(read(fn), fn).toContain('leadContactLookupKeysFromEnv()');
+      expect(read(fn), fn).not.toMatch(/[^t]lookupKeysFromEnv\(\)/);
+    }
+    const maintenance = read('scheduled-maintenance');
+    const contactTask = maintenance.slice(maintenance.indexOf("run('contact_lookup_hashes'"));
+    expect(contactTask.slice(0, 300)).toContain('leadContactLookupKeysFromEnv()');
+    // The one remaining full-keys use is email_suppressions (US-717).
+    const full = [...maintenance.matchAll(/[^t]lookupKeysFromEnv\(\)/g)].map((m) => m.index!);
+    expect(full.length).toBe(1);
+    expect(maintenance.slice(full[0] - 600, full[0])).toContain("run('suppression_rehash'");
   });
 });

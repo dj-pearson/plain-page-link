@@ -59,10 +59,14 @@ serve(async (req) => {
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     const supabase = createClient(supabaseUrl, supabaseKey)
 
-    // US-425: no marketing email without a working opt-out.
+    // US-425: no marketing email without a working opt-out: v2 links need
+    // PII_KEYRING, v1 links PII_ENCRYPTION_KEY (US-718: either will do).
+    // US-696: the keyring is read once, so an invalid PII_KEYRING fails
+    // loudly instead of skipping every capture one by one.
     const secret = unsubscribeSecret()
-    if (!secret) {
-      console.error('[send-bio-analyzer-email] PII_ENCRYPTION_KEY is not set; refusing to send without an unsubscribe link')
+    const keyring = loadKeyring()
+    if (!secret && !keyring) {
+      console.error('[send-bio-analyzer-email] Neither PII_KEYRING nor PII_ENCRYPTION_KEY is set; refusing to send without an unsubscribe link')
       return json(503, { error: 'Email is temporarily unavailable.' })
     }
 
@@ -95,7 +99,6 @@ serve(async (req) => {
       return json(429, { error: 'This address has received enough email today.' })
     }
 
-    const keyring = loadKeyring()
     if (await isSuppressed(supabase, String(capture.email), { keyring, legacySecret: secret })) {
       // They opted out before (from either tool's emails): send nothing and
       // schedule nothing. The visitor still has the results on screen.

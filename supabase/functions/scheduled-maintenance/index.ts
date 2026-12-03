@@ -6,7 +6,7 @@ import { sendEmail } from '../_shared/email.ts';
 import { getAgentContacts } from '../_shared/agent-contact.ts';
 import { successResponse, errorResponse, handleUnexpectedError } from '../_shared/response.ts';
 import { getSiteUrl } from '../_shared/env.ts';
-import { hasLookupKeys, lookupKeysFromEnv } from '../_shared/lookup-hash.ts';
+import { hasLookupKeys, leadContactLookupKeysFromEnv, lookupKeysFromEnv } from '../_shared/lookup-hash.ts';
 import { rehashLookupHashes, summarizeRehashReport, supabaseRehashStore } from '../_shared/lookup-rehash.ts';
 import {
   rehashEmailSuppressions,
@@ -306,7 +306,7 @@ serve(async (req) => {
     // ---------------------------------------------------------------------
     results.push(
       await run('contact_lookup_hashes', async () => {
-        const keys = lookupKeysFromEnv();
+        const keys = leadContactLookupKeysFromEnv();
         if (!hasLookupKeys(keys)) return 'skipped: neither PII_KEYRING nor PII_ENCRYPTION_KEY is set';
         const report = await hashContactBacklog({
           keys,

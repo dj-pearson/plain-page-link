@@ -5,7 +5,7 @@ import { reportError } from '../_shared/report.ts'
 import { getFunctionsUrl, getSiteUrl } from '../_shared/env.ts'
 import { encryptField } from '../_shared/encryption.ts'
 import { readSpamSignals, botReason, leadLookupHashes } from '../_shared/spam-guard.ts'
-import { lookupKeysFromEnv } from '../_shared/lookup-hash.ts'
+import { leadContactLookupKeysFromEnv } from '../_shared/lookup-hash.ts'
 import {
   buildEnrichment,
   enrichmentUpdate,
@@ -284,7 +284,7 @@ serve(async (req) => {
     // the lead had none, and puts anything new on the lead's timeline.
     // US-522: a phone-only enquiry (US-228) folds by phone_hash the same way;
     // an enquiry that gives an email folds by email only.
-    const lookup = await leadLookupHashes({ email: leadData.email, phone: leadData.phone }, lookupKeysFromEnv())
+    const lookup = await leadLookupHashes({ email: leadData.email, phone: leadData.phone }, leadContactLookupKeysFromEnv())
     if (lookup.fold) {
       const { data: earlier, error: earlierError } = await supabase
         .from('leads')

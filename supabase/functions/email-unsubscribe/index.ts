@@ -57,9 +57,11 @@ serve(async (req) => {
       return json(400, { error: 'This unsubscribe link is incomplete.', code: 'REQUEST_VALIDATION_FAILED' });
     }
 
+    // A v1 link is verified (and its address fingerprinted) with
+    // PII_ENCRYPTION_KEY; a v2 link needs only PII_KEYRING (US-718).
     const secret = unsubscribeSecret();
-    if (!secret) {
-      console.error('[email-unsubscribe] PII_ENCRYPTION_KEY is not set; cannot verify unsubscribe links');
+    if (!secret && !isV2UnsubscribeToken(request.token)) {
+      console.error('[email-unsubscribe] a v1 unsubscribe link arrived but PII_ENCRYPTION_KEY is not set');
       return json(503, { error: 'Unsubscribe is temporarily unavailable. Please reply to the email instead.' });
     }
 

@@ -41,7 +41,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import { getCorsHeaders } from '../_shared/cors.ts';
 import { openDetails } from '../_shared/open-details.ts';
-import { hasLookupKeys, lookupKeysFromEnv, postgrestInList, type LookupKeys } from '../_shared/lookup-hash.ts';
+import { hasLookupKeys, leadContactLookupKeysFromEnv, postgrestInList, type LookupKeys } from '../_shared/lookup-hash.ts';
 import {
   successResponse,
   errorResponse,
@@ -183,7 +183,7 @@ export default async (req: Request) => {
     // ops below that do not hash.
     let lookupKeys: LookupKeys = { keyring: null, legacySecret: null };
     try {
-      lookupKeys = lookupKeysFromEnv();
+      lookupKeys = leadContactLookupKeysFromEnv();
     } catch (err) {
       console.error('[pii-crypto] PII_KEYRING is invalid; contact matching is unavailable:', (err as Error).message);
     }
