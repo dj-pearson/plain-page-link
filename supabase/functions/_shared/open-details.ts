@@ -20,6 +20,24 @@ export function looksEncrypted(value: unknown): boolean {
   return typeof value === 'string' && /^enc:v\d+:/.test(value);
 }
 
+/**
+ * A failure of the setup rather than of one value: no keyring, an invalid
+ * keyring, or no legacy key. Every value would fail the same way, so a caller
+ * that must not report "done" with nothing in it (the GDPR export) rethrows
+ * these and retries, instead of exporting nulls. Matched by name and message
+ * so this module needs no import from the Deno-side keyring.
+ */
+export function isConfigurationError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  if (err.name === 'KeyringError') return true;
+  return /needs PII_KEYRING|PII_ENCRYPTION_KEY is missing/.test(err.message);
+}
+
+export interface OpenDetailsOptions {
+  /** Errors to let through instead of flagging the field. */
+  rethrow?: (err: unknown) => boolean;
+}
+
 export interface OpenedDetails {
   email: string | null;
   phone: string | null;
@@ -29,7 +47,8 @@ export interface OpenedDetails {
 
 export async function openDetails(
   stored: { email: string | null | undefined; phone: string | null | undefined },
-  open: OpenValue
+  open: OpenValue,
+  opts: OpenDetailsOptions = {}
 ): Promise<OpenedDetails> {
   const out: OpenedDetails = { email: null, phone: null };
   const failed: DetailField[] = [];
@@ -45,7 +64,8 @@ export async function openDetails(
       } else {
         failed.push(field); // still ciphertext (e.g. encrypted twice)
       }
-    } catch {
+    } catch (err) {
+      if (opts.rethrow?.(err)) throw err;
       failed.push(field);
     }
   }

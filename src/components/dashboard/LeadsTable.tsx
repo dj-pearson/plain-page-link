@@ -190,14 +190,16 @@ export function LeadsTable({ leads, onLeadClick }: LeadsTableProps) {
                       ) : (
                         <div className="flex flex-col gap-1 text-sm">
                           <UndecryptableContactDetails fields={lead.contact_undecryptable} />
-                          <a
-                            href={`mailto:${lead.email}`}
-                            className="flex items-center text-blue-600 hover:underline"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <Mail className="w-3 h-3 mr-1" />
-                            {lead.email}
-                          </a>
+                          {lead.email && (
+                            <a
+                              href={`mailto:${lead.email}`}
+                              className="flex items-center text-blue-600 hover:underline"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <Mail className="w-3 h-3 mr-1" />
+                              {lead.email}
+                            </a>
+                          )}
                           {lead.phone && (
                             <a
                               href={`tel:${lead.phone}`}

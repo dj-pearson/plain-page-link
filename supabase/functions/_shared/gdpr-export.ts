@@ -19,7 +19,7 @@
 
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import type { FieldContext } from './envelope.ts';
-import { openDetails } from './open-details.ts';
+import { isConfigurationError, looksEncrypted, openDetails } from './open-details.ts';
 
 export const PAGE_SIZE = 1000;
 
@@ -260,6 +260,8 @@ export type Decrypt = (value: string | null, ctx: FieldContext) => Promise<strin
  * key) is exported as null and named in the row's `undecryptable`, rather
  * than failing the whole export: nobody can produce that value, so refusing
  * the subject everything else helps no one. Ciphertext is never exported.
+ * A configuration failure (no or invalid keyring) throws instead: every value
+ * would fail, and the export is retried once the keys are back.
  */
 export function decryptPiiRows(list: Row[], decrypt: Decrypt, table: 'leads' | 'contacts'): Promise<Row[]> {
   return Promise.all(
@@ -268,7 +270,10 @@ export function decryptPiiRows(list: Row[], decrypt: Decrypt, table: 'leads' | '
       const rowId = String(row.id);
       const opened = await openDetails(
         { email: encrypted_email as string | null, phone: encrypted_phone as string | null },
-        (value, field) => decrypt(value, { field: `${table}.encrypted_${field}`, rowId })
+        (value, field) => decrypt(value, { field: `${table}.encrypted_${field}`, rowId }),
+        // A keyring outage is not a bad value: fail the export so the queue
+        // retries it, rather than completing one with every email nulled.
+        { rethrow: isConfigurationError }
       );
       return opened.undecryptable
         ? { ...rest, email: opened.email, phone: opened.phone, undecryptable: opened.undecryptable }
@@ -284,13 +289,22 @@ export function decryptPiiRows(list: Row[], decrypt: Decrypt, table: 'leads' | '
  */
 export async function decryptProfilePhone(profile: Row, decrypt: Decrypt): Promise<Row> {
   const phone = profile.phone;
-  if (typeof phone !== 'string' || !/^enc:v\d+:/.test(phone)) return profile;
-  try {
-    const plain = await decrypt(phone, { field: 'profiles.phone', rowId: String(profile.id) });
-    return { ...profile, phone: typeof plain === 'string' && !/^enc:v\d+:/.test(plain) ? plain : null };
-  } catch {
-    return { ...profile, phone: null };
-  }
+  if (typeof phone !== 'string' || !looksEncrypted(phone)) return profile;
+  const opened = await openDetails(
+    { email: null, phone },
+    (value) => decrypt(value, { field: 'profiles.phone', rowId: String(profile.id) }),
+    { rethrow: isConfigurationError }
+  );
+  return opened.undecryptable
+    ? { ...profile, phone: null, undecryptable: opened.undecryptable }
+    : { ...profile, phone: opened.phone };
+}
+
+/** Values in these rows that would not open (US-707), for the export's meta. */
+export function countUndecryptable(rows: Row[]): number {
+  let n = 0;
+  for (const row of rows) if (Array.isArray(row.undecryptable)) n += row.undecryptable.length;
+  return n;
 }
 
 function exportUser(subject: ExportSubject) {
@@ -319,10 +333,13 @@ export async function buildExportDocument(
     decryptPiiRows(rows.contacts ?? [], decrypt, 'contacts'),
   ]);
 
+  const profile = singles.profile ? await decryptProfilePhone(singles.profile as Row, decrypt) : null;
+  const undecryptable = countUndecryptable([...leads, ...contacts, ...(profile ? [profile] : [])]);
+
   return {
     exportedAt: now.toISOString(),
     user: exportUser(subject),
-    profile: singles.profile ? await decryptProfilePhone(singles.profile as Row, decrypt) : null,
+    profile,
     settings: singles.settings ?? null,
     listings: rows.listings ?? [],
     openHouses: rows.openHouses ?? [],
@@ -362,6 +379,8 @@ export async function buildExportDocument(
       // Sections that hit the per-section ceiling. Named so a partial
       // section is never mistaken for a complete one.
       truncated: collected.truncated,
+      // US-707: values that exist but would not open, exported as null.
+      ...(undecryptable > 0 ? { undecryptable } : {}),
     },
   };
 }
@@ -462,6 +481,8 @@ export interface WrittenExport {
   counts: Record<string, number>;
   /** Sections that reached the per-section ceiling. */
   truncated: string[];
+  /** US-707: stored values that would not open, exported as null. Absent when none. */
+  undecryptable?: number;
 }
 
 /** What {@link exportDocumentChunks} returns once the last chunk is out. */
@@ -502,6 +523,12 @@ export async function* exportDocumentChunks(
   const rowCounts: Record<string, number> = {};
   const singleCounts: Record<string, number> = {};
   const truncated: string[] = [];
+  let undecryptable = 0;
+  const summary = (): ExportSummary => ({
+    counts: counts(),
+    truncated: [...truncated].sort(),
+    ...(undecryptable > 0 ? { undecryptable } : {}),
+  });
   const failed: { section: string; message: string }[] = [];
   const recordFailure = (key: string, err: unknown) => {
     failed.push({ section: key, message: err instanceof Error ? err.message : String(err) });
@@ -526,6 +553,7 @@ export async function* exportDocumentChunks(
         if (error) throw new Error(error.message || 'query failed');
         singleCounts[key] = data ? 1 : 0;
         const single = key === 'profile' && data ? await decryptProfilePhone(data as Row, decrypt) : data;
+        if (single) undecryptable += countUndecryptable([single as Row]);
         text = pretty(single ?? null, indent);
       } catch (err) {
         recordFailure(key, err);
@@ -551,6 +579,7 @@ export async function* exportDocumentChunks(
         count += page.length;
         if (page.length > 0) {
           const rows = transform ? await transform(page, decrypt) : page;
+          undecryptable += countUndecryptable(rows);
           let text = '';
           for (const row of rows) {
             text += `${written > 0 ? ',' : ''}\n${inner}${pretty(row, inner)}`;
@@ -582,7 +611,7 @@ export async function* exportDocumentChunks(
           ? now.toISOString()
           : node.computed === 'user'
             ? exportUser(subject)
-            : { counts: counts(), truncated: [...truncated].sort() };
+            : summary();
       yield pretty(value, indent);
       return;
     }
@@ -613,7 +642,7 @@ export async function* exportDocumentChunks(
     throw new ExportIncompleteError(failed);
   }
   if (pending !== null) yield pending;
-  return { counts: counts(), truncated: [...truncated].sort() };
+  return summary();
 }
 
 /**

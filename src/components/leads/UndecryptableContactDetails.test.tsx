@@ -6,16 +6,14 @@ import { keepUndecryptable } from '@/components/clients/ContactFormDialog';
 describe('UndecryptableContactDetails (US-707)', () => {
   it('says which stored detail could not be decrypted', () => {
     render(<UndecryptableContactDetails fields={['email', 'phone']} />);
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'The stored email and phone could not be decrypted'
-    );
+    expect(
+      screen.getByText(/The stored email and phone could not be decrypted/)
+    ).toBeInTheDocument();
   });
 
   it('names a single field', () => {
     render(<UndecryptableContactDetails fields={['phone']} />);
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'The stored phone number could not be decrypted'
-    );
+    expect(screen.getByText(/The stored phone number could not be decrypted/)).toBeInTheDocument();
   });
 
   it('renders nothing when everything opened', () => {

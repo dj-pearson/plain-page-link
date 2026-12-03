@@ -208,7 +208,11 @@ serve(async (req: Request) => {
           p_resource_type: 'gdpr',
           p_ip_address: clientIP,
           p_user_agent: userAgent,
-          p_details: { records_exported: summary.counts, truncated: summary.truncated },
+          p_details: {
+            records_exported: summary.counts,
+            truncated: summary.truncated,
+            ...(summary.undecryptable ? { undecryptable: summary.undecryptable } : {}),
+          },
           p_risk_level: 'medium',
         });
         if (auditError) {

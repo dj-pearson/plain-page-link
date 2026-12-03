@@ -144,6 +144,21 @@ export interface DecryptedLeadContact {
 }
 
 /**
+ * US-707: never let ciphertext through to the UI, even from a pii-crypto that
+ * predates the fix (the browser ships before the function is redeployed). A
+ * value still in an envelope is nulled and named in `undecryptable`, so the
+ * form cannot save it back encrypted a second time.
+ */
+export function withoutCiphertext<T extends DecryptedLeadContact>(row: T): T {
+  const bad = (['email', 'phone'] as const).filter((f) => isEncryptedPII(row[f] ?? null));
+  if (bad.length === 0) return row;
+  const undecryptable = Array.from(new Set([...(row.undecryptable ?? []), ...bad]));
+  const out: T = { ...row, undecryptable };
+  for (const f of bad) out[f] = null;
+  return out;
+}
+
+/**
  * Decrypts the contact details of leads the caller owns, addressed by id.
  *
  * US-119: this used to be `decryptPIIBatch(values)` — it posted raw ciphertext
@@ -175,7 +190,7 @@ export async function decryptLeadContacts(
       leadIds: ids,
     });
     if (error || !data?.leads) return out;
-    for (const lead of data.leads) out.set(lead.id, lead);
+    for (const lead of data.leads) out.set(lead.id, withoutCiphertext(lead));
   } catch {
     // Leave the map empty rather than failing the list render.
   }
@@ -205,7 +220,7 @@ export async function decryptContactDetails(
         contactIds: ids.slice(i, i + 100),
       });
       if (error || !data?.contacts) continue;
-      for (const contact of data.contacts) out.set(contact.id, contact);
+      for (const contact of data.contacts) out.set(contact.id, withoutCiphertext(contact));
     } catch {
       // Leave these rows without details rather than failing the list render.
     }

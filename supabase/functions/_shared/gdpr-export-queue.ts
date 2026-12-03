@@ -156,7 +156,7 @@ async function buildAndDeliver(
   store: ExportQueueStore,
   request: QueuedExport,
   opts: ExportQueueOptions
-): Promise<{ counts: Record<string, number>; truncated: string[] }> {
+): Promise<{ counts: Record<string, number>; truncated: string[]; undecryptable?: number }> {
   const subject = await store.getSubject(request.userId);
   if (!subject) throw new PermanentExportError('The account no longer exists.');
   if (!subject.email) throw new PermanentExportError('The account has no email address to send the link to.');
@@ -174,7 +174,7 @@ async function buildAndDeliver(
   if (!sent.ok) throw new Error(`email not sent: ${sent.error ?? 'unknown error'}`);
 
   await store.complete(request.id, path, expiresAt.toISOString(), opts.now.toISOString());
-  return { counts: written.counts, truncated: written.truncated };
+  return { counts: written.counts, truncated: written.truncated, undecryptable: written.undecryptable };
 }
 
 /** Builds, stores and emails queued exports. Never throws; failures are in the report. */
@@ -207,7 +207,7 @@ export async function processExportQueue(
     }
 
     try {
-      const { counts, truncated } = await buildAndDeliver(store, request, opts);
+      const { counts, truncated, undecryptable } = await buildAndDeliver(store, request, opts);
       report.completed += 1;
       await store
         .audit(request.userId, 'success', {
@@ -215,6 +215,7 @@ export async function processExportQueue(
           queued: true,
           records_exported: counts,
           truncated,
+          ...(undecryptable ? { undecryptable } : {}),
         })
         .catch((error) => report.errors.push(`${request.id}: audit: ${errorText(error)}`));
     } catch (error) {

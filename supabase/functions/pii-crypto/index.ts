@@ -388,7 +388,6 @@ export default async (req: Request) => {
         return errorResponse(`Could not read those ${table}`, 'LEAD_READ_FAILED', req, 502);
       }
 
-
       // Leads past the plan's monthly allowance are captured but not opened
       // (20260923000003): their contact details stay sealed until the agent
       // upgrades or the month turns. This is the gate — the dashboard only

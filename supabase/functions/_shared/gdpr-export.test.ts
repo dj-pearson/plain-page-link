@@ -507,9 +507,17 @@ describe('decryptProfilePhone (US-706)', () => {
     };
     expect(await decryptProfilePhone({ id: 'u', phone: '801' }, never)).toEqual({ id: 'u', phone: '801' });
     expect(await decryptProfilePhone({ id: 'u', phone: null }, never)).toEqual({ id: 'u', phone: null });
-    expect(await decryptProfilePhone({ id: 'u', phone: 'enc:v1:bad' }, never)).toEqual({ id: 'u', phone: null });
+    expect(await decryptProfilePhone({ id: 'u', phone: 'enc:v1:bad' }, never)).toEqual({
+      id: 'u',
+      phone: null,
+      undecryptable: ['phone'],
+    });
     const still: Decrypt = async (v) => v;
-    expect(await decryptProfilePhone({ id: 'u', phone: 'enc:v1:x' }, still)).toEqual({ id: 'u', phone: null });
+    expect(await decryptProfilePhone({ id: 'u', phone: 'enc:v1:x' }, still)).toEqual({
+      id: 'u',
+      phone: null,
+      undecryptable: ['phone'],
+    });
   });
 });
 
@@ -557,5 +565,58 @@ describe('decryptPiiRows (US-694)', () => {
       { id: 'l3', email: 'plain:e3', phone: null },
     ]);
     expect(JSON.stringify(out)).not.toMatch(/enc:v\d+:/);
+  });
+});
+
+describe('a keyring outage is not an unopenable value (US-707)', () => {
+  const keyringError = () => Object.assign(new Error('PII_KEYRING is not valid'), { name: 'KeyringError' });
+  const outages: [string, () => Error][] = [
+    ['an invalid keyring', keyringError],
+    ['a missing keyring', () => new Error('An enc:v2 value needs PII_KEYRING, which is not set.')],
+    ['a missing legacy key', () => new Error('PII_ENCRYPTION_KEY is missing or too short (min 16 chars)')],
+  ];
+
+  for (const [name, make] of outages) {
+    it(`fails rather than exporting nulls on ${name}`, async () => {
+      const decrypt: Decrypt = async () => {
+        throw make();
+      };
+      await expect(decryptPiiRows([{ id: 'l1', encrypted_email: 'enc:v2:k:x' }], decrypt, 'leads')).rejects.toThrow();
+      await expect(decryptProfilePhone({ id: 'u', phone: 'enc:v2:k:x' }, decrypt)).rejects.toThrow();
+    });
+  }
+
+  it('makes the written export incomplete, so the queue retries it', async () => {
+    const { reader } = fakeReader({ leads: [{ id: 'l1', encrypted_email: 'enc:v2:k:x', encrypted_phone: null }] });
+    const decrypt: Decrypt = async () => {
+      throw keyringError();
+    };
+    await expect(writeExportDocument(reader, { id: 'u' }, decrypt)).rejects.toBeInstanceOf(ExportIncompleteError);
+  });
+
+  it('counts values that would not open in meta and the summary, the same in both writers', async () => {
+    const tables: Record<string, Row[]> = {
+      leads: [
+        { id: 'l1', encrypted_email: 'enc:v2:k:bad', encrypted_phone: 'enc:v2:k:bad' },
+        { id: 'l2', encrypted_email: 'enc:v2:k:ok', encrypted_phone: null },
+      ],
+      contacts: [{ id: 'c1', encrypted_email: null, encrypted_phone: 'enc:v2:k:bad' }],
+      profiles: [{ id: 'u', phone: 'enc:v2:k:bad' }],
+    };
+    const decrypt: Decrypt = async (v) => {
+      if (v === 'enc:v2:k:bad') throw new Error('The operation failed for an operation-specific reason');
+      return 'plain';
+    };
+    const { reader } = fakeReader(tables);
+    const written = await writeExportDocument(reader, { id: 'u' }, decrypt);
+    expect(written.undecryptable).toBe(4);
+    const doc = JSON.parse(written.chunks.join(''));
+    expect(doc.meta.undecryptable).toBe(4);
+    expect(doc.profile).toMatchObject({ phone: null, undecryptable: ['phone'] });
+    expect(written.chunks.join('')).not.toMatch(/enc:v\d+:/);
+
+    const clean = await writeExportDocument(fakeReader({ leads: [tables.leads[1]] }).reader, { id: 'u' }, decrypt);
+    expect(clean.undecryptable).toBeUndefined();
+    expect(JSON.parse(clean.chunks.join('')).meta).not.toHaveProperty('undecryptable');
   });
 });

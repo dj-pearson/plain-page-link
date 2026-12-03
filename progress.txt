@@ -6683,3 +6683,10 @@ Final: deno check, tsc, smoke (85 functions), full vitest (356 files / 3747 test
 Owner actions:
 - US-704: None. Ships with the edge-functions redeploy. Backup codes only exist for accounts still on the pre-US-085 MFA; those users are already prompted to move to native MFA, which retires them.
 - US-704: When rotating keys later, keep a retired kid in PII_KEYRING while MFA backup codes issued under it may be in use (now an acceptance criterion of US-697's runbook).
+
+- US-707 [pqc] pii-crypto never hands ciphertext to the browser. A lead's or client's email/phone that will not decrypt comes back empty, and the dashboard says "could not be decrypted" instead of showing enc:... text. The GDPR export lists such values as null and counts them; a keyring outage makes the export retry instead of completing empty.
+Final: deno check, tsc, smoke (85 functions), full vitest (358 files / 3770 tests) green. Independent review: 1 blocking finding (keyring outage exported as a "successful" export of nulls) fixed.
+
+Owner actions:
+- US-707: Redeploy edge functions (pii-crypto, gdpr-export) and Pages together. The browser already filters ciphertext, so order does not matter.
+- US-707: If an agent reports "could not be decrypted", check the audit log / edge logs for a keyring or kid problem before anything else. Do not edit the stored value.

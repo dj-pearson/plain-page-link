@@ -8,6 +8,7 @@ import {
   findContactsMatchingLead,
   findContactsMatchingDetails,
   indexOwnContacts,
+  withoutCiphertext,
 } from './pii';
 
 /**
@@ -396,5 +397,21 @@ describe('indexOwnContacts (US-640)', () => {
   it('never throws when pii-crypto is unreachable', async () => {
     failNextCall = true;
     await expect(indexOwnContacts()).resolves.toBe(false);
+  });
+});
+
+describe('withoutCiphertext (US-707)', () => {
+  it('nulls a value still in an envelope and names it, so it is never shown or saved back', () => {
+    expect(
+      withoutCiphertext({ id: 'l', email: 'enc:v1:abc', phone: '801', undecryptable: undefined })
+    ).toEqual({ id: 'l', email: null, phone: '801', undecryptable: ['email'] });
+    expect(
+      withoutCiphertext({ id: 'l', email: null, phone: 'enc:v2:k:x', undecryptable: ['email'] })
+    ).toEqual({ id: 'l', email: null, phone: null, undecryptable: ['email', 'phone'] });
+  });
+
+  it('leaves a clean row as it is', () => {
+    const row = { id: 'l', email: 'a@b.co', phone: null };
+    expect(withoutCiphertext(row)).toBe(row);
   });
 });

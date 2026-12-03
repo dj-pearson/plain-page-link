@@ -176,7 +176,7 @@ describe('LeadDetailModal', () => {
         onOpenChange={noop}
       />
     );
-    expect(screen.getByRole('status')).toHaveTextContent('The stored email could not be decrypted');
+    expect(screen.getByText(/The stored email could not be decrypted/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/enc:v\d+:/);
   });
 

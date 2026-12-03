@@ -2,7 +2,8 @@
  * US-707: what an agent sees when a lead's (or client's) stored email or phone
  * would not decrypt: a corrupt value, or one under a retired key. pii-crypto
  * returns null for it rather than the ciphertext, and this says so instead of
- * leaving the field silently blank.
+ * leaving the field silently blank. A plain paragraph, not a live region: it
+ * is static text, and lists render one per row.
  */
 import { AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -25,7 +26,7 @@ export function UndecryptableContactDetails({
 }: UndecryptableContactDetailsProps) {
   if (!fields?.length) return null;
   return (
-    <p role="status" className={cn('flex items-start gap-1.5 text-sm text-foreground', className)}>
+    <p className={cn('flex items-start gap-1.5 text-sm text-foreground', className)}>
       <AlertTriangle
         className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-amber-700"
         aria-hidden="true"

@@ -287,10 +287,22 @@ interface ContactFormProps {
   onClose(): void;
 }
 
+/** Under an input whose stored value would not decrypt (US-707). */
+function KeptValueHint({ id, what }: { id: string; what: string }) {
+  return (
+    <p id={id} className="text-xs text-muted-foreground">
+      A stored {what} could not be decrypted. Leave this blank to keep it, or type a new one to
+      replace it.
+    </p>
+  );
+}
+
 function ContactForm({ contact, initial, onSaved, onClose }: ContactFormProps) {
   const { createContact, updateContact } = useContacts();
   const { planName } = usePlanUsage();
   const isEdit = !!contact;
+  // US-707: a stored value that would not decrypt loads as a blank input.
+  const unopened = contact?.undecryptable ?? [];
   const leadId = contact?.lead_id ?? initial?.lead_id ?? null;
 
   const {
@@ -418,10 +430,18 @@ function ContactForm({ contact, initial, onSaved, onClose }: ContactFormProps) {
               autoComplete="email"
               className="h-11"
               aria-invalid={!!errors.email}
-              aria-describedby={errors.email ? 'contact-email-error' : undefined}
+              aria-describedby={
+                [
+                  errors.email ? 'contact-email-error' : '',
+                  unopened.includes('email') ? 'contact-email-kept' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ') || undefined
+              }
               {...register('email')}
             />
             <FieldError id="contact-email-error" message={errors.email?.message} />
+            {unopened.includes('email') && <KeptValueHint id="contact-email-kept" what="email" />}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="contact-phone">Phone</Label>
@@ -431,8 +451,12 @@ function ContactForm({ contact, initial, onSaved, onClose }: ContactFormProps) {
               inputMode="tel"
               autoComplete="tel"
               className="h-11"
+              aria-describedby={unopened.includes('phone') ? 'contact-phone-kept' : undefined}
               {...register('phone')}
             />
+            {unopened.includes('phone') && (
+              <KeptValueHint id="contact-phone-kept" what="phone number" />
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="contact-relationship">Relationship</Label>
