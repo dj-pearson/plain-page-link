@@ -18,6 +18,7 @@
  */
 
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
+import type { FieldContext } from './envelope.ts';
 
 export const PAGE_SIZE = 1000;
 
@@ -246,17 +247,21 @@ export interface ExportSubject {
   last_sign_in_at?: string | null;
 }
 
-/** decryptSecret, injected so this module stays free of Deno globals. */
-export type Decrypt = (value: string | null) => Promise<string | null | undefined>;
+/**
+ * decryptField, injected so this module stays free of Deno globals. The
+ * context names the field and row, which an enc:v2 value is bound to (US-694).
+ */
+export type Decrypt = (value: string | null, ctx: FieldContext) => Promise<string | null | undefined>;
 
 /** Lead and contact rows with encrypted_email / encrypted_phone swapped for the plaintext. */
-export function decryptPiiRows(list: Row[], decrypt: Decrypt): Promise<Row[]> {
+export function decryptPiiRows(list: Row[], decrypt: Decrypt, table: 'leads' | 'contacts'): Promise<Row[]> {
   return Promise.all(
     list.map(async (row) => {
       const { encrypted_phone, encrypted_email, ...rest } = row;
+      const rowId = String(row.id);
       const [email, phone] = await Promise.all([
-        decrypt((encrypted_email as string | null) ?? null),
-        decrypt((encrypted_phone as string | null) ?? null),
+        decrypt((encrypted_email as string | null) ?? null, { field: `${table}.encrypted_email`, rowId }),
+        decrypt((encrypted_phone as string | null) ?? null, { field: `${table}.encrypted_phone`, rowId }),
       ]);
       return { ...rest, email: email ?? null, phone: phone ?? null };
     })
@@ -285,8 +290,8 @@ export async function buildExportDocument(
 ): Promise<Record<string, unknown>> {
   const { rows, singles } = collected;
   const [leads, contacts] = await Promise.all([
-    decryptPiiRows(rows.leads ?? [], decrypt),
-    decryptPiiRows(rows.contacts ?? [], decrypt),
+    decryptPiiRows(rows.leads ?? [], decrypt, 'leads'),
+    decryptPiiRows(rows.contacts ?? [], decrypt, 'contacts'),
   ]);
 
   return {
@@ -413,8 +418,8 @@ export function layoutSectionKeys(node: LayoutNode = DOCUMENT_LAYOUT): string[] 
 
 /** How a section's rows are changed on their way into the export. */
 const ROW_TRANSFORMS: Record<string, (rows: Row[], decrypt: Decrypt) => Row[] | Promise<Row[]>> = {
-  leads: decryptPiiRows,
-  contacts: decryptPiiRows,
+  leads: (rows, decrypt) => decryptPiiRows(rows, decrypt, 'leads'),
+  contacts: (rows, decrypt) => decryptPiiRows(rows, decrypt, 'contacts'),
   loginAttempts: (rows) => rows.map(maskLoginAttempt),
 };
 

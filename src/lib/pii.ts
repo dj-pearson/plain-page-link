@@ -21,7 +21,8 @@
 
 import { callEdgeFunction } from '@/lib/edgeFunctions';
 
-const PII_PREFIX = 'enc:v1:';
+/** enc:v1 (legacy PBKDF2 envelope) and enc:v2 (US-694, keyring + row-bound AAD). */
+const PII_PREFIXES = ['enc:v1:', 'enc:v2:'] as const;
 
 type Nullable<T> = T | null | undefined;
 
@@ -54,7 +55,7 @@ async function invokePiiCrypto<T>(
 
 /** True if a string looks like an encryptPII() output. */
 export function isEncryptedPII(value: Nullable<string>): boolean {
-  return typeof value === 'string' && value.startsWith(PII_PREFIX);
+  return typeof value === 'string' && PII_PREFIXES.some((prefix) => value.startsWith(prefix));
 }
 
 /**
@@ -91,6 +92,11 @@ export async function encryptPIIBatch(values: Nullable<string>[]): Promise<(stri
   if (payload.length === 0) return out;
 
   const encrypted = await callPiiCrypto('encrypt', payload);
+  // US-694: never write what came back unless it is ciphertext. An older
+  // pii-crypto echoed the plaintext back for a value it failed to encrypt.
+  if (encrypted.some((v) => !isEncryptedPII(v))) {
+    throw new Error('pii-crypto returned a value that is not encrypted; refusing to save it');
+  }
   idx.forEach((target, k) => {
     out[target] = encrypted[k];
   });

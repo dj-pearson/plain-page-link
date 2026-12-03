@@ -28,6 +28,7 @@ import {
 const PREFIX = 'enc:v1:';
 let invocations: { op: string; body: Record<string, unknown> }[] = [];
 let failNextCall = false;
+let echoPlaintextNextCall = false;
 let profilePhoneReply: string | null = '+1 555 000 1111';
 /** Replies to match_contacts_for_lead, one per call; the last one repeats. */
 let matchReplies: { matches: unknown[]; complete: boolean }[] = [];
@@ -60,6 +61,12 @@ vi.mock('@/integrations/supabase/client', () => ({
         if (failNextCall) {
           failNextCall = false;
           return { data: null, error: new Error('edge function unreachable') };
+        }
+
+        if (body.op === 'encrypt' && echoPlaintextNextCall) {
+          // What pii-crypto did before US-694 when a value failed to encrypt.
+          echoPlaintextNextCall = false;
+          return { data: { values: body.values }, error: null };
         }
 
         if (body.op === 'encrypt') {
@@ -106,11 +113,14 @@ vi.mock('@/integrations/supabase/client', () => ({
 beforeEach(() => {
   invocations = [];
   failNextCall = false;
+  echoPlaintextNextCall = false;
 });
 
 describe('isEncryptedPII', () => {
   it('recognises the envelope and nothing else', () => {
     expect(isEncryptedPII(`${PREFIX}abc`)).toBe(true);
+    expect(isEncryptedPII('enc:v2:k2026a:abc')).toBe(true);
+    expect(isEncryptedPII('enc:v3:abc')).toBe(false);
     expect(isEncryptedPII('+1 555 000 1111')).toBe(false);
     expect(isEncryptedPII(null)).toBe(false);
     expect(isEncryptedPII(undefined)).toBe(false);
@@ -138,6 +148,11 @@ describe('encryptPIIBatch', () => {
   it('fails closed, so plaintext is never written into an encrypted column', async () => {
     failNextCall = true;
     await expect(encryptPIIBatch(['secret'])).rejects.toThrow();
+  });
+
+  it('refuses a reply that hands back plaintext instead of ciphertext (US-694)', async () => {
+    echoPlaintextNextCall = true;
+    await expect(encryptPIIBatch(['jane@example.com'])).rejects.toThrow(/not encrypted/);
   });
 });
 

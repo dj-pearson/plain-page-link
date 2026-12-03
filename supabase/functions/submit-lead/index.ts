@@ -3,7 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7'
 import { sendEmail, createLeadAutoReply } from '../_shared/email.ts'
 import { reportError } from '../_shared/report.ts'
 import { getFunctionsUrl, getSiteUrl } from '../_shared/env.ts'
-import { encryptSecret } from '../_shared/encryption.ts'
+import { encryptField } from '../_shared/encryption.ts'
 import { readSpamSignals, botReason, leadLookupHashes } from '../_shared/spam-guard.ts'
 import {
   buildEnrichment,
@@ -264,9 +264,13 @@ serve(async (req) => {
     // submit-lead did not, and the plaintext columns were authoritative
     // either way. The plaintext columns are gone now, so this is the only
     // place the values are stored.
+    //
+    // US-694: the row id is chosen here, before the insert, because enc:v2
+    // binds each ciphertext to the row it is stored on.
+    const leadId = crypto.randomUUID()
     const [encryptedEmail, encryptedPhone] = await Promise.all([
-      encryptSecret(leadData.email),
-      encryptSecret(leadData.phone),
+      encryptField(leadData.email, { field: 'leads.encrypted_email', rowId: leadId }),
+      encryptField(leadData.phone, { field: 'leads.encrypted_phone', rowId: leadId }),
     ])
 
     const { email: _plaintextEmail, phone: _plaintextPhone, ...storedLead } = leadData
@@ -340,6 +344,7 @@ serve(async (req) => {
       .from('leads')
       .insert({
         ...storedLead,
+        id: leadId,
         encrypted_email: encryptedEmail,
         encrypted_phone: encryptedPhone,
         email_hash: lookup.email_hash,

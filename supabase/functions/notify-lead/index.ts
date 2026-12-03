@@ -5,7 +5,7 @@ import { getCorsHeaders } from '../_shared/cors.ts';
 import { sendEmail, createLeadNotificationEmail } from '../_shared/email.ts';
 import { successResponse, errorResponse, handleUnexpectedError } from '../_shared/response.ts';
 import { getAgentContact } from '../_shared/agent-contact.ts';
-import { decryptSecret } from '../_shared/encryption.ts';
+import { decryptField } from '../_shared/encryption.ts';
 import { getSiteUrl } from '../_shared/env.ts';
 import { maskEmail } from '../_shared/log-redaction.ts';
 import { buildLeadNotificationDetails, type NotifiableLead } from '../_shared/lead-notification.ts';
@@ -163,8 +163,8 @@ serve(async (req) => {
     const [leadEmail, leadPhone] = locked
       ? [null, null]
       : await Promise.all([
-          decryptSecret(lead.encrypted_email),
-          decryptSecret(lead.encrypted_phone),
+          decryptField(lead.encrypted_email, { field: 'leads.encrypted_email', rowId: lead.id }),
+          decryptField(lead.encrypted_phone, { field: 'leads.encrypted_phone', rowId: lead.id }),
         ]);
 
     // The score badge read lead.score ?? lead.lead_score. `leads` has neither

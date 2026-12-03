@@ -17,7 +17,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import { getCorsHeaders, handleCorsPreFlight } from '../_shared/cors.ts';
 import { requireAuth, getClientIP } from '../_shared/auth.ts';
 import { checkRateLimitDb } from '../_shared/rate-limiter.ts';
-import { decryptSecret } from '../_shared/encryption.ts';
+import { decryptField } from '../_shared/encryption.ts';
 import { reportError } from '../_shared/report.ts';
 import { sendEmail } from '../_shared/email.ts';
 import { getSiteUrl } from '../_shared/env.ts';
@@ -104,7 +104,7 @@ serve(async (req: Request) => {
       }
       const outcome = await resendExportLink(
         supabaseExportResendStore(serviceSupabase, {
-          decrypt: decryptSecret,
+          decrypt: decryptField,
           sendEmail: (email) => sendEmail(email),
         }),
         { requestId: postBody?.requestId, userId: user.id, now: new Date(), siteUrl: getSiteUrl() }
@@ -178,8 +178,8 @@ serve(async (req: Request) => {
       // page at a time (US-584). A query that fails fails the export instead
       // of exporting as empty.
       const reader = supabaseExportReader(serviceSupabase);
-      // decryptSecret passes through any value that is not enc:v1: prefixed.
-      const chunks = exportDocumentChunks(reader, user, decryptSecret, { failFast: true });
+      // decryptField passes through any value that is not ciphertext (enc:v1 or enc:v2).
+      const chunks = exportDocumentChunks(reader, user, decryptField, { failFast: true });
 
       const auditFailure = async (err: ExportIncompleteError, streamed: boolean) => {
         console.error('[gdpr-export] export incomplete:', err.failed, streamed ? '(after streaming began)' : '');

@@ -5,7 +5,7 @@ import { requireAuth, getClientIP } from '../_shared/auth.ts';
 import { encode as base64Encode } from "https://deno.land/std@0.168.0/encoding/base64.ts";
 import { decode as base32Decode } from "https://deno.land/std@0.168.0/encoding/base32.ts";
 import { successResponse, errorResponse, handleUnexpectedError } from '../_shared/response.ts';
-import { decryptSecret } from '../_shared/encryption.ts';
+import { decryptField } from '../_shared/encryption.ts';
 
 /**
  * Regenerate MFA backup codes.
@@ -112,7 +112,7 @@ serve(async (req) => {
     if (normalizedCode.replace(/-/g, '').length === 8) {
       isValid = await verifyBackupCode(normalizedCode, mfaSettings.backup_codes);
     } else {
-      const totpSecret = (await decryptSecret(mfaSettings.totp_secret)) as string;
+      const totpSecret = (await decryptField(mfaSettings.totp_secret, { field: 'user_mfa_settings.totp_secret', rowId: user.id })) as string;
       isValid = await verifyTOTP(totpSecret, normalizedCode);
     }
 

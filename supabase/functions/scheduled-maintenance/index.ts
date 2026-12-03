@@ -16,7 +16,7 @@ import {
 } from './overdue.ts';
 import { processDueDeletions, supabaseDeletionStore } from '../_shared/account-deletion.ts';
 import { createSubscriptionApi } from '../_shared/stripe-subscriptions.ts';
-import { decryptSecret } from '../_shared/encryption.ts';
+import { decryptField, isEncrypted } from '../_shared/encryption.ts';
 import {
   hashContactBacklog,
   summarizeContactHashReport,
@@ -266,7 +266,7 @@ serve(async (req) => {
     results.push(
       await run('data_exports', async () => {
         const store = supabaseExportQueueStore(supabase, {
-          decrypt: (value) => decryptSecret(value),
+          decrypt: (value, ctx) => decryptField(value, ctx),
           sendEmail: (email) => sendEmail(email),
         });
         const report = await processExportQueue(store, { now: new Date(), siteUrl: getSiteUrl() });
@@ -298,12 +298,12 @@ serve(async (req) => {
         if (!hashSecret) return 'skipped: PII_ENCRYPTION_KEY is not set';
         const report = await hashContactBacklog({
           hashSecret,
-          decrypt: async (value) => {
+          decrypt: async (value, ctx) => {
             if (!value) return null;
             try {
-              const plain = (await decryptSecret(value)) ?? null;
+              const plain = (await decryptField(value, ctx)) ?? null;
               // Unopenable (corrupt, rotated key): nothing to fingerprint.
-              return plain && !plain.startsWith('enc:v1:') ? plain : null;
+              return plain && !isEncrypted(plain) ? plain : null;
             } catch {
               return null;
             }

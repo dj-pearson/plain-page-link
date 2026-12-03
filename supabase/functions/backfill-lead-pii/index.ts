@@ -26,7 +26,7 @@ import {
   unauthorizedResponse,
   methodNotAllowedResponse,
 } from '../_shared/response.ts';
-import { encryptSecret } from '../_shared/encryption.ts';
+import { encryptField } from '../_shared/encryption.ts';
 
 /** Rows per pass. Each row costs two AES operations, not a network call. */
 const BATCH_SIZE = 500;
@@ -134,8 +134,8 @@ serve(async (req: Request) => {
         if (!needsEmail && !needsPhone) continue;
 
         const update: Record<string, string | null> = {};
-        if (needsEmail) update.encrypted_email = (await encryptSecret(row.email)) ?? null;
-        if (needsPhone) update.encrypted_phone = (await encryptSecret(row.phone)) ?? null;
+        if (needsEmail) update.encrypted_email = (await encryptField(row.email, { field: 'leads.encrypted_email', rowId: row.id })) ?? null;
+        if (needsPhone) update.encrypted_phone = (await encryptField(row.phone, { field: 'leads.encrypted_phone', rowId: row.id })) ?? null;
 
         const { error: updateError } = await serviceSupabase
           .from('leads')

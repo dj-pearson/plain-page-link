@@ -29,6 +29,7 @@
  */
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import { emailLookupHash, phoneLookupHash } from './spam-guard.ts';
+import type { FieldContext } from './envelope.ts';
 
 export interface UnhashedContactRow {
   id: string;
@@ -44,8 +45,11 @@ export interface ContactHashes {
 
 export interface ContactHashDeps {
   hashSecret: string;
-  /** Plaintext, or null when the value is empty or will not decrypt. */
-  decrypt(value: string | null): Promise<string | null>;
+  /**
+   * Plaintext, or null when the value is empty or will not decrypt. The
+   * context names the field and row an enc:v2 value is bound to (US-694).
+   */
+  decrypt(value: string | null, ctx: FieldContext): Promise<string | null>;
   /**
    * Up to `limit` contacts with no lookup_hashed_at, most recently updated
    * first; one agent's when `userId` is given, anyone's when it is null.
@@ -65,7 +69,7 @@ export interface HashBatchResult {
   errors: string[];
 }
 
-/** Rows decrypted at once: each is up to two 100k-iteration PBKDF2 derivations. */
+/** Rows decrypted at once: an enc:v1 value costs a 100k-iteration PBKDF2 derivation (enc:v2 does not). */
 export const HASH_CONCURRENCY = 20;
 
 /** Both fingerprints of a plaintext email/phone pair. */
@@ -107,8 +111,8 @@ export async function hashUnhashedContacts(
       toHash.slice(i, i + concurrency).map(async (row) => {
         try {
           const [email, phone] = await Promise.all([
-            deps.decrypt(row.encrypted_email),
-            deps.decrypt(row.encrypted_phone),
+            deps.decrypt(row.encrypted_email, { field: 'contacts.encrypted_email', rowId: row.id }),
+            deps.decrypt(row.encrypted_phone, { field: 'contacts.encrypted_phone', rowId: row.id }),
           ]);
           await deps.saveContactHashes(row, await lookupHashes(email, phone, deps.hashSecret));
           result.hashed += 1;

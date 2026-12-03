@@ -34,7 +34,7 @@ import {
 export { lookupHashes };
 export type { ContactHashes, UnhashedContactRow };
 
-/** Contacts hashed per call: up to two 100k-iteration PBKDF2 decrypts each. */
+/** Contacts hashed per call: up to two decrypts each (100k-iteration PBKDF2 for enc:v1; one AES op for enc:v2). */
 export const HASH_BATCH = 40;
 
 /** At most this many candidates are returned; more is a data problem, not a choice. */
@@ -92,8 +92,8 @@ export async function matchContactsForLead(
   }
 
   const [email, phone] = await Promise.all([
-    deps.decrypt(lead.encrypted_email),
-    deps.decrypt(lead.encrypted_phone),
+    deps.decrypt(lead.encrypted_email, { field: 'leads.encrypted_email', rowId: lead.id }),
+    deps.decrypt(lead.encrypted_phone, { field: 'leads.encrypted_phone', rowId: lead.id }),
   ]);
   const leadHashes = await lookupHashes(email, phone, deps.hashSecret);
   if (!leadHashes.email_hash && !leadHashes.phone_hash) {

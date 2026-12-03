@@ -11,11 +11,20 @@
  * Highly sensitive secrets (TOTP/MFA seeds, OAuth tokens) MUST be encrypted
  * at rest with this module rather than stored as plaintext.
  *
+ * US-694: encryptField / decryptField (bottom of this file) are the API for
+ * new code. They write enc:v2 (see envelope.ts) when PII_KEYRING is set and read
+ * v1, v2 and plaintext. encryptSecret / decryptSecret are the legacy v1 path.
+ *
  * Key management: the master secret comes from the PII_ENCRYPTION_KEY
  * (falls back to ENCRYPTION_KEY) Edge Function secret. Set it via
  * `supabase secrets set PII_ENCRYPTION_KEY=...`. In production this should
  * live in a secrets manager / Supabase Vault.
  */
+
+import { decryptV2, encryptV2, isV2, type FieldContext } from './envelope.ts';
+import { loadKeyring, type Keyring } from './keyring.ts';
+
+export type { EncryptedField, FieldContext } from './envelope.ts';
 
 const PREFIX = 'enc:v1:';
 const ENCRYPTION_VERSION = 1;
@@ -107,6 +116,8 @@ export async function encryptSecret(plaintext: string | null | undefined): Promi
  */
 export async function decryptSecret(value: string | null | undefined): Promise<string | null | undefined> {
   if (value === null || value === undefined || value === '') return value;
+  // An enc:v2 value is bound to its row; opening it needs decryptField(value, ctx).
+  if (isV2(value)) throw new Error('enc:v2 values are decrypted with decryptField(value, { field, rowId }).');
   if (!value.startsWith(PREFIX)) return value; // legacy plaintext
 
   const json = decodeURIComponent(escape(atob(value.slice(PREFIX.length))));
@@ -127,7 +138,69 @@ export async function decryptSecret(value: string | null | undefined): Promise<s
   return new TextDecoder().decode(decrypted);
 }
 
-/** True if a value looks like encryptSecret() output. */
+/** True if a value is ciphertext in either envelope (enc:v1 or enc:v2). */
 export function isEncrypted(value: string | null | undefined): boolean {
-  return typeof value === 'string' && value.startsWith(PREFIX);
+  return typeof value === 'string' && (value.startsWith(PREFIX) || isV2(value));
+}
+
+// ---------------------------------------------------------------------------
+// US-694: field-aware encryption. New code uses encryptField / decryptField.
+// ---------------------------------------------------------------------------
+
+let keyringCache: { keyring: Keyring | null } | null = null;
+let warnedNoKeyring = false;
+
+/** The keyring for this isolate; env does not change while it runs. Throws when misconfigured. */
+function keyring(): Keyring | null {
+  keyringCache ??= { keyring: loadKeyring() };
+  return keyringCache.keyring;
+}
+
+/** Test hook: forget the cached keyring after changing the environment. */
+export function resetKeyringCacheForTests(): void {
+  keyringCache = null;
+  warnedNoKeyring = false;
+}
+
+/**
+ * Encrypts a value for one field of one row.
+ *
+ * With PII_KEYRING configured (US-693) this writes enc:v2: AES-256-GCM under
+ * the active kid, bound to table, column and row id. Without it, it falls back
+ * to enc:v1 under PII_ENCRYPTION_KEY and warns once per isolate. That keeps
+ * lead capture working through the deploy window before the owner sets the
+ * keyring. The re-encryption job (US-695) moves those values to v2 later, and
+ * US-697 removes the fallback. A keyring that is set but invalid throws: it
+ * never silently falls back.
+ */
+export async function encryptField(
+  plaintext: string | null | undefined,
+  ctx: FieldContext
+): Promise<string | null | undefined> {
+  if (plaintext === null || plaintext === undefined || plaintext === '') return plaintext;
+  const ring = keyring();
+  if (ring) return encryptV2(plaintext, ctx, ring);
+  if (!warnedNoKeyring) {
+    warnedNoKeyring = true;
+    console.warn('[encryption] PII_KEYRING is not set; writing legacy enc:v1. See docs/deploy/DEPLOYMENT.md §2.3.');
+  }
+  return encryptSecret(plaintext);
+}
+
+/**
+ * Decrypts a value read from one field of one row: enc:v2 (checked against
+ * the row it was read from), enc:v1 (legacy), or legacy plaintext (returned
+ * unchanged). Throws when a ciphertext will not open, so callers decide
+ * whether that means "no details" or an error.
+ */
+export async function decryptField(
+  value: string | null | undefined,
+  ctx: FieldContext
+): Promise<string | null | undefined> {
+  if (isV2(value)) {
+    const ring = keyring();
+    if (!ring) throw new Error('An enc:v2 value needs PII_KEYRING, which is not set.');
+    return decryptV2(value, ctx, ring);
+  }
+  return decryptSecret(value);
 }

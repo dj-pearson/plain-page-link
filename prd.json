@@ -10837,7 +10837,7 @@
       "lane": "pqc",
       "round": 21,
       "title": "PQC 4: re-encrypt every enc:v1 value to enc:v2, and report what is left",
-      "description": "Ciphertext already stored stays on v1 (password-derived key, no AAD) until it is rewritten. Add a service-role-only, idempotent, batched re-encryption job in scheduled-maintenance or a dedicated function: decrypt v1, re-encrypt as v2 with the row's AAD, compare-and-swap on the old value so a concurrent edit is never overwritten. Expose remaining-v1 counts per table/column to admins (get_crypto_migration_status() SECURITY DEFINER, assert_caller_is_admin, search_path pinned, per CLAUDE.md).",
+      "description": "Ciphertext already stored stays on v1 (password-derived key, no AAD) until it is rewritten. Add a service-role-only, idempotent, batched re-encryption job in scheduled-maintenance or a dedicated function: decrypt v1, re-encrypt as v2 with the row's AAD, compare-and-swap on the old value so a concurrent edit is never overwritten. Expose remaining-v1 counts per table/column to admins (get_crypto_migration_status() SECURITY DEFINER, assert_caller_is_admin, search_path pinned, per CLAUDE.md). Until US-705 ships, browser-initiated saves keep producing v1 values, so run the job after US-705 deploys (or again after it).",
       "acceptanceCriteria": [
         "Running the job twice is a no-op the second time; an edited row is skipped, not clobbered (test)",
         "get_crypto_migration_status() returns the v1 count per column, is admin-only and passes verify:schema",
@@ -10987,6 +10987,22 @@
       "priority": 2,
       "passes": false,
       "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md. Depends on US-693."
+    },
+    {
+      "id": "US-705",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC 3b: browser-initiated encryption writes enc:v2 (targets + client-chosen row ids)",
+      "description": "Slice 2 of US-694. The pii-crypto `encrypt` op still writes enc:v1, because the browser encrypts before the row exists and sends only values. Callers: useLeads create/update (src/hooks/useLeads.ts:204,250), useContacts (src/hooks/useContacts.ts:197), useProfile phone (src/hooks/useProfile.ts:83) and sample-data-service (src/lib/sample-data-service.ts:290). Change the op to take [{ value, field, rowId }]. On insert the client chooses the row id (crypto.randomUUID()) and inserts with it; on update it passes the row's id. The server encrypts with encryptField. Check that RLS and column grants let the browser insert an explicit id into leads and contacts (verify:schema). Keep the old values-only request working, as v1, for one release so a cached old bundle does not break.",
+      "acceptanceCriteria": [
+        "New and edited leads, contacts and the profile phone saved from the dashboard store enc:v2 bound to their row (tests per hook)",
+        "An assigned teammate editing a lead still writes a value the owner can decrypt (row-bound, not caller-bound) (test)",
+        "The old values-only request still works and returns v1 (test), with a removal note for US-697",
+        "verify:schema passes; no new grant beyond inserting an explicit id"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md. Depends on US-694."
     }
   ]
 }

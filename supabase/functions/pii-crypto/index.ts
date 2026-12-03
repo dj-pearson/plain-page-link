@@ -49,7 +49,7 @@ import {
   methodNotAllowedResponse,
 } from '../_shared/response.ts';
 import { checkRateLimitDb, RATE_LIMITS } from '../_shared/rate-limiter.ts';
-import { encryptSecret, decryptSecret } from '../_shared/encryption.ts';
+import { decryptField, encryptSecret, isEncrypted, type FieldContext } from '../_shared/encryption.ts';
 import { contactsCopiedFromLockedLeads } from './contactLock.ts';
 import {
   matchContactsForLead,
@@ -167,7 +167,7 @@ export default async (req: Request) => {
 
       let phone: string | null = profile?.phone ?? null;
       try {
-        phone = (await decryptSecret(phone)) ?? null;
+        phone = (await decryptField(phone, { field: 'profiles.phone', rowId: user.id })) ?? null;
       } catch {
         // A value that will not decrypt (corrupt, or written under a rotated
         // key) comes back untouched, matching what the old client did.
@@ -180,13 +180,13 @@ export default async (req: Request) => {
     // key, a decrypt that turns anything unopenable into "nothing to hash",
     // and the service-role reads/writes of contacts' lookup columns.
     const hashSecret = Deno.env.get('PII_ENCRYPTION_KEY') ?? Deno.env.get('ENCRYPTION_KEY');
-    const decryptForHash = async (value: string | null): Promise<string | null> => {
+    const decryptForHash = async (value: string | null, ctx: FieldContext): Promise<string | null> => {
       if (!value) return null;
       try {
-        const plain = (await decryptSecret(value)) ?? null;
+        const plain = (await decryptField(value, ctx)) ?? null;
         // A value that will not open (corrupt, rotated key) has nothing to
         // fingerprint.
-        return plain && !plain.startsWith('enc:v1:') ? plain : null;
+        return plain && !isEncrypted(plain) ? plain : null;
       } catch {
         return null;
       }
@@ -390,9 +390,9 @@ export default async (req: Request) => {
         return errorResponse(`Could not read those ${table}`, 'LEAD_READ_FAILED', req, 502);
       }
 
-      const decryptOne = async (value: string | null) => {
+      const decryptOne = async (value: string | null, ctx: FieldContext) => {
         try {
-          return (await decryptSecret(value)) ?? null;
+          return (await decryptField(value, ctx)) ?? null;
         } catch {
           return value ?? null;
         }
@@ -454,8 +454,8 @@ export default async (req: Request) => {
           }
           return {
             id,
-            email: await decryptOne(row.encrypted_email as string | null),
-            phone: await decryptOne(row.encrypted_phone as string | null),
+            email: await decryptOne(row.encrypted_email as string | null, { field: `${table}.encrypted_email`, rowId: id }),
+            phone: await decryptOne(row.encrypted_phone as string | null, { field: `${table}.encrypted_phone`, rowId: id }),
           };
         })
       );
@@ -492,16 +492,27 @@ export default async (req: Request) => {
     const values = body.values as (string | null)[];
 
     // Positions are load-bearing: the client zips the result back onto the rows
-    // it sent, so a failed value must hold its slot rather than shift the array.
-    const out = await Promise.all(
-      values.map(async (v) => {
-        try {
-          return (await encryptSecret(v)) ?? null;
-        } catch {
-          return v ?? null;
-        }
-      })
-    );
+    // it sent.
+    //
+    // US-694: this fails closed. It used to return the *plaintext* in the slot
+    // of any value that failed to encrypt (for example with PII_ENCRYPTION_KEY
+    // unset), and the browser then stored that plaintext in an encrypted_*
+    // column. Now one failure fails the whole call, and the client refuses to
+    // save (pii.ts also checks that each value it gets back is ciphertext).
+    //
+    // Still enc:v1: the browser encrypts before the row exists, so there is no
+    // row id to bind yet. US-705 adds targets and client-chosen row ids and
+    // moves this op to enc:v2.
+    let out: (string | null)[];
+    try {
+      out = await Promise.all(values.map(async (v) => (await encryptSecret(v)) ?? null));
+    } catch (error) {
+      console.error('[pii-crypto] encrypt failed:', error instanceof Error ? error.message : 'unknown error');
+      return errorResponse('Could not encrypt those values', 'ENCRYPTION_FAILED', req, 500);
+    }
+    if (out.some((v, i) => typeof values[i] === 'string' && values[i] !== '' && !isEncrypted(v))) {
+      return errorResponse('Could not encrypt those values', 'ENCRYPTION_FAILED', req, 500);
+    }
 
     return successResponse({ values: out }, req);
   } catch (error) {
