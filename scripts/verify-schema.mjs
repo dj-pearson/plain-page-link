@@ -2200,6 +2200,7 @@ const DEFINER_CALLABLE = new Map([
   ['log_admin_action', { why: 'assert_caller_is_admin + assert_caller_is' }],
   ['top_slow_queries', { why: 'assert_caller_is_admin' }],
   ['get_system_health_summary', { why: 'assert_caller_is_admin' }],
+  ['get_crypto_migration_status', { why: 'assert_caller_is_admin; counts only (US-695)' }],
 ]);
 
 check('SECURITY DEFINER functions are not callable by anon/authenticated unless allowed', () => {

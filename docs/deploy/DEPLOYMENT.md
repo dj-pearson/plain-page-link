@@ -158,7 +158,8 @@ enrolment) use the keyring whenever it is set.
 
 1. Add a second `kid:key` entry.
 2. Switch `PII_ACTIVE_KID` to it.
-3. Run the re-encryption job.
+3. Re-wrap the data still under the old kid (US-697; the US-695 job moves
+   enc:v1 only).
 4. Remove the old entry only when **both** of these hold:
    - no data is encrypted under it (the migration status reads zero);
    - no MAC made with it still has to verify. Unsubscribe links signed under
@@ -166,6 +167,30 @@ enrolment) use the keyring whenever it is set.
 
 The ring holds up to 8 kids, which covers that overlap. Entries are separated by
 commas; `+`, `/` and `=` from `openssl rand -base64 32` are expected.
+
+### 2.4 Re-wrapping legacy PII as enc:v2 (US-695)
+
+Once `PII_KEYRING` is set (§2.3), scheduled-maintenance's `pii_rewrap` task
+moves every `enc:v1` value (leads, contacts, `profiles.phone`, MFA TOTP
+secrets) to `enc:v2`, at most `PII_REWRAP_MAX_ROWS` rows per hourly run
+(default 1000). It needs no action beyond applying migration
+`20261203000695_pii_rewrap.sql` and deploying the functions.
+
+- **Progress:** the task's line in the scheduled-maintenance response ends
+  with `enc:v1 left: N`. For the per-column breakdown, call the RPC
+  `get_crypto_migration_status` as an admin, or in the SQL editor:
+  `begin; set local request.jwt.claim.role = 'service_role'; select * from get_crypto_migration_status(); commit;`
+- **Done** when every `v1` equals its `held` (normally 0). Expect the count to rise again while the
+  dashboard's saves still write enc:v1 (until US-705 ships); the job keeps
+  sweeping them.
+- **`held`** values are byte-identical copies of another cell's ciphertext
+  (for example a locked lead's email pasted into a contact before US-254).
+  They are left as enc:v1 on purpose, because re-wrapping either side would
+  let the copy open. US-697 settles them before `PII_ENCRYPTION_KEY` goes.
+- **A failed row** (does not decrypt) is left untouched and named by id in
+  the task's error; the task reports failed so the run returns 207.
+- Re-wrapping does not bump `updated_at` and writes one audit event per batch
+  (`pii_rewrap`), not one per row.
 
 ## 3. Deployment steps
 

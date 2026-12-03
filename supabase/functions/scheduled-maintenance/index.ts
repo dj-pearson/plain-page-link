@@ -17,6 +17,9 @@ import {
 import { processDueDeletions, supabaseDeletionStore } from '../_shared/account-deletion.ts';
 import { createSubscriptionApi } from '../_shared/stripe-subscriptions.ts';
 import { decryptField, isEncrypted } from '../_shared/encryption.ts';
+import { loadKeyring } from '../_shared/keyring.ts';
+import { decryptV2, encryptV2 } from '../_shared/envelope.ts';
+import { rewrapPii, summarizeRewrapReport, supabaseRewrapStore } from '../_shared/pii-rewrap.ts';
 import {
   hashContactBacklog,
   summarizeContactHashReport,
@@ -314,6 +317,44 @@ serve(async (req) => {
         // Unsaved rows stay unhashed and are retried next run; reported
         // failed so the 207 shows it.
         if (report.failed > 0) {
+          throw new Error(`${summary}: ${report.errors.slice(0, 10).join('; ').slice(0, 500)}`);
+        }
+        return summary;
+      })
+    );
+
+    // ---------------------------------------------------------------------
+    // 2d. Re-wrap enc:v1 PII as enc:v2 (US-695). Only once PII_KEYRING is
+    //     set; a bounded number of rows per run (PII_REWRAP_MAX_ROWS, default
+    //     1000), so the backlog drains over a few hours. Copies of another
+    //     cell's ciphertext are held back (see _shared/pii-rewrap.ts). The
+    //     summary ends with what is left, from get_crypto_migration_status.
+    // ---------------------------------------------------------------------
+    results.push(
+      await run('pii_rewrap', async () => {
+        const ring = loadKeyring();
+        if (!ring) return 'skipped: PII_KEYRING is not set';
+        const maxRows = Number.parseInt(Deno.env.get('PII_REWRAP_MAX_ROWS') ?? '', 10);
+        const report = await rewrapPii(
+          supabaseRewrapStore(supabase),
+          {
+            decrypt: (value, ctx) => decryptField(value, ctx),
+            encrypt: (plain, ctx) => encryptV2(plain, ctx, ring),
+            decryptV2: (value, ctx) => decryptV2(value, ctx, ring),
+          },
+          { maxRows: Number.isFinite(maxRows) && maxRows > 0 ? maxRows : 1000 }
+        );
+        let summary = summarizeRewrapReport(report);
+        const { data: status, error: statusError } = await supabase.rpc('get_crypto_migration_status');
+        if (!statusError && Array.isArray(status)) {
+          const rows = status as { v1: number; held: number }[];
+          const v1 = rows.reduce((n, r) => n + Number(r.v1 ?? 0), 0);
+          const held = rows.reduce((n, r) => n + Number(r.held ?? 0), 0);
+          summary += `; enc:v1 left: ${v1}${held ? ` (${held} held as copies)` : ''}`;
+        }
+        // Undecryptable rows stay as they were and are retried next run;
+        // reported failed so the 207 shows it.
+        if (report.errors.length > 0) {
           throw new Error(`${summary}: ${report.errors.slice(0, 10).join('; ').slice(0, 500)}`);
         }
         return summary;
