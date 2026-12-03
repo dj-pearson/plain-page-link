@@ -11165,14 +11165,14 @@
       "lane": "pqc",
       "round": 21,
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "title": "PQC 5f: suppression_rehash stops rescanning the capture tables when nothing can change",
       "description": "Opt-outs for addresses in no capture (Resend bounces) stay v1 forever, so suppression_rehash reads up to 2000 captures and computes (kids+1) HMACs per address on every maintenance run without writing anything. Remember a completed full wrap with zero collapses (with the suppression and capture counts / max created_at at the time) and skip until a new suppression or capture arrives or the active kid changes.",
       "acceptanceCriteria": [
         "A run after a full zero-collapse wrap reads no captures when nothing has changed (test)",
         "A new capture, suppression or active kid makes the next run scan again (test)"
       ],
-      "notes": "Post-quantum programme follow-up: from the US-717 review. Plan: docs/security/POST_QUANTUM_PLAN.md."
+      "notes": "Post-quantum programme follow-up: from the US-717 review. Plan: docs/security/POST_QUANTUM_PLAN.md. VERIFIED 2026-12-03: migration 20261203000721 adds maintenance_memos (RLS, no policies, service role only) and suppression_rehash_state() (SECURITY INVOKER, service role only; SHA-256 over every opt-out fingerprint and every capture's id and raw email, length-prefixed per row, computed in the database). suppression-rehash.ts now scans with a cursor that resumes run to run (round robin over both capture tables), so a pass larger than one run's budget completes over several runs; the pass is marked clean only when it returns to its start with the state digest unchanged and no collapse, and runs skip while the digest matches. The digest mixes in the lookup forms of a probe address, so a key value replaced under the same kid or a corrected legacy key forces a new pass. Tests (16): skip with no capture read; rescan on a new capture, an edited address, a new suppression, a new or different kid, the legacy key arriving or being corrected; more captures than one run reads; a change mid-pass; garbled memo. verify:schema check (mutation-tested: anon EXECUTE / authenticated SELECT caught) proves the digest changes on insert and edit and is stable otherwise. Fresh-DB verify:schema passed; types:check up to date; deno check, tsc clean; full vitest 3898 passed; smoke OK (86 functions). Independent review: one blocking finding (no skip once captures exceed one run's budget) fixed with the resumable pass and re-reviewed: no blocking findings."
     },
     {
       "lane": "pqc",

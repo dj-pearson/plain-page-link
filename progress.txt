@@ -6793,3 +6793,11 @@ Final: deno check, tsc, full vitest (3887 tests), smoke (86 functions) green. No
 Owner actions:
 - US-702: Redeploy setup-mfa, verify-mfa, disable-mfa and regenerate-backup-codes.
 - US-702: Put the quarterly review (docs/security/CRYPTOGRAPHY.md section 5) in the calendar: first week of March, June, September, December. First: March 2027.
+
+- US-719 [pqc] The opt-out re-hash job no longer re-reads the free-tool sign-ups on every maintenance run when nothing can change. It remembers the state of the data and keys after a full pass that changed nothing, and skips until an opt-out or sign-up is added, removed or edited, or a key changes. Large sign-up tables are covered over several runs, resuming where the last stopped. On a busy free tool it simply scans as before.
+Final: verify:schema on a fresh Postgres (new check, mutation-tested) all checks passed; types:check, deno check, tsc, full vitest (3898 tests), smoke (86 functions) green. Independent review: one blocking finding (the skip never applied above ~2000 sign-ups) fixed and re-reviewed; no blocking findings.
+
+Owner actions:
+- US-719: Apply migrations (supabase db push), then redeploy edge functions. Nothing else.
+
+Loop status: every open pqc story now waits on an owner decision or production data (US-715, US-716, US-720, US-721). Loop stopped.

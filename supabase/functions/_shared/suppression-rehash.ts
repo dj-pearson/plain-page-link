@@ -236,6 +236,9 @@ export async function rehashEmailSuppressions(
   report.truncated = !complete;
   report.after = await store.countNotUnder(prefix);
   // A collapse changes the state, so the next run starts a new pass anyway.
+  // No lock: two overlapping runs can overwrite each other's memo. Each still
+  // records a range it read in full from the shared start, so the worst case
+  // is a lost `clean` and repeated work, never a skipped capture.
   const clean = complete && report.collapsed === 0;
   await store.setMemo(
     JSON.stringify(
