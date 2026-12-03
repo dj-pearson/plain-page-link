@@ -154,7 +154,17 @@ enrolment) use the keyring whenever it is set.
 - **Leaving it unset keeps the legacy behaviour** (enc:v1) and logs one
   warning per worker.
 - **Keep `PII_ENCRYPTION_KEY`** until US-705 and US-697 say otherwise. The
-  dashboard's own saves and every older value still need it. Rotation later works like this:
+  dashboard's own saves and every older value still need it. Whatever else
+  happens, **do not unset it before 2028-12-03**: v1 unsubscribe links already
+  in inboxes are verified with it, and without it a click gets a 503 and the
+  opt-out is lost. Remaining v1 email opt-outs also need it; while any are
+  left, the drip emails refuse to send without it (US-717).
+- **`PII_LOOKUP_V1_RETIRED=true`** (US-718): set it once
+  `SELECT * FROM get_lookup_hash_status();` shows no `v1` for `leads.*` and
+  `contacts.*` (or only rows whose ciphertext will not open). Lead and contact
+  lookups then stop computing v1. Set too early, repeat enquiries and client
+  matches on the remaining v1 rows are missed, and the `lookup_rehash`
+  maintenance task reports an error saying so. Rotation later works like this:
 
 1. Add a second `kid:key` entry.
 2. Switch `PII_ACTIVE_KID` to it.

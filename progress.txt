@@ -6757,3 +6757,11 @@ Owner actions:
 
 Opened:
 - US-719 [pqc] suppression_rehash stops rescanning the capture tables when nothing can change (P3)
+
+- US-718 [pqc] The email functions (the four drips, the Resend webhook, the unsubscribe endpoint for new links) now run with PII_KEYRING alone. A new owner switch, PII_LOOKUP_V1_RETIRED, stops lead and contact lookups from using the old fingerprint form once the backfill is confirmed; opt-outs keep matching both forms. If the switch is set while old-form lead/contact fingerprints remain, the lookup_rehash maintenance task reports an error.
+Final: tsc, deno check, smoke (86 functions), full vitest (366 files / 3848 tests) green. No migration. Independent review: no blocking findings; suggestions applied.
+
+Owner actions:
+- US-718: Redeploy edge functions. Nothing changes until you act on the next two steps.
+- US-718: When `SELECT * FROM get_lookup_hash_status();` shows no `v1` for leads.* and contacts.* (or only rows that will not decrypt), set PII_LOOKUP_V1_RETIRED=true on the edge-functions deployment and redeploy.
+- Do NOT unset PII_ENCRYPTION_KEY before 2028-12-03: old unsubscribe links still need it, and so do any v1 email opt-outs left (see US-717).

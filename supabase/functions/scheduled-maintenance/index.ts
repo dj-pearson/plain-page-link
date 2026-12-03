@@ -6,7 +6,7 @@ import { sendEmail } from '../_shared/email.ts';
 import { getAgentContacts } from '../_shared/agent-contact.ts';
 import { successResponse, errorResponse, handleUnexpectedError } from '../_shared/response.ts';
 import { getSiteUrl } from '../_shared/env.ts';
-import { hasLookupKeys, leadContactLookupKeysFromEnv, lookupKeysFromEnv } from '../_shared/lookup-hash.ts';
+import { hasLookupKeys, leadContactLookupKeysFromEnv, lookupKeysFromEnv, v1LookupRetiredFromEnv } from '../_shared/lookup-hash.ts';
 import { rehashLookupHashes, summarizeRehashReport, supabaseRehashStore } from '../_shared/lookup-rehash.ts';
 import {
   rehashEmailSuppressions,
@@ -397,6 +397,16 @@ serve(async (req) => {
             .filter((r) => !r.field.startsWith('email_suppressions.') && r.form !== `h2:${ring.activeKid}`)
             .reduce((n, r) => n + Number(r.n ?? 0), 0);
           summary += `; leads/contacts fingerprints not yet h2:${ring.activeKid}: ${notActive}`;
+          // US-718: the owner flag is trusted, so make a premature one loud.
+          const v1Left = rows
+            .filter((r) => !r.field.startsWith('email_suppressions.') && r.form === 'v1')
+            .reduce((n, r) => n + Number(r.n ?? 0), 0);
+          if (v1LookupRetiredFromEnv() && v1Left > 0) {
+            throw new Error(
+              `${summary}; PII_LOOKUP_V1_RETIRED is set but ${v1Left} leads/contacts fingerprint(s) are still v1: ` +
+                'repeat enquiries and client matches on them are missed until they are re-hashed or cleared'
+            );
+          }
         }
         return summary;
       })

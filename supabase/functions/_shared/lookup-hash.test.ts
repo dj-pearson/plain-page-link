@@ -126,14 +126,16 @@ describe('leads and contacts on PII_KEYRING alone (US-718)', () => {
     const read = (f: string) => readFileSync(`supabase/functions/${f}/index.ts`, 'utf8');
     for (const fn of ['submit-lead', 'pii-crypto']) {
       expect(read(fn), fn).toContain('leadContactLookupKeysFromEnv()');
-      expect(read(fn), fn).not.toMatch(/[^t]lookupKeysFromEnv\(\)/);
+      expect(read(fn), fn).not.toMatch(/\blookupKeysFromEnv\(\)/);
     }
     const maintenance = read('scheduled-maintenance');
-    const contactTask = maintenance.slice(maintenance.indexOf("run('contact_lookup_hashes'"));
-    expect(contactTask.slice(0, 300)).toContain('leadContactLookupKeysFromEnv()');
+    const task = (name: string) => {
+      const start = maintenance.indexOf(`run('${name}'`);
+      return maintenance.slice(start, maintenance.indexOf('results.push(', start));
+    };
+    expect(task('contact_lookup_hashes')).toContain('leadContactLookupKeysFromEnv()');
     // The one remaining full-keys use is email_suppressions (US-717).
-    const full = [...maintenance.matchAll(/[^t]lookupKeysFromEnv\(\)/g)].map((m) => m.index!);
-    expect(full.length).toBe(1);
-    expect(maintenance.slice(full[0] - 600, full[0])).toContain("run('suppression_rehash'");
+    expect([...maintenance.matchAll(/\blookupKeysFromEnv\(\)/g)].length).toBe(1);
+    expect(task('suppression_rehash')).toMatch(/\blookupKeysFromEnv\(\)/);
   });
 });

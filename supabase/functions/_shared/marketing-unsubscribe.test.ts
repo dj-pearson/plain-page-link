@@ -499,4 +499,14 @@ describe('the email functions run on PII_KEYRING alone (US-718)', () => {
     expect(unsub).toContain('if (!secret && !isV2UnsubscribeToken(request.token)) {');
     expect(unsub).not.toMatch(/if \(!secret\) \{/);
   });
+
+  it('isSuppressed with the keyring and no legacy key matches h2 and refuses on v1', async () => {
+    const h2 = await writeLookupHash({ keyring: ring, legacySecret: null }, 'email', 'dana@example.com');
+    const onlyRing = { keyring: ring, legacySecret: undefined };
+    expect(await isSuppressed(fakeClient([h2!]).client, 'Dana@example.com', onlyRing)).toBe(true);
+    const v1 = await writeLookupHash({ keyring: null, legacySecret: SECRET }, 'email', 'sam@example.com');
+    await expect(isSuppressed(fakeClient([h2!, v1!]).client, 'kim@example.com', onlyRing)).rejects.toBeInstanceOf(
+      SuppressionCheckUnavailable
+    );
+  });
 });
