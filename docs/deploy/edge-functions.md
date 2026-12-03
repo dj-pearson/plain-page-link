@@ -85,7 +85,7 @@ in-process, and invoked the result as `module.default(req)`. Only **5** of the
 84 functions export a default; the other **79** call `serve()` or `Deno.serve()`
 at module top level, because that is what Supabase's runtime expects.
 
-Reproduced on Deno 1.42.0 — the version the `Dockerfile` pins — against the
+Reproduced on Deno 1.42.0 — the version the `Dockerfile` pinned until US-698 — against the
 image's own layout, `POST /submit-lead` did two things:
 
     Error executing function submit-lead: TypeError: module.default is not a function
@@ -160,3 +160,23 @@ and `cf-connecting-ip` are whatever the client sent while
 random bytes from `openssl rand -base64 32`) and `PII_ACTIVE_KID` are set on
 this Coolify application. The boot log prints the kids it loaded, never a key.
 Setup, backup and rotation: `docs/deploy/DEPLOYMENT.md` §2.3.
+
+## Runtime: Deno 2.9.8 and post-quantum TLS (US-698)
+
+The root `Dockerfile` pins `denoland/deno:2.9.8` by tag and digest. Unlike
+1.42.0, it offers the hybrid key exchange X25519MLKEM768 (ML-KEM-768 + X25519)
+on every outbound `fetch`, so calls to Supabase, Stripe, Resend, OpenAI and
+Google use post-quantum key exchange wherever the far end supports it.
+
+- **Proof:** `.github/workflows/pq-runtime.yml` builds the image and fetches
+  from an endpoint that accepts only X25519MLKEM768
+  (`scripts/pq-tls-probe/`); the job log shows `group=X25519MLKEM768`. A
+  control run on 1.42.0 must be refused. It runs weekly and on every change to
+  the runtime files.
+- **Raising the version:** change the tag *and* digest in the `Dockerfile` and
+  `deno-version` in `verify-backend.yml` together; `src/test/edgeRuntimePin.test.ts`
+  fails if they differ or drop below 2.9.8.
+- **After redeploying,** check the boot log, then smoke `submit-lead` (submit
+  the public lead form once), `pii-crypto` (open a lead's contact details in
+  the dashboard) and `stripe-webhook` (Stripe dashboard → Webhooks → send a
+  test event; expect 2xx).

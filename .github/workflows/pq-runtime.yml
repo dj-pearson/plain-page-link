@@ -1,0 +1,89 @@
+name: PQ runtime probe
+
+# US-698: proves the edge-functions image negotiates the hybrid post-quantum
+# key exchange X25519MLKEM768 on outbound TLS.
+#
+# A local endpoint (scripts/pq-tls-probe/server.go) accepts ONLY that group,
+# so a client that does not offer it fails the handshake. The probe runs
+# inside the image built from the root Dockerfile, with the image's own Deno
+# and fetch. A control run with the previous runtime (Deno 1.42.0) must fail,
+# which shows the probe can tell the difference.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - edge-functions-*.ts
+      - edge-functions-import-map.json
+      - scripts/pq-tls-probe/**
+      - .github/workflows/pq-runtime.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - edge-functions-*.ts
+      - edge-functions-import-map.json
+      - scripts/pq-tls-probe/**
+      - .github/workflows/pq-runtime.yml
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Edge-functions image offers X25519MLKEM768
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+
+      - name: Start a PQ-only TLS endpoint
+        run: |
+          set -euo pipefail
+          scripts/pq-tls-probe/gen-certs.sh "$RUNNER_TEMP/pq"
+          (cd scripts/pq-tls-probe && go build -o "$RUNNER_TEMP/pq/server" server.go)
+          "$RUNNER_TEMP/pq/server" -cert "$RUNNER_TEMP/pq/cert.pem" -key "$RUNNER_TEMP/pq/key.pem" \
+            -addr 127.0.0.1:8443 > "$RUNNER_TEMP/pq/server.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if (exec 3<>/dev/tcp/127.0.0.1/8443) 2>/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/pq/server.log"
+          exit 1
+
+      - name: Build the edge-functions image
+        run: docker build -t agentbio-edge-functions:probe .
+
+      - name: Probe from inside the image
+        run: |
+          set -euo pipefail
+          docker run --rm --network host \
+            -v "$PWD/scripts/pq-tls-probe:/probe:ro" -v "$RUNNER_TEMP/pq:/pq:ro" \
+            agentbio-edge-functions:probe \
+            deno run --allow-net --cert /pq/ca.pem /probe/probe.ts https://localhost:8443 | tee "$RUNNER_TEMP/probe.txt"
+          grep -q 'group=X25519MLKEM768' "$RUNNER_TEMP/probe.txt"
+          echo "::notice title=PQ TLS::$(cat "$RUNNER_TEMP/probe.txt")"
+
+      - name: Control - the old runtime must be refused
+        run: |
+          set -uo pipefail
+          if docker run --rm --network host \
+            -v "$PWD/scripts/pq-tls-probe:/probe:ro" -v "$RUNNER_TEMP/pq:/pq:ro" \
+            denoland/deno:1.42.0 \
+            deno run --allow-net --cert /pq/ca.pem /probe/probe.ts https://localhost:8443; then
+            echo "::error::Deno 1.42.0 completed a handshake with the PQ-only endpoint; the probe is not discriminating."
+            exit 1
+          fi
+          echo "Deno 1.42.0 refused, as expected."
+
+      - name: Server log
+        if: always()
+        run: cat "$RUNNER_TEMP/pq/server.log" || true

@@ -30,7 +30,7 @@ jobs:
       - name: Set up Deno
         uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.x
+          deno-version: v2.9.8 # US-698: same as the Dockerfile
 
       - name: Type-check edge functions
         run: |
@@ -87,7 +87,7 @@ jobs:
       - name: Set up Deno
         uses: denoland/setup-deno@v2
         with:
-          deno-version: v2.x
+          deno-version: v2.9.8 # US-698: same as the Dockerfile
 
       - name: Smoke every edge function
         run: npm run smoke:functions

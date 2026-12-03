@@ -112,7 +112,7 @@ If you can't get Coolify to sync your repo, make the Dockerfile clone it itself:
 
 ```dockerfile
 # Edge Functions Server - Self-Cloning Version
-FROM denoland/deno:1.42.0
+FROM denoland/deno:2.9.8  # keep in step with the root Dockerfile (US-698)
 
 # Set working directory
 WORKDIR /app

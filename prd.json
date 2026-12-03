@@ -11035,6 +11035,21 @@
       "priority": 2,
       "passes": false,
       "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+    },
+    {
+      "id": "US-708",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC 7b: clear the deno-check errors so CI's edge-function type check is green on Deno 2.9.8",
+      "description": "verify-backend's \"Edge Functions (deno check)\" job has failed on main since at least 2026-10-29. Under Deno 2.9.8 (and 2.1.4) `deno check --config supabase/functions/deno.json` reports 29 errors, almost all discriminated-union narrowing that does not happen under strict:false (`if (!r.ok) r.error` on {ok:true}|{ok:false,error}), plus two HttpErrorCode literals ('NOT_FOUND'). Files: _shared/gdpr-export.ts, _shared/resend-webhook.ts, audit-log (index, policy), gdpr-export, generate-marketing-post, oauth-proxy, optimize-image, pii-crypto:233, resend-webhook, send-listing-generator-email, sso-callback. Fix each without changing behaviour (narrow with `'error' in r` / `r.ok === false` patterns that work without strictNullChecks, or add the missing union members), so US-698's acceptance item 'deno check passes on every function' holds and the CI gate is meaningful again.",
+      "acceptanceCriteria": [
+        "deno check --config supabase/functions/deno.json --node-modules-dir=auto over every non-test supabase/functions/**/*.ts exits 0 on Deno 2.9.8",
+        "verify-backend.yml's edge-functions job is green on the branch",
+        "No behaviour change: the affected functions' vitest suites and the edge-function smoke test pass unchanged"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md.\n\nOpened by US-698 (2026-12-03): the runtime upgrade does not cause these errors (identical set under 2.1.4); they were hiding behind an already-red CI job."
     }
   ]
 }

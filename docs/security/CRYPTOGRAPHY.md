@@ -61,7 +61,7 @@ X25519MLKEM768 (ML-KEM-768, FIPS 203, combined with X25519).
 | Browser → agentbio.net / www | Cloudflare | vendor | Cloudflare offers hybrid PQ by default to browsers that support it | CI probe confirms weekly (US-699) |
 | Browser → api.agentbio.net, functions.agentbio.net | Cloudflare or Coolify/Traefik (to confirm) | us | **Unverified.** The cloud sandbox's egress proxy terminates TLS, so a probe from there is meaningless | CI probe + origin runbook (US-699) |
 | Cloudflare → origin | Traefik on Contabo | us | Unverified | Cloudflare PQ-to-origin; Traefik on Go ≥ 1.24 (US-699) |
-| Edge functions → Supabase, Postgres, Stripe, Resend, OpenAI, Google, IdPs | Deno runtime | us | **Classical.** `Dockerfile:2` pins `denoland/deno:1.42.0` (April 2024), from before hybrid ML-KEM | Current Deno 2.x with X25519MLKEM768 (US-698) |
+| Edge functions → Supabase, Postgres, Stripe, Resend, OpenAI, Google, IdPs | Deno runtime | us | **Hybrid PQ where the far end offers it** (US-698): the `Dockerfile` pins `denoland/deno:2.9.8` by digest, which negotiates X25519MLKEM768; 1.42.0 offered only classical groups. Proven against a PQ-only endpoint by `.github/workflows/pq-runtime.yml` (`scripts/pq-tls-probe/`), weekly and on every runtime change; pin guarded by `src/test/edgeRuntimePin.test.ts`. A peer without ML-KEM still gets classical ECDHE | Keep; raise the pin with Deno releases |
 | App → Postgres | Postgres TLS | us | Unverified | `sslmode=verify-full`; OpenSSL ≥ 3.5 on the database host (US-699) |
 | HSTS | `public/_headers:18` | us | `max-age=31536000; includeSubDomains` | Consider `preload` (US-699) |
 
