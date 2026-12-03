@@ -154,6 +154,18 @@ function main() {
   generateSupabaseKeys(r.secret);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
+function isEntryPoint() {
+  try {
+    return (
+      Boolean(process.argv[1]) && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])
+    );
+  } catch {
+    // `node generate-supabase-keys` (no extension): Node resolved this file,
+    // but argv[1] names a path that does not exist.
+    return fileURLToPath(import.meta.url).endsWith(`/${process.argv[1]?.split(/[\\/]/).pop()}.js`);
+  }
+}
+
+if (isEntryPoint()) {
   main();
 }

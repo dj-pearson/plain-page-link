@@ -73,7 +73,7 @@ export default async function handler(req: Request): Promise<Response> {
       });
 
     if ((action === 'authorize' || action === 'callback') && !STATE_SECRET) {
-      console.error('oauth-proxy: neither OAUTH_STATE_SECRET nor SUPABASE_SERVICE_ROLE_KEY is set');
+      console.error('oauth-proxy: no state key: OAUTH_STATE_SECRET is unset or too weak, and SUPABASE_SERVICE_ROLE_KEY is unset');
       return jsonError('Social sign-in is not configured', 503);
     }
 

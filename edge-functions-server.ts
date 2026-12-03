@@ -59,10 +59,9 @@ function report(error: unknown, context: Record<string, unknown>): void {
 async function checkSecrets(): Promise<void> {
   try {
     const { weakSecretWarning } = await import(`${FUNCTIONS_DIR}/_shared/secret-strength.ts`);
-    for (const name of ['JWT_SECRET', 'OAUTH_STATE_SECRET']) {
-      const warning = weakSecretWarning(name, Deno.env.get(name));
-      if (warning) console.error(`[edge-functions] SECURITY WARNING: ${warning}`);
-    }
+    // OAUTH_STATE_SECRET is reported by oauth-proxy, which falls back past it.
+    const warning = weakSecretWarning('JWT_SECRET', Deno.env.get('JWT_SECRET'));
+    if (warning) console.error(`[edge-functions] SECURITY WARNING: ${warning}`);
   } catch (e) {
     console.error('[edge-functions] secret strength check unavailable:', e);
   }

@@ -25,14 +25,47 @@ export const KNOWN_PLACEHOLDER_SECRETS = [
 /** Fewer distinct characters than this is a pattern, not randomness. */
 const MIN_DISTINCT_CHARS = 10;
 
+/** Random strings repeat almost no 3-character run; patterns repeat most. */
+const MIN_DISTINCT_TRIGRAM_RATIO = 0.75;
+
+/**
+ * Lowercased runs that do not occur in a random secret (at most ~1e-6 chance
+ * in 64 base64 characters) but do in a human-made one.
+ */
+const WEAK_FRAGMENTS = [
+  'secret',
+  'password',
+  'passw0rd',
+  'qwerty',
+  'asdfgh',
+  'zxcvbn',
+  '123456',
+  'abcdef',
+  'changeme',
+  'supabase',
+  'example',
+];
+
+function distinctTrigramRatio(s) {
+  if (s.length < 3) return 0;
+  const seen = new Set();
+  for (let i = 0; i + 3 <= s.length; i++) seen.add(s.slice(i, i + 3));
+  return seen.size / (s.length - 2);
+}
+
 export function estimateSecretBits(secret) {
   const s = String(secret ?? '');
   if (s.length === 0) return 0;
   if (KNOWN_PLACEHOLDER_SECRETS.includes(s)) return 0;
   if (new Set(s).size < MIN_DISTINCT_CHARS) return 0;
+  if (distinctTrigramRatio(s) < MIN_DISTINCT_TRIGRAM_RATIO) return 0;
+  const lower = s.toLowerCase();
+  if (WEAK_FRAGMENTS.some((f) => lower.includes(f))) return 0;
   let alphabet;
   if (/^[0-9a-f]+$/.test(s) || /^[0-9A-F]+$/.test(s)) {
     alphabet = 16;
+  } else if (/^[A-Za-z0-9+/]+={0,2}$/.test(s) || /^[A-Za-z0-9_-]+$/.test(s)) {
+    alphabet = 64;
   } else {
     alphabet = 0;
     if (/[a-z]/.test(s)) alphabet += 26;

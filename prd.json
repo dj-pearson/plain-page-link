@@ -10926,8 +10926,8 @@
         "The OAuth state secret is required to be at least 32 random bytes, with the derived fallback kept under its own label (test)"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+      "passes": true,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md. VERIFIED 2026-12-03: decision recorded in docs/security/CRYPTOGRAPHY.md (stay on HS256; no ES256/RS256 until GoTrue supports ML-DSA JOSE/COSE; review quarterly, next 2027-03). One estimator in two copies (supabase/functions/_shared/secret-strength.ts, scripts/lib/secret-strength.mjs, held identical by test): length x log2(alphabet), alphabet from the encoding (hex 16, base64/base64url 64) or the classes present; 0 for placeholders, <10 distinct chars, repeated trigrams, or weak fragments. Floor 256 bits. generate-supabase-keys.js refuses a weaker supplied secret (exit 1, value not echoed) unless --allow-weak-secret; resolveStateSecret needs 256 bits, else the labelled oauth-state-v1 fallback, with a warning; edge-functions-server.ts logs SECURITY WARNING at boot for a weak JWT_SECRET (checked on a real boot). Tests: fixed vectors, 3000 random secrets per encoding all accepted, CLI exit codes, boot-check guard. Review: 2 blocking (1/1500 false rejects of base64; patterned secrets accepted) fixed. tsc clean, deno check clean, smoke 85 functions OK, full vitest 354 files / 3718 tests pass."
     },
     {
       "id": "US-701",

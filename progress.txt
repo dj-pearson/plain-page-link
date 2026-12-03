@@ -6656,3 +6656,11 @@ Owner actions:
 - US-699: Cloudflare origin leg: set zone setting origin_post_quantum_encryption = preferred (API call in TLS_PQC.md leg 4). Keep SSL mode Full (strict).
 - US-699: Postgres: use sslmode=verify-full now. PQ to the database needs PostgreSQL 18+ on OpenSSL 3.5+ with ssl_groups set; plan it with the next major Postgres upgrade.
 - US-699: Only if the hosts change: set repository variable PQC_PROBE_HOSTS (Settings -> Secrets and variables -> Actions -> Variables).
+
+- US-700 [pqc] Login tokens stay on HS256 (a MAC, which Shor does not break) by recorded decision, and the secrets behind them are held to 256 bits: the key generator refuses a weaker JWT_SECRET, OAUTH_STATE_SECRET needs 32 random bytes, and the edge-functions server warns at boot when JWT_SECRET is weak. Never prints a value.
+Final: tsc, deno check, smoke (85 functions) and full vitest (354 files / 3718 tests) green. Independent review: 2 blocking findings in the strength estimator fixed (rare false rejection of real base64 secrets; patterned secrets accepted).
+
+Owner actions:
+- US-700: Do NOT switch Supabase to asymmetric (ES256/RS256) JWT signing keys, even if the dashboard suggests it. Re-check quarterly for ML-DSA support in GoTrue (next: 2027-03).
+- US-700: After deploy, check the edge-functions container log for "SECURITY WARNING: JWT_SECRET is too weak". No line = fine (also fine if JWT_SECRET is not set there). If it appears, plan a JWT_SECRET rotation: openssl rand -base64 32, then node generate-supabase-keys.js "<new secret>", update GoTrue/Kong/functions/Cloudflare env together (signs everyone out once).
+- US-700: Check the oauth-proxy log for "OAUTH_STATE_SECRET is too weak". If it appears, set OAUTH_STATE_SECRET to `openssl rand -base64 32` in Coolify. Social sign-ins started in the 10 minutes around that change may need one retry.
