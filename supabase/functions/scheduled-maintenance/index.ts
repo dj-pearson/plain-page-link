@@ -7,6 +7,7 @@ import { getAgentContacts } from '../_shared/agent-contact.ts';
 import { successResponse, errorResponse, handleUnexpectedError } from '../_shared/response.ts';
 import { getSiteUrl } from '../_shared/env.ts';
 import { hasLookupKeys, lookupKeysFromEnv } from '../_shared/lookup-hash.ts';
+import { rehashLookupHashes, summarizeRehashReport, supabaseRehashStore } from '../_shared/lookup-rehash.ts';
 import { digestSchedule, runDigests, summarizeDigestReport } from './digests.ts';
 import { isMissingColumn, supabaseDigestStore } from './digest-store.ts';
 import {
@@ -331,6 +332,46 @@ serve(async (req) => {
     //     1000), so the backlog drains over a few hours. Copies of another
     //     cell's ciphertext are held back (see _shared/pii-rewrap.ts). The
     //     summary ends with what is left, from get_crypto_migration_status.
+    // ---------------------------------------------------------------------
+    // 2e. Move lookup fingerprints to h2 under the active kid (US-712). Only
+    //     once PII_KEYRING is set; a bounded number of rows per run
+    //     (PII_REHASH_MAX_ROWS, default 1000). get_lookup_hash_status() shows
+    //     what is left.
+    // ---------------------------------------------------------------------
+    results.push(
+      await run('lookup_rehash', async () => {
+        const ring = loadKeyring();
+        if (!ring) return 'skipped: PII_KEYRING is not set';
+        const maxRows = Number.parseInt(Deno.env.get('PII_REHASH_MAX_ROWS') ?? '', 10);
+        const report = await rehashLookupHashes(
+          supabaseRehashStore(supabase),
+          {
+            decrypt: async (value, ctx) => {
+              if (!value) return null;
+              try {
+                const plain = (await decryptField(value, ctx)) ?? null;
+                return plain && !isEncrypted(plain) ? plain : null;
+              } catch {
+                return null;
+              }
+            },
+          },
+          ring,
+          { maxRows: Number.isFinite(maxRows) && maxRows > 0 ? maxRows : 1000 }
+        );
+        let summary = summarizeRehashReport(report);
+        const { data: status, error: statusError } = await supabase.rpc('get_lookup_hash_status');
+        if (!statusError && Array.isArray(status)) {
+          const rows = status as { field: string; form: string; n: number }[];
+          const notActive = rows
+            .filter((r) => !r.field.startsWith('email_suppressions.') && r.form !== `h2:${ring.activeKid}`)
+            .reduce((n, r) => n + Number(r.n ?? 0), 0);
+          summary += `; leads/contacts fingerprints not yet h2:${ring.activeKid}: ${notActive}`;
+        }
+        return summary;
+      })
+    );
+
     // ---------------------------------------------------------------------
     results.push(
       await run('pii_rewrap', async () => {

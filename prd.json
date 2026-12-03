@@ -11100,18 +11100,46 @@
       "lane": "pqc",
       "round": 21,
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "notes": "Post-quantum programme follow-up: slice of US-696. Plan: docs/security/POST_QUANTUM_PLAN.md.",
       "id": "US-712",
-      "title": "PQC 5c: backfill h2 lookup hashes so no hashing reads PII_ENCRYPTION_KEY",
+      "title": "PQC 5c (slice 1): backfill h2 lookup hashes on leads and contacts, with progress reporting",
       "description": "After US-711, recompute h2 hashes for existing leads, contacts and email_suppressions (leads/contacts from decrypted values, in or beside the US-695 re-wrap pass; suppressions cannot be recomputed from a hash, so keep v1 suppression hashes matchable until they age out or are re-derived from the capture's address where it still exists). Then stop computing v1 hashes for lookups.",
       "acceptanceCriteria": [
         "Scheduled backfill with progress reporting; second run is a no-op (test)",
-        "After the backfill no code path reads PII_ENCRYPTION_KEY for hashing, except matching v1 suppressions for as long as they must be honoured (documented)",
-        "docs/security/CRYPTOGRAPHY.md updated",
-        "email_suppressions: collapse the several rows one address can hold after US-711 (v1, h2 per kid) where derivable; a removed PII_ENCRYPTION_KEY must not silently stop honouring v1 opt-outs: guard (refuse to start the drip senders / log loudly) or keep v1 matching until the suppressions are re-derived (US-711 review)",
-        "resend-webhook and the drip senders work with PII_KEYRING alone (today they 503/skip without PII_ENCRYPTION_KEY) (US-711 review)",
-        "COMMENT ON COLUMN text for the hash columns (20261108000434, 20261108000629) updated to describe v1/h2 (US-711 review)"
+        "Compare-and-swap: a row edited between read and write is not clobbered; a re-hash does not bump updated_at or write per-row audit rows (verify:schema, mutation-tested)",
+        "get_lookup_hash_status() reports v1 / h2-per-kid counts per column, admin only; verify:schema passes",
+        "Remaining slices: US-717 (suppressions), US-718 (stop computing v1; keyring-only senders)"
+      ]
+    },
+    {
+      "lane": "pqc",
+      "round": 21,
+      "priority": 2,
+      "passes": false,
+      "notes": "Post-quantum programme follow-up: slice of US-712. Plan: docs/security/POST_QUANTUM_PLAN.md.",
+      "id": "US-717",
+      "title": "PQC 5d: re-derive and collapse v1 email suppressions, and never stop honouring an opt-out when PII_ENCRYPTION_KEY goes",
+      "description": "email_suppressions stores only a hash, so its v1 rows cannot be re-hashed from themselves. Re-derive h2 for each v1 row from the capture tables (listing_email_captures, instagram_bio_email_captures) where the address still exists, insert the h2 row and delete the v1 row; collapse an address's several rows (v1, h2 per kid) to one h2 row under the active kid. Rows that cannot be re-derived (Resend bounces/complaints for addresses not in a capture) stay v1. Guard: while any v1 suppression remains, a drip sender with no PII_ENCRYPTION_KEY must refuse to send (and log), never send unchecked.",
+      "acceptanceCriteria": [
+        "Scheduled job; second run is a no-op; re-derived rows are h2 under the active kid (test)",
+        "get_lookup_hash_status shows the email_suppressions forms; the remaining v1 count is documented as what keeps PII_ENCRYPTION_KEY alive",
+        "With v1 suppressions present and PII_ENCRYPTION_KEY unset, drip senders send nothing (test)"
+      ]
+    },
+    {
+      "lane": "pqc",
+      "round": 21,
+      "priority": 2,
+      "passes": false,
+      "notes": "Post-quantum programme follow-up: slice of US-712. Plan: docs/security/POST_QUANTUM_PLAN.md.",
+      "id": "US-718",
+      "title": "PQC 5e: lookups and opt-outs work on PII_KEYRING alone; stop computing v1 for leads and contacts",
+      "description": "Once get_lookup_hash_status shows no v1 on leads/contacts (US-712 backfill done), lookups stop asking for v1 candidates for those tables; resend-webhook, email-unsubscribe and the drip senders work with PII_KEYRING alone (today they 503 or skip without PII_ENCRYPTION_KEY). v1 matching stays only for email_suppressions rows US-717 could not re-derive.",
+      "acceptanceCriteria": [
+        "No code path computes a v1 hash for leads/contacts lookups when PII_KEYRING is set and the owner has confirmed the counts (test)",
+        "resend-webhook, email-unsubscribe and the four drip senders run with PII_KEYRING set and PII_ENCRYPTION_KEY unset (tests)",
+        "docs/security/CRYPTOGRAPHY.md updated"
       ]
     },
     {

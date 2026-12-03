@@ -2306,6 +2306,7 @@ const DEFINER_CALLABLE = new Map([
   ['top_slow_queries', { why: 'assert_caller_is_admin' }],
   ['get_system_health_summary', { why: 'assert_caller_is_admin' }],
   ['get_crypto_migration_status', { why: 'assert_caller_is_admin; counts only (US-695)' }],
+  ['get_lookup_hash_status', { why: 'assert_caller_is_admin; counts only (US-712)' }],
 ]);
 
 check('SECURITY DEFINER functions are not callable by anon/authenticated unless allowed', () => {
@@ -5177,6 +5178,98 @@ check('apply_pii_rewrap is a compare-and-swap that does not hide edits (US-695)'
 });
 
 // ---------------------------------------------------------------------------
+// US-712: apply_lookup_rehash moves leads/contacts fingerprints to h2 only
+// while the row still holds the ciphertext and fingerprints that were read,
+// without bumping updated_at, writing a per-row audit row or letting the
+// contacts trigger clear what it sets; and lookup_rehash_candidates compares
+// the kid prefix exactly ('_' in a kid is not a wildcard).
+// ---------------------------------------------------------------------------
+check('apply_lookup_rehash is a compare-and-swap that does not hide edits (US-712)', () => {
+  const user = '00000000-0712-4000-8000-000000000001';
+  const lead = '00000000-0712-4000-8000-000000000002';
+  const contact = '00000000-0712-4000-8000-000000000003';
+  const other = '00000000-0712-4000-8000-000000000004';
+  const out = [];
+  const row = (id, enc, oldE, newE, oldP = null, newP = null) =>
+    JSON.stringify({
+      row_id: id,
+      encrypted_email: enc,
+      encrypted_phone: null,
+      old_email_hash: oldE,
+      new_email_hash: newE,
+      old_phone_hash: oldP,
+      new_phone_hash: newP,
+    });
+  let rows;
+  try {
+    rows = q(`
+      BEGIN;
+      INSERT INTO auth.users (id) VALUES ('${user}');
+      SET LOCAL session_replication_role = replica;
+      INSERT INTO public.leads (id, user_id, lead_type, name, encrypted_email, email_hash, updated_at)
+        VALUES ('${lead}', '${user}', 'buyer', 'Rehash', 'enc:v2:k:lead', 'v1hash', '2020-01-01');
+      INSERT INTO public.leads (id, user_id, lead_type, name, encrypted_email, email_hash, updated_at)
+        VALUES ('${other}', '${user}', 'buyer', 'Kid', 'enc:v2:k:o', 'h2:kx1:aa', '2020-01-01');
+      INSERT INTO public.contacts (id, user_id, first_name, relationship, encrypted_email, email_hash, lookup_hashed_at, updated_at)
+        VALUES ('${contact}', '${user}', 'Rehash', 'past_client', 'enc:v2:k:contact', 'v1c', '2020-01-02', '2020-01-01');
+      SET LOCAL session_replication_role = origin;
+      SELECT 'audit0=' || count(*) FROM public.audit_logs WHERE resource_id = '${lead}';
+      SELECT 'cands=' || string_agg(id::text, ',' ORDER BY id) FROM public.lookup_rehash_candidates('leads', 'h2:k_1:', NULL, 10)
+        WHERE id IN ('${lead}', '${other}');
+      SELECT 'stale=' || count(*) FROM public.apply_lookup_rehash('leads', '[${row(lead, 'enc:v2:k:edited', 'v1hash', 'h2:k1:new')}]');
+      SELECT 'stalehash=' || count(*) FROM public.apply_lookup_rehash('leads', '[${row(lead, 'enc:v2:k:lead', 'other', 'h2:k1:new')}]');
+      SELECT 'lead=' || count(*) FROM public.apply_lookup_rehash('leads', '[${row(lead, 'enc:v2:k:lead', 'v1hash', 'h2:k1:new')}]');
+      SELECT 'contact=' || count(*) FROM public.apply_lookup_rehash('contacts', '[${row(contact, 'enc:v2:k:contact', 'v1c', 'h2:k1:c')}]');
+      SELECT 'leadrow=' || email_hash || '|' || (updated_at = '2020-01-01') FROM public.leads WHERE id = '${lead}';
+      SELECT 'contactrow=' || coalesce(email_hash, '-') || '|' || (updated_at = '2020-01-01')
+        FROM public.contacts WHERE id = '${contact}';
+      SELECT 'audit1=' || count(*) FROM public.audit_logs WHERE resource_id = '${lead}';
+      SET LOCAL agentbio.pii_rewrap = 'on';
+      UPDATE public.leads SET name = 'Edited', email_hash = 'h2:k1:x' WHERE id = '${lead}';
+      SELECT 'audit2=' || count(*) FROM public.audit_logs WHERE resource_id = '${lead}';
+      ROLLBACK;
+    `);
+  } catch (e) {
+    return [
+      `apply_lookup_rehash check raised: ${String(e.stderr || e.message)
+        .split('\n')
+        .filter((l) => l.includes('ERROR'))
+        .join('; ')}`,
+    ];
+  }
+  const v = Object.fromEntries(rows.map((r) => r.split(/=(.*)/s).slice(0, 2)));
+  const a0 = Number(v.audit0);
+  if (v.cands !== `${lead},${other}`)
+    out.push(`lookup_rehash_candidates matched the kid prefix as a pattern (got ${v.cands})`);
+  if (v.stale !== '0') out.push('apply_lookup_rehash wrote although the ciphertext had changed');
+  if (v.stalehash !== '0') out.push('apply_lookup_rehash wrote although the fingerprint had changed');
+  if (v.lead !== '1' || v.contact !== '1') out.push('apply_lookup_rehash did not write a current row');
+  if (v.leadrow !== 'h2:k1:new|true') out.push('a lead re-hash bumped updated_at or did not write');
+  if (v.contactrow !== 'h2:k1:c|true')
+    out.push('a contact re-hash was cleared by the contacts trigger or bumped updated_at');
+  if (Number(v.audit1) !== a0) out.push('a re-hash wrote a per-row audit row');
+  if (Number(v.audit2) !== a0 + 1) out.push('with the flag set, an edit alongside a re-hash escaped the audit log');
+  for (const [label, sql] of [
+    ['a fingerprint cleared', `'[${row(lead, 'enc:v2:k:lead', 'v1hash', null)}]'`],
+    ['a fingerprint set from nothing', `'[${row(lead, 'enc:v2:k:lead', 'v1hash', 'v1hash', null, 'h2:k1:p')}]'`],
+    ['a move to a non-h2 value', `'[${row(lead, 'enc:v2:k:lead', 'v1hash', 'v1other')}]'`],
+    ['a row with nothing to move', `'[${row(lead, 'enc:v2:k:lead', 'v1hash', 'v1hash')}]'`],
+    [
+      'a duplicated row id',
+      `'[${row(lead, 'a', 'x', 'h2:k1:a')},${row(lead, 'b', 'y', 'h2:k1:b')}]'`,
+    ],
+  ]) {
+    try {
+      q(`BEGIN; SELECT public.apply_lookup_rehash('leads', ${sql}); ROLLBACK;`);
+      out.push(`apply_lookup_rehash accepted ${label}`);
+    } catch {
+      /* refused, as it should be */
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // US-710: the trigger that refuses ciphertext in profiles.phone from the
 // browser, whatever the case or leading whitespace, including through a
 // SECURITY DEFINER function it calls; the service role is exempt.
@@ -5184,14 +5277,12 @@ check('apply_pii_rewrap is a compare-and-swap that does not hide edits (US-695)'
 check(
   'profiles.phone refuses ciphertext from the browser, not from the service role (US-710)',
   () => {
-    const PENDING =
-      'supabase/migrations/pending/20261203000710_refuse_profile_phone_ciphertext.sql';
     const user = '00000000-0710-4000-8000-000000000001';
     const sealed = '00000000-0710-4000-8000-000000000002';
     const applied =
       q(`SELECT count(*) FROM pg_trigger WHERE tgname = 'refuse_profile_phone_ciphertext'`)[0] ===
       '1';
-    const migration = applied ? '' : readFileSync(join(ROOT, PENDING), 'utf8');
+    if (!applied) return ['the refuse_profile_phone_ciphertext trigger is missing (migration 20261203000710)'];
     let rows;
     try {
       rows = q(`
