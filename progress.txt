@@ -6777,3 +6777,12 @@ Owner actions:
 Opened:
 - US-720 [pqc] Remove the PII_ENCRYPTION_KEY encrypt path (P2; blocked until you confirm PII_KEYRING is set in production)
 - US-721 [pqc] Settle held values, then remove v1 decryption behind LEGACY_PII_KEY (P2; needs US-720 and zero v1/held counts)
+
+- US-701 [pqc] Database backups can now be made only encrypted. scripts/backup-encrypt.sh dumps the database straight into either post-quantum age recipients (the server holds only the public key and cannot read its own backups) or AES-256 with a random passphrase; it refuses old-style X25519, SSH and RSA keys, never writes a plaintext dump, and its verify command proves a backup decrypts and is intact. CI now dumps, verifies and restores the schema on every push. GDPR export links last 7 days and the file is purged after; the storage volume needs its own encrypted backup.
+Final: tsc, full vitest (367 files / 3866 tests) green; backup tests 14/14; restore rehearsed locally (157/157 tables). No migration. Independent review: no blocking findings; suggestions applied.
+
+Owner actions:
+- US-701: Pick a mode. Preferred: on a trusted machine with age 1.3.0 or later, run `age-keygen -pq -o backup-identity.txt`. Store the identity in the vault as "AgentBio backup identity <year>"; copy only the printed age1pq1… public key to the server as the recipients file. (Alternative: `openssl rand -base64 32` into the vault as "AgentBio backup passphrase <year>" and a 0600 file on the server.)
+- US-701: On the server, set BACKUP_AGE_RECIPIENTS_FILE (or BACKUP_PASSPHRASE_FILE) and BACKUP_DATABASE_URL (password in PGPASSFILE, not the URL), run `scripts/backup-encrypt.sh check`, then one `dump` and `verify` against staging.
+- US-701: Switch the Coolify backup job to `scripts/backup-encrypt.sh dump`, and turn off any plaintext pg_dump backups.
+- US-701: Re-encrypt or delete existing plaintext backups. Back up the Supabase storage volume with an AES-256 tool (restic) or `tar | age -R <recipients>`.

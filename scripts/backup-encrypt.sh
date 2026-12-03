@@ -21,7 +21,10 @@
 #   backup-encrypt.sh decrypt <file>        the custom-format dump, to stdout
 #   backup-encrypt.sh verify <file>         decrypt and list it (pg_restore --list)
 #
-# Restore:  backup-encrypt.sh decrypt <file> | pg_restore --dbname=<target> ...
+# Restore: run verify first. decrypt streams plaintext before the integrity
+# check at the end of the file, so restore with pipefail and --exit-on-error:
+#   set -o pipefail
+#   backup-encrypt.sh decrypt <file> | pg_restore --exit-on-error --dbname=<target>
 #
 # Configuration (environment; values are never printed):
 #   BACKUP_AGE_RECIPIENTS_FILE  recipients for recipient mode, one per line
@@ -70,9 +73,10 @@ check_recipients() {
   local file="$1" line n=0
   [[ -r "$file" ]] || die "BACKUP_AGE_RECIPIENTS_FILE is not readable"
   while IFS= read -r line || [[ -n "$line" ]]; do
-    line="${line%%#*}"
-    line="${line//[[:space:]]/}"
-    [[ -z "$line" ]] && continue
+    # age treats only whole lines starting with # as comments.
+    line="${line#"${line%%[![:space:]]*}"}"
+    line="${line%"${line##*[![:space:]]}"}"
+    [[ -z "$line" || "$line" == \#* ]] && continue
     n=$((n + 1))
     if [[ ! "$line" =~ ^age1pq1[02-9ac-hj-np-z]+$ ]]; then
       die "recipient $n is not a post-quantum (age1pq1…) recipient; X25519-only, SSH and RSA recipients are refused"
@@ -128,8 +132,9 @@ gpg_decrypt() {
   [[ -n "${BACKUP_PASSPHRASE_FILE:-}" ]] || die "BACKUP_PASSPHRASE_FILE is needed to decrypt $file"
   # Refuse anything not sealed with AES-256 (OpenPGP cipher id 9).
   local packets
+  # No passphrase: gpg prints the header packets, then stops at the data.
   packets="$(with_gnupghome "$GPG_BIN" --batch --list-packets --pinentry-mode loopback \
-    --passphrase-file "$BACKUP_PASSPHRASE_FILE" "$file" 2>/dev/null || true)"
+    --passphrase-fd 3 "$file" 3</dev/null 2>/dev/null || true)"
   grep -Eq 'symkey enc packet: version [0-9]+, cipher 9[,)]?' <<<"$packets" ||
     die "$file is not an AES-256 symmetric OpenPGP file"
   with_gnupghome "$GPG_BIN" --batch --quiet --no-symkey-cache --pinentry-mode loopback \
@@ -162,10 +167,10 @@ cmd_dump() {
   [[ -n "$url" ]] || die "set BACKUP_DATABASE_URL"
   local mode
   mode="$(dump_mode)"
-  local partial="$out.partial"
-  rm -f "$partial"
-  # shellcheck disable=SC2064
-  trap "rm -f '$partial'" EXIT
+  PARTIAL="$out.partial"
+  local partial="$PARTIAL"
+  rm -f -- "$partial"
+  trap 'rm -f -- "$PARTIAL"' EXIT
   if [[ "$mode" == age ]]; then
     "$PG_DUMP_BIN" --format=custom --dbname="$url" |
       "$AGE_BIN" --encrypt --recipients-file "$BACKUP_AGE_RECIPIENTS_FILE" --output "$partial"
@@ -190,7 +195,7 @@ cmd_verify() {
   listing="$(mktemp)"
   # pg_restore --list reads only the table of contents; drain the rest so the
   # whole file is decrypted and its integrity check (MDC / age MAC) runs.
-  if ! decrypt_to_stdout "$file" | { "$PG_RESTORE_BIN" --list >"$listing"; cat >/dev/null; }; then
+  if ! decrypt_to_stdout "$file" | { "$PG_RESTORE_BIN" --list >"$listing" && cat >/dev/null; }; then
     rm -f "$listing"
     die "$file did not decrypt and list cleanly"
   fi

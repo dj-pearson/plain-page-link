@@ -362,14 +362,21 @@ production. Never point staging at the production database.
   `docs/security/CRYPTOGRAPHY.md` → "Database backups":
   ```bash
   scripts/backup-encrypt.sh check
+  # .age in recipient mode, .gpg in passphrase mode
   scripts/backup-encrypt.sh dump backup_$(date +%Y%m%d).dump.age
   scripts/backup-encrypt.sh verify backup_$(date +%Y%m%d).dump.age
   ```
 - **Restore**:
   - Point-in-time: Supabase → Database → Backups → Restore (choose timestamp).
-  - From an encrypted dump: `scripts/backup-encrypt.sh verify <file>` first,
-    then `scripts/backup-encrypt.sh decrypt <file> | pg_restore --dbname=<target>`
-    into a fresh database, then re-point `VITE_SUPABASE_URL`.
+  - From an encrypted dump, into a fresh database. Run `verify` first:
+    `decrypt` streams plaintext before the file's integrity check at its end,
+    so a failure must stop the restore.
+    ```bash
+    set -o pipefail
+    scripts/backup-encrypt.sh verify <file>
+    scripts/backup-encrypt.sh decrypt <file> | pg_restore --exit-on-error --dbname=<target>
+    ```
+    Then re-point `VITE_SUPABASE_URL`.
 - Test the restore path on staging at least once per quarter.
 
 ---

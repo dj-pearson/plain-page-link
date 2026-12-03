@@ -121,6 +121,18 @@ describe.skipIf(!HAS_BASH)('backup-encrypt.sh configuration (US-701)', () => {
     expect(old.stderr).toContain('older than 1.3.0');
   });
 
+  it('refuses a trailing comment, which age would read as part of the recipient', () => {
+    const r = run(['check'], {
+      BACKUP_AGE_RECIPIENTS_FILE: file(
+        'r',
+        `  # indented whole-line comment\n${PQ_RECIPIENT} # laptop\n`
+      ),
+      BACKUP_AGE_BIN: fakeAge('v1.3.0'),
+    });
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain('not a post-quantum');
+  });
+
   it('refuses a recipients file with no recipient', () => {
     const r = run(['check'], {
       BACKUP_AGE_RECIPIENTS_FILE: file('r', '# nothing here\n\n'),

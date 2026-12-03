@@ -121,6 +121,11 @@ The values never appear in this repository, a log or a ticket. A backup made
 before the switch, or under an X25519-only age key, is a harvest-now-decrypt-later
 target: re-encrypt it with this script or delete it.
 
+Before switching Coolify to recipient mode, generate the key with a real age
+≥ 1.3.0 (`age-keygen -pq`) and run `check`, `dump` and `verify` once against
+staging: CI tests that mode against a stub, because the runner's age predates
+post-quantum recipients.
+
 Out of scope of the script: the Supabase storage volume (avatars, listing
 photos, `gdpr-exports`). Back it up with a tool whose at-rest cipher is
 symmetric AES-256 or ChaCha20 (restic, or `tar | age -R` with the same
