@@ -526,15 +526,36 @@ describe('decryptPiiRows (US-694)', () => {
       'leads'
     );
     expect(out).toEqual([{ id: 'lead-1', name: 'Jo', email: 'plain:e1', phone: null }]);
-    expect(calls).toEqual([
-      ['e1', { field: 'leads.encrypted_email', rowId: 'lead-1' }],
-      [null, { field: 'leads.encrypted_phone', rowId: 'lead-1' }],
-    ]);
+    // An empty column has nothing to open.
+    expect(calls).toEqual([['e1', { field: 'leads.encrypted_email', rowId: 'lead-1' }]]);
     calls.length = 0;
     await decryptPiiRows([{ id: 'c-9', encrypted_email: 'e2', encrypted_phone: 'p2' }], decrypt, 'contacts');
     expect(calls).toEqual([
       ['e2', { field: 'contacts.encrypted_email', rowId: 'c-9' }],
       ['p2', { field: 'contacts.encrypted_phone', rowId: 'c-9' }],
     ]);
+  });
+
+  it('exports a value that will not open as null, named in undecryptable, and never as ciphertext (US-707)', async () => {
+    const decrypt: Decrypt = async (v) => {
+      if (v === 'enc:v2:k1:corrupt') throw new Error('The operation failed for an operation-specific reason');
+      if (v === 'enc:v1:twice') return 'enc:v1:inner';
+      return `plain:${v}`;
+    };
+    const out = await decryptPiiRows(
+      [
+        { id: 'l1', encrypted_email: 'enc:v2:k1:corrupt', encrypted_phone: 'p1' },
+        { id: 'l2', encrypted_email: 'e2', encrypted_phone: 'enc:v1:twice' },
+        { id: 'l3', encrypted_email: 'e3', encrypted_phone: null },
+      ],
+      decrypt,
+      'leads'
+    );
+    expect(out).toEqual([
+      { id: 'l1', email: null, phone: 'plain:p1', undecryptable: ['email'] },
+      { id: 'l2', email: 'plain:e2', phone: null, undecryptable: ['phone'] },
+      { id: 'l3', email: 'plain:e3', phone: null },
+    ]);
+    expect(JSON.stringify(out)).not.toMatch(/enc:v\d+:/);
   });
 });

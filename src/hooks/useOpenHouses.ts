@@ -208,6 +208,7 @@ export function useOpenHouseVisitors(openHouseId: string | null | undefined) {
         email: details.get(rest.id)?.email ?? null,
         phone: details.get(rest.id)?.phone ?? null,
         contact_locked: details.get(rest.id)?.locked === true,
+        contact_undecryptable: details.get(rest.id)?.undecryptable,
       }));
     },
     enabled: !!user?.id && !!openHouseId,

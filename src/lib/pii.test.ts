@@ -30,6 +30,7 @@ let invocations: { op: string; body: Record<string, unknown> }[] = [];
 let failNextCall = false;
 let echoPlaintextNextCall = false;
 let profilePhoneReply: string | null = '+1 555 000 1111';
+let profileReplyExtra: Record<string, unknown> = {};
 /** Replies to match_contacts_for_lead, one per call; the last one repeats. */
 let matchReplies: { matches: unknown[]; complete: boolean }[] = [];
 
@@ -85,7 +86,11 @@ vi.mock('@/integrations/supabase/client', () => ({
             data: {
               leads: ids
                 .filter((id) => id !== 'not-mine')
-                .map((id) => ({ id, email: `${id}@example.com`, phone: `phone-${id}` })),
+                .map((id) =>
+                  id === 'bad-key'
+                    ? { id, email: null, phone: `phone-${id}`, undecryptable: ['email'] }
+                    : { id, email: `${id}@example.com`, phone: `phone-${id}` }
+                ),
             },
             error: null,
           };
@@ -101,7 +106,7 @@ vi.mock('@/integrations/supabase/client', () => ({
         }
 
         if (body.op === 'decrypt_profile') {
-          return { data: { phone: profilePhoneReply }, error: null };
+          return { data: { phone: profilePhoneReply, ...profileReplyExtra }, error: null };
         }
 
         return { data: null, error: new Error(`unexpected op ${String(body.op)}`) };
@@ -206,6 +211,16 @@ describe('decryptLeadContacts', () => {
     });
   });
 
+  it('passes through which fields would not decrypt (US-707)', async () => {
+    const map = await decryptLeadContacts(['bad-key']);
+    expect(map.get('bad-key')).toEqual({
+      id: 'bad-key',
+      email: null,
+      phone: 'phone-bad-key',
+      undecryptable: ['email'],
+    });
+  });
+
   it('omits a row the caller does not own rather than erroring', async () => {
     const map = await decryptLeadContacts(['lead-1', 'not-mine']);
     expect(map.has('lead-1')).toBe(true);
@@ -244,6 +259,17 @@ describe('decryptOwnProfilePhone', () => {
   it('throws when the call fails, rather than letting ciphertext stand in', async () => {
     failNextCall = true;
     await expect(decryptOwnProfilePhone()).rejects.toThrow();
+  });
+
+  it('throws when pii-crypto reports the value as undecryptable (US-707)', async () => {
+    profilePhoneReply = null;
+    profileReplyExtra = { undecryptable: ['phone'] };
+    try {
+      await expect(decryptOwnProfilePhone()).rejects.toThrow(/could not be decrypted/);
+    } finally {
+      profilePhoneReply = '+1 555 000 1111';
+      profileReplyExtra = {};
+    }
   });
 
   it('throws when pii-crypto hands the value back still encrypted', async () => {

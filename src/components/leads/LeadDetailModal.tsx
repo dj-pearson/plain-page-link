@@ -82,6 +82,7 @@ import { calendarDateInDays, dueDateToIso, taskDueAt } from '@/lib/localDate';
 import { describeLeadOrigin } from '@/lib/leadAttribution';
 import { AddLeadToClientsButton } from '@/components/leads/AddLeadToClientsButton';
 import { LockedLeadDetails } from '@/components/leads/LockedLeadDetails';
+import { UndecryptableContactDetails } from '@/components/leads/UndecryptableContactDetails';
 import { LeadListingCard } from '@/components/leads/LeadListingCard';
 import { LeadViewedListings } from '@/components/leads/LeadViewedListings';
 import { LeadAssigneeControl } from '@/components/leads/LeadAssigneeControl';
@@ -556,6 +557,7 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
               <LockedLeadDetails />
             ) : (
               <div className="space-y-2">
+                <UndecryptableContactDetails fields={lead.contact_undecryptable} />
                 {/* US-246: no envelope row with an empty mailto: for a
                     phone-only lead. */}
                 {lead.email && (

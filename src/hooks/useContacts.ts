@@ -115,6 +115,11 @@ export type Contact = Omit<
   email: string | null;
   phone: string | null;
   household: HouseholdMember[];
+  /**
+   * US-707: fields whose stored value would not decrypt. They read as null;
+   * an edit that leaves them blank must not overwrite the stored value.
+   */
+  undecryptable?: ('email' | 'phone')[];
 };
 
 /** What the contact form writes. `next_touch_at` is derived by a trigger. */
@@ -350,6 +355,7 @@ export function useContact(contactId: string | null | undefined) {
         household: toHousehold(household),
         email: details.get(data.id)?.email ?? null,
         phone: details.get(data.id)?.phone ?? null,
+        undecryptable: details.get(data.id)?.undecryptable,
       };
     },
     enabled: !!user?.id && !!contactId,

@@ -29,6 +29,7 @@ async function decryptLeadRows(rows: LeadReadRow[]): Promise<Lead[]> {
     email: contacts.get(rest.id)?.email ?? null,
     phone: contacts.get(rest.id)?.phone ?? null,
     contact_locked: contacts.get(rest.id)?.locked === true,
+    contact_undecryptable: contacts.get(rest.id)?.undecryptable,
   }));
 }
 

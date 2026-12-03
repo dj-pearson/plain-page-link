@@ -139,6 +139,22 @@ function contactToInput(contact: Contact): Partial<ContactInput> {
   };
 }
 
+/**
+ * US-707: a field whose stored value would not decrypt shows empty in the
+ * form. Left empty, it is dropped from the update so the stored value is kept
+ * (it may open again once the key is restored); typing a new value replaces it.
+ */
+export function keepUndecryptable(
+  input: ContactInput,
+  contact: Pick<Contact, 'undecryptable'> | null | undefined
+): Partial<ContactInput> {
+  const out: Partial<ContactInput> = { ...input };
+  for (const field of contact?.undecryptable ?? []) {
+    if (!out[field]) delete out[field];
+  }
+  return out;
+}
+
 function toInput(values: FormValues, leadId: string | null | undefined): ContactInput {
   return {
     first_name: values.first_name.trim(),
@@ -345,7 +361,10 @@ function ContactForm({ contact, initial, onSaved, onClose }: ContactFormProps) {
   const save = async (input: ContactInput) => {
     try {
       if (contact) {
-        await updateContact.mutateAsync({ id: contact.id, input });
+        await updateContact.mutateAsync({
+          id: contact.id,
+          input: keepUndecryptable(input, contact),
+        });
         toast.success(`${input.first_name} updated`);
         onSaved?.(contact.id);
       } else {

@@ -73,9 +73,14 @@ export type RecentLead = Pick<
   phone: string | null;
   /** Past the plan's monthly lead allowance; see Lead.contact_locked. */
   contact_locked?: boolean;
+  /** See Lead.contact_undecryptable. */
+  contact_undecryptable?: ('email' | 'phone')[];
 };
 
-type StoredLeadRow = Omit<RecentLead, 'email' | 'phone' | 'contact_locked'>;
+type StoredLeadRow = Omit<
+  RecentLead,
+  'email' | 'phone' | 'contact_locked' | 'contact_undecryptable'
+>;
 
 /**
  * Decrypts a page of leads in one batched call.
@@ -92,6 +97,7 @@ async function decryptRecentLeads(rows: StoredLeadRow[]): Promise<RecentLead[]> 
     email: contacts.get(rest.id)?.email ?? null,
     phone: contacts.get(rest.id)?.phone ?? null,
     contact_locked: contacts.get(rest.id)?.locked === true,
+    contact_undecryptable: contacts.get(rest.id)?.undecryptable,
   }));
 }
 

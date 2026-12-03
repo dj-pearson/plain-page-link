@@ -139,6 +139,8 @@ export interface DecryptedLeadContact {
   phone: string | null;
   /** Past the plan's monthly lead allowance: no details were returned. */
   locked?: boolean;
+  /** US-707: fields that held a value which would not decrypt; those come back null. */
+  undecryptable?: ('email' | 'phone')[];
 }
 
 /**
@@ -226,13 +228,19 @@ export async function decryptContactDetails(
  * those untouched) is the same failure.
  */
 export async function decryptOwnProfilePhone(): Promise<string | null> {
-  const { data, error } = await invokePiiCrypto<{ phone: string | null }>({
-    op: 'decrypt_profile',
-  });
+  const { data, error } = await invokePiiCrypto<{ phone: string | null; undecryptable?: string[] }>(
+    {
+      op: 'decrypt_profile',
+    }
+  );
   if (error) throw error;
   if (!data) throw new Error('pii-crypto returned an unexpected response');
   const phone = data.phone ?? null;
-  if (isEncryptedPII(phone)) throw new Error('The stored phone number could not be decrypted');
+  // US-707: pii-crypto now says so rather than returning the ciphertext; the
+  // ciphertext check stays for a function deployed before it.
+  if (data.undecryptable?.length || isEncryptedPII(phone)) {
+    throw new Error('The stored phone number could not be decrypted');
+  }
   return phone;
 }
 

@@ -40,6 +40,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import { getCorsHeaders } from '../_shared/cors.ts';
+import { openDetails } from '../_shared/open-details.ts';
 import {
   successResponse,
   errorResponse,
@@ -162,15 +163,15 @@ export default async (req: Request) => {
         return errorResponse('Could not read the profile', 'PROFILE_READ_FAILED', req, 502);
       }
 
-      let phone: string | null = profile?.phone ?? null;
-      try {
-        phone = (await decryptField(phone, { field: 'profiles.phone', rowId: user.id })) ?? null;
-      } catch {
-        // A value that will not decrypt (corrupt, or written under a rotated
-        // key) comes back untouched, matching what the old client did.
-      }
-
-      return successResponse({ phone }, req);
+      // US-707: a value that will not open (corrupt, or under a retired key)
+      // comes back null with `undecryptable`, never as the stored ciphertext.
+      const opened = await openDetails({ email: null, phone: profile?.phone ?? null }, (value) =>
+        decryptField(value, { field: 'profiles.phone', rowId: user.id })
+      );
+      return successResponse(
+        opened.undecryptable ? { phone: null, undecryptable: opened.undecryptable } : { phone: opened.phone },
+        req
+      );
     }
 
     // Shared by match_contacts_for_lead and index_contacts: the fingerprint
@@ -387,13 +388,6 @@ export default async (req: Request) => {
         return errorResponse(`Could not read those ${table}`, 'LEAD_READ_FAILED', req, 502);
       }
 
-      const decryptOne = async (value: string | null, ctx: FieldContext) => {
-        try {
-          return (await decryptField(value, ctx)) ?? null;
-        } catch {
-          return value ?? null;
-        }
-      };
 
       // Leads past the plan's monthly allowance are captured but not opened
       // (20260923000003): their contact details stay sealed until the agent
@@ -449,11 +443,13 @@ export default async (req: Request) => {
           if (locked.has(id)) {
             return { id, email: null, phone: null, locked: true };
           }
-          return {
-            id,
-            email: await decryptOne(row.encrypted_email as string | null, { field: `${table}.encrypted_email`, rowId: id }),
-            phone: await decryptOne(row.encrypted_phone as string | null, { field: `${table}.encrypted_phone`, rowId: id }),
-          };
+          // US-707: a value that will not open comes back null and named in
+          // `undecryptable`, never as the stored ciphertext.
+          const opened = await openDetails(
+            { email: row.encrypted_email as string | null, phone: row.encrypted_phone as string | null },
+            (value, field) => decryptField(value, { field: `${table}.encrypted_${field}`, rowId: id })
+          );
+          return { id, ...opened };
         })
       );
 

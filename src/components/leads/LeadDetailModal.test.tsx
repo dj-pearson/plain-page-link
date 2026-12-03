@@ -168,6 +168,18 @@ describe('LeadDetailModal', () => {
     await waitFor(() => expect(screen.getByPlaceholderText(/add a note/i)).toHaveValue(''));
   });
 
+  it('says a stored detail could not be decrypted, and never shows ciphertext (US-707)', () => {
+    renderWithProviders(
+      <LeadDetailModal
+        lead={{ ...fresh, email: null, contact_undecryptable: ['email'] }}
+        open
+        onOpenChange={noop}
+      />
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('The stored email could not be decrypted');
+    expect(document.body.textContent).not.toMatch(/enc:v\d+:/);
+  });
+
   it('records the response when the agent taps the phone number', async () => {
     renderWithProviders(<LeadDetailModal lead={fresh} open onOpenChange={noop} />);
 

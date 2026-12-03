@@ -70,6 +70,7 @@ import {
 } from '@/lib/keyDates';
 import { cn } from '@/lib/utils';
 import { ContactFormDialog, HOUSEHOLD_RELATIONS } from './ContactFormDialog';
+import { UndecryptableContactDetails } from '@/components/leads/UndecryptableContactDetails';
 import { KeyDateForm } from './KeyDateForm';
 
 export interface ContactDetailProps {
@@ -688,6 +689,8 @@ function DetailsPanel({ contact }: { contact: Contact }) {
             >
               {contact.email}
             </a>
+          ) : contact.undecryptable?.includes('email') ? (
+            <UndecryptableContactDetails fields={['email']} />
           ) : (
             '—'
           )}
@@ -697,6 +700,8 @@ function DetailsPanel({ contact }: { contact: Contact }) {
             <a href={`tel:${contact.phone}`} className="underline-offset-4 hover:underline">
               {contact.phone}
             </a>
+          ) : contact.undecryptable?.includes('phone') ? (
+            <UndecryptableContactDetails fields={['phone']} />
           ) : (
             '—'
           )}

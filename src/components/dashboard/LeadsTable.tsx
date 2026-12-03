@@ -1,4 +1,5 @@
 import { LockedLeadDetails } from '@/components/leads/LockedLeadDetails';
+import { UndecryptableContactDetails } from '@/components/leads/UndecryptableContactDetails';
 import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -188,6 +189,7 @@ export function LeadsTable({ leads, onLeadClick }: LeadsTableProps) {
                         <LockedLeadDetails />
                       ) : (
                         <div className="flex flex-col gap-1 text-sm">
+                          <UndecryptableContactDetails fields={lead.contact_undecryptable} />
                           <a
                             href={`mailto:${lead.email}`}
                             className="flex items-center text-blue-600 hover:underline"

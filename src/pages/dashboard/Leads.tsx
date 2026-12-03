@@ -44,6 +44,7 @@ import { useNotificationPreferences } from '@/hooks/useNotificationPreferences';
 import { useSubscriptionLimits } from '@/hooks/useSubscriptionLimits';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { LockedLeadDetails } from '@/components/leads/LockedLeadDetails';
+import { UndecryptableContactDetails } from '@/components/leads/UndecryptableContactDetails';
 import { LazyModal } from '@/components/profile/LazyModal';
 import { useMountOnFirstOpen } from '@/hooks/useMountOnFirstOpen';
 import { leadAddressLabel } from '@/lib/leadAddressLabel';
@@ -1183,6 +1184,7 @@ export default function Leads() {
                           <LockedLeadDetails withMessage={!!lead.message} />
                         ) : (
                           <>
+                            <UndecryptableContactDetails fields={lead.contact_undecryptable} />
                             {/* US-246: a phone-only lead (US-228) rendered an
                                 envelope beside an empty mailto: link. The
                                 links are the 44px targets, not the rows. */}

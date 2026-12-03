@@ -40,4 +40,9 @@ export type Lead = LeadReadRow & {
    * offers the upgrade that unlocks them.
    */
   contact_locked?: boolean;
+  /**
+   * US-707: fields whose stored value would not decrypt (corrupt, or under a
+   * retired key). pii-crypto returned null for them, never the ciphertext.
+   */
+  contact_undecryptable?: ('email' | 'phone')[];
 };
