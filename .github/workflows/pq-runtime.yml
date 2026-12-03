@@ -91,6 +91,55 @@ jobs:
           order=$(grep -m1 'ClientHello offers groups' "$RUNNER_TEMP/pq/dual.log" | sed 's/.*(client order): //')
           echo "::notice title=Client group order::$order"
 
+      # US-709: which group each vendor really ends up with. vendor-groups.mjs
+      # is an HTTP CONNECT proxy: TLS stays end to end between the image's
+      # Deno and the vendor, and the proxy only reads the plaintext
+      # ClientHello / ServerHello as they pass. Two controls first, so a
+      # report of "X25519" or "X25519MLKEM768" is known to be read correctly.
+      - name: 'Measure: controls (hybrid and classical servers through the proxy)'
+        run: |
+          set -euo pipefail
+          P="$RUNNER_TEMP/pq"
+          # The runner's OpenSSL 3.0: TLS 1.3, classical groups only.
+          openssl s_server -accept 8445 -tls1_3 -cert "$P/cert.pem" -key "$P/key.pem" -www -quiet > "$P/classical.log" 2>&1 &
+          for i in $(seq 1 30); do (exec 3<>/dev/tcp/127.0.0.1/8445) 2>/dev/null && break; sleep 1; done
+          # Each control in its own Deno process: rustls remembers a group a
+          # server asked for, per name, for the life of the process.
+          for control in 8443=X25519MLKEM768 8445=X25519; do
+            port=${control%%=*}
+            node scripts/pq-tls-probe/vendor-groups.mjs --expect "localhost:$control" -- \
+              docker run --rm --network host -e HTTPS_PROXY -e https_proxy -e NO_PROXY -e no_proxy \
+              -v "$PWD/scripts/pq-tls-probe:/probe:ro" -v "$P:/pq:ro" agentbio-edge-functions:probe \
+              deno run --allow-net --allow-env --cert /pq/ca.pem /probe/fetch-hosts.ts "localhost:$port"
+          done
+
+      - name: 'Measure: the group each vendor negotiates with the production image'
+        # External hosts: measured on push to main, weekly and on demand, so a
+        # vendor's outage never blocks a pull request. Fails only when no
+        # handshake at all was seen; a classical vendor is a finding, recorded
+        # in docs/security/CRYPTOGRAPHY.md, not a build failure.
+        if: github.event_name != 'pull_request'
+        run: |
+          set -uo pipefail
+          set -f
+          hosts=$(node scripts/pq-tls-probe/vendor-groups.mjs --list-hosts)
+          echo '### Key exchange per vendor (US-709)' >> "$GITHUB_STEP_SUMMARY"
+          rc=0
+          # shellcheck disable=SC2086 # one argument per host is intended
+          node scripts/pq-tls-probe/vendor-groups.mjs --summary "$GITHUB_STEP_SUMMARY" --json "$RUNNER_TEMP/vendor-groups.json" -- \
+            docker run --rm --network host -e HTTPS_PROXY -e https_proxy -e NO_PROXY -e no_proxy \
+            -v "$PWD/scripts/pq-tls-probe:/probe:ro" agentbio-edge-functions:probe \
+            deno run --allow-net --allow-env /probe/fetch-hosts.ts $hosts || rc=$?
+          exit "$rc"
+
+      - name: Keep the vendor measurement
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: vendor-groups
+          path: ${{ runner.temp }}/vendor-groups.json
+          if-no-files-found: ignore
+
       - name: Control - the old runtime must be refused for lack of a common group
         run: |
           set -uo pipefail

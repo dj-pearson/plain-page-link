@@ -95,6 +95,13 @@ export const ALLOWED: Allowed[] = [
       'Names the classical X25519 group for the informational comparison handshake of the PQ TLS probe (US-699); establishes no key the app uses.',
   },
   {
+    file: 'scripts/pq-tls-probe/tls-hello.mjs',
+    rule: 'shor-vulnerable',
+    count: 2,
+    reason:
+      'Names classical groups (X25519 and others) so the vendor key-exchange measurement can report them (US-709); reads handshakes, establishes no key.',
+  },
+  {
     file: 'supabase/functions/google-indexing/index.ts',
     rule: 'shor-vulnerable',
     count: 3,

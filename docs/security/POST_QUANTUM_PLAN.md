@@ -60,6 +60,31 @@ real exposures are elsewhere:
 | 10 | US-701 | 3 | Backups/exports encrypted with AES-256 or ML-KEM hybrid recipients |
 | 11 | US-702 | 3 | Vendor register, TOTP consolidation, quarterly review |
 
+## Outbound key exchange: pending owner decision (US-709 / US-715)
+
+Deno 2.9.8 offers X25519MLKEM768 but sends an X25519 key share first.
+Measured (US-709, 2026-12-03, local controls with the real runtime):
+
+- a server that wants ML-KEM answers with a HelloRetryRequest and gets
+  **X25519MLKEM768**; rustls then remembers that per server name and leads
+  with ML-KEM on later connections from the same process;
+- a server that accepts the X25519 share (OpenSSL with default settings)
+  stays **X25519**, with no retry and nothing remembered.
+
+So the exposure is exactly the vendors in the second group. Which those are
+comes from the first CI run (`pq-runtime.yml`, run summary). Then choose one:
+
+1. **Wait for Deno** (recommended while the classical list is short or holds
+   no PII vendor): `pq-runtime.yml` logs the client group order weekly; raise
+   the pin when it starts with X25519MLKEM768.
+2. **Egress proxy for PII calls**: a TLS-originating proxy (Go 1.24+ leads
+   with ML-KEM by default) for the calls that carry lead or contact data to a
+   classical vendor (Resend, Zapier webhooks). Costs a service to run and a
+   second TLS hop it must verify; only worth it if one of those is classical
+   and has not moved within a quarter.
+
+Recorded decision: _pending (owner)_.
+
 ## Owner actions this programme will need
 
 - Generate and set `PII_KEYRING` and `PII_ACTIVE_KID` on functions.agentbio.net
