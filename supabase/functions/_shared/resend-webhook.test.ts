@@ -150,7 +150,7 @@ describe('the webhook and the table agree', () => {
   });
 
   it('stores the address by keyed hash, never in plaintext', () => {
-    expect(handler).toContain('emailLookupHash(email, hashSecret)');
+    expect(handler).toContain("writeLookupHash(lookupKeys, 'email', email)");
     expect(handler).not.toMatch(/email:\s*email/);
   });
 });

@@ -33,7 +33,7 @@ function row(id: string, user_id: string, over: Partial<Row> = {}): Row {
 
 function setup(rows: Row[], opts: { failSaveFor?: Set<string> } = {}) {
   const deps: ContactHashDeps = {
-    hashSecret: SECRET,
+    keys: { keyring: null, legacySecret: SECRET },
     decrypt: vi.fn(async (v: string | null) => (v ? v.replace(/^enc:/, '') : null)),
     loadUnhashedContacts: vi.fn(async (userId: string | null, limit: number) =>
       rows

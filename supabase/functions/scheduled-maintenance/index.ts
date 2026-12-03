@@ -6,6 +6,7 @@ import { sendEmail } from '../_shared/email.ts';
 import { getAgentContacts } from '../_shared/agent-contact.ts';
 import { successResponse, errorResponse, handleUnexpectedError } from '../_shared/response.ts';
 import { getSiteUrl } from '../_shared/env.ts';
+import { hasLookupKeys, lookupKeysFromEnv } from '../_shared/lookup-hash.ts';
 import { digestSchedule, runDigests, summarizeDigestReport } from './digests.ts';
 import { isMissingColumn, supabaseDigestStore } from './digest-store.ts';
 import {
@@ -298,10 +299,10 @@ serve(async (req) => {
     // ---------------------------------------------------------------------
     results.push(
       await run('contact_lookup_hashes', async () => {
-        const hashSecret = Deno.env.get('PII_ENCRYPTION_KEY') ?? Deno.env.get('ENCRYPTION_KEY');
-        if (!hashSecret) return 'skipped: PII_ENCRYPTION_KEY is not set';
+        const keys = lookupKeysFromEnv();
+        if (!hasLookupKeys(keys)) return 'skipped: neither PII_KEYRING nor PII_ENCRYPTION_KEY is set';
         const report = await hashContactBacklog({
-          hashSecret,
+          keys,
           decrypt: async (value, ctx) => {
             if (!value) return null;
             try {

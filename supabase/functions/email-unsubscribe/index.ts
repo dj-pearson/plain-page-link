@@ -22,7 +22,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import { getCorsHeaders, handleCorsPreFlight } from '../_shared/cors.ts';
 import { checkRateLimitDb, RATE_LIMITS } from '../_shared/rate-limiter.ts';
 import { getClientIP } from '../_shared/client-ip.ts';
-import { emailLookupHash } from '../_shared/spam-guard.ts';
+import { keyringOrNullForHashing, writeLookupHash } from '../_shared/lookup-hash.ts';
 import {
   CAPTURE_TABLE,
   isV2UnsubscribeToken,
@@ -108,7 +108,12 @@ serve(async (req) => {
     if (captureError) throw captureError;
 
     if (capture?.email) {
-      const emailHash = await emailLookupHash(String(capture.email), secret);
+      // h2 once PII_KEYRING is set (US-711). For a v1 link the keyring was not
+      // loaded above; an invalid one then falls back to v1 (still matched by
+      // isSuppressed) so an old link always records the opt-out.
+      const hashKeyring = keyring ?? keyringOrNullForHashing('email-unsubscribe');
+      const emailHash = await writeLookupHash({ keyring: hashKeyring, legacySecret: secret }, 'email', String(capture.email));
+      if (!emailHash) throw new Error('Could not fingerprint the address');
       const { error: suppressError } = await supabase
         .from('email_suppressions')
         .upsert(

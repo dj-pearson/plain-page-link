@@ -95,7 +95,8 @@ serve(async (req) => {
       return json(429, { error: 'This address has received enough email today.' })
     }
 
-    if (await isSuppressed(supabase, String(capture.email), secret)) {
+    const keyring = loadKeyring()
+    if (await isSuppressed(supabase, String(capture.email), { keyring, legacySecret: secret })) {
       // They opted out before (from either tool's emails): send nothing and
       // schedule nothing. The visitor still has the results on screen.
       await supabase.from('instagram_bio_email_captures').update({ email_sequence_completed: true }).eq('id', captureId)
@@ -126,7 +127,7 @@ serve(async (req) => {
     }
     const subject = `${plainData.firstName}, Your 3 Optimized Instagram Bios + Action Plan Inside`
 
-    const unsubscribe = await unsubscribeLinks('bio', captureId, { secret, keyring: loadKeyring() }, {
+    const unsubscribe = await unsubscribeLinks('bio', captureId, { secret, keyring }, {
       siteUrl: getSiteUrl(),
       functionsUrl: getFunctionsUrl(),
     })

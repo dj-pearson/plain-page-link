@@ -26,13 +26,15 @@
 import {
   hashUnhashedContacts,
   lookupHashes,
+  lookupProbe,
   type ContactHashDeps,
+  type ContactProbe,
   type ContactHashes,
   type UnhashedContactRow,
 } from '../_shared/contact-lookup-hashes.ts';
 
-export { lookupHashes };
-export type { ContactHashes, UnhashedContactRow };
+export { lookupHashes, lookupProbe };
+export type { ContactHashes, ContactProbe, UnhashedContactRow };
 
 /** Contacts hashed per call: up to two decrypts each (100k-iteration PBKDF2 for enc:v1; one AES op for enc:v2). */
 export const HASH_BATCH = 40;
@@ -72,7 +74,7 @@ export type MatchResult =
 export interface ContactMatchDeps extends ContactHashDeps {
   loadLead(leadId: string): Promise<MatchLeadRow | null>;
   isLeadLocked(ownerId: string, leadId: string): Promise<boolean>;
-  findCandidates(userId: string, hashes: ContactHashes): Promise<CandidateRow[]>;
+  findCandidates(userId: string, hashes: ContactProbe): Promise<CandidateRow[]>;
 }
 
 export async function matchContactsForLead(
@@ -95,8 +97,8 @@ export async function matchContactsForLead(
     deps.decrypt(lead.encrypted_email, { field: 'leads.encrypted_email', rowId: lead.id }),
     deps.decrypt(lead.encrypted_phone, { field: 'leads.encrypted_phone', rowId: lead.id }),
   ]);
-  const leadHashes = await lookupHashes(email, phone, deps.hashSecret);
-  if (!leadHashes.email_hash && !leadHashes.phone_hash) {
+  const leadHashes = await lookupProbe(email, phone, deps.keys);
+  if (!leadHashes.email.length && !leadHashes.phone.length) {
     // Nothing to match on; no point hashing the sphere for it.
     return { status: 'ok', matches: [], complete: true };
   }
@@ -117,11 +119,13 @@ export async function matchContactsForLead(
  * The candidates that really share the email or phone in `hashes`, strongest
  * match first, at most MAX_MATCHES. Shared by both match ops.
  */
-export function rankMatches(candidates: CandidateRow[], hashes: ContactHashes): ContactMatch[] {
+export function rankMatches(candidates: CandidateRow[], probe: ContactProbe): ContactMatch[] {
+  const emails = new Set(probe.email);
+  const phones = new Set(probe.phone);
   const matches: ContactMatch[] = [];
   for (const c of candidates) {
-    const byEmail = !!hashes.email_hash && c.email_hash === hashes.email_hash;
-    const byPhone = !!hashes.phone_hash && c.phone_hash === hashes.phone_hash;
+    const byEmail = !!c.email_hash && emails.has(c.email_hash);
+    const byPhone = !!c.phone_hash && phones.has(c.phone_hash);
     if (!byEmail && !byPhone) continue;
     matches.push({
       id: c.id,
@@ -151,7 +155,7 @@ export interface DetailsCandidateRow extends CandidateRow {
 }
 
 export interface DetailsMatchDeps extends ContactHashDeps {
-  findCandidates(userId: string, hashes: ContactHashes): Promise<DetailsCandidateRow[]>;
+  findCandidates(userId: string, hashes: ContactProbe): Promise<DetailsCandidateRow[]>;
   /**
    * Ids of the rows holding a copy of one of the caller's locked leads'
    * ciphertext (contactLock.ts). Throws when it cannot tell.
@@ -188,8 +192,8 @@ export async function matchContactsForDetails(
   input: DetailsInput,
   batch = HASH_BATCH
 ): Promise<DetailsMatchResult> {
-  const hashes = await lookupHashes(input.email, input.phone, deps.hashSecret);
-  if (!hashes.email_hash && !hashes.phone_hash) {
+  const hashes = await lookupProbe(input.email, input.phone, deps.keys);
+  if (!hashes.email.length && !hashes.phone.length) {
     return { matches: [], complete: true };
   }
 

@@ -17,7 +17,8 @@
  */
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
-import { emailLookupHash } from '../_shared/spam-guard.ts';
+import { writeLookupHash } from '../_shared/lookup-hash.ts';
+import { loadKeyring, type Keyring } from '../_shared/keyring.ts';
 import { unsubscribeSecret } from '../_shared/marketing-unsubscribe.ts';
 import { suppressionFromEvent, verifyResendWebhook } from '../_shared/resend-webhook.ts';
 
@@ -44,6 +45,16 @@ serve(async (req) => {
     console.error('[resend-webhook] RESEND_WEBHOOK_SECRET or PII_ENCRYPTION_KEY is not set');
     return json(503, { error: 'Webhook not configured' });
   }
+  // h2 once PII_KEYRING is set (US-711). An invalid ring is a 503 (Resend
+  // retries) rather than a silent fall back to v1.
+  let keyring: Keyring | null;
+  try {
+    keyring = loadKeyring();
+  } catch (err) {
+    console.error('[resend-webhook] PII_KEYRING is invalid:', (err as Error).message);
+    return json(503, { error: 'Webhook not configured' });
+  }
+  const lookupKeys = { keyring, legacySecret: hashSecret };
 
   try {
     const rawBody = await req.text();
@@ -66,13 +77,14 @@ serve(async (req) => {
     const decision = suppressionFromEvent(event);
     if (!decision) return json(200, { received: true, suppressed: 0 });
 
-    const rows = await Promise.all(
+    const hashed = await Promise.all(
       decision.emails.map(async (email) => ({
-        email_hash: await emailLookupHash(email, hashSecret),
+        email_hash: await writeLookupHash(lookupKeys, 'email', email),
         source: 'resend',
         method: decision.method,
       }))
     );
+    const rows = hashed.filter((row): row is typeof row & { email_hash: string } => row.email_hash !== null);
 
     const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     // An address that already opted out keeps its original row.

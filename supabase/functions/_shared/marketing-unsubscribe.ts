@@ -16,7 +16,7 @@
  *   - The token is an HMAC of the list and capture id, so a link cannot be
  *     forged for someone else's capture and carries no email address.
  *   - email-unsubscribe records the address in email_suppressions by its keyed
- *     hash (the same emailLookupHash as leads.email_hash), never in plaintext,
+ *     hash (the same fingerprint as leads.email_hash, lookup-hash.ts), never in plaintext,
  *     and ends that capture's sequence.
  *   - Every drip send asks isSuppressed() first. The suppression is per
  *     address, so it also covers that person's later captures and the other
@@ -28,7 +28,7 @@
  * prefetchers follow GET links, and an opt-out they trigger is one the person
  * never made.
  */
-import { emailLookupHash } from './spam-guard.ts';
+import { lookupHashCandidates, type LookupKeys } from './lookup-hash.ts';
 import { hmacKey, type Keyring } from './keyring.ts';
 
 export const UNSUBSCRIBE_LISTS = ['listing', 'bio'] as const;
@@ -275,8 +275,8 @@ export function unsubscribeFooterText(
 export interface SuppressionClient {
   from(table: 'email_suppressions'): {
     select(columns: string): {
-      eq(column: string, value: string): {
-        maybeSingle(): PromiseLike<{ data: unknown; error: { message: string } | null }>;
+      in(column: string, values: string[]): {
+        limit(n: number): PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>;
       };
     };
   };
@@ -286,9 +286,15 @@ export interface SuppressionClient {
  * Whether this address has opted out. Throws on a database error: a caller
  * that cannot tell must not send.
  */
-export async function isSuppressed(client: SuppressionClient, email: string, secret: string): Promise<boolean> {
-  const hash = await emailLookupHash(email, secret);
-  const { data, error } = await client.from('email_suppressions').select('email_hash').eq('email_hash', hash).maybeSingle();
+export async function isSuppressed(client: SuppressionClient, email: string, keys: LookupKeys): Promise<boolean> {
+  // Every form the opt-out may be stored in (US-711): h2 under any kid, or v1.
+  const hashes = await lookupHashCandidates(keys, 'email', email);
+  if (hashes.length === 0) return false;
+  const { data, error } = await client
+    .from('email_suppressions')
+    .select('email_hash')
+    .in('email_hash', hashes)
+    .limit(1);
   if (error) throw new Error(`email_suppressions lookup failed: ${error.message}`);
-  return data !== null && data !== undefined;
+  return Array.isArray(data) && data.length > 0;
 }

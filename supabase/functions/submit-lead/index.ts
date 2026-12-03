@@ -5,6 +5,7 @@ import { reportError } from '../_shared/report.ts'
 import { getFunctionsUrl, getSiteUrl } from '../_shared/env.ts'
 import { encryptField } from '../_shared/encryption.ts'
 import { readSpamSignals, botReason, leadLookupHashes } from '../_shared/spam-guard.ts'
+import { lookupKeysFromEnv } from '../_shared/lookup-hash.ts'
 import {
   buildEnrichment,
   enrichmentUpdate,
@@ -283,15 +284,14 @@ serve(async (req) => {
     // the lead had none, and puts anything new on the lead's timeline.
     // US-522: a phone-only enquiry (US-228) folds by phone_hash the same way;
     // an enquiry that gives an email folds by email only.
-    const hashSecret = Deno.env.get('PII_ENCRYPTION_KEY') ?? Deno.env.get('ENCRYPTION_KEY')
-    const lookup = await leadLookupHashes({ email: leadData.email, phone: leadData.phone }, hashSecret)
+    const lookup = await leadLookupHashes({ email: leadData.email, phone: leadData.phone }, lookupKeysFromEnv())
     if (lookup.fold) {
       const { data: earlier, error: earlierError } = await supabase
         .from('leads')
         .select('id, form_data, message, listing_id')
         .eq('user_id', leadData.user_id)
         .eq('lead_type', leadData.lead_type)
-        .eq(lookup.fold.column, lookup.fold.value)
+        .in(lookup.fold.column, lookup.fold.values)
         .gte('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
         .order('created_at', { ascending: false })
         .limit(1)

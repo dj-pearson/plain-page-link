@@ -41,6 +41,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import { getCorsHeaders } from '../_shared/cors.ts';
 import { openDetails } from '../_shared/open-details.ts';
+import { hasLookupKeys, lookupKeysFromEnv, postgrestInList, type LookupKeys } from '../_shared/lookup-hash.ts';
 import {
   successResponse,
   errorResponse,
@@ -177,7 +178,16 @@ export default async (req: Request) => {
     // Shared by match_contacts_for_lead and index_contacts: the fingerprint
     // key, a decrypt that turns anything unopenable into "nothing to hash",
     // and the service-role reads/writes of contacts' lookup columns.
-    const hashSecret = Deno.env.get('PII_ENCRYPTION_KEY') ?? Deno.env.get('ENCRYPTION_KEY');
+    // US-711: h2 under PII_KEYRING, v1 under PII_ENCRYPTION_KEY. An invalid
+    // keyring makes these ops unavailable (503) rather than throwing for the
+    // ops below that do not hash.
+    let lookupKeys: LookupKeys = { keyring: null, legacySecret: null };
+    try {
+      lookupKeys = lookupKeysFromEnv();
+    } catch (err) {
+      console.error('[pii-crypto] PII_KEYRING is invalid; contact matching is unavailable:', (err as Error).message);
+    }
+    const hashConfigured = hasLookupKeys(lookupKeys);
     const decryptForHash = async (value: string | null, ctx: FieldContext): Promise<string | null> => {
       if (!value) return null;
       try {
@@ -199,11 +209,11 @@ export default async (req: Request) => {
     // `complete: false` means more remain; the client need not wait for them.
     // ---------------------------------------------------------------------
     if (op === 'index_contacts') {
-      if (!hashSecret) {
+      if (!hashConfigured) {
         return errorResponse('Indexing is not configured', 'MATCH_UNAVAILABLE', req, 503);
       }
       const result = await hashUnhashedContacts(
-        { hashSecret, decrypt: decryptForHash, ...hashStore },
+        { keys: lookupKeys, decrypt: decryptForHash, ...hashStore },
         user.id,
         HASH_BATCH
       );
@@ -230,18 +240,18 @@ export default async (req: Request) => {
       if (parsed.ok === false) {
         return errorResponse(parsed.message, 'REQUEST_VALIDATION_FAILED', req, 400);
       }
-      if (!hashSecret) {
+      if (!hashConfigured) {
         return errorResponse('Matching is not configured', 'MATCH_UNAVAILABLE', req, 503);
       }
       const result = await matchContactsForDetails(
         {
-          hashSecret,
+          keys: lookupKeys,
           decrypt: decryptForHash,
           ...hashStore,
           findCandidates: async (userId, hashes) => {
             const clauses = [
-              hashes.email_hash ? `email_hash.eq.${hashes.email_hash}` : null,
-              hashes.phone_hash ? `phone_hash.eq.${hashes.phone_hash}` : null,
+              hashes.email.length ? `email_hash.in.${postgrestInList(hashes.email)}` : null,
+              hashes.phone.length ? `phone_hash.in.${postgrestInList(hashes.phone)}` : null,
             ].filter(Boolean);
             const { data, error } = await supabase
               .from('contacts')
@@ -282,13 +292,13 @@ export default async (req: Request) => {
       if (typeof leadId !== 'string' || !UUID_RE.test(leadId)) {
         return errorResponse('leadId must be a uuid', 'REQUEST_VALIDATION_FAILED', req, 400);
       }
-      if (!hashSecret) {
+      if (!hashConfigured) {
         return errorResponse('Matching is not configured', 'MATCH_UNAVAILABLE', req, 503);
       }
 
       const result = await matchContactsForLead(
         {
-          hashSecret,
+          keys: lookupKeys,
           decrypt: decryptForHash,
           loadLead: async (id) => {
             const { data, error } = await supabase
@@ -312,8 +322,8 @@ export default async (req: Request) => {
           ...hashStore,
           findCandidates: async (userId, hashes) => {
             const clauses = [
-              hashes.email_hash ? `email_hash.eq.${hashes.email_hash}` : null,
-              hashes.phone_hash ? `phone_hash.eq.${hashes.phone_hash}` : null,
+              hashes.email.length ? `email_hash.in.${postgrestInList(hashes.email)}` : null,
+              hashes.phone.length ? `phone_hash.in.${postgrestInList(hashes.phone)}` : null,
             ].filter(Boolean);
             const { data, error } = await supabase
               .from('contacts')

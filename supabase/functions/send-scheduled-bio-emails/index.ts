@@ -95,7 +95,7 @@ serve(async (req) => {
         try {
           // US-425: an address that opted out (from either tool) gets nothing
           // more, and its sequence is ended so it is not picked up again.
-          if (await isSuppressed(supabase, String(capture.email), secret)) {
+          if (await isSuppressed(supabase, String(capture.email), { keyring, legacySecret: secret })) {
             await supabase
               .from('instagram_bio_email_captures')
               .update({ email_sequence_completed: true })

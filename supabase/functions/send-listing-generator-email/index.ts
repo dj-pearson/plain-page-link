@@ -105,7 +105,8 @@ serve(async (req) => {
       return json(429, { error: 'This address has received enough email today.' });
     }
 
-    if (await isSuppressed(supabase, String(capture.email), secret)) {
+    const keyring = loadKeyring();
+    if (await isSuppressed(supabase, String(capture.email), { keyring, legacySecret: secret })) {
       // They opted out before (from either tool's emails). End this capture's
       // sequence and send nothing; the visitor still has the results on screen.
       await supabase.from('listing_email_captures').update({ email_sequence_completed: true }).eq('id', captureId);
@@ -120,7 +121,7 @@ serve(async (req) => {
     if (listingError) throw listingError;
     if (!listing) throw new HttpError('Nothing to send for this capture', 404, 'NOT_FOUND');
 
-    const unsubscribe = await unsubscribeLinks('listing', captureId, { secret, keyring: loadKeyring() }, {
+    const unsubscribe = await unsubscribeLinks('listing', captureId, { secret, keyring }, {
       siteUrl: SITE_URL,
       functionsUrl: getFunctionsUrl(),
     });

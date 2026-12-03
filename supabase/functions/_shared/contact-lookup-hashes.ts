@@ -28,7 +28,7 @@
  * Free of Deno globals and esm.sh runtime imports so vitest can run it.
  */
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
-import { emailLookupHash, phoneLookupHash } from './spam-guard.ts';
+import { lookupHashCandidates, writeLookupHash, type LookupKeys } from './lookup-hash.ts';
 import type { FieldContext } from './envelope.ts';
 
 export interface UnhashedContactRow {
@@ -43,8 +43,15 @@ export interface ContactHashes {
   phone_hash: string | null;
 }
 
+/** Every stored form to look a value up by (US-711): h2 under each kid, and v1. */
+export interface ContactProbe {
+  email: string[];
+  phone: string[];
+}
+
 export interface ContactHashDeps {
-  hashSecret: string;
+  /** The lookup keys (US-711): h2 is written once PII_KEYRING is set. */
+  keys: LookupKeys;
   /**
    * Plaintext, or null when the value is empty or will not decrypt. The
    * context names the field and row an enc:v2 value is bound to (US-694).
@@ -72,17 +79,26 @@ export interface HashBatchResult {
 /** Rows decrypted at once: an enc:v1 value costs a 100k-iteration PBKDF2 derivation (enc:v2 does not). */
 export const HASH_CONCURRENCY = 20;
 
-/** Both fingerprints of a plaintext email/phone pair. */
+/** Both fingerprints to store for a plaintext email/phone pair. */
 export async function lookupHashes(
   email: string | null,
   phone: string | null,
-  secret: string
+  keys: LookupKeys
 ): Promise<ContactHashes> {
   const [emailHash, phoneHash] = await Promise.all([
-    email ? emailLookupHash(email, secret) : Promise.resolve(null),
-    phone ? phoneLookupHash(phone, secret) : Promise.resolve(null),
+    writeLookupHash(keys, 'email', email),
+    writeLookupHash(keys, 'phone', phone),
   ]);
   return { email_hash: emailHash, phone_hash: phoneHash };
+}
+
+/** What to look a plaintext email/phone pair up by, in every stored form. */
+export async function lookupProbe(email: string | null, phone: string | null, keys: LookupKeys): Promise<ContactProbe> {
+  const [emails, phones] = await Promise.all([
+    lookupHashCandidates(keys, 'email', email),
+    lookupHashCandidates(keys, 'phone', phone),
+  ]);
+  return { email: emails, phone: phones };
 }
 
 /**
@@ -114,7 +130,7 @@ export async function hashUnhashedContacts(
             deps.decrypt(row.encrypted_email, { field: 'contacts.encrypted_email', rowId: row.id }),
             deps.decrypt(row.encrypted_phone, { field: 'contacts.encrypted_phone', rowId: row.id }),
           ]);
-          await deps.saveContactHashes(row, await lookupHashes(email, phone, deps.hashSecret));
+          await deps.saveContactHashes(row, await lookupHashes(email, phone, deps.keys));
           result.hashed += 1;
         } catch (error) {
           result.failed += 1;

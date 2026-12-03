@@ -201,14 +201,15 @@ describe('unsubscribeSecret', () => {
 });
 
 function fakeClient(rows: string[], error: { message: string } | null = null) {
-  const seen: Array<{ table: string; column: string; value: string }> = [];
+  const seen: Array<{ table: string; column: string; values: string[] }> = [];
   const client: SuppressionClient = {
     from: (table) => ({
       select: () => ({
-        eq: (column, value) => ({
-          maybeSingle: async () => {
-            seen.push({ table, column, value });
-            return { data: rows.includes(value) ? { email_hash: value } : null, error };
+        in: (column, values) => ({
+          limit: async (n) => {
+            seen.push({ table, column, values });
+            const hits = values.filter((v) => rows.includes(v)).slice(0, n);
+            return { data: error ? null : hits.map((email_hash) => ({ email_hash })), error };
           },
         }),
       }),
@@ -218,22 +219,24 @@ function fakeClient(rows: string[], error: { message: string } | null = null) {
 }
 
 describe('isSuppressed', () => {
+  const LEGACY = { keyring: null, legacySecret: SECRET };
+
   it('looks the address up by its keyed hash, case- and space-insensitively', async () => {
     const hash = await emailLookupHash('dana@example.com', SECRET);
     const { client, seen } = fakeClient([hash]);
-    expect(await isSuppressed(client, '  Dana@Example.com ', SECRET)).toBe(true);
-    expect(seen).toEqual([{ table: 'email_suppressions', column: 'email_hash', value: hash }]);
-    expect(seen[0].value).not.toContain('dana');
+    expect(await isSuppressed(client, '  Dana@Example.com ', LEGACY)).toBe(true);
+    expect(seen).toEqual([{ table: 'email_suppressions', column: 'email_hash', values: [hash] }]);
+    expect(seen[0].values.join()).not.toContain('dana');
   });
 
   it('is false for an address that never opted out', async () => {
     const { client } = fakeClient([]);
-    expect(await isSuppressed(client, 'sam@example.com', SECRET)).toBe(false);
+    expect(await isSuppressed(client, 'sam@example.com', LEGACY)).toBe(false);
   });
 
   it('throws rather than answering false when the lookup fails', async () => {
     const { client } = fakeClient([], { message: 'connection refused' });
-    await expect(isSuppressed(client, 'sam@example.com', SECRET)).rejects.toThrow(/email_suppressions/);
+    await expect(isSuppressed(client, 'sam@example.com', LEGACY)).rejects.toThrow(/email_suppressions/);
   });
 });
 

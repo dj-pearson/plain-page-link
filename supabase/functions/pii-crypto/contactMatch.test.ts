@@ -10,6 +10,7 @@ import {
   type DetailsMatchDeps,
   type CandidateRow,
   type ContactHashes,
+  type ContactProbe,
   type ContactMatchDeps,
   type MatchLeadRow,
   type UnhashedContactRow,
@@ -76,7 +77,7 @@ function setup(opts: {
           ...opts.lead,
         };
   const deps: ContactMatchDeps = {
-    hashSecret: SECRET,
+    keys: { keyring: null, legacySecret: SECRET },
     decrypt: vi.fn(async (v: string | null) => (v ? v.replace(/^enc:/, '') : null)),
     loadLead: vi.fn(async () => lead),
     isLeadLocked: vi.fn(async () => !!opts.locked),
@@ -98,13 +99,13 @@ function setup(opts: {
       if (!c) return;
       Object.assign(c, hashes, { hashed: true });
     }),
-    findCandidates: vi.fn(async (userId: string, hashes: ContactHashes) =>
+    findCandidates: vi.fn(async (userId: string, hashes: ContactProbe) =>
       contacts
         .filter(
           (c) =>
             c.user_id === userId &&
-            ((hashes.email_hash && c.email_hash === hashes.email_hash) ||
-              (hashes.phone_hash && c.phone_hash === hashes.phone_hash))
+            ((c.email_hash && hashes.email.includes(c.email_hash)) ||
+              (c.phone_hash && hashes.phone.includes(c.phone_hash)))
         )
         .map(
           (c): CandidateRow => ({
@@ -123,13 +124,13 @@ function setup(opts: {
 
 describe('lookupHashes (US-629)', () => {
   it("uses the leads' key labels, so a contact hash equals a lead hash for the same details", async () => {
-    const h = await lookupHashes('Dana@Example.com ', '512.555.0142', SECRET);
+    const h = await lookupHashes('Dana@Example.com ', '512.555.0142', { keyring: null, legacySecret: SECRET });
     expect(h.email_hash).toBe(await emailLookupHash('dana@example.com', SECRET));
     expect(h.phone_hash).toBe(await phoneLookupHash('(512) 555-0142', SECRET));
   });
 
   it('is null for a missing or unusable detail', async () => {
-    expect(await lookupHashes(null, '12', SECRET)).toEqual({ email_hash: null, phone_hash: null });
+    expect(await lookupHashes(null, '12', { keyring: null, legacySecret: SECRET })).toEqual({ email_hash: null, phone_hash: null });
   });
 });
 
@@ -235,13 +236,13 @@ describe('matchContactsForDetails (US-670)', () => {
     const base = setup({ contacts });
     const deps: DetailsMatchDeps = {
       ...base.deps,
-      findCandidates: vi.fn(async (userId: string, hashes: ContactHashes) =>
+      findCandidates: vi.fn(async (userId: string, hashes: ContactProbe) =>
         contacts
           .filter(
             (c) =>
               c.user_id === userId &&
-              ((hashes.email_hash && c.email_hash === hashes.email_hash) ||
-                (hashes.phone_hash && c.phone_hash === hashes.phone_hash))
+              ((c.email_hash && hashes.email.includes(c.email_hash)) ||
+                (c.phone_hash && hashes.phone.includes(c.phone_hash)))
           )
           .map(
             (c): DetailsCandidateRow => ({

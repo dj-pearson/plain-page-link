@@ -7,6 +7,7 @@ import {
   normalisePhoneForLookup,
   leadLookupHashes,
 } from './spam-guard.ts';
+import { parseKeyring } from './keyring.ts';
 
 describe('spam guard (US-220)', () => {
   it('a filled honeypot is a bot', () => {
@@ -75,7 +76,8 @@ describe('phone fingerprint (US-522)', () => {
 });
 
 describe('which fingerprint the repeat fold matches on (US-220, US-522)', () => {
-  const KEY = 'k1-secret-value';
+  const SECRET_KEY = 'k1-secret-value';
+  const KEY = { keyring: null, legacySecret: SECRET_KEY };
 
   it('a phone-only visitor who submits twice is matched to their first lead', async () => {
     // First submit: stored with the hashes it carries.
@@ -86,27 +88,39 @@ describe('which fingerprint the repeat fold matches on (US-220, US-522)', () => 
     // Second submit, the number typed differently: the fold looks the lead up
     // by phone_hash, and finds the value the first submit stored.
     const second = await leadLookupHashes({ phone: '512-555-0142', email: undefined }, KEY);
-    expect(second.fold).toEqual({ column: 'phone_hash', value: first.phone_hash });
+    expect(second.fold).toEqual({ column: 'phone_hash', values: [first.phone_hash] });
   });
 
   it('an enquiry with an email folds by email, and stores both fingerprints', async () => {
     const both = await leadLookupHashes({ email: 'dana@example.com', phone: '512 555 0142' }, KEY);
-    expect(both.fold).toEqual({ column: 'email_hash', value: await emailLookupHash('dana@example.com', KEY) });
-    expect(both.phone_hash).toBe(await phoneLookupHash('5125550142', KEY));
+    expect(both.fold).toEqual({ column: 'email_hash', values: [await emailLookupHash('dana@example.com', SECRET_KEY)] });
+    expect(both.phone_hash).toBe(await phoneLookupHash('5125550142', SECRET_KEY));
   });
 
   it('a later phone-only enquiry finds a lead that gave an email and that phone', async () => {
     const earlier = await leadLookupHashes({ email: 'dana@example.com', phone: '512 555 0142' }, KEY);
     const later = await leadLookupHashes({ phone: '+15125550142' }, KEY);
-    expect(later.fold).toEqual({ column: 'phone_hash', value: earlier.phone_hash });
+    expect(later.fold).toEqual({ column: 'phone_hash', values: [earlier.phone_hash] });
   });
 
   it('nothing to match on: no key, or a number that does not normalise', async () => {
-    expect(await leadLookupHashes({ email: 'dana@example.com' }, undefined)).toEqual({
+    expect(await leadLookupHashes({ email: 'dana@example.com' }, { keyring: null, legacySecret: undefined })).toEqual({
       email_hash: null,
       phone_hash: null,
       fold: null,
     });
     expect((await leadLookupHashes({ phone: '123' }, KEY)).fold).toBeNull();
+  });
+});
+
+describe('the repeat fold across the h2 transition (US-711)', () => {
+  const ring = parseKeyring(`k1:${btoa(String.fromCharCode(...Uint8Array.from({ length: 32 }, (_, i) => (i * 37 + 14) & 0xff)))}`, 'k1');
+
+  it('a lead stored with a v1 hash is still found once PII_KEYRING is set', async () => {
+    const before = await leadLookupHashes({ email: 'dana@example.com' }, { keyring: null, legacySecret: 'k1-secret-value' });
+    const after = await leadLookupHashes({ email: 'Dana@example.com' }, { keyring: ring, legacySecret: 'k1-secret-value' });
+    expect(after.email_hash).toMatch(/^h2:k1:/);
+    expect(after.fold?.values).toContain(before.email_hash);
+    expect(after.fold?.values).toContain(after.email_hash);
   });
 });
