@@ -88,6 +88,13 @@ export interface Allowed {
  */
 export const ALLOWED: Allowed[] = [
   {
+    file: 'scripts/pqc-tls-probe.mjs',
+    rule: 'shor-vulnerable',
+    count: 1,
+    reason:
+      'Names the classical X25519 group for the informational comparison handshake of the PQ TLS probe (US-699); establishes no key the app uses.',
+  },
+  {
     file: 'supabase/functions/google-indexing/index.ts',
     rule: 'shor-vulnerable',
     count: 3,

@@ -59,11 +59,11 @@ X25519MLKEM768 (ML-KEM-768, FIPS 203, combined with X25519).
 
 | Leg | Terminates at | Owner | Status (2026-12-03) | Target |
 | --- | --- | --- | --- | --- |
-| Browser → agentbio.net / www | Cloudflare | vendor | Cloudflare offers hybrid PQ by default to browsers that support it | CI probe confirms weekly (US-699) |
-| Browser → api.agentbio.net, functions.agentbio.net | Cloudflare or Coolify/Traefik (to confirm) | us | **Unverified.** The cloud sandbox's egress proxy terminates TLS, so a probe from there is meaningless | CI probe + origin runbook (US-699) |
-| Cloudflare → origin | Traefik on Contabo | us | Unverified | Cloudflare PQ-to-origin; Traefik on Go ≥ 1.24 (US-699) |
+| Browser → agentbio.net / www | Cloudflare | vendor | Cloudflare offers hybrid PQ by default to browsers that support it | Probed weekly by `.github/workflows/pqc-tls-probe.yml` (`scripts/pqc-tls-probe.mjs`, US-699) |
+| Browser → api.agentbio.net, functions.agentbio.net | Traefik on Contabo (`functions.` is not behind Cloudflare) | us | **Unverified until the first probe run.** The cloud sandbox's egress proxy terminates TLS, so it is probed from GitHub Actions | Weekly probe (US-699); Traefik ≥ v3.4 / Go ≥ 1.24, steps in `docs/security/TLS_PQC.md` |
+| Cloudflare → origin | Traefik on Contabo | us | Unverified (not probeable from outside) | Zone setting `origin_post_quantum_encryption` = `preferred`; Traefik ≥ v3.4 (`TLS_PQC.md` leg 4) |
 | Edge functions → Supabase, Postgres, Stripe, Resend, OpenAI, Google, IdPs | Deno runtime | us | **PQ offered, not led with** (US-698): the `Dockerfile` pins `denoland/deno:2.9.8` by digest. It offers X25519MLKEM768 but lists it last and sends only an X25519 key share (1.42.0 did not offer it at all). Measured 2026-12-03: a server that insists on PQ (Go, via HelloRetryRequest) gets X25519MLKEM768; an OpenSSL 3.5 server accepting both gets **X25519**. What Stripe, Resend, Supabase, OpenAI and Google choose is unmeasured. Proof and client group order logged weekly by `.github/workflows/pq-runtime.yml`; pin guarded by `src/test/edgeRuntimePin.test.ts` | Lead with an ML-KEM key share and measure each vendor (US-709) |
-| App → Postgres | Postgres TLS | us | Unverified | `sslmode=verify-full`; OpenSSL ≥ 3.5 on the database host (US-699) |
+| App → Postgres | Postgres TLS | us | **Classical.** PostgreSQL ≤ 17 (the Supabase images) can only use one EC curve; no version offers ML-KEM by default | `sslmode=verify-full` now; PQ needs PostgreSQL 18+ on OpenSSL 3.5+ with `ssl_groups` set explicitly (`TLS_PQC.md` leg 7) |
 | HSTS | `public/_headers:18` | us | `max-age=31536000; includeSubDomains` | Consider `preload` (US-699) |
 
 ## 4. Vendor register (summary; full register in US-702)

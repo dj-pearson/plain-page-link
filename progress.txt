@@ -6646,3 +6646,13 @@ Opened:
 - US-712 [pqc] Backfill h2 lookup hashes so no hashing reads PII_ENCRYPTION_KEY
 Updated:
 - US-697 now also needs US-711 and US-712, and must keep retired kids 24 months for sent unsubscribe links.
+
+- US-699 [pqc] PQ TLS probe: .github/workflows/pqc-tls-probe.yml checks every Monday (and on demand) that agentbio.net, www., api. and functions. negotiate X25519MLKEM768 over TLS 1.3, naming each host that does not. Self-checking: a PQ-only server must pass and a classical one must fail before production is probed. Runbook: docs/security/TLS_PQC.md (8 legs, status, owner action).
+Final: 16 probe tests, tsc clean, full vitest green. Independent review: 2 blocking doc errors (Postgres, Cloudflare instructions) and 3 workflow issues fixed.
+
+Owner actions:
+- US-699: After merge, Actions -> "PQ TLS probe (production)" -> Run workflow. A FAIL names the host; docs/security/TLS_PQC.md "When the probe fails" gives the fix.
+- US-699: functions.agentbio.net / api.agentbio.net (Traefik): Coolify -> Servers -> Proxy, confirm Traefik v3.4 or later; update if older. Do not set curvePreferences.
+- US-699: Cloudflare origin leg: set zone setting origin_post_quantum_encryption = preferred (API call in TLS_PQC.md leg 4). Keep SSL mode Full (strict).
+- US-699: Postgres: use sslmode=verify-full now. PQ to the database needs PostgreSQL 18+ on OpenSSL 3.5+ with ssl_groups set; plan it with the next major Postgres upgrade.
+- US-699: Only if the hosts change: set repository variable PQC_PROBE_HOSTS (Settings -> Secrets and variables -> Actions -> Variables).

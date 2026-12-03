@@ -10911,8 +10911,8 @@
         "docs/security/TLS_PQC.md lists each leg (browser->CF, CF->origin, functions->Supabase, functions->vendors, app->Postgres) with its status and the owner action to close it"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+      "passes": true,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md. VERIFIED 2026-12-03: scripts/pqc-tls-probe.mjs offers only X25519MLKEM768 with TLS 1.3 minimum, so a completed handshake proves the hybrid group; refuses to run on OpenSSL < 3.5 (exit 2), names each failing host (exit 1, ::error:: annotation). Checked locally against the Go PQ-only and dual servers (PASS), OpenSSL 3.0 TLS 1.3 (FAIL, handshake failure), a TLS 1.2-only server and a closed port (FAIL). 16 unit tests (fake socket) plus workflow guards. .github/workflows/pqc-tls-probe.yml: weekly + dispatch; two local controls (PQ-only must pass, classical must fail with handshake failure) before probing production; PRs run only the controls; run summary written on failure too. docs/security/TLS_PQC.md covers 8 legs with status and owner action. Review corrections: Postgres <= 17 cannot do ML-KEM at all and 18 needs ssl_groups set explicitly; Cloudflare origin PQ is the zone setting origin_post_quantum_encryption. tsc clean, full vitest 353 files pass."
     },
     {
       "id": "US-700",
