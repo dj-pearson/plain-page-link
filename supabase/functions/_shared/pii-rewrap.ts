@@ -20,10 +20,16 @@
  * is not clobbered, and is re-read next run), and a value that does not
  * decrypt is left exactly as it was and reported.
  *
+ * US-697: given the active kid, the same job also moves enc:v2 values still
+ * under another kid to the active one (same compare-and-swap), so rotating
+ * the keyring is: add a kid, make it active, let this run, drop the old kid
+ * (docs/security/KEY_ROTATION.md).
+ *
  * No Deno globals, so vitest covers it (pii-rewrap.test.ts).
  */
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import type { EncryptedField, FieldContext } from './envelope.ts';
+import { likePrefix } from './marketing-unsubscribe.ts';
 
 export const REWRAP_FIELDS: readonly EncryptedField[] = [
   'leads.encrypted_email',
@@ -57,6 +63,18 @@ export interface RewrapStore {
    * with afterRowId < rowId <= upToRowId (either bound may be null).
    */
   listV1(field: EncryptedField, afterRowId: string | null, upToRowId: string | null, limit: number): Promise<V1Row[]>;
+  /**
+   * US-697: up to `limit` rows of `field` holding an enc:v2 value under a kid
+   * other than `activeKid`, with the same bounds. Optional for stores that
+   * only ever see one kid.
+   */
+  listOffKid?(
+    field: EncryptedField,
+    activeKid: string,
+    afterRowId: string | null,
+    upToRowId: string | null,
+    limit: number
+  ): Promise<V1Row[]>;
   /** Which of these values occur in more than one encrypted cell. Must throw on error (fail closed). */
   duplicated(values: string[]): Promise<Set<string>>;
   /** Compare-and-swap; returns the row ids actually updated. */
@@ -64,7 +82,7 @@ export interface RewrapStore {
 }
 
 export interface RewrapDeps {
-  /** Opens an enc:v1 value. Throws if it does not decrypt. */
+  /** Opens an enc:v1 value (or an enc:v2 one under a retired kid). Throws if it does not decrypt. */
   decrypt(value: string, ctx: FieldContext): Promise<string | null | undefined>;
   /** Seals as enc:v2 for ctx (always v2: the keyring is required). */
   encrypt(plaintext: string, ctx: FieldContext): Promise<string>;
@@ -104,6 +122,11 @@ export interface RewrapOptions {
    * place (they are re-read each run, never re-wrapped).
    */
   start?: { fieldIndex: number; rowId: string };
+  /**
+   * US-697: the keyring's active kid. When set, enc:v2 values under any other
+   * kid are re-wrapped under it too, so a rotation needs no other tool.
+   */
+  activeKid?: string;
 }
 
 const V1 = 'enc:v1:';
@@ -130,62 +153,81 @@ export async function rewrapPii(
   for (let f = 0; f < REWRAP_FIELDS.length; f++) {
     const field = REWRAP_FIELDS[(start.fieldIndex + f) % REWRAP_FIELDS.length];
     const fr = (report.fields[field] = emptyField());
+    const kinds: ('v1' | 'offKid')[] = options.activeKid && store.listOffKid ? ['v1', 'offKid'] : ['v1'];
 
-    // Two passes: from the start row to the end, then from the beginning up to it.
-    for (const [from, upTo] of [
-      [start.rowId, null],
-      [null, start.rowId],
-    ] as const) {
-      let after: string | null = from;
-      while (true) {
-        if (budget <= 0 || scanBudget <= 0) {
-          report.truncated = true;
-          return report;
-        }
-        const requested = Math.min(batchSize, budget, scanBudget);
-        const page = await store.listV1(field, after, upTo, requested);
-        if (page.length === 0) break;
-        scanBudget -= page.length;
-        fr.scanned += page.length;
-        after = page[page.length - 1].rowId;
-
-        // A failure here stops the run: without it a copy could be re-wrapped.
-        const held = await store.duplicated([...new Set(page.map((r) => r.value))]);
-
-        const writes: { row_id: string; old: string; new: string }[] = [];
-        for (const row of page) {
-          if (!row.value.startsWith(V1)) continue; // the store filters; never act on anything else
-          if (held.has(row.value)) {
-            fr.held++;
-            continue;
+    for (const kind of kinds) {
+      // Two passes: from the start row to the end, then from the beginning up to it.
+      for (const [from, upTo] of [
+        [start.rowId, null],
+        [null, start.rowId],
+      ] as const) {
+        let after: string | null = from;
+        while (true) {
+          if (budget <= 0 || scanBudget <= 0) {
+            report.truncated = true;
+            return report;
           }
-          budget--;
-          const ctx: FieldContext = { field, rowId: row.rowId };
-          // Fixed reasons only: an exception from a malformed envelope can
-          // quote parts of it, and this report ends up in logs.
-          const reason = await rewrapOne(deps, row.value, ctx);
-          if (typeof reason === 'string') {
-            fr.failed++;
-            report.errors.push(`${field} ${row.rowId}: ${reason}`);
-          } else {
-            writes.push({ row_id: row.rowId, old: row.value, new: reason.sealed });
-          }
-        }
+          const requested = Math.min(batchSize, budget, scanBudget);
+          const page =
+            kind === 'v1'
+              ? await store.listV1(field, after, upTo, requested)
+              : await store.listOffKid!(field, options.activeKid!, after, upTo, requested);
+          if (page.length === 0) break;
+          scanBudget -= page.length;
+          fr.scanned += page.length;
+          after = page[page.length - 1].rowId;
 
-        if (writes.length > 0) {
-          const updated = await store.apply(field, writes);
-          fr.rewrapped += updated.length;
-          fr.changed += writes.length - updated.length;
+          // A failure here stops the run: without it a copy could be re-wrapped.
+          // enc:v2 is bound to its row, so a copy of one opens nowhere else
+          // and needs no hold.
+          const held = kind === 'v1' ? await store.duplicated([...new Set(page.map((r) => r.value))]) : new Set<string>();
+
+          const writes: { row_id: string; old: string; new: string }[] = [];
+          for (const row of page) {
+            // The store filters; never act on anything else.
+            if (kind === 'v1' ? !row.value.startsWith(V1) : !isOffKid(row.value, options.activeKid!)) continue;
+            if (held.has(row.value)) {
+              fr.held++;
+              continue;
+            }
+            budget--;
+            const ctx: FieldContext = { field, rowId: row.rowId };
+            // Fixed reasons only: an exception from a malformed envelope can
+            // quote parts of it, and this report ends up in logs.
+            const reason = await rewrapOne(deps, row.value, ctx, options.activeKid);
+            if (typeof reason === 'string') {
+              fr.failed++;
+              report.errors.push(`${field} ${row.rowId}: ${reason}`);
+            } else {
+              writes.push({ row_id: row.rowId, old: row.value, new: reason.sealed });
+            }
+          }
+
+          if (writes.length > 0) {
+            const updated = await store.apply(field, writes);
+            fr.rewrapped += updated.length;
+            fr.changed += writes.length - updated.length;
+          }
+          if (page.length < requested) break;
         }
-        if (page.length < requested) break;
       }
     }
   }
   return report;
 }
 
+/** An enc:v2 value under a kid other than the active one. */
+function isOffKid(value: string, activeKid: string): boolean {
+  return value.startsWith(V2) && !value.startsWith(`${V2}${activeKid}:`);
+}
+
 /** The enc:v2 value for one enc:v1 value, or why there is none. */
-async function rewrapOne(deps: RewrapDeps, value: string, ctx: FieldContext): Promise<{ sealed: string } | string> {
+async function rewrapOne(
+  deps: RewrapDeps,
+  value: string,
+  ctx: FieldContext,
+  activeKid?: string
+): Promise<{ sealed: string } | string> {
   let plain: string | null | undefined;
   try {
     plain = await deps.decrypt(value, ctx);
@@ -202,7 +244,8 @@ async function rewrapOne(deps: RewrapDeps, value: string, ctx: FieldContext): Pr
     return 'could not encrypt as enc:v2';
   }
   try {
-    if (sealed.startsWith(V2) && (await deps.decryptV2(sealed, ctx)) === plain) return { sealed };
+    const underActive = !activeKid || sealed.startsWith(`${V2}${activeKid}:`);
+    if (underActive && sealed !== value && (await deps.decryptV2(sealed, ctx)) === plain) return { sealed };
   } catch {
     /* fall through */
   }
@@ -219,7 +262,7 @@ export function summarizeRewrapReport(report: RewrapReport): string {
         (r!.held ? `, ${r!.held} held (copies)` : '') +
         (r!.failed ? `, ${r!.failed} failed` : '')
     );
-  const head = parts.length ? parts.join('; ') : 'no enc:v1 values left';
+  const head = parts.length ? parts.join('; ') : 'no enc:v1 values (or enc:v2 under a retired kid) left';
   return report.truncated ? `${head} (more next run)` : head;
 }
 
@@ -230,6 +273,23 @@ export function supabaseRewrapStore(db: SupabaseClient): RewrapStore {
       const [table, column] = field.split('.');
       const key = field === 'user_mfa_settings.totp_secret' ? 'user_id' : 'id';
       let query = db.from(table).select(`${key}, ${column}`).like(column, `${V1}%`);
+      if (afterRowId) query = query.gt(key, afterRowId);
+      if (upToRowId) query = query.lte(key, upToRowId);
+      const { data, error } = await query.order(key, { ascending: true }).limit(limit);
+      if (error) throw new Error(`reading ${field}: ${error.message}`);
+      return ((data ?? []) as unknown as Record<string, unknown>[]).map((r) => ({
+        rowId: String(r[key]),
+        value: String(r[column]),
+      }));
+    },
+    async listOffKid(field, activeKid, afterRowId, upToRowId, limit) {
+      const [table, column] = field.split('.');
+      const key = field === 'user_mfa_settings.totp_secret' ? 'user_id' : 'id';
+      let query = db
+        .from(table)
+        .select(`${key}, ${column}`)
+        .like(column, `${V2}%`)
+        .not(column, 'like', likePrefix(`${V2}${activeKid}:`));
       if (afterRowId) query = query.gt(key, afterRowId);
       if (upToRowId) query = query.lte(key, upToRowId);
       const { data, error } = await query.order(key, { ascending: true }).limit(limit);

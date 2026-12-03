@@ -28,6 +28,20 @@ function memoryStore(hooks: { beforeApply?: () => void; duplicatedFails?: boolea
         .slice(0, limit)
         .map(([rowId, value]) => ({ rowId, value: value as string }));
     },
+    async listOffKid(field, activeKid, after, upTo, limit) {
+      return [...(db.get(field) ?? new Map()).entries()]
+        .filter(
+          ([rowId, v]) =>
+            typeof v === 'string' &&
+            v.startsWith('enc:v2:') &&
+            !v.startsWith(`enc:v2:${activeKid}:`) &&
+            (!after || rowId > after) &&
+            (!upTo || rowId <= upTo)
+        )
+        .sort(([a], [b]) => (a < b ? -1 : 1))
+        .slice(0, limit)
+        .map(([rowId, value]) => ({ rowId, value: value as string }));
+    },
     async duplicated(values) {
       if (hooks.duplicatedFails) throw new Error('rpc down');
       const counts = new Map<string, number>();
@@ -38,7 +52,12 @@ function memoryStore(hooks: { beforeApply?: () => void; duplicatedFails?: boolea
       applyCalls++;
       hooks.beforeApply?.();
       for (const r of rows) {
-        if (!r.old.startsWith('enc:v1:') || !r.new.startsWith('enc:v2:')) throw new Error('refused');
+        // apply_pii_rewrap: v1 -> v2, or v2 -> v2 under a different kid (US-697).
+        const kidOf = (v: string) => v.split(':')[2];
+        const ok =
+          r.new.startsWith('enc:v2:') &&
+          (r.old.startsWith('enc:v1:') || (r.old.startsWith('enc:v2:') && kidOf(r.old) !== kidOf(r.new)));
+        if (!ok) throw new Error('refused');
       }
       const t = db.get(field)!;
       const done: string[] = [];
@@ -110,7 +129,7 @@ describe('rewrapPii', () => {
     expect(Object.values(second.fields).every((r) => r!.scanned === 0)).toBe(true);
     expect(applyCalls).toBe(calls);
     expect(JSON.stringify([...db.entries()].map(([f, t]) => [f, [...t.entries()]]))).toBe(before);
-    expect(summarizeRewrapReport(second)).toBe('no enc:v1 values left');
+    expect(summarizeRewrapReport(second)).toBe('no enc:v1 values (or enc:v2 under a retired kid) left');
   });
 
   it('skips a row edited between read and write instead of clobbering it', async () => {
@@ -242,5 +261,71 @@ describe('rewrapPii', () => {
         .filter((f) => f !== 'profiles.phone')
         .sort()
     );
+  });
+});
+
+describe('rotating the keyring A -> B (US-697)', () => {
+  const keyB = btoa(String.fromCharCode(...Uint8Array.from({ length: 32 }, (_, i) => (i * 53 + 29) & 0xff)));
+  const RING_A = RING; // kid k1
+  const RING_AB = parseKeyring(`k1:${key},k2:${keyB}`, 'k2');
+  const RING_B = parseKeyring(`k2:${keyB}`, 'k2');
+
+  it('moves every value off the old kid, so the data opens under B alone', async () => {
+    const samples: [EncryptedField, string, string][] = [
+      ['leads.encrypted_email', id(1), 'dana@example.com'],
+      ['leads.encrypted_phone', id(2), '+15125550142'],
+      ['contacts.encrypted_email', id(3), 'sam@example.com'],
+      ['user_mfa_settings.totp_secret', id(4), 'JBSWY3DPEHPK3PXP'],
+      ['gsc_oauth_credentials.refresh_token', id(5), 'refresh-token-value'],
+      ['enterprise_sso_config.oidc_client_secret', id(6), 'sso-client-secret'],
+    ];
+    for (const [field, rowId, plain] of samples) db.get(field)!.set(rowId, await encryptV2(plain, at(field, rowId), RING_A));
+    // A v1 value left over goes straight to the new kid as well.
+    db.get('contacts.encrypted_phone')!.set(id(7), await v1('+447946000958'));
+
+    // Step 2 of the runbook: B joins the ring and becomes active.
+    const rotateDeps: RewrapDeps = {
+      decrypt: async (value, ctx) => (value.startsWith('enc:v2:') ? decryptV2(value, ctx, RING_AB) : deps.decrypt(value, ctx)),
+      encrypt: (plain, ctx) => encryptV2(plain, ctx, RING_AB),
+      decryptV2: (value, ctx) => decryptV2(value, ctx, RING_AB),
+    };
+    const report = await rewrapPii(memoryStore(), rotateDeps, { start: FROM_TOP, activeKid: 'k2' });
+    expect(report.errors).toEqual([]);
+    expect(report.truncated).toBe(false);
+
+    // Step 4: A leaves the ring. Everything still opens, under B alone.
+    for (const [field, rowId, plain] of samples) {
+      const value = db.get(field)!.get(rowId)!;
+      expect(value.startsWith('enc:v2:k2:')).toBe(true);
+      expect(await decryptV2(value, at(field, rowId), RING_B)).toBe(plain);
+    }
+    const phone = db.get('contacts.encrypted_phone')!.get(id(7))!;
+    expect(await decryptV2(phone, at('contacts.encrypted_phone', id(7)), RING_B)).toBe('+447946000958');
+
+    // A second run finds nothing.
+    const calls = applyCalls;
+    await rewrapPii(memoryStore(), rotateDeps, { start: FROM_TOP, activeKid: 'k2' });
+    expect(applyCalls).toBe(calls);
+  });
+
+  it('without the active kid, enc:v2 values are left alone (US-695 behaviour)', async () => {
+    const value = await encryptV2('dana@example.com', at('leads.encrypted_email', id(1)), RING_A);
+    db.get('leads.encrypted_email')!.set(id(1), value);
+    await rewrapPii(memoryStore(), deps, { start: FROM_TOP });
+    expect(db.get('leads.encrypted_email')!.get(id(1))).toBe(value);
+  });
+
+  it('a value under a kid no longer in the ring is reported, never overwritten', async () => {
+    const value = await encryptV2('dana@example.com', at('leads.encrypted_email', id(1)), RING_A);
+    db.get('leads.encrypted_email')!.set(id(1), value);
+    const onlyB: RewrapDeps = {
+      decrypt: (v, ctx) => decryptV2(v, ctx, RING_B),
+      encrypt: (plain, ctx) => encryptV2(plain, ctx, RING_B),
+      decryptV2: (v, ctx) => decryptV2(v, ctx, RING_B),
+    };
+    const report = await rewrapPii(memoryStore(), onlyB, { start: FROM_TOP, activeKid: 'k2' });
+    expect(report.fields['leads.encrypted_email']).toMatchObject({ failed: 1, rewrapped: 0 });
+    expect(report.errors).toEqual([`leads.encrypted_email ${id(1)}: did not decrypt`]);
+    expect(db.get('leads.encrypted_email')!.get(id(1))).toBe(value);
   });
 });

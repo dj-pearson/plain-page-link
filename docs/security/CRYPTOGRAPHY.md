@@ -99,3 +99,4 @@ token endpoint (sso-callback) and a generic alert webhook an agent configures
 The first run of `pq-runtime.yml` after merge writes the table to its run
 summary; copy it here with its date (US-715).
 
+Rotating the keyring (add a kid, switch `PII_ACTIVE_KID`, let `pii_rewrap` move `enc:v2` values off the old kid, drop it): `docs/security/KEY_ROTATION.md` (US-697). `get_crypto_kid_status()` shows what each kid still holds.

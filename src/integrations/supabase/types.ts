@@ -9337,6 +9337,10 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: number;
       };
+      get_crypto_kid_status: {
+        Args: Record<PropertyKey, never>;
+        Returns: Record<string, unknown>[];
+      };
       get_crypto_migration_status: {
         Args: Record<PropertyKey, never>;
         Returns: Record<string, unknown>[];

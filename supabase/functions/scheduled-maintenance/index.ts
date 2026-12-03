@@ -447,7 +447,7 @@ serve(async (req) => {
             encrypt: (plain, ctx) => encryptV2(plain, ctx, ring),
             decryptV2: (value, ctx) => decryptV2(value, ctx, ring),
           },
-          { maxRows: Number.isFinite(maxRows) && maxRows > 0 ? maxRows : 1000 }
+          { maxRows: Number.isFinite(maxRows) && maxRows > 0 ? maxRows : 1000, activeKid: ring.activeKid }
         );
         let summary = summarizeRewrapReport(report);
         const { data: status, error: statusError } = await supabase.rpc('get_crypto_migration_status');

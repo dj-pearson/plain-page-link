@@ -2306,6 +2306,7 @@ const DEFINER_CALLABLE = new Map([
   ['top_slow_queries', { why: 'assert_caller_is_admin' }],
   ['get_system_health_summary', { why: 'assert_caller_is_admin' }],
   ['get_crypto_migration_status', { why: 'assert_caller_is_admin; counts only (US-695)' }],
+  ['get_crypto_kid_status', { why: 'assert_caller_is_admin; counts per kid only (US-697)' }],
   ['get_lookup_hash_status', { why: 'assert_caller_is_admin; counts only (US-712)' }],
 ]);
 
@@ -5464,6 +5465,61 @@ check('collapse_email_suppressions keeps exactly one, earliest opt-out (US-717)'
     } catch {
       /* refused */
     }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
+// US-697: a rotation re-wraps enc:v2 from one kid to another through
+// apply_pii_rewrap (same compare-and-swap, no updated_at bump), never to the
+// same kid; get_crypto_kid_status counts values per kid, for admins only.
+// ---------------------------------------------------------------------------
+check('apply_pii_rewrap moves enc:v2 between kids, and get_crypto_kid_status counts them (US-697)', () => {
+  const out = [];
+  for (const role of ['anon']) {
+    if (q(`SELECT has_function_privilege('${role}', 'public.get_crypto_kid_status()', 'EXECUTE')`)[0] !== 'f')
+      out.push(`${role} can execute get_crypto_kid_status`);
+  }
+  const user = '00000000-0697-4000-8000-000000000001';
+  const lead = '00000000-0697-4000-8000-000000000002';
+  const mv = (old, nw) => `'[{"row_id":"${lead}","old":"${old}","new":"${nw}"}]'`;
+  let rows;
+  try {
+    rows = q(`
+      BEGIN;
+      INSERT INTO auth.users (id) VALUES ('${user}');
+      SET LOCAL session_replication_role = replica;
+      INSERT INTO public.leads (id, user_id, lead_type, name, encrypted_email, updated_at)
+        VALUES ('${lead}', '${user}', 'buyer', 'Rotate', 'enc:v2:k1:aaa', '2020-01-01');
+      SET LOCAL session_replication_role = origin;
+      SET LOCAL request.jwt.claim.role = 'service_role';
+      SELECT 'before=' || coalesce(string_agg(kid || ':' || n, ',' ORDER BY kid), '') FROM public.get_crypto_kid_status()
+        WHERE field = 'leads.encrypted_email' AND kid IN ('k1', 'k2');
+      SELECT 'moved=' || count(*) FROM public.apply_pii_rewrap('leads.encrypted_email', ${mv('enc:v2:k1:aaa', 'enc:v2:k2:bbb')});
+      SELECT 'row=' || encrypted_email || '|' || (updated_at = '2020-01-01') FROM public.leads WHERE id = '${lead}';
+      SELECT 'after=' || coalesce(string_agg(kid || ':' || n, ',' ORDER BY kid), '') FROM public.get_crypto_kid_status()
+        WHERE field = 'leads.encrypted_email' AND kid IN ('k1', 'k2');
+      ROLLBACK;
+    `);
+  } catch (e) {
+    return [
+      ...out,
+      `kid rotation check raised: ${String(e.stderr || e.message)
+        .split('\n')
+        .filter((l) => l.includes('ERROR'))
+        .join('; ')}`,
+    ];
+  }
+  const v = Object.fromEntries(rows.map((r) => r.split(/=(.*)/s).slice(0, 2)));
+  if (v.before !== 'k1:1') out.push(`get_crypto_kid_status before the move read ${v.before}`);
+  if (v.moved !== '1') out.push('apply_pii_rewrap did not move an enc:v2 value to another kid');
+  if (v.row !== 'enc:v2:k2:bbb|true') out.push(`a kid move bumped updated_at or did not write (${v.row})`);
+  if (v.after !== 'k2:1') out.push(`get_crypto_kid_status after the move read ${v.after}`);
+  try {
+    q(`BEGIN; SELECT public.apply_pii_rewrap('leads.encrypted_email', ${mv('enc:v2:k1:aaa', 'enc:v2:k1:ccc')}); ROLLBACK;`);
+    out.push('apply_pii_rewrap accepted an enc:v2 move to the same kid');
+  } catch {
+    /* refused */
   }
   return out;
 });
