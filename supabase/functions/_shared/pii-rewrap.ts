@@ -29,7 +29,7 @@
  */
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import type { EncryptedField, FieldContext } from './envelope.ts';
-import { likePrefix } from './marketing-unsubscribe.ts';
+import { likePrefix } from './like-pattern.ts';
 
 export const REWRAP_FIELDS: readonly EncryptedField[] = [
   'leads.encrypted_email',

@@ -112,7 +112,7 @@ BEGIN
     RAISE EXCEPTION 'At most 500 rows per call' USING ERRCODE = 'invalid_parameter_value';
   END IF;
 
-  -- Only ever v1 -> v2, one entry per row. Anything else is a caller bug,
+  -- Only ever v1 -> v2, or v2 -> v2 under another kid (US-697), one entry per row. Anything else is a caller bug,
   -- and the whole batch is refused rather than partly applied.
   IF EXISTS (
     SELECT 1
@@ -163,7 +163,8 @@ BEGIN
       p_resource_id   => _field,
       p_ip_address    => NULL,
       p_user_agent    => NULL,
-      p_details       => jsonb_build_object('field', _field, 'rows', v_count, 'to', 'enc:v2'),
+      p_details       => jsonb_build_object('field', _field, 'rows', v_count, 'to', 'enc:v2',
+                                         'kid_moves', (SELECT count(*) FROM unnest(v_olds) AS o WHERE o LIKE 'enc:v2:%')),
       p_risk_level    => 'low',
       p_actor_id      => NULL
     );
@@ -212,3 +213,9 @@ COMMENT ON FUNCTION public.get_crypto_kid_status() IS
 
 REVOKE EXECUTE ON FUNCTION public.get_crypto_kid_status() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_crypto_kid_status() TO authenticated, service_role;
+
+COMMENT ON FUNCTION public.pii_rewrap_skip(jsonb, jsonb) IS
+  'US-695, US-712, US-713, US-714, US-697: true for an UPDATE inside apply_pii_rewrap / apply_lookup_rehash / apply_oauth_token_seal that only moves encrypted columns from enc:v1 to enc:v2 or between kids, seals plaintext tokens, and moves lookup fingerprints to h2. Triggers use it to tell a key change (same plaintext) from an edit.';
+
+COMMENT ON TABLE public.lead_retired_ciphertexts IS
+  'US-695, US-697: SHA-256 of each ciphertext a lead held before apply_pii_rewrap replaced it (enc:v1, or enc:v2 under a retired kid). locked_lead_ciphertexts matches these, so a locked lead''s old ciphertext pasted into a contact stays refused. Service role only; no browser access.';

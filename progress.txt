@@ -6765,3 +6765,15 @@ Owner actions:
 - US-718: Redeploy edge functions. Nothing changes until you act on the next two steps.
 - US-718: When `SELECT * FROM get_lookup_hash_status();` shows no `v1` for leads.* and contacts.* (or only rows that will not decrypt), set PII_LOOKUP_V1_RETIRED=true on the edge-functions deployment and redeploy.
 - Do NOT unset PII_ENCRYPTION_KEY before 2028-12-03: old unsubscribe links still need it, and so do any v1 email opt-outs left (see US-717).
+
+- US-697 [pqc] slice 1: rotating PII_KEYRING now needs no tool beyond the existing maintenance job. After PII_ACTIVE_KID changes, pii_rewrap moves every value still under the old key id to the new one (compare-and-swap, so an edit made meanwhile wins). A new admin-only status function, get_crypto_kid_status(), counts encrypted values per field and key id. docs/security/KEY_ROTATION.md is the runbook: add a kid, switch, let the jobs run, drop the old kid only when every check holds (24 months for unsubscribe links, MFA backup codes). A test rehearses a full A -> B rotation.
+Final: verify:schema on a fresh Postgres (new check, mutation-tested) all checks passed; tsc, deno check, types:check, smoke (86 functions), full vitest (3853 tests) green. Independent review: no blocking findings; suggestions applied.
+
+Owner actions:
+- US-697: Apply migrations (supabase db push), then redeploy edge functions.
+- US-697: Use docs/security/KEY_ROTATION.md for any rotation. Status queries in the SQL editor need `begin; set local request.jwt.claim.role = 'service_role'; ... commit;`.
+- US-697: In the vault, record beside each kid the date it stopped being active and the earliest date it may be removed (+24 months).
+
+Opened:
+- US-720 [pqc] Remove the PII_ENCRYPTION_KEY encrypt path (P2; blocked until you confirm PII_KEYRING is set in production)
+- US-721 [pqc] Settle held values, then remove v1 decryption behind LEGACY_PII_KEY (P2; needs US-720 and zero v1/held counts)

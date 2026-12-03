@@ -22,7 +22,7 @@
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import { lookupHashCandidates, normaliseForLookup, writeLookupHash, type LookupKeys } from './lookup-hash.ts';
 import type { Keyring } from './keyring.ts';
-import { likePrefix } from './marketing-unsubscribe.ts';
+import { likePrefix } from './like-pattern.ts';
 
 export type CaptureTable = 'listing_email_captures' | 'instagram_bio_email_captures';
 export const CAPTURE_TABLES: readonly CaptureTable[] = ['listing_email_captures', 'instagram_bio_email_captures'];

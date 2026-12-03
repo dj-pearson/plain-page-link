@@ -4,7 +4,8 @@
 **Story:** US-697. **Background:** `docs/security/POST_QUANTUM_PLAN.md`, `docs/security/CRYPTOGRAPHY.md`.
 
 This runbook covers replacing the active key in `PII_KEYRING` and retiring
-the old one. A rotation needs no tool beyond the scheduled re-wrap job.
+the old one. A rotation needs no tool beyond the scheduled-maintenance tasks
+listed in step 3.
 
 ## Where the secrets live
 
@@ -67,19 +68,43 @@ bounded batch per run:
   next run. The batch size is `PII_REWRAP_MAX_ROWS` (default 1000).
 - **`lookup_rehash`**: moves lead and contact fingerprints.
 - **`suppression_rehash`**: moves email opt-outs.
+- **`profile_phone_unseal`** (US-706): turns any `profiles.phone` ciphertext
+  back into plaintext, under whichever kid it was written. `pii_rewrap` does
+  not touch that column.
 
-To watch progress, run these in the SQL editor:
+To watch progress, run this in the SQL editor. The status functions are
+admin-only, and the editor has no signed-in user, so take the service role
+for the transaction:
 
 ```sql
-SELECT * FROM get_crypto_kid_status();       -- enc:v2 values per field and kid
-SELECT * FROM get_lookup_hash_status();      -- fingerprints per field and form
-SELECT * FROM get_crypto_migration_status(); -- v1 / v2 / plaintext / held per field
+begin;
+set local request.jwt.claim.role = 'service_role';
+select * from get_crypto_kid_status();       -- enc:v2 values per field and kid
+select * from get_lookup_hash_status();      -- fingerprints per field and form
+select * from get_crypto_migration_status(); -- v1 / v2 / plaintext / held per field
+commit;
 ```
 
 Step 3 is done when the old kid no longer appears in either
 `get_crypto_kid_status()` or `get_lookup_hash_status()`. If a row keeps
 failing, the scheduled-maintenance log names the field and row id, never
 the value.
+
+**A value that fails under every kid.** An agent's browser can write
+`leads.encrypted_*` and `contacts.encrypted_*`, so a row can hold a string
+that looks like `enc:v2:<old kid>:…` but opens under no key. A value copied
+from another row behaves the same way, because each value is bound to its
+row. Such a row fails on every run and keeps the old kid listed in
+`get_crypto_kid_status()`, so step 4 is never reached.
+
+It cannot be read with any key, so clearing it loses nothing. Do this only
+for the row ids the log names, and only once `pii_rewrap` has reported them
+failing on at least two runs:
+
+```sql
+update leads set encrypted_email = null where id = '<row id from the log>';
+-- or the column and table the log names
+```
 
 ### 4. Drop the old kid
 

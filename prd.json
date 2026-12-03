@@ -10881,8 +10881,41 @@
         "The runbook says a retired kid stays in PII_KEYRING while any b2.<kid> MFA backup code issued under it may still be in use (US-704): removing it, or unsetting the keyring, silently invalidates those codes"
       ],
       "priority": 2,
+      "passes": true,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md.\n\nFrom US-695 review (2026-12-03): get_crypto_migration_status and duplicated_pii_ciphertexts scan the six columns without an index; fine at today's size, revisit if leads/contacts grow past ~10^6 rows.\n\nPrerequisites widened by US-696's split: also needs US-711 and US-712 (lookup hashes off PII_ENCRYPTION_KEY) before the key can be retired.\n\nPrerequisites widened by US-712's split (2026-12-03): also needs US-717 (v1 suppressions re-derived or guarded) and US-718 (no v1 hashing; senders on PII_KEYRING alone). VERIFIED 2026-12-03 (slice 1 of 3): the re-wrap job (pii-rewrap.ts, scheduled-maintenance pii_rewrap with activeKid) now also moves enc:v2 values under a kid other than PII_ACTIVE_KID to the active kid; migration 20261203000720 lets pii_rewrap_skip and apply_pii_rewrap accept a v2->v2 move between different kids (same-kid moves refused, audit details count kid_moves) and adds admin-only get_crypto_kid_status() (values per field and kid). Rehearsal: pii-rewrap.test.ts 'rotating the keyring A -> B' rotates every re-wrapped field, data opens under B alone, second run no-op, unknown-kid values reported not overwritten, a concurrent edit wins, a value copied from another row fails. verify:schema check 'apply_pii_rewrap moves enc:v2 between kids' (mutation-tested; non-admin refused). docs/security/KEY_ROTATION.md written (secret locations only, 24-month unsubscribe retention, b2 MFA codes, compromise procedure, service-role SQL form). Shared likePrefix moved to _shared/like-pattern.ts. tsc clean; vitest 3853 passed; smoke OK (86 functions); fresh-DB verify:schema passed; types:check up to date; eslint no new problems. Independent review: no blocking findings; non-blocking fixes applied. Remaining criteria moved to US-720 (remove the v1 encrypt path and pii-crypto's values-only encrypt) and US-721 (settle held values, then remove v1 decryption behind LEGACY_PII_KEY)."
+    },
+    {
+      "id": "US-720",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC 6 slice 2: remove the PII_ENCRYPTION_KEY encrypt path",
+      "description": "Split from US-697. Every writer seals with PII_KEYRING (enc:v2) only. Remove the enc:v1 fallback in encryptField/encryptSecret callers and pii-crypto's values-only `encrypt` request (enc:v1, kept for cached pre-US-705 bundles). Owner-gated: PII_KEYRING and PII_ACTIVE_KID must be set on the production edge-functions app first, or every write that seals would fail.",
+      "acceptanceCriteria": [
+        "The code has no encrypt path that uses PII_ENCRYPTION_KEY; the policy test (US-692) forbids PBKDF2 for data keys",
+        "pii-crypto's values-only `encrypt` request (enc:v1, kept for cached pre-US-705 bundles) is removed: a request without targets is refused (US-705).",
+        "With PII_KEYRING unset, a write that needs sealing fails with a fixed error and writes nothing (no plaintext fallback, no v1)",
+        "Owner has confirmed PII_KEYRING is set in production (boot log shows the keyring) before this ships"
+      ],
+      "priority": 2,
       "passes": false,
-      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md.\n\nFrom US-695 review (2026-12-03): get_crypto_migration_status and duplicated_pii_ciphertexts scan the six columns without an index; fine at today's size, revisit if leads/contacts grow past ~10^6 rows.\n\nPrerequisites widened by US-696's split: also needs US-711 and US-712 (lookup hashes off PII_ENCRYPTION_KEY) before the key can be retired.\n\nPrerequisites widened by US-712's split (2026-12-03): also needs US-717 (v1 suppressions re-derived or guarded) and US-718 (no v1 hashing; senders on PII_KEYRING alone)."
+      "notes": "Split from US-697 (2026-12-03). Blocked on owner: confirm PII_KEYRING/PII_ACTIVE_KID are set on functions.agentbio.net."
+    },
+    {
+      "id": "US-721",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC 6 slice 3: settle held values, then remove v1 decryption behind LEGACY_PII_KEY",
+      "description": "Split from US-697. Once get_crypto_migration_status() reads zero v1 everywhere, v1 decryption moves behind an explicit LEGACY_PII_KEY and then goes. Held values (copies of another cell's v1 ciphertext) must be settled first.",
+      "acceptanceCriteria": [
+        "Every value get_crypto_migration_status() reports as held (a copy of another cell's v1 ciphertext) is settled before v1 decryption is removed: the copy in the contact is cleared or replaced, and the original re-wrapped. Note: profiles.phone ciphertext is readable by anyone, so anyone can create such copies of another agent's phone and keep it held; decide that case explicitly",
+        "v1 values pasted by the browser into leads.encrypted_* or contacts.encrypted_* stop opening once v1 decryption is removed; until then a locked lead's old v1 value pasted into another of the owner's leads is not caught (pre-existing; US-254 only checks contacts)",
+        "v1 decryption only runs when LEGACY_PII_KEY is set; PII_ENCRYPTION_KEY is no longer read for data keys",
+        "Not before 2028-12-03 for v1 unsubscribe tokens (US-696), unless those move to the legacy key too",
+        "Perf note: the off-kid pass in pii_rewrap adds about one query per field per run (~30) with no index on the prefix; fold into the existing no-index note or add partial indexes if run time grows"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Split from US-697 (2026-12-03). Needs: US-720; get_crypto_migration_status() v1 and held counts at zero; owner decision on profiles.phone held copies."
     },
     {
       "id": "US-698",

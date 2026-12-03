@@ -30,6 +30,7 @@
  */
 import { lookupHashCandidates, type LookupKeys } from './lookup-hash.ts';
 import { hmacKey, type Keyring } from './keyring.ts';
+import { likePrefix } from './like-pattern.ts';
 
 export const UNSUBSCRIBE_LISTS = ['listing', 'bio'] as const;
 export type UnsubscribeList = (typeof UNSUBSCRIBE_LISTS)[number];
@@ -288,10 +289,8 @@ export interface SuppressionClient {
   };
 }
 
-/** A LIKE pattern that matches `prefix` literally (kids may contain `_`). */
-export function likePrefix(prefix: string): string {
-  return `${prefix.replace(/[\\_%]/g, '\\$&')}%`;
-}
+// Re-exported for callers that already import it from here.
+export { likePrefix } from './like-pattern.ts';
 
 /** Thrown when an opt-out may exist that this process cannot recognise. */
 export class SuppressionCheckUnavailable extends Error {}

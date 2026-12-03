@@ -328,4 +328,36 @@ describe('rotating the keyring A -> B (US-697)', () => {
     expect(report.errors).toEqual([`leads.encrypted_email ${id(1)}: did not decrypt`]);
     expect(db.get('leads.encrypted_email')!.get(id(1))).toBe(value);
   });
+
+  it('an edit made between the read and the write wins over a kid move', async () => {
+    const field: EncryptedField = 'leads.encrypted_email';
+    db.get(field)!.set(id(1), await encryptV2('dana@example.com', at(field, id(1)), RING_A));
+    const edited = await encryptV2('new@example.com', at(field, id(1)), RING_AB);
+    const rotateDeps: RewrapDeps = {
+      decrypt: (v, ctx) => decryptV2(v, ctx, RING_AB),
+      encrypt: (plain, ctx) => encryptV2(plain, ctx, RING_AB),
+      decryptV2: (v, ctx) => decryptV2(v, ctx, RING_AB),
+    };
+    const store = memoryStore({ beforeApply: () => db.get(field)!.set(id(1), edited) });
+    const report = await rewrapPii(store, rotateDeps, { start: FROM_TOP, activeKid: 'k2' });
+    expect(report.fields[field]).toMatchObject({ rewrapped: 0, changed: 1 });
+    expect(db.get(field)!.get(id(1))).toBe(edited);
+  });
+
+  it('an enc:v2 value copied from another row is reported, not re-wrapped', async () => {
+    const field: EncryptedField = 'contacts.encrypted_email';
+    const original = await encryptV2('dana@example.com', at('leads.encrypted_email', id(1)), RING_A);
+    db.get('leads.encrypted_email')!.set(id(1), original);
+    db.get(field)!.set(id(2), original);
+    const rotateDeps: RewrapDeps = {
+      decrypt: (v, ctx) => decryptV2(v, ctx, RING_AB),
+      encrypt: (plain, ctx) => encryptV2(plain, ctx, RING_AB),
+      decryptV2: (v, ctx) => decryptV2(v, ctx, RING_AB),
+    };
+    const report = await rewrapPii(memoryStore(), rotateDeps, { start: FROM_TOP, activeKid: 'k2' });
+    expect(report.fields[field]).toMatchObject({ failed: 1, rewrapped: 0 });
+    expect(db.get(field)!.get(id(2))).toBe(original);
+    // The original, on its own row, moves.
+    expect(db.get('leads.encrypted_email')!.get(id(1))!.startsWith('enc:v2:k2:')).toBe(true);
+  });
 });

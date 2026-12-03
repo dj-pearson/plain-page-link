@@ -5521,6 +5521,13 @@ check('apply_pii_rewrap moves enc:v2 between kids, and get_crypto_kid_status cou
   } catch {
     /* refused */
   }
+  try {
+    q(`BEGIN; SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.role = 'authenticated';
+       SET LOCAL request.jwt.claim.sub = '${user}'; SELECT count(*) FROM public.get_crypto_kid_status(); ROLLBACK;`);
+    out.push('a signed-in non-admin can read get_crypto_kid_status');
+  } catch {
+    /* Admin only, as it should be */
+  }
   return out;
 });
 
