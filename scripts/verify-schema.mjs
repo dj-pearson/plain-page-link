@@ -5413,6 +5413,55 @@ check('The SSO client secret is not browser-readable or writable, and is sealed 
 });
 
 // ---------------------------------------------------------------------------
+// US-719: suppression_rehash_state() changes whenever an opt-out or a capture
+// is added, removed or has its address edited; it and maintenance_memos are
+// service role only.
+check('suppression_rehash_state tracks opt-outs and captures; memos are service role only (US-719)', () => {
+  const out = [];
+  for (const role of ['anon', 'authenticated']) {
+    if (q(`SELECT has_function_privilege('${role}', 'public.suppression_rehash_state()', 'EXECUTE')`)[0] !== 'f')
+      out.push(`${role} can execute suppression_rehash_state`);
+    for (const priv of ['SELECT', 'INSERT', 'UPDATE', 'DELETE'])
+      if (q(`SELECT has_table_privilege('${role}', 'public.maintenance_memos', '${priv}')`)[0] !== 'f')
+        out.push(`${role} holds ${priv} on maintenance_memos`);
+  }
+  let rows;
+  try {
+    rows = q(`
+      BEGIN;
+      SELECT 's0=' || public.suppression_rehash_state();
+      INSERT INTO public.email_suppressions (email_hash, source, method) VALUES ('${'e'.repeat(64)}', 'resend', 'bounce');
+      SELECT 's1=' || public.suppression_rehash_state();
+      INSERT INTO public.listing_email_captures (id, email, first_name)
+        VALUES ('00000000-0719-4000-8000-000000000001', 'dana@example.com', 'Dana');
+      SELECT 's2=' || public.suppression_rehash_state();
+      UPDATE public.listing_email_captures SET email = 'sam@example.com' WHERE id = '00000000-0719-4000-8000-000000000001';
+      SELECT 's3=' || public.suppression_rehash_state();
+      SELECT 's4=' || public.suppression_rehash_state();
+      INSERT INTO public.maintenance_memos (task, value) VALUES ('suppression_rehash', 'x')
+        ON CONFLICT (task) DO UPDATE SET value = EXCLUDED.value;
+      SELECT 'memo=' || value FROM public.maintenance_memos WHERE task = 'suppression_rehash';
+      ROLLBACK;
+    `);
+  } catch (e) {
+    return [
+      ...out,
+      `suppression_rehash_state check raised: ${String(e.stderr || e.message)
+        .split('\n')
+        .filter((l) => l.includes('ERROR'))
+        .join('; ')}`,
+    ];
+  }
+  const v = Object.fromEntries(rows.map((r) => r.split(/=(.*)/s).slice(0, 2)));
+  if (!/^[0-9a-f]{64}$/.test(v.s0 ?? '')) out.push(`suppression_rehash_state returned ${v.s0}`);
+  if (v.s1 === v.s0) out.push('a new opt-out did not change suppression_rehash_state');
+  if (v.s2 === v.s1) out.push('a new capture did not change suppression_rehash_state');
+  if (v.s3 === v.s2) out.push('an edited capture address did not change suppression_rehash_state');
+  if (v.s4 !== v.s3) out.push('suppression_rehash_state is not stable when nothing changes');
+  if (v.memo !== 'x') out.push('maintenance_memos upsert did not round-trip');
+  return out;
+});
+
 // US-717: collapse_email_suppressions replaces an address's opt-out rows with
 // one h2 row under the active kid, keeping the earliest, and refuses anything
 // that is not a fingerprint. Service role only.

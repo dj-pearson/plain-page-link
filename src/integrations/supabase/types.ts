@@ -3348,6 +3348,24 @@ export type Database = {
           },
         ];
       };
+      maintenance_memos: {
+        Row: {
+          task: string;
+          updated_at: string;
+          value: string;
+        };
+        Insert: {
+          task: string;
+          updated_at?: string;
+          value: string;
+        };
+        Update: {
+          task?: string;
+          updated_at?: string;
+          value?: string;
+        };
+        Relationships: [];
+      };
       mfa_temp_codes: {
         Row: {
           attempts: number | null;
@@ -9744,6 +9762,10 @@ export type Database = {
       };
       start_workflow_execution: {
         Args: { p_trigger_data?: Json; p_trigger_type: string; p_workflow_id: string };
+        Returns: string;
+      };
+      suppression_rehash_state: {
+        Args: Record<PropertyKey, never>;
         Returns: string;
       };
       top_listings: {

@@ -15,7 +15,11 @@
  * PII_ENCRYPTION_KEY is still needed, and isSuppressed refuses to answer
  * without it (marketing-unsubscribe.ts).
  *
- * Cheap when there is nothing to do: one count, then return.
+ * Cheap when there is nothing to do: one count, then return. And when every
+ * remaining row is one no capture can move (US-719): after a full pass with
+ * no collapse, the state it ran on is remembered (maintenance_memos), and
+ * later runs skip the capture tables until an opt-out or capture is added,
+ * removed or edited, or the keys change.
  *
  * No Deno globals, so vitest covers it (suppression-rehash.test.ts).
  */
@@ -41,6 +45,11 @@ export interface SuppressionRehashStore {
   findSuppressions(hashes: string[]): Promise<string[]>;
   /** Replace `old` with one row `target` (keeping the earliest opt-out); false when none of `old` was left. */
   collapse(target: string, old: string[]): Promise<boolean>;
+  /** US-719: a digest of every opt-out and capture (suppression_rehash_state). */
+  state(): Promise<string>;
+  /** US-719: the memo this task last stored, or null. */
+  getMemo(): Promise<string | null>;
+  setMemo(value: string): Promise<void>;
 }
 
 export interface SuppressionRehashReport {
@@ -52,6 +61,8 @@ export interface SuppressionRehashReport {
   /** Addresses whose opt-outs were collapsed to one h2 row. */
   collapsed: number;
   truncated: boolean;
+  /** US-719: nothing changed since the last full pass with no collapse; captures not read. */
+  skipped: boolean;
 }
 
 export interface SuppressionRehashOptions {
@@ -65,6 +76,16 @@ export interface SuppressionRehashOptions {
 /** Hashes per `in` lookup, to keep the request URL short. */
 const IN_CHUNK = 30;
 
+/**
+ * What a full pass depends on: the rows (from the database) and the keys
+ * (active kid, every kid, whether the legacy secret is set). Never a key.
+ */
+async function memoFor(dbState: string, keyring: Keyring, legacy: boolean): Promise<string> {
+  const text = JSON.stringify({ v: 1, db: dbState, active: keyring.activeKid, kids: [...keyring.kids].sort(), legacy });
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export async function rehashEmailSuppressions(
   store: SuppressionRehashStore,
   keyring: Keyring,
@@ -73,10 +94,25 @@ export async function rehashEmailSuppressions(
 ): Promise<SuppressionRehashReport> {
   const prefix = `h2:${keyring.activeKid}:`;
   const before = await store.countNotUnder(prefix);
-  const report: SuppressionRehashReport = { before, after: before, scanned: 0, collapsed: 0, truncated: false };
+  const report: SuppressionRehashReport = {
+    before,
+    after: before,
+    scanned: 0,
+    collapsed: 0,
+    truncated: false,
+    skipped: false,
+  };
   if (before === 0) return report;
 
   const keys: LookupKeys = { keyring, legacySecret: legacySecret || null };
+  // Taken before the scan: a row added while it runs changes the state, so
+  // the next run scans again.
+  const memo = await memoFor(await store.state(), keyring, keys.legacySecret !== null);
+  if ((await store.getMemo()) === memo) {
+    report.skipped = true;
+    return report;
+  }
+
   const maxRows = options.maxRows ?? 2000;
   const pageSize = Math.min(options.pageSize ?? 50, 200);
   const start = options.startAfter ?? crypto.randomUUID();
@@ -129,17 +165,27 @@ export async function rehashEmailSuppressions(
     carry = Math.max(budget, 0);
   }
   report.after = await store.countNotUnder(prefix);
+  // A full wrap that changed nothing: the same state can never change anything.
+  if (!report.truncated && report.collapsed === 0) await store.setMemo(memo);
   return report;
 }
 
 export function summarizeSuppressionRehashReport(report: SuppressionRehashReport): string {
   if (report.before === 0) return 'every email opt-out is already h2 under the active kid';
+  if (report.skipped) {
+    return (
+      `nothing changed since the last full pass; ${report.after} opt-out(s) left that only ` +
+      `PII_ENCRYPTION_KEY or a retired kid can match (no capture holds the address)`
+    );
+  }
   return (
     `${report.collapsed} address(es) moved to h2; ${report.after} opt-out(s) left that only ` +
     `PII_ENCRYPTION_KEY or a retired kid can match (no capture holds the address)` +
     (report.truncated ? ' (more next run)' : '')
   );
 }
+
+const MEMO_TASK = 'suppression_rehash';
 
 export function supabaseSuppressionRehashStore(db: SupabaseClient): SuppressionRehashStore {
   return {
@@ -169,6 +215,22 @@ export function supabaseSuppressionRehashStore(db: SupabaseClient): SuppressionR
         .in('email_hash', hashes);
       if (error) throw new Error(`email_suppressions lookup failed: ${error.message}`);
       return ((data ?? []) as { email_hash: string }[]).map((r) => r.email_hash);
+    },
+    async state() {
+      const { data, error } = await db.rpc('suppression_rehash_state');
+      if (error) throw new Error(`suppression_rehash_state failed: ${error.message}`);
+      return String(data ?? '');
+    },
+    async getMemo() {
+      const { data, error } = await db.from('maintenance_memos').select('value').eq('task', MEMO_TASK).maybeSingle();
+      if (error) throw new Error(`reading maintenance_memos failed: ${error.message}`);
+      return (data as { value: string } | null)?.value ?? null;
+    },
+    async setMemo(value) {
+      const { error } = await db
+        .from('maintenance_memos')
+        .upsert({ task: MEMO_TASK, value, updated_at: new Date().toISOString() }, { onConflict: 'task' });
+      if (error) throw new Error(`writing maintenance_memos failed: ${error.message}`);
     },
     async collapse(target, old) {
       const { data, error } = await db.rpc('collapse_email_suppressions', { _target: target, _old: old });
