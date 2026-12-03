@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.7";
 import { getCorsHeaders } from '../_shared/cors.ts';
+import { sealOAuthTokens } from '../_shared/oauth-credentials.ts';
 
 interface OAuthCallbackRequest {
   code: string;
@@ -108,19 +109,21 @@ serve(async (req) => {
     }
 
     // Store credentials in database
+    // US-703: the id is chosen here so the sealed tokens can be bound to it.
+    const credentialId = crypto.randomUUID();
     const { data: credential, error: insertError } = await supabase
       .from('bing_webmaster_oauth_credentials')
       .insert({
+        id: credentialId,
         user_id: userId,
-        access_token,
-        refresh_token,
+        ...(await sealOAuthTokens('bing_webmaster_oauth_credentials', credentialId, { access_token, refresh_token })),
         token_type,
         expires_at: expiresAt,
         scope,
         is_active: true,
         last_refreshed_at: new Date().toISOString(),
       })
-      .select()
+      .select('id')
       .single();
 
     if (insertError) {

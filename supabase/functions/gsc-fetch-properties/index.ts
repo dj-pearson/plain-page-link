@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.7";
 import { getCorsHeaders } from '../_shared/cors.ts';
+import { openOAuthTokens } from '../_shared/oauth-credentials.ts';
 import { getErrorMessage } from '../_shared/errorHelpers.ts';
 import { requireAuth } from '../_shared/auth.ts';
 import { errorStatus } from '../_shared/http-error.ts';
@@ -44,11 +45,21 @@ serve(async (req) => {
     console.log(`Fetching GSC properties for user: ${userId}`);
 
     // Get OAuth credentials from database
-    const { data: credentials, error: credError } = await supabase
+    const { data: storedCredentials, error: credError } = await supabase
       .from('gsc_oauth_credentials')
-      .select('access_token, refresh_token, expires_at')
+      .select('id, access_token, refresh_token, expires_at')
       .eq('user_id', userId)
       .maybeSingle();
+
+    // US-703: tokens are stored sealed; one that will not open means reconnect.
+    let credentials = null;
+    if (storedCredentials) {
+      try {
+        credentials = await openOAuthTokens('gsc_oauth_credentials', storedCredentials);
+      } catch (e) {
+        console.error('[gsc_oauth_credentials] stored token did not open; the account must be reconnected:', e instanceof Error ? e.message : e);
+      }
+    }
 
     if (credError || !credentials) {
       return new Response(

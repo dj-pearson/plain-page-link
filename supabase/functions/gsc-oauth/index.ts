@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.7";
 import { getCorsHeaders } from '../_shared/cors.ts';
+import { sealOAuthTokens } from '../_shared/oauth-credentials.ts';
 import { getErrorMessage } from '../_shared/errorHelpers.ts';
 import { requireAuth } from '../_shared/auth.ts';
 import { successResponse, errorResponse, unauthorizedResponse, handleUnexpectedError } from '../_shared/response.ts';
@@ -89,8 +90,11 @@ serve(async (req) => {
       const { error: updateError } = await supabase
         .from('gsc_oauth_credentials')
         .update({
-          access_token: tokens.access_token,
-          refresh_token: tokens.refresh_token || undefined,
+          // US-703: sealed as enc:v2, bound to this row.
+          ...(await sealOAuthTokens('gsc_oauth_credentials', existing.id, {
+            access_token: tokens.access_token,
+            refresh_token: tokens.refresh_token || undefined,
+          })),
           token_type: tokens.token_type || 'Bearer',
           expires_at: expiresAt.toISOString(),
           scope: tokens.scope,
@@ -105,13 +109,17 @@ serve(async (req) => {
 
       console.log('Updated existing GSC credentials');
     } else {
-      // Insert new credentials
+      // Insert new credentials; the id is chosen here so the tokens can be bound to it.
+      const id = crypto.randomUUID();
       const { error: insertError } = await supabase
         .from('gsc_oauth_credentials')
         .insert({
+          id,
           user_id: userId,
-          access_token: tokens.access_token,
-          refresh_token: tokens.refresh_token,
+          ...(await sealOAuthTokens('gsc_oauth_credentials', id, {
+            access_token: tokens.access_token,
+            refresh_token: tokens.refresh_token,
+          })),
           token_type: tokens.token_type || 'Bearer',
           expires_at: expiresAt.toISOString(),
           scope: tokens.scope,

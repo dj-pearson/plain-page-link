@@ -10972,8 +10972,8 @@
         "CRYPTOGRAPHY.md row updated"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md. Depends on US-694."
+      "passes": true,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md. Depends on US-694. VERIFIED 2026-12-03 (slice 1; rest split into US-713 backfill/re-wrap/status/grants and US-714 SSO secret): the 8 token columns are registered enc:v2 fields keyed by their row id; _shared/oauth-credentials.ts seals on write and opens on read; gsc-oauth and the GA4/Bing/Yandex callbacks choose the row id before insert and seal both tokens, and their post-insert select is narrowed to id; the *-sync refreshes seal the new access token; gsc-fetch-properties, gsc-fetch-core-web-vitals, gsc-sync-data and the three *-sync functions select id and open the tokens, treating one that will not open as not connected. Plaintext rows still read (until US-713). Tests: round trip, row/column binding refused, absent refresh token not cleared, null kept, plaintext passthrough, and a source guard over the 10 functions (shown to fail on the old gsc-oauth)."
     },
     {
       "id": "US-704",
@@ -11109,6 +11109,38 @@
         "After the backfill no code path reads PII_ENCRYPTION_KEY for hashing, except matching v1 suppressions for as long as they must be honoured (documented)",
         "docs/security/CRYPTOGRAPHY.md updated"
       ]
+    },
+    {
+      "id": "US-713",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC 12b: backfill plaintext OAuth tokens to enc:v2, re-wrap them, report them, and close their column grants",
+      "description": "US-703 slice 1 seals gsc_/ga4_/bing_webmaster_/yandex_webmaster_oauth_credentials.access_token and refresh_token on every write. Rows connected before that deploy still hold plaintext. Add a scheduled-maintenance task that seals plaintext tokens in place (compare-and-swap, idempotent, bounded per run), add the 8 fields to REWRAP_FIELDS and apply_pii_rewrap's allow-list so enc:v1 written without PII_KEYRING moves to v2, and make get_crypto_migration_status() count plaintext, v1 and v2 for them. Revoke SELECT on the token columns from anon and authenticated (only edge functions, as service role, read them) and have verify:schema hold that.",
+      "acceptanceCriteria": [
+        "A backfill seals existing plaintext rows idempotently, tested; a row refreshed between read and write is not overwritten",
+        "REWRAP_FIELDS and apply_pii_rewrap cover the 8 token fields; the US-703 exclusion in pii-rewrap.test.ts is removed",
+        "get_crypto_migration_status() reports plaintext/v1/v2 per token column",
+        "anon/authenticated cannot select the token columns (verify:schema)"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03). Split from US-703 (slice 1 sealed every write and opened every read of the OAuth token columns). Plan: docs/security/POST_QUANTUM_PLAN.md."
+    },
+    {
+      "id": "US-714",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC 12c: enterprise SSO client secret written through an edge function and stored as enc:v2",
+      "description": "enterprise_sso_config.oidc_client_secret is written in plaintext from the browser (src/components/auth/sso/SSOConfigForm.tsx, src/hooks/useSSO.ts) and read by sso-callback/index.ts. Move the write behind an edge function that seals it with the enc:v2 envelope (enterprise_sso_config.oidc_client_secret, bound to the row id), so the browser never reads the stored secret again (it may only replace it). sso-callback opens it. Backfill existing rows and revoke browser SELECT on the column.",
+      "acceptanceCriteria": [
+        "The browser can set or replace the secret but never read it back (test)",
+        "sso-callback decrypts; a value that will not open fails the login with a clear admin-facing error (test)",
+        "Existing rows are sealed by a backfill; anon/authenticated cannot select the column (verify:schema)",
+        "CRYPTOGRAPHY.md row updated"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03). Split from US-703 (slice 1 sealed every write and opened every read of the OAuth token columns). Plan: docs/security/POST_QUANTUM_PLAN.md."
     }
   ]
 }

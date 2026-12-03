@@ -237,9 +237,12 @@ describe('rewrapPii', () => {
 
   it('covers exactly the enc:v2 fields except profiles.phone, which is unsealed (US-706)', async () => {
     const { ENCRYPTED_FIELDS } = await import('./envelope');
+    // US-703 slice 1 seals the OAuth token columns on write; US-713 adds them
+    // to the re-wrap (and apply_pii_rewrap) with the plaintext backfill.
+    const awaitingUs713 = (f: string) => /_oauth_credentials\.(access|refresh)_token$/.test(f);
     expect([...REWRAP_FIELDS].sort()).toEqual(
       Object.keys(ENCRYPTED_FIELDS)
-        .filter((f) => f !== 'profiles.phone')
+        .filter((f) => f !== 'profiles.phone' && !awaitingUs713(f))
         .sort()
     );
   });

@@ -40,6 +40,15 @@ export const ENCRYPTED_FIELDS = {
   'contacts.encrypted_phone': 'contacts.id',
   'profiles.phone': 'profiles.id',
   'user_mfa_settings.totp_secret': 'user_mfa_settings.user_id',
+  // US-703: long-lived tokens to the owner's Google, Bing and Yandex accounts.
+  'gsc_oauth_credentials.access_token': 'gsc_oauth_credentials.id',
+  'gsc_oauth_credentials.refresh_token': 'gsc_oauth_credentials.id',
+  'ga4_oauth_credentials.access_token': 'ga4_oauth_credentials.id',
+  'ga4_oauth_credentials.refresh_token': 'ga4_oauth_credentials.id',
+  'bing_webmaster_oauth_credentials.access_token': 'bing_webmaster_oauth_credentials.id',
+  'bing_webmaster_oauth_credentials.refresh_token': 'bing_webmaster_oauth_credentials.id',
+  'yandex_webmaster_oauth_credentials.access_token': 'yandex_webmaster_oauth_credentials.id',
+  'yandex_webmaster_oauth_credentials.refresh_token': 'yandex_webmaster_oauth_credentials.id',
 } as const;
 export type EncryptedField = keyof typeof ENCRYPTED_FIELDS;
 

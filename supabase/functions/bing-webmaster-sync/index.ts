@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.7";
 import { getCorsHeaders } from '../_shared/cors.ts';
+import { openOAuthTokens, sealOAuthTokens } from '../_shared/oauth-credentials.ts';
 
 interface SyncRequest {
   site_id?: string;
@@ -48,12 +49,22 @@ serve(async (req) => {
     }
 
     // Get active OAuth credentials
-    const { data: credentials, error: credError } = await supabase
+    const { data: storedCredentials, error: credError } = await supabase
       .from('bing_webmaster_oauth_credentials')
       .select('*')
       .eq('user_id', userId)
       .eq('is_active', true)
       .single();
+
+    // US-703: tokens are stored sealed; one that will not open means reconnect.
+    let credentials = null;
+    if (storedCredentials) {
+      try {
+        credentials = await openOAuthTokens('bing_webmaster_oauth_credentials', storedCredentials);
+      } catch (e) {
+        console.error('[bing_webmaster_oauth_credentials] stored token did not open; the account must be reconnected:', e instanceof Error ? e.message : e);
+      }
+    }
 
     if (credError || !credentials) {
       return new Response(
@@ -92,7 +103,7 @@ serve(async (req) => {
       await supabase
         .from('bing_webmaster_oauth_credentials')
         .update({
-          access_token: accessToken,
+          ...(await sealOAuthTokens('bing_webmaster_oauth_credentials', credentials.id, { access_token: accessToken })),
           expires_at: expiresAt,
           last_refreshed_at: new Date().toISOString(),
         })
