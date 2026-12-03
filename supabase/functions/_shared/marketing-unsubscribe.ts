@@ -272,17 +272,25 @@ export function unsubscribeFooterText(
 }
 
 /** The slice of the Supabase client isSuppressed needs, so tests can fake it. */
+type SuppressionResult = PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>;
+
+/** The filters isSuppressed chains on a select. */
+export interface SuppressionQuery {
+  in(column: string, values: string[]): SuppressionQuery;
+  like(column: string, pattern: string): SuppressionQuery;
+  not(column: string, operator: 'like', pattern: string): SuppressionQuery;
+  limit(n: number): SuppressionResult;
+}
+
 export interface SuppressionClient {
   from(table: 'email_suppressions'): {
-    select(columns: string): {
-      in(column: string, values: string[]): {
-        limit(n: number): PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>;
-      };
-      not(column: string, operator: 'like', value: string): {
-        limit(n: number): PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>;
-      };
-    };
+    select(columns: string): SuppressionQuery;
   };
+}
+
+/** A LIKE pattern that matches `prefix` literally (kids may contain `_`). */
+export function likePrefix(prefix: string): string {
+  return `${prefix.replace(/[\\_%]/g, '\\$&')}%`;
 }
 
 /** Thrown when an opt-out may exist that this process cannot recognise. */
@@ -293,19 +301,20 @@ export class SuppressionCheckUnavailable extends Error {}
  * that cannot tell must not send.
  */
 export async function isSuppressed(client: SuppressionClient, email: string, keys: LookupKeys): Promise<boolean> {
-  // US-717: a v1 opt-out can be recognised only with PII_ENCRYPTION_KEY. While
-  // any remains (those US-717's job could not re-derive), a process without
-  // that key cannot tell whether this address opted out, so it must not send.
-  if (!keys.legacySecret) {
-    const { data, error } = await client
-      .from('email_suppressions')
-      .select('email_hash')
-      .not('email_hash', 'like', 'h2:%')
-      .limit(1);
+  // US-717: an opt-out stored in a form this process cannot compute (v1
+  // without PII_ENCRYPTION_KEY, h2 under a kid no longer in the ring, or
+  // anything at all with no key) would silently read as "not opted out". If
+  // any such row exists, this process cannot tell, so it must not send.
+  let unmatched = client.from('email_suppressions').select('email_hash');
+  for (const kid of keys.keyring?.kids ?? []) unmatched = unmatched.not('email_hash', 'like', likePrefix(`h2:${kid}:`));
+  if (keys.legacySecret) unmatched = unmatched.like('email_hash', 'h2:%');
+  {
+    const { data, error } = await unmatched.limit(1);
     if (error) throw new Error(`email_suppressions lookup failed: ${error.message}`);
     if (Array.isArray(data) && data.length > 0) {
       throw new SuppressionCheckUnavailable(
-        'v1 email suppressions remain and PII_ENCRYPTION_KEY is not set; refusing to send (US-717)'
+        'an email opt-out is stored in a form this deployment cannot match (v1 without PII_ENCRYPTION_KEY, or a kid ' +
+          'no longer in PII_KEYRING); refusing to send (US-717)'
       );
     }
   }

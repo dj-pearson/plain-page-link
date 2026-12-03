@@ -11116,8 +11116,8 @@
       "lane": "pqc",
       "round": 21,
       "priority": 2,
-      "passes": false,
-      "notes": "Post-quantum programme follow-up: slice of US-712. Plan: docs/security/POST_QUANTUM_PLAN.md.",
+      "passes": true,
+      "notes": "Post-quantum programme follow-up: slice of US-712. Plan: docs/security/POST_QUANTUM_PLAN.md. VERIFIED 2026-12-03: scheduled-maintenance task suppression_rehash (_shared/suppression-rehash.ts) finds each address in listing_email_captures / instagram_bio_email_captures and calls collapse_email_suppressions (migration 20261203000717; service role; insert-before-delete under row locks; keeps the earliest opt-out) to leave one h2 row under the active kid; second run writes nothing (tests incl. an orphan row). get_lookup_hash_status already reports email_suppressions forms; column comment and CRYPTOGRAPHY.md say the v1 count is what keeps PII_ENCRYPTION_KEY. isSuppressed now throws SuppressionCheckUnavailable whenever any opt-out is in a form this process cannot match (v1 without the legacy key, h2 under a kid not in the ring, any row with no key), and a source test holds that every drip sender asks it before sending with no catch in between. verify:schema check (mutation-tested) on a fresh DB, tsc, full vitest 3842 passed, deno check, smoke 86 OK, types regenerated. Independent review: no blocking findings; fixed: guard widened to retired kids / no key, LIKE escaping of `_` in kids, smaller in-list chunks, explicit NULL refusal. Rescan cost moved to US-719.",
       "id": "US-717",
       "title": "PQC 5d: re-derive and collapse v1 email suppressions, and never stop honouring an opt-out when PII_ENCRYPTION_KEY goes",
       "description": "email_suppressions stores only a hash, so its v1 rows cannot be re-hashed from themselves. Re-derive h2 for each v1 row from the capture tables (listing_email_captures, instagram_bio_email_captures) where the address still exists, insert the h2 row and delete the v1 row; collapse an address's several rows (v1, h2 per kid) to one h2 row under the active kid. Rows that cannot be re-derived (Resend bounces/complaints for addresses not in a capture) stay v1. Guard: while any v1 suppression remains, a drip sender with no PII_ENCRYPTION_KEY must refuse to send (and log), never send unchecked.",
@@ -11126,6 +11126,20 @@
         "get_lookup_hash_status shows the email_suppressions forms; the remaining v1 count is documented as what keeps PII_ENCRYPTION_KEY alive",
         "With v1 suppressions present and PII_ENCRYPTION_KEY unset, drip senders send nothing (test)"
       ]
+    },
+    {
+      "id": "US-719",
+      "lane": "pqc",
+      "round": 21,
+      "priority": 3,
+      "passes": false,
+      "title": "PQC 5f: suppression_rehash stops rescanning the capture tables when nothing can change",
+      "description": "Opt-outs for addresses in no capture (Resend bounces) stay v1 forever, so suppression_rehash reads up to 2000 captures and computes (kids+1) HMACs per address on every maintenance run without writing anything. Remember a completed full wrap with zero collapses (with the suppression and capture counts / max created_at at the time) and skip until a new suppression or capture arrives or the active kid changes.",
+      "acceptanceCriteria": [
+        "A run after a full zero-collapse wrap reads no captures when nothing has changed (test)",
+        "A new capture, suppression or active kid makes the next run scan again (test)"
+      ],
+      "notes": "Post-quantum programme follow-up: from the US-717 review. Plan: docs/security/POST_QUANTUM_PLAN.md."
     },
     {
       "lane": "pqc",

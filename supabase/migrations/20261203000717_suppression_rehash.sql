@@ -32,7 +32,7 @@ BEGIN
    WHERE o IS DISTINCT FROM _target;
   IF EXISTS (
     SELECT 1 FROM unnest(v_old) AS o
-     WHERE o !~ '^[0-9a-f]{64}$' AND o !~ '^h2:[A-Za-z0-9][A-Za-z0-9_-]{0,15}:[0-9a-f]{96}$'
+     WHERE o IS NULL OR (o !~ '^[0-9a-f]{64}$' AND o !~ '^h2:[A-Za-z0-9][A-Za-z0-9_-]{0,15}:[0-9a-f]{96}$')
   ) THEN
     RAISE EXCEPTION 'collapse_email_suppressions: an old value is not a lookup fingerprint'
       USING ERRCODE = 'invalid_parameter_value';

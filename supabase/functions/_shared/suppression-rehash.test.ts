@@ -152,4 +152,20 @@ describe('rehashEmailSuppressions (US-717)', () => {
     const rest = await rehashEmailSuppressions(store, K1, SECRET, { startAfter: id(3) });
     expect(rest).toMatchObject({ after: 0, truncated: false });
   });
+
+  it('with an opt-out no capture holds, later runs write nothing', async () => {
+    const suppressions = new Map([
+      [(await v1('bounced@example.com'))!, row('2025-01-01', 'bounce', 'resend')],
+      [(await v1('dana@example.com'))!, row('2025-01-01')],
+    ]);
+    const { store, collapses } = fakeStore(
+      { listing_email_captures: [{ id: id(1), email: 'dana@example.com' }], instagram_bio_email_captures: [] },
+      suppressions
+    );
+    await rehashEmailSuppressions(store, K1, SECRET, { startAfter: id(0) });
+    expect(collapses.length).toBe(1);
+    const second = await rehashEmailSuppressions(store, K1, SECRET, { startAfter: id(0) });
+    expect(collapses.length).toBe(1);
+    expect(second).toMatchObject({ before: 1, after: 1, collapsed: 0 });
+  });
 });

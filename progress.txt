@@ -6746,3 +6746,14 @@ Owner actions:
 - US-714: Apply migrations (supabase db push), then deploy the new sso-config-secret function and redeploy sso-callback and sso-initiate.
 - US-714: If an SSO client secret may have been seen while it was stored in plaintext, rotate it at the identity provider and re-enter it in SSO settings.
 - US-714: After the next scheduled-maintenance pass, `SELECT * FROM get_crypto_migration_status() WHERE field LIKE 'enterprise_sso%';` should show plaintext 0.
+
+- US-717 [pqc] Email opt-outs move to the new keyed fingerprint. A scheduled job finds each opted-out address again in the free-tool sign-up tables and replaces its old fingerprints with one new one in a single transaction, never leaving the address unprotected. Opt-outs for addresses in no sign-up (Resend bounces) stay old-style. The drip emails now refuse to send whenever any opt-out is stored in a form they cannot recognise (old-style without PII_ENCRYPTION_KEY, or under a key id removed from PII_KEYRING), instead of sending unchecked.
+Final: verify:schema on a fresh Postgres (new check, mutation-tested) all checks passed; tsc, deno check, types:check, smoke (86 functions), full vitest (366 files / 3842 tests) green. Independent review: no blocking findings; guard widened, LIKE escaping and request size fixed.
+
+Owner actions:
+- US-717: Apply migrations (supabase db push), then redeploy edge functions. The job runs on the next scheduled-maintenance pass once PII_KEYRING is set.
+- US-717: Then run `SELECT * FROM get_lookup_hash_status() WHERE field LIKE 'email_suppressions%';`. The v1 count left is opt-outs no sign-up holds; while it is above 0, keep PII_ENCRYPTION_KEY set, or the drips will stop sending (by design).
+- Never remove a kid from PII_KEYRING while that kid still shows in get_lookup_hash_status(): the drips will refuse to send until it is back.
+
+Opened:
+- US-719 [pqc] suppression_rehash stops rescanning the capture tables when nothing can change (P3)

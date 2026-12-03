@@ -22,6 +22,7 @@
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import { lookupHashCandidates, normaliseForLookup, writeLookupHash, type LookupKeys } from './lookup-hash.ts';
 import type { Keyring } from './keyring.ts';
+import { likePrefix } from './marketing-unsubscribe.ts';
 
 export type CaptureTable = 'listing_email_captures' | 'instagram_bio_email_captures';
 export const CAPTURE_TABLES: readonly CaptureTable[] = ['listing_email_captures', 'instagram_bio_email_captures'];
@@ -62,7 +63,7 @@ export interface SuppressionRehashOptions {
 }
 
 /** Hashes per `in` lookup, to keep the request URL short. */
-const IN_CHUNK = 60;
+const IN_CHUNK = 30;
 
 export async function rehashEmailSuppressions(
   store: SuppressionRehashStore,
@@ -146,7 +147,7 @@ export function supabaseSuppressionRehashStore(db: SupabaseClient): SuppressionR
       const { count, error } = await db
         .from('email_suppressions')
         .select('email_hash', { count: 'exact', head: true })
-        .not('email_hash', 'like', `${prefix}%`);
+        .not('email_hash', 'like', likePrefix(prefix));
       if (error) throw new Error(`counting email_suppressions failed: ${error.message}`);
       return count ?? 0;
     },

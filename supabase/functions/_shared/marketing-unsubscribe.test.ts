@@ -26,6 +26,8 @@ import {
   isV2UnsubscribeToken,
   V1_TOKENS_ACCEPTED_UNTIL,
   type SuppressionClient,
+  type SuppressionQuery,
+  likePrefix,
 } from './marketing-unsubscribe.ts';
 import { emailLookupHash } from './spam-guard.ts';
 import { parseKeyring } from './keyring.ts';
@@ -202,26 +204,38 @@ describe('unsubscribeSecret', () => {
   });
 });
 
+/** LIKE with `%` and `_` wildcards and `\\` escapes, as Postgres reads it. */
+function likeToRegExp(pattern: string): RegExp {
+  let re = '';
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i];
+    if (c === '\\') re += pattern[++i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    else if (c === '%') re += '.*';
+    else if (c === '_') re += '.';
+    else re += c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+  return new RegExp(`^${re}$`, 's');
+}
+
 function fakeClient(rows: string[], error: { message: string } | null = null) {
   const seen: Array<{ table: string; column: string; values: string[] }> = [];
   const client: SuppressionClient = {
     from: (table) => ({
-      select: () => ({
-        in: (column, values) => ({
+      select: () => {
+        const filters: ((v: string) => boolean)[] = [];
+        let inValues: { column: string; values: string[] } | null = null;
+        const q: SuppressionQuery = {
+          in: (column, values) => ((inValues = { column, values }), filters.push((v) => values.includes(v)), q),
+          like: (_c, p) => (filters.push((v) => likeToRegExp(p).test(v)), q),
+          not: (_c, _op, p) => (filters.push((v) => !likeToRegExp(p).test(v)), q),
           limit: async (n) => {
-            seen.push({ table, column, values });
-            const hits = values.filter((v) => rows.includes(v)).slice(0, n);
+            if (inValues) seen.push({ table, column: inValues.column, values: inValues.values });
+            const hits = rows.filter((v) => filters.every((f) => f(v))).slice(0, n);
             return { data: error ? null : hits.map((email_hash) => ({ email_hash })), error };
           },
-        }),
-        // `not like 'h2:%'`: the v1 rows.
-        not: () => ({
-          limit: async (n) => {
-            const hits = rows.filter((v) => !v.startsWith('h2:')).slice(0, n);
-            return { data: error ? null : hits.map((email_hash) => ({ email_hash })), error };
-          },
-        }),
-      }),
+        };
+        return q;
+      },
     }),
   };
   return { client, seen };
@@ -421,5 +435,31 @@ describe('isSuppressed without PII_ENCRYPTION_KEY (US-717)', () => {
       // No catch between the question and the send swallows a refusal.
       expect(src.slice(ask, send), fn).not.toMatch(/catch\s*[({]/);
     }
+  });
+
+  it('refuses when an opt-out is stored under a kid no longer in the ring', async () => {
+    const retired = await writeLookupHash(
+      { keyring: parseKeyring(`old:${key}`, 'old'), legacySecret: null },
+      'email',
+      'gone@example.com'
+    );
+    const { client } = fakeClient([retired!]);
+    await expect(isSuppressed(client, 'gone@example.com', { keyring: ring, legacySecret: SECRET })).rejects.toBeInstanceOf(
+      SuppressionCheckUnavailable
+    );
+  });
+
+  it('refuses with no key at all while any opt-out exists', async () => {
+    const h2 = await writeLookupHash(keyringOnly, 'email', 'dana@example.com');
+    const { client } = fakeClient([h2!]);
+    await expect(isSuppressed(client, 'dana@example.com', { keyring: null, legacySecret: null })).rejects.toBeInstanceOf(
+      SuppressionCheckUnavailable
+    );
+  });
+
+  it('matches a kid literally: `_` in a kid is not a wildcard', async () => {
+    expect(likePrefix('h2:a_b:')).toBe('h2:a\\_b:%');
+    expect(likeToRegExp(likePrefix('h2:a_b:')).test('h2:aXb:00')).toBe(false);
+    expect(likeToRegExp(likePrefix('h2:a_b:')).test('h2:a_b:00')).toBe(true);
   });
 });
