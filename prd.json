@@ -10810,8 +10810,8 @@
         "Owner action listed: set PII_KEYRING and PII_ACTIVE_KID on the edge-functions deployment"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+      "passes": true,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md.\n\nDONE 2026-12-03. supabase/functions/_shared/keyring.ts: parses PII_KEYRING/PII_ACTIVE_KID fail-closed (exactly 32 bytes, canonical base64, no repeated-byte or duplicate keys, at most 8 kids). Raw key bytes live in a module-private WeakMap, so they are never on the Keyring object. Per-purpose HKDF-SHA-512 subkeys (pii-aead, lookup, unsubscribe, oauth-state, mfa-backup-codes). aeadKey/hmacKey are non-extractable CryptoKeys cached per (kid, purpose). hmacKeysAll serves every kid. requireKeyring is for write paths. The boot log in edge-functions-server.ts names kids only. Docs: DEPLOYMENT.md §2.3, edge-functions.md, supabase/functions/.env.example. No stored data changes; PII_ENCRYPTION_KEY is untouched (nothing imports keyring.ts yet).\n\nVERIFIED: - npx vitest run supabase/functions/_shared/keyring.test.ts: 45 passed. This includes an independent RFC 5869 recomputation, and no-leak probes for a swapped key:kid and for a key pasted into PII_ACTIVE_KID, asserting no 8-character run of the key appears in the message.\n- deno check (deno 2.1.4 via npm) on keyring.ts: clean. A real-Deno smoke test (loadKeyring + aeadKey + a refused bad key) gave the expected output.\n- Full npx vitest run: 346 files, 3582 passed, 1 skipped. npx tsc --noEmit: exit 0. eslint ignores supabase/functions.\n\nREVIEW: the independent reviewer found 3 blocking issues, all fixed:\n1. Key material was echoed in errors when kid and key were swapped, or when a key was pasted into PII_ACTIVE_KID. Values are now echoed only after they pass the kid syntax check.\n2. The no-leak test could pass vacuously.\n3. edge-functions.md had no pointer to the keyring docs.\nAlso fixed from the non-blocking list: non-canonical base64, the byte-string fingerprint, raw bytes reachable on the Keyring object, keys made of one repeated byte, section order, and the kid-retirement rule (a kid stays until both its data and its outstanding MACs have moved). Carried into US-694 (requireKeyring on writes; a key-commitment note) and US-696 (h2:<kid>: prefix, field tag, verify under every kid)."
     },
     {
       "id": "US-694",
@@ -10824,7 +10824,9 @@
         "v1 values still decrypt; a v2 value moved to another row or column fails to decrypt (test)",
         "A v2 value under a kid not in the keyring fails closed with a clear error, never returns plaintext or empty",
         "pii-crypto batch caps are re-evaluated now that no PBKDF2 runs on v2, with the new numbers justified in a comment",
-        "Full vitest passes; tsc clean; edge-function redeploy listed as an owner action (deploy only after US-693's secrets are set)"
+        "Full vitest passes; tsc clean; edge-function redeploy listed as an owner action (deploy only after US-693's secrets are set)",
+        "Write paths call requireKeyring (US-693), so a keyring lost on redeploy fails the write instead of silently falling back to enc:v1; reads of v1 keep working",
+        "Use the cached aeadKey(keyring, kid) from _shared/keyring.ts; the design note records that AES-GCM is not key-committing and why the kid in the envelope makes that acceptable"
       ],
       "priority": 1,
       "passes": false,
@@ -10851,12 +10853,13 @@
       "lane": "pqc",
       "round": 21,
       "title": "PQC 5: lookup hashes and unsubscribe tokens move to their own subkeys (HMAC-SHA-384)",
-      "description": "leads/contacts email_hash and phone_hash, and marketing unsubscribe tokens, are HMAC-SHA256 keyed from PII_ENCRYPTION_KEY itself, so rotating the encryption key breaks duplicate detection and every unsubscribe link already sent. Move them to HMAC-SHA-384 (CNSA 2.0 hash) under the US-693 lookup and unsubscribe subkeys, with a version prefix (h2:). Writes use h2. Duplicate checks compare against both versions until the backfill finishes. The backfill recomputes h2 from decrypted values in the same pass as US-695 where possible. The unsubscribe endpoint keeps accepting v1 tokens for 24 months, since links already sitting in inboxes must keep working (CAN-SPAM/GDPR).",
+      "description": "leads/contacts email_hash and phone_hash, and marketing unsubscribe tokens, are HMAC-SHA256 keyed from PII_ENCRYPTION_KEY itself, so rotating the encryption key breaks duplicate detection and every unsubscribe link already sent. Move them to HMAC-SHA-384 (CNSA 2.0 hash) under the US-693 lookup and unsubscribe subkeys, with a version and kid prefix (h2:<kid>:), plus a field tag in the MAC input (email vs phone, since both share the lookup subkey). Writes use h2. Duplicate checks compare against both versions until the backfill finishes. The backfill recomputes h2 from decrypted values in the same pass as US-695 where possible. The unsubscribe endpoint keeps accepting v1 tokens for 24 months, since links already sitting in inboxes must keep working (CAN-SPAM/GDPR).",
       "acceptanceCriteria": [
         "New leads/contacts get h2 hashes; duplicate detection finds a match across v1 and h2 during the transition (test)",
         "Unsubscribe links already sent (v1 tokens) still work; new emails carry v2 tokens (test)",
         "Lookup-hash columns stay unreadable by anon/authenticated (US-559 grants unchanged; verify:schema passes)",
-        "After the backfill, no code path reads PII_ENCRYPTION_KEY for hashing"
+        "After the backfill, no code path reads PII_ENCRYPTION_KEY for hashing",
+        "Lookups and unsubscribe verification try every kid via hmacKeysAll, so changing PII_ACTIVE_KID breaks neither duplicate detection nor links already sent (test)"
       ],
       "priority": 2,
       "passes": false,

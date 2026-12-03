@@ -6565,3 +6565,9 @@ Owner actions:
 Opened:
 - US-703 [pqc] Encrypt stored third-party credentials (search-console OAuth tokens, SSO oidc_client_secret); plaintext today
 - US-704 [pqc] MFA backup codes are 40 bits, stored as unsalted SHA-256
+
+- US-693 [pqc] Versioned PII keyring: 256-bit keys with kids, HKDF-SHA-512 per-purpose subkeys, fail-closed parsing, no key material in errors or logs (supabase/functions/_shared/keyring.ts)
+Final: tsc clean, 346 files / 3582 tests pass, deno check clean. Independent review: 3 blocking findings fixed (key echoed in errors on swapped input; vacuous no-leak test; missing doc pointer).
+
+Owner actions:
+- US-693 (optional now, required before US-694 deploys): generate one key with `openssl rand -base64 32` on a trusted machine and store it in the production password manager first. Then set PII_KEYRING=k2026a:<key> and PII_ACTIVE_KID=k2026a on the edge-functions Coolify app, and redeploy. The boot log should read "PII keyring: 1 key(s) [k2026a], active k2026a". Keep PII_ENCRYPTION_KEY unchanged. Steps: docs/deploy/DEPLOYMENT.md §2.3.

@@ -82,31 +82,6 @@ Rotating to a fresh key is a **separate** job: every stored `enc:v1:` value
 would become undecryptable, so it needs a backfill that decrypts under the old
 key and re-encrypts under the new one before the old key is retired.
 
-### 2.3 Setting up the PII keyring (US-693)
-
-The keyring replaces the password-style `PII_ENCRYPTION_KEY` with random
-256-bit keys that carry a key id. Each purpose (field encryption, lookup
-hashes, unsubscribe tokens, ...) gets its own subkey through HKDF-SHA-512.
-Plan: `docs/security/POST_QUANTUM_PLAN.md`.
-
-1. Generate one key on a trusted machine: `openssl rand -base64 32`. Do not
-   paste it into chat, a ticket, a commit or a note.
-2. Store it first in the password manager or vault you use for production
-   secrets, under a name such as "AgentBio PII keyring k2026a". Losing it
-   means losing every value written under it.
-3. On the edge-functions app (functions.agentbio.net, Coolify), set
-   `PII_KEYRING=k2026a:<the key>` and `PII_ACTIVE_KID=k2026a`.
-4. Leave `PII_ENCRYPTION_KEY` exactly as it is. Existing data is still under
-   it until the re-encryption job (US-695) reports zero.
-5. Redeploy and check the boot log. It should print
-   `PII keyring: 1 key(s) [k2026a], active k2026a`. `PII keyring
-   misconfigured: ...` names what is wrong without showing the key.
-
-Until US-694 ships nothing writes with the keyring, so setting it early is
-harmless. Rotation later works like this: add a second `kid:key` entry, switch
-`PII_ACTIVE_KID`, run the re-encryption job, and only then remove the old
-entry.
-
 ### 2.2 Retiring the plaintext lead columns (US-086)
 
 `leads.email` and `leads.phone` are gone. They were dual-written beside
@@ -148,6 +123,41 @@ and changes nothing, so a partial or skipped backfill cannot silently destroy
 contact data — but run the steps in order anyway.
 
 ---
+
+### 2.3 Setting up the PII keyring (US-693)
+
+The keyring replaces the password-style `PII_ENCRYPTION_KEY` with random
+256-bit keys that carry a key id. Each purpose (field encryption, lookup
+hashes, unsubscribe tokens, ...) gets its own subkey through HKDF-SHA-512.
+Plan: `docs/security/POST_QUANTUM_PLAN.md`.
+
+1. Generate one key on a trusted machine: `openssl rand -base64 32`. Do not
+   paste it into chat, a ticket, a commit or a note.
+2. Store it first in the password manager or vault you use for production
+   secrets, under a name such as "AgentBio PII keyring k2026a". Losing it
+   means losing every value written under it.
+3. On the edge-functions app (functions.agentbio.net, Coolify), set
+   `PII_KEYRING=k2026a:<the key>` and `PII_ACTIVE_KID=k2026a`.
+4. Leave `PII_ENCRYPTION_KEY` exactly as it is. Existing data is still under
+   it until the re-encryption job (US-695) reports zero.
+5. Redeploy and check the boot log. It should print
+   `PII keyring: 1 key(s) [k2026a], active k2026a`. `PII keyring
+   misconfigured: ...` names the entry and what is wrong, never the key (even
+   when kid and key are swapped).
+
+Until US-694 ships nothing writes with the keyring, so setting it early is
+harmless. Rotation later works like this:
+
+1. Add a second `kid:key` entry.
+2. Switch `PII_ACTIVE_KID` to it.
+3. Run the re-encryption job.
+4. Remove the old entry only when **both** of these hold:
+   - no data is encrypted under it (the migration status reads zero);
+   - no MAC made with it still has to verify. Unsubscribe links signed under
+     a kid stay valid for 24 months (US-696).
+
+The ring holds up to 8 kids, which covers that overlap. Entries are separated by
+commas; `+`, `/` and `=` from `openssl rand -base64 32` are expected.
 
 ## 3. Deployment steps
 

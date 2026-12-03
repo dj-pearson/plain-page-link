@@ -153,3 +153,10 @@ and `cf-connecting-ip` are whatever the client sent while
 | --- | --- | --- |
 | `TRUSTED_PROXY_HOPS` | `1` | another proxy we run sits between Traefik and the server |
 | `TRUST_CF_CONNECTING_IP` | unset | the functions host is moved behind Cloudflare (orange cloud) |
+
+## PII keyring (US-693)
+
+`PII_KEYRING` (`kid:base64key` entries, comma-separated, each key exactly 32
+random bytes from `openssl rand -base64 32`) and `PII_ACTIVE_KID` are set on
+this Coolify application. The boot log prints the kids it loaded, never a key.
+Setup, backup and rotation: `docs/deploy/DEPLOYMENT.md` §2.3.
