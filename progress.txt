@@ -6718,3 +6718,15 @@ Final: deno check, tsc, smoke (85 functions), verify:schema (all checks passed),
 Owner actions:
 - US-711: Redeploy edge functions. Nothing else; with PII_KEYRING unset behaviour is unchanged.
 - Do NOT remove PII_ENCRYPTION_KEY yet: old opt-outs and fingerprints still need it until US-712 ships and its backfill reports done.
+
+- US-712 [pqc] (slice 1) A scheduled job now converts the lead and contact fingerprints stored before US-711 to the new HMAC-SHA-384 form under the active key, a bounded batch per run, never overwriting a row edited meanwhile and without counting as an edit. Admins can see what is left with get_lookup_hash_status().
+Final: verify:schema on a fresh Postgres (new behavioural check, mutation-tested) all checks passed; deno check, tsc, smoke (85 functions), full vitest (361 files / 3810 tests) green. Independent review: no blocking findings; fixed one table starving the other and a looser-than-needed format check.
+
+Owner actions:
+- US-712: Apply migrations (supabase db push), then redeploy edge functions. The job only runs once PII_KEYRING is set; until then nothing changes.
+- US-712: After PII_KEYRING is set, run in the SQL editor `SELECT * FROM get_lookup_hash_status();` now and then. When every leads.* and contacts.* row shows only h2:<your active kid>, report it (that unblocks US-718). email_suppressions rows are US-717.
+- Still keep PII_ENCRYPTION_KEY.
+
+Opened:
+- US-717 [pqc] Re-derive and collapse v1 email suppressions; never send to an opted-out address when PII_ENCRYPTION_KEY goes
+- US-718 [pqc] Lookups and opt-outs on PII_KEYRING alone; stop computing v1 for leads and contacts

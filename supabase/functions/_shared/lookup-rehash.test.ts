@@ -147,10 +147,31 @@ describe('rehashLookupHashes (US-712)', () => {
     const { store } = fakeStore({ leads, contacts: [] });
     const partial = await rehashLookupHashes(store, deps, K1, { startAfter: id(3), maxRows: 3, pageSize: 2 });
     expect(partial.truncated).toBe(true);
-    // Rows after the start first (4, 5), then from the beginning (1).
-    expect(leads.map((r) => r.email_hash!.startsWith('h2:'))).toEqual([true, false, false, true, true]);
+    // Leads' share of 3 is 2: rows after the start first (4, 5); 1..3 next run.
+    expect(leads.map((r) => r.email_hash!.startsWith('h2:'))).toEqual([false, false, false, true, true]);
     const rest = await rehashLookupHashes(store, deps, K1, { startAfter: id(3), pageSize: 2 });
     expect(rest.truncated).toBe(false);
     expect(leads.every((r) => r.email_hash!.startsWith('h2:k1:'))).toBe(true);
+  });
+
+  it('rows in leads that never decrypt do not starve contacts', async () => {
+    const leads = await Promise.all([1, 2, 3, 4, 5, 6].map((n) => v1Row(n, `p${n}@example.com`, null)));
+    for (const row of leads) row.encrypted_email = 'enc:BROKEN';
+    const contacts = [await v1Row(20, 'sam@example.com', null)];
+    const { store } = fakeStore({ leads, contacts });
+    const report = await rehashLookupHashes(store, deps, K1, { startAfter: id(0), maxRows: 4, pageSize: 2 });
+    expect(report.truncated).toBe(true);
+    expect(report.tables.leads).toMatchObject({ rehashed: 0, undecryptable: 2 });
+    expect(report.tables.contacts).toMatchObject({ rehashed: 1 });
+    expect(contacts[0].email_hash).toMatch(/^h2:k1:/);
+  });
+
+  it('a table with little to do passes its share to the next', async () => {
+    const leads = [await v1Row(1, 'dana@example.com', null)];
+    const contacts = await Promise.all([20, 21, 22, 23].map((n) => v1Row(n, `c${n}@example.com`, null)));
+    const { store } = fakeStore({ leads, contacts });
+    const report = await rehashLookupHashes(store, deps, K1, { startAfter: id(0), maxRows: 6, pageSize: 2 });
+    expect(report.tables.contacts).toMatchObject({ rehashed: 4 });
+    expect(report.truncated).toBe(false);
   });
 });

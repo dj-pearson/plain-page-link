@@ -77,7 +77,7 @@ export interface RehashReport {
 }
 
 export interface RehashOptions {
-  /** Rows processed this run, across both tables. Default 1000. */
+  /** Rows processed this run, split between the tables (unused share carries over). Default 1000. */
   maxRows?: number;
   /** Rows per read and per apply call (at most 500). Default 200. */
   pageSize?: number;
@@ -133,18 +133,25 @@ export async function rehashLookupHashes(
   // h2 only: the legacy secret plays no part in what is written here.
   const keys: LookupKeys = { keyring, legacySecret: null };
   const report: RehashReport = { tables: {}, truncated: false };
-  let budget = maxRows;
+  // Each table gets its own share, so rows in one table that never decrypt
+  // (and so stay candidates) cannot use up every run and starve the other.
+  // What a table leaves unused passes to the next.
+  let carry = 0;
 
-  for (const table of REHASH_TABLES) {
+  for (const [index, table] of REHASH_TABLES.entries()) {
     const tr = emptyReport();
     report.tables[table] = tr;
+    let budget = Math.floor(maxRows / REHASH_TABLES.length) + (index === 0 ? maxRows % REHASH_TABLES.length : 0) + carry;
+    carry = 0;
+    let exhausted = false;
     // Two passes: (start, end], then [beginning, start].
     for (const pass of [0, 1] as const) {
       let after: string | null = pass === 0 ? start : null;
       for (;;) {
         if (budget <= 0) {
           report.truncated = true;
-          return report;
+          exhausted = true;
+          break;
         }
         let page = await store.candidates(table, prefix, after, Math.min(pageSize, budget));
         if (pass === 1) page = page.filter((r) => r.id <= start);
@@ -176,7 +183,9 @@ export async function rehashLookupHashes(
         }
         if (pass === 1 && after >= start) break;
       }
+      if (exhausted) break;
     }
+    carry = Math.max(budget, 0);
   }
   return report;
 }

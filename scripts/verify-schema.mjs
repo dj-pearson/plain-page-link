@@ -5216,10 +5216,10 @@ check('apply_lookup_rehash is a compare-and-swap that does not hide edits (US-71
       SELECT 'audit0=' || count(*) FROM public.audit_logs WHERE resource_id = '${lead}';
       SELECT 'cands=' || string_agg(id::text, ',' ORDER BY id) FROM public.lookup_rehash_candidates('leads', 'h2:k_1:', NULL, 10)
         WHERE id IN ('${lead}', '${other}');
-      SELECT 'stale=' || count(*) FROM public.apply_lookup_rehash('leads', '[${row(lead, 'enc:v2:k:edited', 'v1hash', 'h2:k1:new')}]');
-      SELECT 'stalehash=' || count(*) FROM public.apply_lookup_rehash('leads', '[${row(lead, 'enc:v2:k:lead', 'other', 'h2:k1:new')}]');
-      SELECT 'lead=' || count(*) FROM public.apply_lookup_rehash('leads', '[${row(lead, 'enc:v2:k:lead', 'v1hash', 'h2:k1:new')}]');
-      SELECT 'contact=' || count(*) FROM public.apply_lookup_rehash('contacts', '[${row(contact, 'enc:v2:k:contact', 'v1c', 'h2:k1:c')}]');
+      SELECT 'stale=' || count(*) FROM public.apply_lookup_rehash('leads', '[${row(lead, 'enc:v2:k:edited', 'v1hash', 'h2:k1:' + 'a'.repeat(96))}]');
+      SELECT 'stalehash=' || count(*) FROM public.apply_lookup_rehash('leads', '[${row(lead, 'enc:v2:k:lead', 'other', 'h2:k1:' + 'a'.repeat(96))}]');
+      SELECT 'lead=' || count(*) FROM public.apply_lookup_rehash('leads', '[${row(lead, 'enc:v2:k:lead', 'v1hash', 'h2:k1:' + 'a'.repeat(96))}]');
+      SELECT 'contact=' || count(*) FROM public.apply_lookup_rehash('contacts', '[${row(contact, 'enc:v2:k:contact', 'v1c', 'h2:k1:' + 'c'.repeat(96))}]');
       SELECT 'leadrow=' || email_hash || '|' || (updated_at = '2020-01-01') FROM public.leads WHERE id = '${lead}';
       SELECT 'contactrow=' || coalesce(email_hash, '-') || '|' || (updated_at = '2020-01-01')
         FROM public.contacts WHERE id = '${contact}';
@@ -5244,8 +5244,8 @@ check('apply_lookup_rehash is a compare-and-swap that does not hide edits (US-71
   if (v.stale !== '0') out.push('apply_lookup_rehash wrote although the ciphertext had changed');
   if (v.stalehash !== '0') out.push('apply_lookup_rehash wrote although the fingerprint had changed');
   if (v.lead !== '1' || v.contact !== '1') out.push('apply_lookup_rehash did not write a current row');
-  if (v.leadrow !== 'h2:k1:new|true') out.push('a lead re-hash bumped updated_at or did not write');
-  if (v.contactrow !== 'h2:k1:c|true')
+  if (v.leadrow !== `h2:k1:${'a'.repeat(96)}|true`) out.push('a lead re-hash bumped updated_at or did not write');
+  if (v.contactrow !== `h2:k1:${'c'.repeat(96)}|true`)
     out.push('a contact re-hash was cleared by the contacts trigger or bumped updated_at');
   if (Number(v.audit1) !== a0) out.push('a re-hash wrote a per-row audit row');
   if (Number(v.audit2) !== a0 + 1) out.push('with the flag set, an edit alongside a re-hash escaped the audit log');
@@ -5253,10 +5253,11 @@ check('apply_lookup_rehash is a compare-and-swap that does not hide edits (US-71
     ['a fingerprint cleared', `'[${row(lead, 'enc:v2:k:lead', 'v1hash', null)}]'`],
     ['a fingerprint set from nothing', `'[${row(lead, 'enc:v2:k:lead', 'v1hash', 'v1hash', null, 'h2:k1:p')}]'`],
     ['a move to a non-h2 value', `'[${row(lead, 'enc:v2:k:lead', 'v1hash', 'v1other')}]'`],
+    ['a malformed h2 value', `'[${row(lead, 'enc:v2:k:lead', 'v1hash', 'h2:k1:short')}]'`],
     ['a row with nothing to move', `'[${row(lead, 'enc:v2:k:lead', 'v1hash', 'v1hash')}]'`],
     [
       'a duplicated row id',
-      `'[${row(lead, 'a', 'x', 'h2:k1:a')},${row(lead, 'b', 'y', 'h2:k1:b')}]'`,
+      `'[${row(lead, 'a', 'x', 'h2:k1:' + 'a'.repeat(96))},${row(lead, 'b', 'y', 'h2:k1:' + 'b'.repeat(96))}]'`,
     ],
   ]) {
     try {

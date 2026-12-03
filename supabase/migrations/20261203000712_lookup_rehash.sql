@@ -138,7 +138,8 @@ BEGIN
     RAISE EXCEPTION 'At most 500 rows per call' USING ERRCODE = 'invalid_parameter_value';
   END IF;
 
-  -- Each fingerprint either stays as it was or moves from a value to h2; at
+  -- Each fingerprint either stays as it was or moves from a value to a
+  -- well-formed h2 (h2:<kid>:<96 hex>); at
   -- least one moves; one entry per row. Anything else is a caller bug, and
   -- the whole batch is refused rather than partly applied.
   IF EXISTS (
@@ -147,9 +148,9 @@ BEGIN
                                           old_phone_hash text, new_phone_hash text)
      WHERE r.row_id IS NULL
         OR NOT (r.new_email_hash IS NOT DISTINCT FROM r.old_email_hash
-                OR (r.old_email_hash IS NOT NULL AND coalesce(r.new_email_hash, '') LIKE 'h2:%'))
+                OR (r.old_email_hash IS NOT NULL AND coalesce(r.new_email_hash, '') ~ '^h2:[A-Za-z0-9][A-Za-z0-9_-]{0,15}:[0-9a-f]{96}$'))
         OR NOT (r.new_phone_hash IS NOT DISTINCT FROM r.old_phone_hash
-                OR (r.old_phone_hash IS NOT NULL AND coalesce(r.new_phone_hash, '') LIKE 'h2:%'))
+                OR (r.old_phone_hash IS NOT NULL AND coalesce(r.new_phone_hash, '') ~ '^h2:[A-Za-z0-9][A-Za-z0-9_-]{0,15}:[0-9a-f]{96}$'))
         OR (r.new_email_hash IS NOT DISTINCT FROM r.old_email_hash
             AND r.new_phone_hash IS NOT DISTINCT FROM r.old_phone_hash)
   ) OR (
