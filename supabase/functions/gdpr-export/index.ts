@@ -111,17 +111,17 @@ serve(async (req: Request) => {
       );
       return new Response(
         JSON.stringify(
-          outcome.ok
-            ? {
+          outcome.ok === false
+            ? { success: false, error: outcome.error }
+            : {
                 success: true,
                 expiresAt: outcome.expiresAt,
                 message: 'We have emailed you a fresh download link.',
               }
-            : { success: false, error: outcome.error }
         ),
         {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          status: outcome.ok ? 200 : outcome.status,
+          status: outcome.ok === false ? outcome.status : 200,
         }
       );
     }
@@ -245,7 +245,7 @@ serve(async (req: Request) => {
       // Larger than the buffer: streamed, one page held at a time. A section
       // that fails from here on aborts the body before the closing brace.
       const body = exportDownloadStream(start.head, start.rest, async (outcome) => {
-        if (outcome.ok) {
+        if (outcome.ok === true) {
           await auditSuccess(outcome.summary);
         } else if ('cancelled' in outcome) {
           // The client stopped reading (tab closed, the dashboard's timeout, a

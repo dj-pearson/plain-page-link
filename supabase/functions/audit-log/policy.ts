@@ -88,7 +88,7 @@ export function parseClientAuditEvent(body: unknown): ClientAuditResult {
     return { ok: false, error: 'details must be an object' };
   }
 
-  let stored: Record<string, unknown> = details ? { ...details } : {};
+  let stored: Record<string, unknown> = details ? { ...(details as Record<string, unknown>) } : {};
   const size = new TextEncoder().encode(JSON.stringify(stored)).length;
   if (size > MAX_DETAILS_BYTES) stored = { details_truncated: true, details_bytes: size };
   // Set last, so a client cannot pass client_reported: false.

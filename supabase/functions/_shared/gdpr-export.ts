@@ -625,7 +625,7 @@ export async function writeExportDocument(
   const it = exportDocumentChunks(reader, subject, decrypt, { now, pageSize, maxRows });
   for (;;) {
     const step = await it.next();
-    if (step.done) return { chunks, ...step.value };
+    if (step.done === true) return { chunks, ...step.value };
     chunks.push(step.value);
   }
 }
@@ -675,7 +675,7 @@ export async function startExportDownload(
   try {
     for (;;) {
       const step = await chunks.next();
-      if (step.done) return { kind: 'complete', body: held.join(''), summary: step.value };
+      if (step.done === true) return { kind: 'complete', body: held.join(''), summary: step.value };
       held.push(step.value);
       size += step.value.length;
       if (size >= limit) return { kind: 'streaming', head: held.join(''), rest: chunks };
@@ -729,7 +729,7 @@ export function exportDownloadStream(
       }
       try {
         const step = await rest.next();
-        if (step.done) {
+        if (step.done === true) {
           await report({ ok: true, summary: step.value });
           controller.close();
           return;

@@ -6626,3 +6626,9 @@ Owner actions:
 
 Opened:
 - US-710 [pqc] Refuse ciphertext written into profiles.phone; retire decrypt_profile after the unseal
+
+- US-708 [pqc] Edge-function type check green again on Deno 2.9.8: 30 deno-check errors cleared with no behaviour change (mostly `!r.ok` -> `r.ok === false`, which narrows under strict:false; 'NOT_FOUND' added to HttpErrorCode, already thrown at runtime).
+Final: deno check over every non-test edge-function file exits 0; smoke of 85 functions on 2.9.8 clean; 352 files / 3672 tests pass; tsc clean. Independent review: no behaviour change, no findings.
+
+Owner actions:
+- US-708: None to deploy separately (ships with the functions redeploy). After merge, "Edge Functions (deno check)" in verify-backend should be green on main for the first time since 2026-10-29; if it is red, the failure is now a real type error.

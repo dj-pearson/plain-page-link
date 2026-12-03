@@ -65,7 +65,7 @@ serve(async (req) => {
     // segment is the caller's id. A prefix check alone let `<me>/../<them>/`
     // read and overwrite another agent's objects (US-633, target.ts).
     const target = parseOptimizeTarget(await req.json().catch(() => null), user.id);
-    if (!target.ok) {
+    if (target.ok === false) {
       return errorResponse(target.message, target.code, req, target.status);
     }
     const { bucket, path } = target;
