@@ -5412,6 +5412,63 @@ check('The SSO client secret is not browser-readable or writable, and is sealed 
 });
 
 // ---------------------------------------------------------------------------
+// US-717: collapse_email_suppressions replaces an address's opt-out rows with
+// one h2 row under the active kid, keeping the earliest, and refuses anything
+// that is not a fingerprint. Service role only.
+// ---------------------------------------------------------------------------
+check('collapse_email_suppressions keeps exactly one, earliest opt-out (US-717)', () => {
+  const out = [];
+  for (const role of ['anon', 'authenticated']) {
+    if (q(`SELECT has_function_privilege('${role}', 'public.collapse_email_suppressions(text, text[])', 'EXECUTE')`)[0] !== 'f')
+      out.push(`${role} can execute collapse_email_suppressions`);
+  }
+  const v1 = 'a'.repeat(64);
+  const oldKid = `h2:k1:${'b'.repeat(96)}`;
+  const target = `h2:k2:${'c'.repeat(96)}`;
+  const other = 'd'.repeat(64);
+  let rows;
+  try {
+    rows = q(`
+      BEGIN;
+      INSERT INTO public.email_suppressions (email_hash, source, method, created_at) VALUES
+        ('${v1}', 'resend', 'bounce', '2025-03-01'),
+        ('${oldKid}', 'bio', 'link', '2025-01-01'),
+        ('${other}', 'listing', 'link', '2024-01-01');
+      SELECT 'first=' || public.collapse_email_suppressions('${target}', ARRAY['${v1}', '${oldKid}']);
+      SELECT 'again=' || public.collapse_email_suppressions('${target}', ARRAY['${v1}', '${oldKid}']);
+      SELECT 'rows=' || string_agg(left(email_hash, 6) || '/' || source || '/' || method || '/' || created_at::date, ',' ORDER BY email_hash)
+        FROM public.email_suppressions WHERE email_hash IN ('${v1}', '${oldKid}', '${target}', '${other}');
+      ROLLBACK;
+    `);
+  } catch (e) {
+    return [
+      ...out,
+      `collapse_email_suppressions check raised: ${String(e.stderr || e.message)
+        .split('\n')
+        .filter((l) => l.includes('ERROR'))
+        .join('; ')}`,
+    ];
+  }
+  const v = Object.fromEntries(rows.map((r) => r.split(/=(.*)/s).slice(0, 2)));
+  if (v.first !== 'true') out.push('collapse_email_suppressions did not collapse present rows');
+  if (v.again !== 'false') out.push('a second collapse of the same rows was not a no-op');
+  if (v.rows !== `dddddd/listing/link/2024-01-01,h2:k2:/bio/link/2025-01-01`)
+    out.push(`collapse left the wrong rows (${v.rows})`);
+  for (const [label, t, o] of [
+    ['a v1 target', v1, [oldKid]],
+    ['a non-fingerprint old value', target, ['not-a-hash']],
+  ]) {
+    try {
+      q(`BEGIN; SELECT public.collapse_email_suppressions('${t}', ARRAY[${o.map((x) => `'${x}'`).join(',')}]); ROLLBACK;`);
+      out.push(`collapse_email_suppressions accepted ${label}`);
+    } catch {
+      /* refused */
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // US-710: the trigger that refuses ciphertext in profiles.phone from the
 // browser, whatever the case or leading whitespace, including through a
 // SECURITY DEFINER function it calls; the service role is exempt.

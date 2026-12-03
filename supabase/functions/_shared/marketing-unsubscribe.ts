@@ -278,15 +278,37 @@ export interface SuppressionClient {
       in(column: string, values: string[]): {
         limit(n: number): PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>;
       };
+      not(column: string, operator: 'like', value: string): {
+        limit(n: number): PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>;
+      };
     };
   };
 }
+
+/** Thrown when an opt-out may exist that this process cannot recognise. */
+export class SuppressionCheckUnavailable extends Error {}
 
 /**
  * Whether this address has opted out. Throws on a database error: a caller
  * that cannot tell must not send.
  */
 export async function isSuppressed(client: SuppressionClient, email: string, keys: LookupKeys): Promise<boolean> {
+  // US-717: a v1 opt-out can be recognised only with PII_ENCRYPTION_KEY. While
+  // any remains (those US-717's job could not re-derive), a process without
+  // that key cannot tell whether this address opted out, so it must not send.
+  if (!keys.legacySecret) {
+    const { data, error } = await client
+      .from('email_suppressions')
+      .select('email_hash')
+      .not('email_hash', 'like', 'h2:%')
+      .limit(1);
+    if (error) throw new Error(`email_suppressions lookup failed: ${error.message}`);
+    if (Array.isArray(data) && data.length > 0) {
+      throw new SuppressionCheckUnavailable(
+        'v1 email suppressions remain and PII_ENCRYPTION_KEY is not set; refusing to send (US-717)'
+      );
+    }
+  }
   // Every form the opt-out may be stored in (US-711): h2 under any kid, or v1.
   const hashes = await lookupHashCandidates(keys, 'email', email);
   if (hashes.length === 0) return false;

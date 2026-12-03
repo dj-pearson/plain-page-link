@@ -1,0 +1,155 @@
+/**
+ * US-717: re-derive email opt-outs from the capture tables and collapse each
+ * address to one h2 row under the active kid. The store fake mirrors
+ * collapse_email_suppressions (20261203000717).
+ */
+import { describe, expect, it } from 'vitest';
+import { parseKeyring } from './keyring';
+import { lookupHashCandidates, writeLookupHash } from './lookup-hash';
+import {
+  rehashEmailSuppressions,
+  summarizeSuppressionRehashReport,
+  type CaptureRow,
+  type CaptureTable,
+  type SuppressionRehashStore,
+} from './suppression-rehash';
+
+const key = (seed: number) =>
+  btoa(String.fromCharCode(...Uint8Array.from({ length: 32 }, (_, i) => (i * 37 + seed * 11 + 3) & 0xff)));
+const SECRET = 'test-legacy-secret-value';
+const K1 = parseKeyring(`k1:${key(1)}`, 'k1');
+const K1K2 = parseKeyring(`k1:${key(1)},k2:${key(2)}`, 'k2');
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const v1 = (email: string) => writeLookupHash({ keyring: null, legacySecret: SECRET }, 'email', email);
+const h2 = (ring: typeof K1, email: string) => writeLookupHash({ keyring: ring, legacySecret: null }, 'email', email);
+
+interface Row {
+  source: string;
+  method: string;
+  created_at: string;
+}
+
+function fakeStore(captures: Record<CaptureTable, CaptureRow[]>, suppressions: Map<string, Row>) {
+  const collapses: { target: string; old: string[] }[] = [];
+  const store: SuppressionRehashStore = {
+    async countNotUnder(prefix) {
+      return [...suppressions.keys()].filter((h) => !h.startsWith(prefix)).length;
+    },
+    async listCaptures(table, after, limit) {
+      return captures[table]
+        .filter((r) => after === null || r.id > after)
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .slice(0, limit);
+    },
+    async findSuppressions(hashes) {
+      return hashes.filter((h) => suppressions.has(h));
+    },
+    async collapse(target, old) {
+      collapses.push({ target, old });
+      const present = old.filter((h) => h !== target && suppressions.has(h));
+      if (present.length === 0) return false;
+      const earliest = present.map((h) => suppressions.get(h)!).sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
+      const existing = suppressions.get(target);
+      suppressions.set(
+        target,
+        existing && existing.created_at <= earliest.created_at ? existing : { ...(existing ?? earliest), created_at: earliest.created_at }
+      );
+      for (const h of present) suppressions.delete(h);
+      return true;
+    },
+  };
+  return { store, collapses };
+}
+
+const row = (created_at: string, method = 'link', source = 'listing'): Row => ({ source, method, created_at });
+
+describe('rehashEmailSuppressions (US-717)', () => {
+  it('moves a v1 opt-out found in a capture to h2 under the active kid; a second run does nothing', async () => {
+    const suppressions = new Map([[(await v1('dana@example.com'))!, row('2025-01-01')]]);
+    const { store, collapses } = fakeStore(
+      {
+        listing_email_captures: [{ id: id(1), email: 'Dana@Example.com ' }],
+        instagram_bio_email_captures: [],
+      },
+      suppressions
+    );
+    const first = await rehashEmailSuppressions(store, K1, SECRET, { startAfter: id(0) });
+    expect(first).toMatchObject({ before: 1, after: 0, collapsed: 1 });
+    expect([...suppressions.keys()]).toEqual([await h2(K1, 'dana@example.com')]);
+    expect(suppressions.get((await h2(K1, 'dana@example.com'))!)).toEqual(row('2025-01-01'));
+
+    const n = collapses.length;
+    const second = await rehashEmailSuppressions(store, K1, SECRET, { startAfter: id(0) });
+    expect(collapses.length).toBe(n);
+    expect(second).toMatchObject({ before: 0, scanned: 0 });
+    expect(summarizeSuppressionRehashReport(second)).toMatch(/already h2/);
+  });
+
+  it('collapses v1, an old kid and the active kid for one address into one row, keeping the earliest', async () => {
+    const email = 'sam@example.com';
+    const suppressions = new Map([
+      [(await v1(email))!, row('2025-03-01', 'bounce', 'resend')],
+      [(await h2(K1, email))!, row('2025-01-01', 'link', 'bio')],
+      [(await h2(K1K2, email))!, row('2025-06-01', 'one_click', 'listing')],
+    ]);
+    const { store } = fakeStore(
+      { listing_email_captures: [], instagram_bio_email_captures: [{ id: id(5), email }] },
+      suppressions
+    );
+    const report = await rehashEmailSuppressions(store, K1K2, SECRET, { startAfter: id(0) });
+    expect(report).toMatchObject({ collapsed: 1, after: 0 });
+    expect([...suppressions.entries()]).toEqual([[(await h2(K1K2, email))!, row('2025-01-01', 'one_click', 'listing')]]);
+    // Still honoured with the keyring alone.
+    const probe = await lookupHashCandidates({ keyring: K1K2, legacySecret: null }, 'email', email);
+    expect(probe.some((h) => suppressions.has(h))).toBe(true);
+  });
+
+  it('leaves an opt-out whose address is in no capture, and reports it', async () => {
+    const orphan = (await v1('bounced@example.com'))!;
+    const suppressions = new Map([[orphan, row('2025-01-01', 'bounce', 'resend')]]);
+    const { store, collapses } = fakeStore(
+      { listing_email_captures: [{ id: id(1), email: 'other@example.com' }], instagram_bio_email_captures: [] },
+      suppressions
+    );
+    const report = await rehashEmailSuppressions(store, K1, SECRET, { startAfter: id(0) });
+    expect(report).toMatchObject({ before: 1, after: 1, collapsed: 0 });
+    expect(collapses).toEqual([]);
+    expect(suppressions.has(orphan)).toBe(true);
+    expect(summarizeSuppressionRehashReport(report)).toContain('1 opt-out(s) left');
+  });
+
+  it('without the legacy key, still collapses old kids and never touches v1', async () => {
+    const email = 'kim@example.com';
+    const oldV1 = (await v1(email))!;
+    const suppressions = new Map([
+      [oldV1, row('2025-01-01')],
+      [(await h2(K1, email))!, row('2025-02-01')],
+    ]);
+    const { store } = fakeStore(
+      { listing_email_captures: [{ id: id(1), email }], instagram_bio_email_captures: [] },
+      suppressions
+    );
+    const report = await rehashEmailSuppressions(store, K1K2, null, { startAfter: id(0) });
+    expect(report).toMatchObject({ collapsed: 1, after: 1 });
+    expect(suppressions.has(oldV1)).toBe(true);
+    expect(suppressions.has((await h2(K1K2, email))!)).toBe(true);
+  });
+
+  it('starts anywhere, wraps round, and stops at its budget', async () => {
+    const emails = [1, 2, 3, 4, 5].map((n) => `p${n}@example.com`);
+    const suppressions = new Map<string, Row>();
+    for (const e of emails) suppressions.set((await v1(e))!, row('2025-01-01'));
+    const { store } = fakeStore(
+      {
+        listing_email_captures: emails.map((email, i) => ({ id: id(i + 1), email })),
+        instagram_bio_email_captures: [],
+      },
+      suppressions
+    );
+    const partial = await rehashEmailSuppressions(store, K1, SECRET, { startAfter: id(3), maxRows: 3, pageSize: 2 });
+    expect(partial.truncated).toBe(true);
+    expect(partial.collapsed).toBe(2); // rows 4 and 5 (the listing table's share of 3 is 2)
+    const rest = await rehashEmailSuppressions(store, K1, SECRET, { startAfter: id(3) });
+    expect(rest).toMatchObject({ after: 0, truncated: false });
+  });
+});

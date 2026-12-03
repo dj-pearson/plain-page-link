@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   isSuppressed,
+  SuppressionCheckUnavailable,
   parseUnsubscribeRequest,
   postalAddress,
   signUnsubscribe,
@@ -213,6 +214,13 @@ function fakeClient(rows: string[], error: { message: string } | null = null) {
             return { data: error ? null : hits.map((email_hash) => ({ email_hash })), error };
           },
         }),
+        // `not like 'h2:%'`: the v1 rows.
+        not: () => ({
+          limit: async (n) => {
+            const hits = rows.filter((v) => !v.startsWith('h2:')).slice(0, n);
+            return { data: error ? null : hits.map((email_hash) => ({ email_hash })), error };
+          },
+        }),
       }),
     }),
   };
@@ -370,6 +378,48 @@ describe('isSuppressed across v1 and h2 (US-711)', () => {
       expect(load, fn).toBeGreaterThan(-1);
       expect(load, fn).toBeLessThan(src.indexOf('isSuppressed(supabase'));
       expect(src, fn).toContain('legacySecret: secret');
+    }
+  });
+});
+
+describe('isSuppressed without PII_ENCRYPTION_KEY (US-717)', () => {
+  const key = btoa(String.fromCharCode(...Uint8Array.from({ length: 32 }, (_, i) => (i * 37 + 14) & 0xff)));
+  const ring = parseKeyring(`k1:${key}`, 'k1');
+  const keyringOnly = { keyring: ring, legacySecret: null };
+
+  it('refuses to answer while any v1 opt-out remains, so nothing is sent', async () => {
+    const v1 = await writeLookupHash({ keyring: null, legacySecret: SECRET }, 'email', 'someone@example.com');
+    const { client } = fakeClient([v1!]);
+    await expect(isSuppressed(client, 'kim@example.com', keyringOnly)).rejects.toBeInstanceOf(SuppressionCheckUnavailable);
+  });
+
+  it('answers on the keyring alone once every opt-out is h2', async () => {
+    const h2 = await writeLookupHash(keyringOnly, 'email', 'dana@example.com');
+    const { client } = fakeClient([h2!]);
+    expect(await isSuppressed(client, 'dana@example.com', keyringOnly)).toBe(true);
+    expect(await isSuppressed(client, 'kim@example.com', keyringOnly)).toBe(false);
+  });
+
+  it('with the legacy key, v1 rows are matched and no refusal is needed', async () => {
+    const v1 = await writeLookupHash({ keyring: null, legacySecret: SECRET }, 'email', 'dana@example.com');
+    const { client } = fakeClient([v1!]);
+    expect(await isSuppressed(client, 'kim@example.com', { keyring: ring, legacySecret: SECRET })).toBe(false);
+  });
+
+  it('every drip sender asks isSuppressed before it sends, outside any catch that would send anyway', () => {
+    for (const fn of [
+      'send-scheduled-bio-emails',
+      'send-listing-generator-email',
+      'send-scheduled-listing-emails',
+      'send-bio-analyzer-email',
+    ]) {
+      const src = readFileSync(join(process.cwd(), `supabase/functions/${fn}/index.ts`), 'utf-8');
+      const ask = src.indexOf('await isSuppressed(supabase');
+      const send = ask + src.slice(ask).search(/await send[A-Za-z]*\(/);
+      expect(ask, fn).toBeGreaterThan(-1);
+      expect(send, fn).toBeGreaterThan(ask);
+      // No catch between the question and the send swallows a refusal.
+      expect(src.slice(ask, send), fn).not.toMatch(/catch\s*[({]/);
     }
   });
 });

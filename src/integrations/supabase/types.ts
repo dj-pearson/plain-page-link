@@ -9263,6 +9263,10 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: Record<string, unknown>[];
       };
+      collapse_email_suppressions: {
+        Args: { _old: string[]; _target: string };
+        Returns: boolean;
+      };
       complete_workflow_execution: {
         Args: {
           p_error_message?: string;

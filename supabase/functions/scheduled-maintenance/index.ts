@@ -8,6 +8,11 @@ import { successResponse, errorResponse, handleUnexpectedError } from '../_share
 import { getSiteUrl } from '../_shared/env.ts';
 import { hasLookupKeys, lookupKeysFromEnv } from '../_shared/lookup-hash.ts';
 import { rehashLookupHashes, summarizeRehashReport, supabaseRehashStore } from '../_shared/lookup-rehash.ts';
+import {
+  rehashEmailSuppressions,
+  summarizeSuppressionRehashReport,
+  supabaseSuppressionRehashStore,
+} from '../_shared/suppression-rehash.ts';
 import { sealOAuthTokenBacklog, summarizeSealReport, supabaseSealStore } from '../_shared/oauth-token-seal.ts';
 import { digestSchedule, runDigests, summarizeDigestReport } from './digests.ts';
 import { isMissingColumn, supabaseDigestStore } from './digest-store.ts';
@@ -394,6 +399,28 @@ serve(async (req) => {
           summary += `; leads/contacts fingerprints not yet h2:${ring.activeKid}: ${notActive}`;
         }
         return summary;
+      })
+    );
+
+    // ---------------------------------------------------------------------
+    // US-717: email opt-outs to h2 under the active kid. email_suppressions
+    //     holds only fingerprints, so each address is found again in the
+    //     capture tables and its rows collapsed to one. What is left (no
+    //     capture holds the address) still needs PII_ENCRYPTION_KEY, and the
+    //     drips refuse to send without it while any v1 row remains.
+    // ---------------------------------------------------------------------
+    results.push(
+      await run('suppression_rehash', async () => {
+        const ring = loadKeyring();
+        if (!ring) return 'skipped: PII_KEYRING is not set';
+        const maxRows = Number.parseInt(Deno.env.get('PII_REHASH_MAX_ROWS') ?? '', 10);
+        const report = await rehashEmailSuppressions(
+          supabaseSuppressionRehashStore(supabase),
+          ring,
+          lookupKeysFromEnv().legacySecret,
+          { maxRows: Number.isFinite(maxRows) && maxRows > 0 ? maxRows * 2 : 2000 }
+        );
+        return summarizeSuppressionRehashReport(report);
       })
     );
 
