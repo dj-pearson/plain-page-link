@@ -201,13 +201,21 @@ export function useLeads(filters: LeadFilters = {}) {
       // Force ownership to the authenticated user rather than trusting caller-supplied user_id.
       // Both fields go in one encryptPIIBatch call — two encryptPII calls would
       // be two round trips to pii-crypto (US-066).
-      const [encryptedEmail, encryptedPhone] = await encryptPIIBatch([
-        leadData.email,
-        leadData.phone,
-      ]);
+      //
+      // US-705: the id is chosen here so the ciphertext can be sealed for this
+      // row (enc:v2) before the row exists.
+      const id = crypto.randomUUID();
+      const [encryptedEmail, encryptedPhone] = await encryptPIIBatch(
+        [leadData.email, leadData.phone],
+        [
+          { field: 'leads.encrypted_email', rowId: id },
+          { field: 'leads.encrypted_phone', rowId: id },
+        ]
+      );
       const { email: _email, phone: _phone, ...rest } = leadData;
       const payload = {
         ...rest,
+        id,
         user_id: user.id,
         encrypted_email: encryptedEmail,
         encrypted_phone: encryptedPhone,
@@ -247,7 +255,10 @@ export function useLeads(filters: LeadFilters = {}) {
       const encryptedUpdates: Record<string, unknown> = { ...updates };
       const changed = (['email', 'phone'] as const).filter((f) => f in updates);
       if (changed.length > 0) {
-        const encrypted = await encryptPIIBatch(changed.map((f) => updates[f]));
+        const encrypted = await encryptPIIBatch(
+          changed.map((f) => updates[f]),
+          changed.map((f) => ({ field: `leads.encrypted_${f}` as const, rowId: id }))
+        );
         changed.forEach((field, i) => {
           encryptedUpdates[`encrypted_${field}`] = encrypted[i];
           delete encryptedUpdates[field];

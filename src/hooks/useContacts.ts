@@ -188,16 +188,20 @@ function blankToNull<T extends object>(input: T): T {
  * if pii-crypto cannot encrypt, the write does not happen, rather than storing
  * plaintext in a column named encrypted_*.
  */
-async function toStoredContact(input: Partial<ContactInput>) {
+async function toStoredContact(input: Partial<ContactInput>, rowId: string) {
   const { email, phone, household, ...rest } = blankToNull(input);
   const stored: Record<string, unknown> = { ...rest };
   if (household !== undefined) stored.household = household;
 
   if (email !== undefined || phone !== undefined) {
-    const [encryptedEmail, encryptedPhone] = await encryptPIIBatch([
-      email?.trim().toLowerCase() || null,
-      phone?.trim() || null,
-    ]);
+    // US-705: sealed for this contact's row (enc:v2).
+    const [encryptedEmail, encryptedPhone] = await encryptPIIBatch(
+      [email?.trim().toLowerCase() || null, phone?.trim() || null],
+      [
+        { field: 'contacts.encrypted_email', rowId },
+        { field: 'contacts.encrypted_phone', rowId },
+      ]
+    );
     if (email !== undefined) stored.encrypted_email = encryptedEmail;
     if (phone !== undefined) stored.encrypted_phone = encryptedPhone;
   }
@@ -241,11 +245,14 @@ export function useContacts() {
   const createContact = useMutation({
     mutationFn: async (input: ContactInput) => {
       if (!user?.id) throw new Error('User not authenticated');
-      const stored = await toStoredContact(input);
+      // US-705: the id is chosen here so the ciphertext is bound to this row.
+      const id = crypto.randomUUID();
+      const stored = await toStoredContact(input, id);
       const { data, error } = await supabase
         .from('contacts')
         .insert({
           ...(stored as Database['public']['Tables']['contacts']['Insert']),
+          id,
           user_id: user.id,
         })
         .select('id')
@@ -269,7 +276,7 @@ export function useContacts() {
   const updateContact = useMutation({
     mutationFn: async ({ id, input }: { id: string; input: Partial<ContactInput> }) => {
       if (!user?.id) throw new Error('User not authenticated');
-      const stored = await toStoredContact(input);
+      const stored = await toStoredContact(input, id);
       const { error } = await supabase
         .from('contacts')
         .update(stored as Database['public']['Tables']['contacts']['Update'])

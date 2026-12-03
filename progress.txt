@@ -6607,3 +6607,11 @@ Opened:
 - US-708 [pqc] Clear the 29 deno-check errors so CI's edge-function type check is green
 - US-709 [pqc] Outbound TLS leads with an ML-KEM key share; measure each vendor's negotiated group
 
+
+- US-705 [pqc] Dashboard saves write enc:v2: pii-crypto encrypt op takes `targets` [{field,rowId}] (supabase/functions/pii-crypto/encryptOp.ts); the browser chooses lead/contact ids on insert and seals each value for its own row; onboarding's profile phone (plaintext before) is now sealed in useAuthStore.updateProfile
+Final: 351 files / 3655 tests pass, tsc clean, eslint no new warnings, no migration. Independent review: no blocking findings; added insert-id == target assertions and fixed the onboarding plaintext phone it flagged.
+
+Owner actions:
+- US-705: Deploy in this order: (1) redeploy the edge-functions Coolify app (pii-crypto accepts targets), (2) then redeploy Cloudflare Pages. Pages first would fail every lead/contact/phone save until the functions catch up.
+- US-705: Smoke after both: add a lead with an email in the dashboard, open its contact details (must show the email), edit a contact's phone, save the profile phone. Once PII_KEYRING is set, new values start with enc:v2.
+- US-705: Older browser tabs keep sending values-only requests (enc:v1) until they reload; the hourly re-wrap job (US-695) sweeps those up. US-697 removes that path.

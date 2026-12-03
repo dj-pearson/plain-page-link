@@ -62,8 +62,12 @@ export function isEncryptedPII(value: Nullable<string>): boolean {
  * One round trip to pii-crypto. Callers are expected to have filtered out
  * values needing no work — see the batch helpers below.
  */
-async function callPiiCrypto(op: 'encrypt', values: (string | null)[]) {
-  const { data, error } = await invokePiiCrypto<{ values: (string | null)[] }>({ op, values });
+async function callPiiCrypto(op: 'encrypt', values: (string | null)[], targets: PIITarget[]) {
+  const { data, error } = await invokePiiCrypto<{ values: (string | null)[] }>({
+    op,
+    values,
+    targets,
+  });
 
   if (error || !data?.values || data.values.length !== values.length) {
     // Fail closed on encrypt (the caller must not silently write plaintext into
@@ -74,24 +78,50 @@ async function callPiiCrypto(op: 'encrypt', values: (string | null)[]) {
   return data.values;
 }
 
+/** The encrypted columns the dashboard writes (pii-crypto's BROWSER_ENCRYPT_FIELDS). */
+export type PIIField =
+  | 'leads.encrypted_email'
+  | 'leads.encrypted_phone'
+  | 'contacts.encrypted_email'
+  | 'contacts.encrypted_phone'
+  | 'profiles.phone';
+
 /**
- * Encrypts a batch of PII strings, preserving positions. Values that need no
- * work (null/undefined/empty) never leave the browser.
+ * Where a value will be stored (US-705). pii-crypto seals it for that column
+ * and row (enc:v2), so it opens only there. On an insert, choose the row id
+ * with crypto.randomUUID() and insert with it.
  */
-export async function encryptPIIBatch(values: Nullable<string>[]): Promise<(string | null)[]> {
+export interface PIITarget {
+  field: PIIField;
+  rowId: string;
+}
+
+/**
+ * Encrypts a batch of PII strings, each for the row and column it will be
+ * stored in (`targets[i]` for `values[i]`), preserving positions. Values that
+ * need no work (null/undefined/empty) never leave the browser.
+ */
+export async function encryptPIIBatch(
+  values: Nullable<string>[],
+  targets: PIITarget[]
+): Promise<(string | null)[]> {
+  if (targets.length !== values.length)
+    throw new Error('encryptPIIBatch needs one target per value');
   const out: (string | null)[] = values.map((v) => (isEmpty(v) ? (v ?? null) : null));
   const idx: number[] = [];
   const payload: string[] = [];
+  const payloadTargets: PIITarget[] = [];
 
   values.forEach((v, i) => {
     if (!isEmpty(v)) {
       idx.push(i);
       payload.push(v);
+      payloadTargets.push(targets[i]);
     }
   });
   if (payload.length === 0) return out;
 
-  const encrypted = await callPiiCrypto('encrypt', payload);
+  const encrypted = await callPiiCrypto('encrypt', payload, payloadTargets);
   // US-694: never write what came back unless it is ciphertext. An older
   // pii-crypto echoed the plaintext back for a value it failed to encrypt.
   if (encrypted.some((v) => !isEncryptedPII(v))) {
@@ -214,9 +244,12 @@ export async function decryptOwnProfilePhone(): Promise<string | null> {
  * Prefer encryptPIIBatch when handling more than one value — each call is a
  * network round trip.
  */
-export async function encryptPII<T extends Nullable<string>>(plaintext: T): Promise<T | string> {
+export async function encryptPII<T extends Nullable<string>>(
+  plaintext: T,
+  target: PIITarget
+): Promise<T | string> {
   if (isEmpty(plaintext)) return plaintext;
-  const [result] = await encryptPIIBatch([plaintext]);
+  const [result] = await encryptPIIBatch([plaintext], [target]);
   return result as string;
 }
 

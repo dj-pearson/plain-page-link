@@ -49,7 +49,8 @@ import {
   methodNotAllowedResponse,
 } from '../_shared/response.ts';
 import { checkRateLimitDb, RATE_LIMITS } from '../_shared/rate-limiter.ts';
-import { decryptField, encryptSecret, isEncrypted, type FieldContext } from '../_shared/encryption.ts';
+import { decryptField, encryptField, encryptSecret, isEncrypted, type FieldContext } from '../_shared/encryption.ts';
+import { parseEncryptRequest, runEncrypt } from './encryptOp.ts';
 import { contactsCopiedFromLockedLeads } from './contactLock.ts';
 import {
   matchContactsForLead,
@@ -61,11 +62,6 @@ import {
   hashUnhashedContacts,
   supabaseContactHashStore,
 } from '../_shared/contact-lookup-hashes.ts';
-
-// One page of leads decrypts 2 fields x 50 rows. 200 leaves headroom without
-// letting a single request pin a worker on PBKDF2 — each value is a separate
-// 100k-iteration derivation.
-const MAX_VALUES = 200;
 
 /** One page of leads is 50 rows; 100 leaves headroom for a wider view. */
 const MAX_ROWS = 100;
@@ -125,6 +121,7 @@ export default async (req: Request) => {
     const body = (await req.json()) as {
       op?: Op;
       values?: unknown;
+      targets?: unknown;
       leadIds?: unknown;
       contactIds?: unknown;
       leadId?: unknown;
@@ -468,49 +465,27 @@ export default async (req: Request) => {
 
     // ---------------------------------------------------------------------
     // encrypt — values, because the caller is encrypting their own data.
+    //
+    // US-705: with `targets` ({ field, rowId } per value) each value is
+    // sealed for its row (enc:v2 once PII_KEYRING is set); without them, as
+    // enc:v1 for a bundle cached from before (remove with US-697). Fails
+    // closed (US-694): one value that will not encrypt fails the whole call,
+    // so the browser never stores plaintext in an encrypted_* column. See
+    // encryptOp.ts.
     // ---------------------------------------------------------------------
-    if (!Array.isArray(body.values)) {
-      return errorResponse('values must be an array', 'REQUEST_VALIDATION_FAILED', req, 400);
+    const parsed = parseEncryptRequest(body);
+    if (!parsed.ok) {
+      return errorResponse(parsed.message, 'REQUEST_VALIDATION_FAILED', req, 400);
     }
-    if (body.values.length > MAX_VALUES) {
-      return errorResponse(
-        `values may contain at most ${MAX_VALUES} entries`,
-        'REQUEST_VALIDATION_FAILED',
-        req,
-        400
-      );
-    }
-    if (body.values.some((v) => v !== null && v !== undefined && typeof v !== 'string')) {
-      return errorResponse(
-        'values must contain only strings or null',
-        'REQUEST_VALIDATION_FAILED',
-        req,
-        400
-      );
-    }
-
-    const values = body.values as (string | null)[];
-
-    // Positions are load-bearing: the client zips the result back onto the rows
-    // it sent.
-    //
-    // US-694: this fails closed. It used to return the *plaintext* in the slot
-    // of any value that failed to encrypt (for example with PII_ENCRYPTION_KEY
-    // unset), and the browser then stored that plaintext in an encrypted_*
-    // column. Now one failure fails the whole call, and the client refuses to
-    // save (pii.ts also checks that each value it gets back is ciphertext).
-    //
-    // Still enc:v1: the browser encrypts before the row exists, so there is no
-    // row id to bind yet. US-705 adds targets and client-chosen row ids and
-    // moves this op to enc:v2.
     let out: (string | null)[];
     try {
-      out = await Promise.all(values.map(async (v) => (await encryptSecret(v)) ?? null));
+      out = await runEncrypt(parsed.request, {
+        encryptField: (value, ctx) => encryptField(value, ctx),
+        encryptSecret: (value) => encryptSecret(value),
+        isEncrypted,
+      });
     } catch (error) {
       console.error('[pii-crypto] encrypt failed:', error instanceof Error ? error.message : 'unknown error');
-      return errorResponse('Could not encrypt those values', 'ENCRYPTION_FAILED', req, 500);
-    }
-    if (out.some((v, i) => typeof values[i] === 'string' && values[i] !== '' && !isEncrypted(v))) {
       return errorResponse('Could not encrypt those values', 'ENCRYPTION_FAILED', req, 500);
     }
 

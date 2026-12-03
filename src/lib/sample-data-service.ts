@@ -286,13 +286,22 @@ async function generateSampleLeads(userId: string): Promise<number> {
     // The plaintext email/phone columns are gone (US-086), so the sample rows
     // go through the same encryption every real capture does. Batched into one
     // pii-crypto call rather than two per lead.
+    // US-705: ids chosen here so each value is sealed for its own row.
+    const ids = sampleLeads.map(() => crypto.randomUUID());
     const [encryptedEmails, encryptedPhones] = await Promise.all([
-      encryptPIIBatch(sampleLeads.map((lead) => lead.email ?? null)),
-      encryptPIIBatch(sampleLeads.map((lead) => lead.phone ?? null)),
+      encryptPIIBatch(
+        sampleLeads.map((lead) => lead.email ?? null),
+        ids.map((rowId) => ({ field: 'leads.encrypted_email' as const, rowId }))
+      ),
+      encryptPIIBatch(
+        sampleLeads.map((lead) => lead.phone ?? null),
+        ids.map((rowId) => ({ field: 'leads.encrypted_phone' as const, rowId }))
+      ),
     ]);
 
     const encryptedLeads = sampleLeads.map(({ email: _email, phone: _phone, ...rest }, i) => ({
       ...rest,
+      id: ids[i],
       encrypted_email: encryptedEmails[i],
       encrypted_phone: encryptedPhones[i],
     }));

@@ -80,7 +80,11 @@ export function useProfile() {
           // again would bury the number under a second envelope (US-237).
           delete encryptedUpdates.phone;
         } else {
-          encryptedUpdates.phone = await encryptPII(updates.phone ?? null);
+          // US-705: sealed for this profile's row (enc:v2).
+          encryptedUpdates.phone = await encryptPII(updates.phone ?? null, {
+            field: 'profiles.phone',
+            rowId: user.id,
+          });
         }
       }
 

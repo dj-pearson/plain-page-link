@@ -35,6 +35,7 @@ vi.mock('@/lib/pii', async () => {
 });
 
 import { useLeads } from './useLeads';
+import { encryptPIIBatch } from '@/lib/pii';
 
 const wrapper = ({ children }: { children: ReactNode }) =>
   createElement(QueryClientProvider, { client: createTestQueryClient() }, children);
@@ -152,5 +153,28 @@ describe('useLeads', () => {
       expect(b.delete).not.toHaveBeenCalled();
     }
     fromMock.mockImplementation((_table: string) => createQueryBuilder(queryResult));
+  });
+
+  it('addLead seals email and phone for the id it inserts with (US-705)', async () => {
+    queryResult = { data: mockLeadRow, error: null };
+    const { result } = renderHook(() => useLeads(), { wrapper });
+    vi.mocked(encryptPIIBatch).mockClear();
+    const { id: _id, created_at: _c, updated_at: _u, ...input } = mockLead;
+    await act(async () => {
+      await result.current.addLead.mutateAsync({ ...input, id: 'caller-chosen' } as never);
+    });
+    const [, targets] = vi.mocked(encryptPIIBatch).mock.calls[0];
+    const i = fromMock.mock.results.findIndex(
+      (r, n) =>
+        fromMock.mock.calls[n][0] === 'leads' &&
+        (r.value.insert as ReturnType<typeof vi.fn>).mock.calls.length > 0
+    );
+    const payload = (fromMock.mock.results[i].value.insert as ReturnType<typeof vi.fn>).mock
+      .calls[0][0];
+    expect(payload.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(targets).toEqual([
+      { field: 'leads.encrypted_email', rowId: payload.id },
+      { field: 'leads.encrypted_phone', rowId: payload.id },
+    ]);
   });
 });

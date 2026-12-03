@@ -28,6 +28,13 @@ vi.mock('@/integrations/supabase/client', () => ({
   },
 }));
 
+const encryptPIIBatch = vi.hoisted(() =>
+  vi.fn(async (values: (string | null)[], targets: { field: string; rowId: string }[]) =>
+    values.map((v, i) => (v ? `enc:v2:ka:${targets[i].field}|${targets[i].rowId}` : v))
+  )
+);
+vi.mock('@/lib/pii', () => ({ encryptPIIBatch }));
+
 vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
@@ -144,6 +151,41 @@ describe('generateSampleData', () => {
       for (const url of listing.photos as unknown[]) {
         expect(typeof url).toBe('string');
       }
+    }
+  });
+});
+
+describe('generateSampleData leads (US-705)', () => {
+  it("seals each lead's email and phone for the id that lead is inserted with", async () => {
+    const inserted: Record<string, unknown>[] = [];
+    fromMock.mockReset();
+    fromMock.mockImplementation((table: string) => {
+      const builder: Record<string, unknown> = {};
+      builder.select = vi.fn(() => builder);
+      builder.eq = vi.fn(() => Promise.resolve({ data: [], error: null, count: 0 }));
+      builder.insert = vi.fn((rows: Record<string, unknown>[]) => {
+        if (table === 'leads') inserted.push(...rows);
+        return { select: vi.fn(() => Promise.resolve({ data: rows, error: null })) };
+      });
+      return builder;
+    });
+
+    await generateSampleData('user-1', {
+      skipDuplicateCheck: true,
+      includeListings: false,
+      includeLeads: true,
+      includeTestimonials: false,
+      includeLinks: false,
+    });
+
+    expect(inserted.length).toBeGreaterThan(0);
+    expect(new Set(inserted.map((r) => r.id)).size).toBe(inserted.length);
+    for (const lead of inserted) {
+      expect(lead.id).toMatch(/^[0-9a-f-]{36}$/);
+      if (lead.encrypted_email)
+        expect(lead.encrypted_email).toBe(`enc:v2:ka:leads.encrypted_email|${lead.id}`);
+      if (lead.encrypted_phone)
+        expect(lead.encrypted_phone).toBe(`enc:v2:ka:leads.encrypted_phone|${lead.id}`);
     }
   });
 });

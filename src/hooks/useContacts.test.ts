@@ -29,6 +29,7 @@ vi.mock('@/lib/pii', () => ({
 }));
 
 import { useContactInteractions, useContacts } from './useContacts';
+import { encryptPIIBatch } from '@/lib/pii';
 
 describe('useContacts fingerprints contacts as they are written (US-640)', () => {
   beforeEach(() => {
@@ -54,6 +55,31 @@ describe('useContacts fingerprints contacts as they are written (US-640)', () =>
       });
     });
     expect(indexOwnContacts).toHaveBeenCalledTimes(1);
+  });
+
+  it('seals email and phone for the id the contact is inserted with (US-705)', async () => {
+    const { result } = renderContacts();
+    vi.mocked(encryptPIIBatch).mockClear();
+    await act(async () => {
+      await result.current.createContact.mutateAsync({
+        first_name: 'Dana',
+        relationship: 'past_client',
+        email: 'd@example.com',
+      });
+    });
+    const [, targets] = vi.mocked(encryptPIIBatch).mock.calls[0];
+    const i = fromMock.mock.results.findIndex(
+      (r, n) =>
+        fromMock.mock.calls[n][0] === 'contacts' &&
+        (r.value.insert as ReturnType<typeof vi.fn>).mock.calls.length > 0
+    );
+    const payload = (fromMock.mock.results[i].value.insert as ReturnType<typeof vi.fn>).mock
+      .calls[0][0];
+    expect(payload.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(targets).toEqual([
+      { field: 'contacts.encrypted_email', rowId: payload.id },
+      { field: 'contacts.encrypted_phone', rowId: payload.id },
+    ]);
   });
 
   it('indexes after an edit that rewrites email or phone (the trigger cleared the hashes)', async () => {

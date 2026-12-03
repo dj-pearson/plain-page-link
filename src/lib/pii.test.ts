@@ -128,9 +128,19 @@ describe('isEncryptedPII', () => {
   });
 });
 
+const ROW = '6f1c2a54-9b0e-4c7f-8d2e-1a3b5c7d9e0f';
+const OTHER = '0a9b8c7d-6e5f-4a3b-9c2d-1e0f2a3b4c5d';
+const at = (field: Parameters<typeof encryptPII>[1]['field'], rowId = ROW) => ({ field, rowId });
+const four = [
+  at('leads.encrypted_email'),
+  at('leads.encrypted_phone'),
+  at('contacts.encrypted_email', OTHER),
+  at('contacts.encrypted_phone', OTHER),
+];
+
 describe('encryptPIIBatch', () => {
   it('preserves positions and only sends what needs work', async () => {
-    const result = await encryptPIIBatch(['one', null, '', 'two']);
+    const result = await encryptPIIBatch(['one', null, '', 'two'], four);
 
     expect(result[1]).toBeNull();
     expect(result[2]).toBe('');
@@ -140,27 +150,38 @@ describe('encryptPIIBatch', () => {
     expect(invocations[0].body.values).toEqual(['one', 'two']);
   });
 
+  it('sends each value with the column and row it will be stored in (US-705)', async () => {
+    await encryptPIIBatch(['a@x.co', null, '', '555'], four);
+    // Targets travel with the values they belong to, skipped values and all.
+    expect(invocations[0].body.targets).toEqual([four[0], four[3]]);
+  });
+
+  it('refuses a batch without one target per value', async () => {
+    await expect(encryptPIIBatch(['a', 'b'], [four[0]])).rejects.toThrow(/one target per value/);
+    expect(invocations).toHaveLength(0);
+  });
+
   it('makes no request when nothing needs encrypting', async () => {
-    await encryptPIIBatch([null, undefined, '']);
+    await encryptPIIBatch([null, undefined, ''], four.slice(0, 3));
     expect(invocations).toHaveLength(0);
   });
 
   it('fails closed, so plaintext is never written into an encrypted column', async () => {
     failNextCall = true;
-    await expect(encryptPIIBatch(['secret'])).rejects.toThrow();
+    await expect(encryptPIIBatch(['secret'], [four[0]])).rejects.toThrow();
   });
 
   it('refuses a reply that hands back plaintext instead of ciphertext (US-694)', async () => {
     echoPlaintextNextCall = true;
-    await expect(encryptPIIBatch(['jane@example.com'])).rejects.toThrow(/not encrypted/);
+    await expect(encryptPIIBatch(['jane@example.com'], [four[0]])).rejects.toThrow(/not encrypted/);
   });
 });
 
 describe('encryptPII', () => {
   it('passes empty values through without a request', async () => {
-    expect(await encryptPII(null)).toBeNull();
-    expect(await encryptPII(undefined)).toBeUndefined();
-    expect(await encryptPII('')).toBe('');
+    expect(await encryptPII(null, four[0])).toBeNull();
+    expect(await encryptPII(undefined, four[0])).toBeUndefined();
+    expect(await encryptPII('', four[0])).toBe('');
     expect(invocations).toHaveLength(0);
   });
 });

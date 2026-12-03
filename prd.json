@@ -10877,7 +10877,8 @@
         "docs/security/KEY_ROTATION.md exists and names where secrets are stored, never their values",
         "The re-wrap job (US-695) also moves enc:v2 values off a kid that is no longer active, so a rotation needs no other tool",
         "Every value get_crypto_migration_status() reports as held (a copy of another cell's v1 ciphertext) is settled before v1 decryption is removed: the copy in the contact is cleared or replaced, and the original re-wrapped. Note: profiles.phone ciphertext is readable by anyone, so anyone can create such copies of another agent's phone and keep it held; decide that case explicitly",
-        "v1 values pasted by the browser into leads.encrypted_* or contacts.encrypted_* stop opening once v1 decryption is removed; until then a locked lead's old v1 value pasted into another of the owner's leads is not caught (pre-existing; US-254 only checks contacts)"
+        "v1 values pasted by the browser into leads.encrypted_* or contacts.encrypted_* stop opening once v1 decryption is removed; until then a locked lead's old v1 value pasted into another of the owner's leads is not caught (pre-existing; US-254 only checks contacts)",
+        "pii-crypto's values-only `encrypt` request (enc:v1, kept for cached pre-US-705 bundles) is removed: a request without targets is refused (US-705)."
       ],
       "priority": 2,
       "passes": false,
@@ -11004,8 +11005,8 @@
         "verify:schema passes; no new grant beyond inserting an explicit id"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md. Depends on US-694."
+      "passes": true,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md. Depends on US-694. VERIFIED 2026-12-03: pii-crypto encrypt op extracted to supabase/functions/pii-crypto/encryptOp.ts (parseEncryptRequest/runEncrypt). With targets [{field,rowId}] (one per value; field allowlist excludes user_mfa_settings.totp_secret; uuid rowId; <=200) each value is sealed by encryptField -> enc:v2 bound to that row; a values-only request (cached pre-US-705 bundle) still gets enc:v1 until US-697. Fails closed if any non-empty value is not ciphertext. Browser: encryptPII/encryptPIIBatch require targets; useLeads/useContacts/sample-data choose the row id (crypto.randomUUID()) and insert with it; useProfile and useAuthStore.updateProfile (onboarding, which wrote profiles.phone in plaintext before) seal for profiles.phone/user.id. Tests: encryptOp.test.ts (16: row binding, teammate opens for owner, legacy v1, validation, fail-closed), insert-id == target rowId for leads/contacts/sample data, useAuthStore.phone.test.ts. tsc clean; vitest 351 files / 3655 passed; eslint no new warnings; no migration. REVIEW: independent reviewer found no blocking issues; acted on: target/insert-id assertions, onboarding plaintext phone. Follow-ups: decryptOne returns ciphertext on a failed open (pre-existing) -> already US-707."
     },
     {
       "id": "US-706",
