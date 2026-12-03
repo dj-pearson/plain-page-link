@@ -1,68 +1,81 @@
 # Cryptographic bill of materials (CBOM) — AgentBio
 
 Last reviewed: 2026-12-03 (US-692). Plan: `POST_QUANTUM_PLAN.md`.
-Guard: `src/test/cryptoPolicy.test.ts` fails on any new RSA / ECC / SHA-1 /
-MD5 / non-GCM-256 AES / PBKDF2 use that is not allowlisted here.
+
+Guard: `src/test/cryptoPolicy.test.ts`, with its rules and allowlist in
+`src/test/cryptoPolicy.ts`. It scans `src`, `functions`, `supabase/functions`,
+`supabase/migrations`, `scripts`, `public` and root-level files. It fails on
+any RSA / ECC / SHA-1 / MD5 / non-256-bit or unauthenticated AES / PBKDF2 use
+beyond the exact allowlisted count. Its limit: it matches algorithm names
+written as literals, so a name built at runtime (`'SHA-' + n`, a value read
+from env or a row) is invisible to it and has to be caught in review.
 
 **Quantum status key**
 - **Shor**: a cryptographically relevant quantum computer breaks it outright.
   NIST IR 8547 deprecates these in 2030 and disallows them in 2035.
-- **Grover**: security roughly halves. Fine at 256-bit keys; marginal below 128.
+- **Grover**: security roughly halves. Fine at 256-bit keys.
 - **Safe**: not materially affected at the parameters used.
+- **Classical gap**: a weakness today, quantum or not.
 
-## 1. Data at rest (we own)
+**Owner**: *us* = our code and our choice; *vendor* = fixed by a third party.
 
-| What | Primitive | Where | Status | Target |
-| --- | --- | --- | --- | --- |
-| Lead / contact email & phone (`leads.encrypted_email`, `encrypted_phone`; `contacts.*`), MFA `totp_secret` | AES-256-GCM, 96-bit IV; key = PBKDF2-SHA256(100k, 16-byte salt) of `PII_ENCRYPTION_KEY`; envelope `enc:v1:` | `supabase/functions/_shared/encryption.ts` (callers: pii-crypto, submit-lead, notify-lead, gdpr-export, scheduled-maintenance, backfill-lead-pii, setup/verify/disable-mfa, regenerate-backup-codes) | Grover (AES-256 is fine). **Gaps:** the master secret only has to be 16 characters, so the real key strength can be well under 256 bits. No key id, so it cannot be rotated. No AAD, so ciphertext moved to another row still decrypts. | `enc:v2`: HKDF-SHA-512 keyring subkey, kid, AAD = table:column:row (US-693/694/695), then PBKDF2 retired (US-697) |
-| Browser mirror of enc:v1 | same | `src/lib/encryption.ts` | No production importer (US-066). Kept for an envelope test | Remove with US-697 |
-| **OAuth refresh/access tokens for search-console integrations** | **none — plaintext** | `gsc_oauth_credentials`, `bing_webmaster_oauth_credentials`, `yandex_webmaster_oauth_credentials` (written by gsc-oauth, *-oauth-callback) and the GA4 equivalent | Not encrypted at rest. Not a quantum issue, but they are long-lived credentials | Encrypt as `enc:v2` (US-703) |
-| Lead / contact `email_hash`, `phone_hash` | HMAC-SHA256, key material `lead-*-lookup:v1:` + `PII_ENCRYPTION_KEY` | `supabase/functions/_shared/spam-guard.ts` | Safe (MAC). **Gap:** keyed from the encryption secret, which blocks rotating it | HMAC-SHA-384 under a dedicated lookup subkey (US-696) |
-| Marketing unsubscribe tokens | HMAC-SHA256 keyed from `PII_ENCRYPTION_KEY` | `supabase/functions/_shared/marketing-unsubscribe.ts` | Safe (MAC); same key-reuse gap | Dedicated subkey, v1 accepted for 24 months (US-696) |
-| API keys, team invite tokens, lead-enrichment tokens, MFA backup codes | SHA-256 of 256-bit random values | `_shared/api-auth.ts`, `teams/invites.ts`, `_shared/lead-enrichment.ts`, `setup-mfa`, `verify-mfa`, `regenerate-backup-codes` | Safe (preimage of a 256-bit random value; about 128-bit work against Grover) | Keep |
-| Login session token hash | SHA-256 of 32 random bytes | `src/hooks/useLoginSecurity.ts:146` | Safe | Keep |
-| Random values | `crypto.getRandomValues`, Postgres `gen_random_bytes(32)` | many | Safe | Keep |
-| Passwords | bcrypt (Supabase GoTrue) | vendor | Safe (not a quantum target) | Keep |
-| Database backups / exports | **undocumented** | Coolify / Contabo | Unknown. Prime harvest-now-decrypt-later target | AES-256 or ML-KEM-768+X25519 hybrid recipients (US-701) |
+## 1. Data at rest
+
+| What | Primitive | Where (file:line) | Owner | Status | Target |
+| --- | --- | --- | --- | --- | --- |
+| Lead / contact `encrypted_email`, `encrypted_phone`; MFA `totp_secret` | AES-256-GCM, 96-bit IV, envelope `enc:v1:`; key = PBKDF2-SHA256 (100k, 16-byte salt) of `PII_ENCRYPTION_KEY`, falling back to `ENCRYPTION_KEY` | `supabase/functions/_shared/encryption.ts:35` (secret), `:61-68` (PBKDF2 → AES-256), `:86` (encrypt), `:126` (decrypt). Callers: pii-crypto, submit-lead, notify-lead, gdpr-export, scheduled-maintenance, backfill-lead-pii, setup-mfa `:87`, verify/disable-mfa, regenerate-backup-codes | us | Grover (AES-256 itself is fine). **Classical gaps:** the secret only has to be 16 characters, so real key strength can fall well short of 256 bits. No key id, so no rotation. No AAD, so ciphertext moved to another row still decrypts | `enc:v2`: HKDF-SHA-512 keyring subkey, kid, AAD = table:column:row (US-693/694/695); PBKDF2 retired (US-697) |
+| Browser mirror of enc:v1 | same | `src/lib/encryption.ts:72-85` | us | No production importer (US-066). Kept for an envelope test | Remove with US-697 |
+| **Search-console OAuth access/refresh tokens** | **none — plaintext** | `gsc_oauth_credentials` (gsc-oauth), `ga4_oauth_credentials` (`supabase/functions/google-analytics-oauth-callback/index.ts:100,111`), `bing_webmaster_oauth_credentials`, `yandex_webmaster_oauth_credentials` (*-oauth-callback) | us | Classical gap: long-lived third-party credentials stored in the clear | `enc:v2` (US-703) |
+| **Enterprise SSO `oidc_client_secret`** | **none — plaintext** | `enterprise_sso_config`; written from the browser by `src/components/auth/sso/SSOConfigForm.tsx` / `src/hooks/useSSO.ts`; read by `supabase/functions/sso-callback/index.ts:124` | us | Classical gap | Write through a function and store as `enc:v2` (US-703) |
+| Lead / contact `email_hash`, `phone_hash` | HMAC-SHA256; key material `lead-email-lookup:v1:` / `lead-phone-lookup:v1:` + `PII_ENCRYPTION_KEY` (or `ENCRYPTION_KEY`) | `supabase/functions/_shared/spam-guard.ts:56,90,98`; secret read at `submit-lead/index.ts:282`, `pii-crypto/index.ts:182`, `scheduled-maintenance/index.ts:297` | us | Safe (MAC). Gap: keyed from the encryption secret, so that secret cannot be rotated | HMAC-SHA-384 under a dedicated lookup subkey (US-696) |
+| Marketing unsubscribe tokens | HMAC-SHA256, key `marketing-unsubscribe:v1:` + `PII_ENCRYPTION_KEY` | `supabase/functions/_shared/marketing-unsubscribe.ts:55,68-73` | us | Safe (MAC); same key-reuse gap | Dedicated subkey; v1 accepted for 24 months (US-696) |
+| API keys | SHA-256 of 256-bit random values | `supabase/functions/api-keys/index.ts:22`, `supabase/functions/_shared/api-auth.ts:44` | us | Safe | Keep |
+| Team invite tokens | SHA-256 of a random token | `supabase/functions/teams/invites.ts:15` | us | Safe | Keep |
+| Lead-enrichment tokens | SHA-256 of 32 random bytes | `supabase/functions/_shared/lead-enrichment.ts:17,22` | us | Safe | Keep |
+| **MFA backup codes** | **unsalted SHA-256 of 8 characters from a 32-character set (40 bits)** | generated at `supabase/functions/setup-mfa/index.ts:23`; hashed at `setup-mfa/index.ts:47`, `verify-mfa/index.ts:84`, `disable-mfa/index.ts:73`, `regenerate-backup-codes/index.ts:49,70` | us | **Classical gap:** about 2^40 offline guesses to reverse once the table leaks. Online guessing is rate-limited | Longer codes and a keyed HMAC-SHA-384 (US-704) |
+| Login session token hash | SHA-256 of 32 random bytes | `src/hooks/useLoginSecurity.ts:146` | us | Safe | Keep |
+| Random values | `crypto.getRandomValues`, Postgres `gen_random_bytes(32)` | many; `supabase/migrations/20260806000005_squashed_baseline.sql:1120` | us | Safe | Keep |
+| Passwords | bcrypt | Supabase GoTrue | vendor | Safe (not a quantum target) | Keep |
+| Database backups / exports | **undocumented** | Coolify / Contabo | us | Unknown. Prime harvest-now-decrypt-later target | AES-256 or ML-KEM-768+X25519 hybrid recipients (US-701) |
 
 ## 2. Authentication and signatures
 
-| What | Primitive | Where | Status | Target |
-| --- | --- | --- | --- | --- |
-| Supabase JWTs (anon, service_role, sessions) | HS256 (HMAC-SHA256), shared `JWT_SECRET` | self-hosted GoTrue; `generate-supabase-keys.js` | Safe if the secret is at least 256 bits | Enforce 32-byte minimum. **Do not** move to asymmetric ES256/RS256 signing keys until ML-DSA (FIPS 204) JOSE support exists (US-700) |
-| OAuth state + PKCE verifier | HMAC-SHA256 under `OAUTH_STATE_SECRET` (or a labelled derivation of the service-role key), S256 challenge | `supabase/functions/oauth-proxy/oauth.ts` | Safe (MAC) | Require 32 random bytes (US-700) |
-| TOTP | HMAC-SHA1, 6 digits, 30 s (RFC 6238) | `supabase/functions/setup-mfa/index.ts`, `supabase/functions/verify-mfa/index.ts`, `supabase/functions/disable-mfa/index.ts`, `supabase/functions/regenerate-backup-codes/index.ts` | Safe as a MAC; SHA-1 kept for authenticator compatibility (**allowlisted**) | Consolidate into `_shared/totp.ts`; accepted risk (US-702) |
-| Google Indexing API service-account grant | RS256 (RSASSA-PKCS1-v1_5, SHA-256) | `supabase/functions/google-indexing/index.ts` | **Shor**. Vendor-mandated (**allowlisted**) | Vendor register; switch when Google offers a PQ grant (US-702) |
-| Inbound Stripe webhooks | HMAC-SHA256 (Stripe SDK, SubtleCrypto provider) | `supabase/functions/stripe-webhook/index.ts` | Safe (MAC), vendor-defined | Keep |
-| Inbound Resend webhooks | HMAC-SHA256 (Svix scheme) | `supabase/functions/_shared/resend-webhook.ts` | Safe (MAC), vendor-defined | Keep |
-| SSO | OIDC only; SAML refused (US-233). IdP ID tokens are typically RS256 | `supabase/functions/sso-*`, `_shared/sso.ts` | **Shor** at the IdP, vendor-owned | Vendor register (US-702) |
+| What | Primitive | Where (file:line) | Owner | Status | Target |
+| --- | --- | --- | --- | --- | --- |
+| Supabase JWTs (anon, service_role, sessions) | HS256 (HMAC-SHA256), shared `JWT_SECRET` | `generate-supabase-keys.js:22` (alg), `:98` (32-byte default secret); verified by GoTrue/Kong | us (choice) / vendor (implementation) | Safe if the secret is at least 256 bits. A supplied secret is not length-checked | Enforce a 32-byte minimum. **Do not** move to asymmetric ES256/RS256 signing keys until ML-DSA (FIPS 204) JOSE support exists (US-700) |
+| OAuth state + PKCE verifier | HMAC-SHA256; S256 challenge | `supabase/functions/oauth-proxy/oauth.ts:44-47` (HMAC), `:65` (`OAUTH_STATE_SECRET` at least 32 *characters*), `:66` (fallback: service-role key under an `oauth-state-v1:` label), `:77` (S256) | us | Safe (MAC). Gap: characters rather than random bytes, and the fallback reuses the service-role key as key material | Require 32 random bytes; retire the fallback (US-700) |
+| TOTP | HMAC-SHA1, 6 digits, 30 s (RFC 6238) | `supabase/functions/setup-mfa/index.ts:57`, `supabase/functions/verify-mfa/index.ts:20`, `supabase/functions/disable-mfa/index.ts:17`, `supabase/functions/regenerate-backup-codes/index.ts:20` | us (RFC-constrained) | Safe as a MAC. SHA-1 kept for authenticator compatibility (**allowlisted**) | Consolidate into `_shared/totp.ts`; accepted risk (US-702) |
+| Google Indexing API service-account grant | RS256 (RSASSA-PKCS1-v1_5, SHA-256) | `supabase/functions/google-indexing/index.ts:36,82,89` | vendor | **Shor** (**allowlisted**) | Vendor register; switch when Google offers a PQ grant (US-702) |
+| Inbound Stripe webhooks | HMAC-SHA256 via Stripe SDK, SubtleCrypto provider | `supabase/functions/stripe-webhook/index.ts:37,57` | vendor | Safe (MAC) | Keep |
+| Inbound Resend webhooks | HMAC-SHA256 (Svix scheme) | `supabase/functions/_shared/resend-webhook.ts:65-66` | vendor | Safe (MAC) | Keep |
+| SSO (OIDC; SAML refused, US-233) | IdP ID tokens are typically RS256. We **decode without verifying** (`decodeJwtPayload`) and trust the TLS back-channel to the token endpoint | `supabase/functions/sso-callback/index.ts:133` | vendor (IdP) | Exposure is the TLS leg to the IdP, not RS256 | Covered by the TLS work (US-698/699); vendor register (US-702) |
 
 ## 3. Data in transit
 
 All key exchange is classical (ECDHE) unless both ends offer the hybrid group
 X25519MLKEM768 (ML-KEM-768, FIPS 203, combined with X25519).
 
-| Leg | Terminates at | Status (2026-12-03) | Target |
-| --- | --- | --- | --- |
-| Browser → agentbio.net / www | Cloudflare | Cloudflare offers hybrid PQ by default to browsers that support it | CI probe confirms weekly (US-699) |
-| Browser → api.agentbio.net, functions.agentbio.net | Cloudflare or Coolify/Traefik (to confirm) | **Unverified.** The cloud sandbox's egress proxy terminates TLS, so a probe from there is meaningless | CI probe + origin runbook (US-699) |
-| Cloudflare → origin | Traefik on Contabo | Unverified | Cloudflare PQ-to-origin; Traefik on Go ≥ 1.24 (US-699) |
-| Edge functions → Supabase, Postgres, Stripe, Resend, OpenAI, Google | Deno runtime | **Classical.** `Dockerfile` pins `denoland/deno:1.42.0` (April 2024), from before hybrid ML-KEM | Current Deno 2.x with X25519MLKEM768 (US-698) |
-| App → Postgres | Postgres TLS | Unverified | `sslmode=verify-full`; OpenSSL ≥ 3.5 on the database host (US-699) |
-| HSTS | `public/_headers` | `max-age=31536000; includeSubDomains` | Consider `preload` (US-699) |
+| Leg | Terminates at | Owner | Status (2026-12-03) | Target |
+| --- | --- | --- | --- | --- |
+| Browser → agentbio.net / www | Cloudflare | vendor | Cloudflare offers hybrid PQ by default to browsers that support it | CI probe confirms weekly (US-699) |
+| Browser → api.agentbio.net, functions.agentbio.net | Cloudflare or Coolify/Traefik (to confirm) | us | **Unverified.** The cloud sandbox's egress proxy terminates TLS, so a probe from there is meaningless | CI probe + origin runbook (US-699) |
+| Cloudflare → origin | Traefik on Contabo | us | Unverified | Cloudflare PQ-to-origin; Traefik on Go ≥ 1.24 (US-699) |
+| Edge functions → Supabase, Postgres, Stripe, Resend, OpenAI, Google, IdPs | Deno runtime | us | **Classical.** `Dockerfile:2` pins `denoland/deno:1.42.0` (April 2024), from before hybrid ML-KEM | Current Deno 2.x with X25519MLKEM768 (US-698) |
+| App → Postgres | Postgres TLS | us | Unverified | `sslmode=verify-full`; OpenSSL ≥ 3.5 on the database host (US-699) |
+| HSTS | `public/_headers:18` | us | `max-age=31536000; includeSubDomains` | Consider `preload` (US-699) |
 
 ## 4. Vendor register (summary; full register in US-702)
 
 | Vendor | Our quantum-vulnerable surface | Ask / watch |
 | --- | --- | --- |
 | Cloudflare | Edge TLS, origin TLS | PQ-to-origin enabled on the zone |
-| Supabase (self-hosted) | GoTrue JWT algorithm options; Kong/Traefik TLS | Stay on HS256; watch for ML-DSA JWT support |
+| Supabase (self-hosted) | GoTrue JWT algorithm options; gateway TLS | Stay on HS256; watch for ML-DSA JWT support |
 | Google | RS256 service-account grant; OIDC ID tokens | PQ signature roadmap |
-| Stripe, Resend | TLS only (webhooks are HMAC) | Both already offer X25519MLKEM768 |
-| OIDC identity providers (Okta, Azure AD, Google) | RS256 ID tokens | PQ signature roadmap |
+| Stripe, Resend | TLS only (webhooks are HMAC) | Both offer X25519MLKEM768 (vendor-stated; confirm via the US-699 probe) |
+| OIDC identity providers (Okta, Azure AD, Google) | Token endpoint TLS; RS256 ID tokens | PQ roadmap |
 
 ## 5. Review
 
 Quarterly, and whenever NIST, NSA or CISA publish new guidance: re-run the
-inventory grep, update this file's date, and check NIST IR 8547 dates, ML-DSA
-JOSE status, and the Deno, Traefik and OpenSSL versions in use.
+inventory, update this file's date, and check NIST IR 8547 dates, ML-DSA JOSE
+status, and the Deno, Traefik and OpenSSL versions in use.

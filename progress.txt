@@ -6550,3 +6550,18 @@ Opened:
 - US-689 [marketing] Welcome email footer uses the same postal address
 - US-690 [marketing] Listing drips send through _shared/email.ts
 - US-691 [mobile] Cap the public profile quick-actions panel to the visible viewport on landscape phones
+
+## Post-quantum loop — round 21 — 2026-12-03 (lane pqc)
+
+Opened the pqc lane (US-692 to US-702, plus US-703 and US-704 found along the way) after the ONCD/NSA/CISA joint statement of 2026-12-02. Plan: docs/security/POST_QUANTUM_PLAN.md. Inventory: docs/security/CRYPTOGRAPHY.md.
+
+- US-692 [pqc] Cryptographic bill of materials + crypto-policy guard test (src/test/cryptoPolicy.ts, cryptoPolicy.test.ts)
+Final: tsc clean, 345 files / 3537 tests pass (1 skipped), eslint clean on new files. Independent review: 3 blocking findings fixed.
+Note: the cloud sandbox's egress proxy terminates TLS, so PQ TLS probes of production must run in CI or on the owner's machine (US-699).
+
+Owner actions:
+- US-692: none. Docs and a test only; no migration, no deploy.
+
+Opened:
+- US-703 [pqc] Encrypt stored third-party credentials (search-console OAuth tokens, SSO oidc_client_secret); plaintext today
+- US-704 [pqc] MFA backup codes are 40 bits, stored as unsalted SHA-256

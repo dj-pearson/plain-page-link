@@ -10793,8 +10793,8 @@
         "Full vitest passes; tsc clean"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+      "passes": true,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md.\n\nDONE 2026-12-03. docs/security/CRYPTOGRAPHY.md (CBOM with file:line, owner, quantum status, target) and src/test/cryptoPolicy.ts + cryptoPolicy.test.ts (literal-name scanner over src, functions, supabase/functions, supabase/migrations, scripts, public and root files; per-file exact-count allowlist; stale-entry and CBOM cross-check). New findings opened: US-703 (plaintext OAuth tokens and SSO client secret), US-704 (40-bit MFA backup codes).\n\nVERIFIED: - npx vitest run src/test/cryptoPolicy.test.ts: 46 passed.\n- Regression: a temporary supabase/functions/_shared/zz_tmp.ts using 'ECDSA' failed the guard; renaming an allowlisted path failed the stale-entry check. Both reverted.\n- Full npx vitest run: 345 files passed, 3513 tests passed, 1 skipped (before the review fixes; rerun after them is listed in progress.txt).\n- npx tsc --noEmit: exit 0. eslint on the new files: clean.\n\nREVIEW: independent reviewer found 3 blocking issues (no file:line, no owner column, MFA backup codes misdescribed as 256-bit) and several gaps in the scanner (case, JOSE suffixes, kty, node RSA APIs, noble imports, .mts/sql/public/root files, per-file instead of per-use allowlist, src/test path filter, exports from the test file). All were fixed except AES-CTR, which stays flagged by policy (unauthenticated)."
     },
     {
       "id": "US-693",
@@ -10957,8 +10957,8 @@
       "id": "US-703",
       "lane": "pqc",
       "round": 21,
-      "title": "PQC 12: encrypt search-console OAuth tokens at rest as enc:v2",
-      "description": "Found by the US-692 inventory: gsc_oauth_credentials, bing_webmaster_oauth_credentials, yandex_webmaster_oauth_credentials and the GA4 equivalent store access and refresh tokens in plaintext. They are written by gsc-oauth and the *-oauth-callback functions and read by the *-sync and gsc-fetch-properties functions. These are long-lived credentials to the owner's Google, Bing and Yandex accounts. Encrypt on write with the US-694 enc:v2 envelope (AAD = table:column:row), decrypt on read, backfill existing rows, and keep the columns unreadable by anon and authenticated.",
+      "title": "PQC 12: encrypt stored third-party credentials (search-console OAuth tokens, SSO client secret) as enc:v2",
+      "description": "Found by the US-692 inventory: gsc_oauth_credentials, bing_webmaster_oauth_credentials, yandex_webmaster_oauth_credentials and the GA4 equivalent store access and refresh tokens in plaintext. They are written by gsc-oauth and the *-oauth-callback functions and read by the *-sync and gsc-fetch-properties functions. These are long-lived credentials to the owner's Google, Bing and Yandex accounts. Encrypt on write with the US-694 enc:v2 envelope (AAD = table:column:row), decrypt on read, backfill existing rows, and keep the columns unreadable by anon and authenticated. Also enterprise_sso_config.oidc_client_secret: written in plaintext from the browser (src/components/auth/sso/SSOConfigForm.tsx, src/hooks/useSSO.ts), read by sso-callback/index.ts:124. Move that write behind an edge function so the browser never handles the stored secret again. Tables: gsc_oauth_credentials, ga4_oauth_credentials, bing_webmaster_oauth_credentials, yandex_webmaster_oauth_credentials, enterprise_sso_config.",
       "acceptanceCriteria": [
         "Every write path stores enc:v2 tokens; every read path decrypts (tests for both)",
         "A backfill encrypts existing plaintext rows idempotently; get_crypto_migration_status (US-695) counts plaintext rows too",
@@ -10968,6 +10968,22 @@
       "priority": 2,
       "passes": false,
       "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md. Depends on US-694."
+    },
+    {
+      "id": "US-704",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC 13: MFA backup codes are 40 bits, stored as unsalted SHA-256",
+      "description": "Found by the US-692 review. setup-mfa/index.ts:23 generates 8 characters from a 32-character set (40 bits). They are stored as unsalted SHA-256 (setup-mfa:47, verify-mfa:84, disable-mfa:73, regenerate-backup-codes:49,70), so a leaked table falls to about 2^40 offline guesses: a classical weakness, worse still under Grover. Issue new codes with at least 80 bits (e.g. 16 characters as XXXX-XXXX-XXXX-XXXX), store HMAC-SHA-384 under a dedicated keyring subkey (US-693) with a version prefix, and keep verifying old-format codes until the user regenerates. Consolidate the four copies into one _shared module (shared with the US-702 TOTP consolidation).",
+      "acceptanceCriteria": [
+        "New backup codes carry at least 80 bits of entropy (test)",
+        "Stored form is a versioned keyed HMAC-SHA-384; an unsalted SHA-256 of a code no longer matches a new-format entry (test)",
+        "Existing codes keep working until regenerated (test); the MFA settings screen prompts users with old-format codes to regenerate",
+        "No regression in setup/verify/disable/regenerate MFA tests"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md. Depends on US-693."
     }
   ]
 }
