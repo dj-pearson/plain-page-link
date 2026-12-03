@@ -111,6 +111,14 @@ describe('sealOAuthTokenBacklog (US-713)', () => {
     expect(db.get('yandex_webmaster_oauth_credentials.access_token')!.get(id(50))).toMatch(/^enc:v2:/);
   });
 
+  it('says "more next run" only when there is more', async () => {
+    const { store } = memory({ 'gsc_oauth_credentials.access_token': { [id(1)]: 'a', [id(2)]: 'b' } });
+    const exact = await sealOAuthTokenBacklog(store, deps, { startAfter: FIRST, maxRows: 2 * 8 });
+    expect(exact.truncated).toBe(false);
+    const { store: s2 } = memory({ 'gsc_oauth_credentials.access_token': { [id(1)]: 'a', [id(2)]: 'b', [id(3)]: 'c' } });
+    expect((await sealOAuthTokenBacklog(s2, deps, { startAfter: FIRST, maxRows: 2 })).truncated).toBe(true);
+  });
+
   it('wraps round from a random start', async () => {
     const { db, store } = memory({
       'gsc_oauth_credentials.refresh_token': { [id(1)]: 'a', [id(5)]: 'b', [id(9)]: 'c' },

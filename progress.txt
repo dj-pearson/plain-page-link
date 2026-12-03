@@ -6730,3 +6730,11 @@ Owner actions:
 Opened:
 - US-717 [pqc] Re-derive and collapse v1 email suppressions; never send to an opted-out address when PII_ENCRYPTION_KEY goes
 - US-718 [pqc] Lookups and opt-outs on PII_KEYRING alone; stop computing v1 for leads and contacts
+
+- US-713 [pqc] Google/Bing/Yandex sign-in tokens connected before US-703 are now encrypted in place by a scheduled job (never overwriting a token refreshed meanwhile), join the key re-wrap, and show in get_crypto_migration_status(). The browser can no longer read the token columns. An unused function that returned the tokens raw was dropped. Also fixed: the US-700 secret-strength check could refuse a genuinely random hex key (about 1 in 140,000), and types.ts was back in sync with the schema.
+Final: verify:schema on a fresh Postgres (new check, mutation-tested) passes except the pre-existing zip-routing check on reused databases; tsc, deno check, types:check, smoke (85 functions), full vitest (362 files / 3818 tests) green. Independent review: no blocking findings; three nits fixed.
+
+Owner actions:
+- US-713: Apply migrations (supabase db push), then redeploy edge functions. The job runs on the next scheduled-maintenance pass.
+- US-713: After a day, run `SELECT * FROM get_crypto_migration_status() WHERE field LIKE '%oauth%';`. The plaintext column should read 0. If it does not after several runs, check the scheduled-maintenance log for "oauth_token_seal".
+- No reconnects are needed; connected accounts keep syncing.

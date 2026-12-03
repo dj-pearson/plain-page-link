@@ -334,6 +334,9 @@ serve(async (req) => {
     // ---------------------------------------------------------------------
     results.push(
       await run('oauth_token_seal', async () => {
+        if (!loadKeyring() && !Deno.env.get('PII_ENCRYPTION_KEY') && !Deno.env.get('ENCRYPTION_KEY')) {
+          return 'skipped: neither PII_KEYRING nor PII_ENCRYPTION_KEY is set';
+        }
         const report = await sealOAuthTokenBacklog(supabaseSealStore(supabase), {
           encrypt: (plain, ctx) => encryptField(plain, ctx),
           decrypt: (value, ctx) => decryptField(value, ctx),

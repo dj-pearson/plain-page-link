@@ -93,7 +93,9 @@ export async function sealOAuthTokenBacklog(
       let after: string | null = pass === 0 ? start : null;
       for (;;) {
         if (budget <= 0) {
-          report.truncated = true;
+          // Only "more next run" when there is more.
+          const more = await store.listPlain(field, after, 1);
+          if (more.length > 0 && (pass === 0 || more[0].rowId <= start)) report.truncated = true;
           exhausted = true;
           break;
         }
