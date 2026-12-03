@@ -55,8 +55,9 @@ function memory(initial: Partial<Record<EncryptedField, Record<string, string | 
 }
 
 describe('sealOAuthTokenBacklog (US-713)', () => {
-  it('covers the 8 token columns', () => {
-    expect(OAUTH_TOKEN_FIELDS).toHaveLength(8);
+  it('covers the 8 token columns and the SSO client secret', () => {
+    expect(OAUTH_TOKEN_FIELDS).toHaveLength(9);
+    expect(OAUTH_TOKEN_FIELDS).toContain('enterprise_sso_config.oidc_client_secret');
     expect(OAUTH_TOKEN_FIELDS).toContain('yandex_webmaster_oauth_credentials.refresh_token');
   });
 
@@ -106,14 +107,14 @@ describe('sealOAuthTokenBacklog (US-713)', () => {
       ...deps,
       encrypt: async (plain, ctx) => (ctx.field.startsWith('gsc_') ? 'plain' : deps.encrypt(plain, ctx)),
     };
-    const report = await sealOAuthTokenBacklog(store, failGsc, { startAfter: FIRST, maxRows: 8, pageSize: 2 });
+    const report = await sealOAuthTokenBacklog(store, failGsc, { startAfter: FIRST, maxRows: 9, pageSize: 2 });
     expect(report.truncated).toBe(true);
     expect(db.get('yandex_webmaster_oauth_credentials.access_token')!.get(id(50))).toMatch(/^enc:v2:/);
   });
 
   it('says "more next run" only when there is more', async () => {
     const { store } = memory({ 'gsc_oauth_credentials.access_token': { [id(1)]: 'a', [id(2)]: 'b' } });
-    const exact = await sealOAuthTokenBacklog(store, deps, { startAfter: FIRST, maxRows: 2 * 8 });
+    const exact = await sealOAuthTokenBacklog(store, deps, { startAfter: FIRST, maxRows: 2 * 9 });
     expect(exact.truncated).toBe(false);
     const { store: s2 } = memory({ 'gsc_oauth_credentials.access_token': { [id(1)]: 'a', [id(2)]: 'b', [id(3)]: 'c' } });
     expect((await sealOAuthTokenBacklog(s2, deps, { startAfter: FIRST, maxRows: 2 })).truncated).toBe(true);

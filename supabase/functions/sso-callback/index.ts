@@ -12,6 +12,8 @@ import {
   isOidcProvider,
   mayMintLinkFor,
 } from '../_shared/sso.ts';
+import { decryptField } from '../_shared/encryption.ts';
+import { openSsoClientSecret } from '../_shared/sso-secret.ts';
 
 /**
  * SSO Callback - Handle an OIDC callback and issue a session.
@@ -117,11 +119,17 @@ serve(async (req) => {
       throw new Error('SSO session has expired');
     }
 
+    // US-714: the client secret is stored sealed for its row.
+    const secret = await openSsoClientSecret(ssoConfig.oidc_client_secret, ssoConfig.id, (v, ctx) =>
+      decryptField(v, ctx)
+    );
+    if (secret.ok === false) throw new SsoError(secret.message, 500);
+
     // Exchange code for tokens
     const tokens = await exchangeOIDCCode(
       code,
       ssoConfig.oidc_client_id,
-      ssoConfig.oidc_client_secret,
+      secret.secret,
       ssoConfig.oidc_token_endpoint,
       `${appUrl}/auth/sso/callback`
     );

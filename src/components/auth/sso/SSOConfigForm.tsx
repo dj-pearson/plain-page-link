@@ -288,7 +288,12 @@ export const SSOConfigForm = ({ config, onSuccess, onCancel }: SSOConfigFormProp
 
             <div className="space-y-2">
               <label htmlFor="sso-oidc-client-secret" className="text-sm font-medium text-gray-700">
-                Client Secret {isEditing ? '(leave blank to keep)' : '*'}
+                Client Secret{' '}
+                {config?.oidc_client_secret_set
+                  ? '(saved; leave blank to keep)'
+                  : isEditing
+                    ? '(not set)'
+                    : '*'}
               </label>
               <Input
                 id="sso-oidc-client-secret"

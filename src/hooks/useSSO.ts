@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { edgeFunctions } from '@/lib/edgeFunctions';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { SSO_CONFIG_COLUMNS } from '@/lib/ssoConfigColumns';
 import type { Database } from '@/integrations/supabase/types';
 
 type SSOConfigRow = Database['public']['Tables']['enterprise_sso_config']['Row'];
@@ -22,21 +23,50 @@ type SSOConfigRow = Database['public']['Tables']['enterprise_sso_config']['Row']
  */
 export type SSOConfig = Omit<
   SSOConfigRow,
-  'sso_provider' | 'default_role' | 'attribute_mappings'
+  'sso_provider' | 'default_role' | 'attribute_mappings' | 'oidc_client_secret'
 > & {
   sso_provider: 'saml' | 'oidc' | 'azure_ad' | 'okta' | 'google_workspace';
   default_role: 'user' | 'admin' | null;
   attribute_mappings: Record<string, string> | null;
 };
 
+/**
+ * US-714: the client secret is never read back, and is not written with the
+ * row: a non-empty `oidc_client_secret` here is handed to the
+ * sso-config-secret edge function, which seals it. Leave it out (or empty) to
+ * keep the saved one.
+ */
+type SecretInput = { oidc_client_secret?: string };
+
 /** The columns a caller may supply when creating a config. */
 export type NewSSOConfig = Omit<
   Database['public']['Tables']['enterprise_sso_config']['Insert'],
-  'created_by'
->;
+  'created_by' | 'oidc_client_secret' | 'oidc_client_secret_set'
+> &
+  SecretInput;
 
 /** The columns a caller may change on an existing config. */
-export type SSOConfigUpdate = Database['public']['Tables']['enterprise_sso_config']['Update'];
+export type SSOConfigUpdate = Omit<
+  Database['public']['Tables']['enterprise_sso_config']['Update'],
+  'oidc_client_secret' | 'oidc_client_secret_set'
+> &
+  SecretInput;
+
+/** Split the secret off a row write. */
+export function splitSecret<T extends SecretInput>(
+  input: T
+): { row: Omit<T, 'oidc_client_secret'>; secret: string | null } {
+  const { oidc_client_secret, ...row } = input;
+  const secret =
+    typeof oidc_client_secret === 'string' && oidc_client_secret.trim() ? oidc_client_secret : null;
+  return { row, secret };
+}
+
+/** Seal and store a config's client secret (admins only, server-side). */
+export async function saveSSOClientSecret(configId: string, secret: string): Promise<void> {
+  const response = await edgeFunctions.invoke('sso-config-secret', { body: { configId, secret } });
+  if (response.error) throw new Error(response.error.message);
+}
 
 export interface SSOAuditLog {
   id: string;
@@ -83,11 +113,11 @@ export function useSSO() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('enterprise_sso_config')
-        .select('*')
+        .select(SSO_CONFIG_COLUMNS)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      return data as SSOConfig[];
+      return data as unknown as SSOConfig[];
     },
     enabled: isAdmin,
   });
@@ -175,18 +205,21 @@ export function useSSO() {
   const createSSOConfig = useMutation({
     mutationFn: async (config: NewSSOConfig) => {
       if (!user?.id) throw new Error('Not authenticated');
+      const { row, secret } = splitSecret(config);
 
       const { data, error } = await supabase
         .from('enterprise_sso_config')
         .insert({
-          ...config,
+          ...row,
           created_by: user.id,
         })
-        .select()
+        .select(SSO_CONFIG_COLUMNS)
         .single();
 
       if (error) throw error;
-      return data as SSOConfig;
+      const created = data as unknown as SSOConfig;
+      if (secret) await saveSSOClientSecret(created.id, secret);
+      return created;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sso-configs'] });
@@ -196,15 +229,17 @@ export function useSSO() {
   // Update SSO config (admin only)
   const updateSSOConfig = useMutation({
     mutationFn: async ({ id, updates }: { id: string; updates: SSOConfigUpdate }) => {
+      const { row, secret } = splitSecret(updates);
       const { data, error } = await supabase
         .from('enterprise_sso_config')
-        .update(updates)
+        .update(row)
         .eq('id', id)
-        .select()
+        .select(SSO_CONFIG_COLUMNS)
         .single();
 
       if (error) throw error;
-      return data as SSOConfig;
+      if (secret) await saveSSOClientSecret(id, secret);
+      return data as unknown as SSOConfig;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sso-configs'] });
@@ -230,11 +265,11 @@ export function useSSO() {
         .from('enterprise_sso_config')
         .update({ active })
         .eq('id', id)
-        .select()
+        .select(SSO_CONFIG_COLUMNS)
         .single();
 
       if (error) throw error;
-      return data as SSOConfig;
+      return data as unknown as SSOConfig;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sso-configs'] });
@@ -245,13 +280,13 @@ export function useSSO() {
   const getSSOConfigByDomain = async (domain: string): Promise<SSOConfig | null> => {
     const { data, error } = await supabase
       .from('enterprise_sso_config')
-      .select('*')
+      .select(SSO_CONFIG_COLUMNS)
       .eq('organization_domain', domain)
       .eq('active', true)
       .single();
 
     if (error) return null;
-    return data as SSOConfig;
+    return data as unknown as SSOConfig;
   };
 
   /**

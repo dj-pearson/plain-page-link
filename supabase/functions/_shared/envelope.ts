@@ -49,6 +49,8 @@ export const ENCRYPTED_FIELDS = {
   'bing_webmaster_oauth_credentials.refresh_token': 'bing_webmaster_oauth_credentials.id',
   'yandex_webmaster_oauth_credentials.access_token': 'yandex_webmaster_oauth_credentials.id',
   'yandex_webmaster_oauth_credentials.refresh_token': 'yandex_webmaster_oauth_credentials.id',
+  // US-714: the enterprise SSO OIDC client secret.
+  'enterprise_sso_config.oidc_client_secret': 'enterprise_sso_config.id',
 } as const;
 export type EncryptedField = keyof typeof ENCRYPTED_FIELDS;
 

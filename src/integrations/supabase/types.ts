@@ -1389,6 +1389,7 @@ export type Database = {
           oidc_authorization_endpoint: string | null;
           oidc_client_id: string | null;
           oidc_client_secret: string | null;
+          oidc_client_secret_set: boolean | null;
           oidc_issuer: string | null;
           oidc_jwks_uri: string | null;
           oidc_scopes: string[] | null;
@@ -1420,6 +1421,7 @@ export type Database = {
           oidc_authorization_endpoint?: string | null;
           oidc_client_id?: string | null;
           oidc_client_secret?: string | null;
+          oidc_client_secret_set?: never;
           oidc_issuer?: string | null;
           oidc_jwks_uri?: string | null;
           oidc_scopes?: string[] | null;
@@ -1451,6 +1453,7 @@ export type Database = {
           oidc_authorization_endpoint?: string | null;
           oidc_client_id?: string | null;
           oidc_client_secret?: string | null;
+          oidc_client_secret_set?: never;
           oidc_issuer?: string | null;
           oidc_jwks_uri?: string | null;
           oidc_scopes?: string[] | null;

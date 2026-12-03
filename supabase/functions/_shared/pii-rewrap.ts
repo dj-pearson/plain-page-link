@@ -42,6 +42,8 @@ export const REWRAP_FIELDS: readonly EncryptedField[] = [
   'bing_webmaster_oauth_credentials.refresh_token',
   'yandex_webmaster_oauth_credentials.access_token',
   'yandex_webmaster_oauth_credentials.refresh_token',
+  // US-714: the enterprise SSO client secret.
+  'enterprise_sso_config.oidc_client_secret',
 ];
 
 export interface V1Row {

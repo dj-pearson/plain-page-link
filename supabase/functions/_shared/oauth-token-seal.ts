@@ -26,9 +26,13 @@ import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7
 import type { EncryptedField, FieldContext } from './envelope.ts';
 import { OAUTH_CREDENTIAL_TABLES, OAUTH_TOKEN_COLUMNS } from './oauth-credentials.ts';
 
-export const OAUTH_TOKEN_FIELDS: readonly EncryptedField[] = OAUTH_CREDENTIAL_TABLES.flatMap((table) =>
-  OAUTH_TOKEN_COLUMNS.map((column) => `${table}.${column}` as EncryptedField)
-);
+export const OAUTH_TOKEN_FIELDS: readonly EncryptedField[] = [
+  ...OAUTH_CREDENTIAL_TABLES.flatMap((table) =>
+    OAUTH_TOKEN_COLUMNS.map((column) => `${table}.${column}` as EncryptedField)
+  ),
+  // US-714: the enterprise SSO client secret, written in plaintext before it.
+  'enterprise_sso_config.oidc_client_secret',
+];
 
 export interface PlainRow {
   rowId: string;

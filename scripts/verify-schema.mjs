@@ -5352,6 +5352,66 @@ check('OAuth tokens are not browser-readable, and sealing them is a compare-and-
 });
 
 // ---------------------------------------------------------------------------
+// US-714: the enterprise SSO client secret is write-only server-side: the
+// browser holds no privilege on the column, sees only whether one is set,
+// and the seal and the report cover it.
+// ---------------------------------------------------------------------------
+check('The SSO client secret is not browser-readable or writable, and is sealed (US-714)', () => {
+  const out = [];
+  for (const role of ['anon', 'authenticated']) {
+    for (const priv of ['SELECT', 'INSERT', 'UPDATE']) {
+      const can = q(
+        `SELECT has_column_privilege('${role}', 'public.enterprise_sso_config', 'oidc_client_secret', '${priv}')`
+      )[0];
+      if (can !== 'f') out.push(`${role} holds ${priv} on enterprise_sso_config.oidc_client_secret`);
+    }
+  }
+  if (q(`SELECT has_column_privilege('authenticated', 'public.enterprise_sso_config', 'oidc_client_secret_set', 'SELECT')`)[0] !== 't')
+    out.push('authenticated cannot read enterprise_sso_config.oidc_client_secret_set');
+  if (q(`SELECT has_column_privilege('authenticated', 'public.enterprise_sso_config', 'oidc_client_id', 'UPDATE')`)[0] !== 't')
+    out.push('authenticated lost UPDATE on enterprise_sso_config.oidc_client_id');
+
+  const cfg = '00000000-0714-4000-8000-000000000001';
+  const seal = (old, nw) => JSON.stringify([{ row_id: cfg, old, new: nw }]);
+  let rows;
+  try {
+    rows = q(`
+      BEGIN;
+      SET LOCAL session_replication_role = replica;
+      INSERT INTO public.enterprise_sso_config (id, organization_name, organization_domain, sso_provider, oidc_client_secret, updated_at)
+        VALUES ('${cfg}', 'Org', 'org.example', 'oidc', 'plain-secret', '2020-01-01');
+      SET LOCAL session_replication_role = origin;
+      SELECT 'set=' || oidc_client_secret_set FROM public.enterprise_sso_config WHERE id = '${cfg}';
+      SELECT 'sealed=' || count(*) FROM public.apply_oauth_token_seal('enterprise_sso_config.oidc_client_secret', '${seal('plain-secret', 'enc:v2:k:a')}');
+      SELECT 'row=' || oidc_client_secret || '|' || (updated_at = '2020-01-01')
+        FROM public.enterprise_sso_config WHERE id = '${cfg}';
+      SELECT 'rewrap=' || count(*) FROM public.apply_pii_rewrap('enterprise_sso_config.oidc_client_secret', '[]');
+      SET LOCAL request.jwt.claim.role = 'service_role';
+      SELECT 'status=' || count(*) FROM public.get_crypto_migration_status() WHERE field = 'enterprise_sso_config.oidc_client_secret';
+      UPDATE public.enterprise_sso_config SET oidc_client_secret = NULL WHERE id = '${cfg}';
+      SELECT 'cleared=' || oidc_client_secret_set FROM public.enterprise_sso_config WHERE id = '${cfg}';
+      ROLLBACK;
+    `);
+  } catch (e) {
+    return [
+      ...out,
+      `SSO secret check raised: ${String(e.stderr || e.message)
+        .split('\n')
+        .filter((l) => l.includes('ERROR'))
+        .join('; ')}`,
+    ];
+  }
+  const v = Object.fromEntries(rows.map((r) => r.split(/=(.*)/s).slice(0, 2)));
+  if (v.set !== 'true') out.push('oidc_client_secret_set is not true for a saved secret');
+  if (v.sealed !== '1') out.push('apply_oauth_token_seal did not seal a plaintext SSO client secret');
+  if (v.row !== 'enc:v2:k:a|true') out.push(`sealing the SSO secret bumped updated_at or wrote something else (${v.row})`);
+  if (v.rewrap !== '0') out.push('apply_pii_rewrap does not accept the SSO client secret');
+  if (v.status !== '1') out.push('get_crypto_migration_status does not report the SSO client secret');
+  if (v.cleared !== 'false') out.push('oidc_client_secret_set stayed true after the secret was cleared');
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // US-710: the trigger that refuses ciphertext in profiles.phone from the
 // browser, whatever the case or leading whitespace, including through a
 // SECURITY DEFINER function it calls; the service role is exempt.
