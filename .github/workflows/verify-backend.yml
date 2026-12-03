@@ -175,3 +175,24 @@ jobs:
         # types.ts drifting from the schema is what collapsed every query against
         # a missing table to `never` and produced the ~700-error tsc baseline.
         run: node scripts/gen-supabase-types.mjs --check --db-url "$DB_URL"
+
+      - name: Encrypted backup round trip
+        # US-701: scripts/backup-encrypt.sh dumps the migrated schema encrypted
+        # (AES-256, passphrase mode; the runner's age predates post-quantum
+        # recipients), verifies it, restores it into an empty database and
+        # checks the restore holds every public table.
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          openssl rand -base64 32 > "$work/pass"
+          export BACKUP_PASSPHRASE_FILE="$work/pass" BACKUP_DATABASE_URL="$DB_URL"
+          bash scripts/backup-encrypt.sh dump "$work/db.dump.gpg"
+          if grep -aq 'CREATE TABLE' "$work/db.dump.gpg"; then echo "::error::plaintext in the encrypted dump"; exit 1; fi
+          bash scripts/backup-encrypt.sh verify "$work/db.dump.gpg"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -qc 'CREATE DATABASE agentbio_restore'
+          RESTORE_URL="postgresql://postgres:postgres@localhost:5432/agentbio_restore"
+          bash scripts/backup-encrypt.sh decrypt "$work/db.dump.gpg" | pg_restore --exit-on-error --dbname="$RESTORE_URL"
+          q="SELECT count(*) FROM information_schema.tables WHERE table_schema='public'"
+          src="$(psql "$DB_URL" -tAc "$q")"; dst="$(psql "$RESTORE_URL" -tAc "$q")"
+          echo "public tables: source $src, restored $dst"
+          [ "$src" = "$dst" ] || { echo "::error::restore has $dst public tables, source has $src"; exit 1; }

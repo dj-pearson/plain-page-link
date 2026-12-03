@@ -24,7 +24,7 @@ from env or a row) is invisible to it and has to be caught in review.
 | What | Primitive | Where (file:line) | Owner | Status | Target |
 | --- | --- | --- | --- | --- | --- |
 | Lead / contact `encrypted_email`, `encrypted_phone`; MFA `totp_secret` (and `profiles.phone` rows not yet unsealed, see below) | **enc:v2** (US-694): AES-256-GCM, 96-bit random IV, key = HKDF-SHA-512 keyring subkey (`pii-aead`, per kid), AAD = `agentbio/enc/v2\|kid\|table.column\|rowId`; envelope `enc:v2:<kid>:<base64url>`. **enc:v1** (legacy, still read): AES-256-GCM, key = PBKDF2-SHA256 (100k) of `PII_ENCRYPTION_KEY` / `ENCRYPTION_KEY` | `supabase/functions/_shared/envelope.ts` (v2), `supabase/functions/_shared/encryption.ts` (`encryptField`/`decryptField`; v1 at `:61-68`). v2 writers: submit-lead (pre-generated lead id), setup-mfa, backfill-lead-pii, and the pii-crypto `encrypt` op for dashboard saves (US-705: the browser sends `targets` and chooses the row id on insert; `pii-crypto/encryptOp.ts`). All server readers are field- and row-aware | us | v2: Grover only (256-bit key), key-separated, rotatable, and bound to its row, so a value copied elsewhere does not open. **Remaining v1 writers:** a values-only `encrypt` request from a browser bundle cached from before US-705 (removed in US-697), and any write made while `PII_KEYRING` is unset | Browser path to v2 done (US-705); v1 → v2 re-wrap runs hourly once the keyring is set (US-695: `_shared/pii-rewrap.ts`, progress in `get_crypto_migration_status()`; copies held); retire PBKDF2 (US-697). Re-wrap completed on: *(owner to record)* |
-| Browser mirror of enc:v1 | same | `src/lib/encryption.ts:72-85` | us | No production importer (US-066). Kept for an envelope test | Remove with US-697 |
+| Browser mirror of enc:v1 | same | `src/lib/encryption.ts:72-85` | us | No production importer (US-066). Kept for an envelope test | Remove with US-720 |
 | Search-console / analytics OAuth access and refresh tokens (`gsc_`, `ga4_`, `bing_webmaster_`, `yandex_webmaster_oauth_credentials`) | **enc:v2** on every write (US-703 slice 1): `access_token`, `refresh_token` sealed per row (`<table>.<column>`, AAD bound to the row id); opened on every read | `supabase/functions/_shared/oauth-credentials.ts` (`sealOAuthTokens`, `openOAuthTokens`); writers gsc-oauth and the three *-oauth-callback functions (row id chosen before insert) and the *-sync refreshes; readers gsc-fetch-properties, gsc-fetch-core-web-vitals, gsc-sync-data, *-sync | us | New and refreshed tokens are ciphertext. Rows connected before US-703 are sealed in place by scheduled-maintenance `oauth_token_seal` (US-713, `_shared/oauth-token-seal.ts`, compare-and-swap `apply_oauth_token_seal`); enc:v1 moves to v2 in the US-695 re-wrap; `get_crypto_migration_status()` reports plaintext/v1/v2 per token column. anon/authenticated cannot SELECT the token columns (verify:schema). A token that will not open reads as "not connected" (reconnect), never reaches the provider as ciphertext | None once the plaintext count reads 0 |
 | Enterprise SSO `oidc_client_secret` | AES-256-GCM `enc:v2` (row-bound AAD; `enc:v1` until `PII_KEYRING` is set, then re-wrapped) | `enterprise_sso_config`; set only through `supabase/functions/sso-config-secret` (admins; never echoed); the browser holds no privilege on the column and reads `oidc_client_secret_set`; opened by `supabase/functions/sso-callback/index.ts` (`_shared/sso-secret.ts`), which fails the login with an admin-facing message if it will not open; legacy plaintext sealed by the `oauth_token_seal` maintenance task | us | Done (US-714) | — |
 | Retired lead ciphertext digests (`lead_retired_ciphertexts`) | SHA-256 of each enc:v1 value a lead held before its re-wrap | `supabase/migrations/20261203000695_pii_rewrap.sql` | us | Safe (digest of ciphertext, used only for equality with US-254's lock check) | Keep until v1 decryption is removed (US-697) |
@@ -38,7 +38,8 @@ from env or a row) is invisible to it and has to be caught in review.
 | Login session token hash | SHA-256 of 32 random bytes | `src/hooks/useLoginSecurity.ts:146` | us | Safe | Keep |
 | Random values | `crypto.getRandomValues`, Postgres `gen_random_bytes(32)` | many; `supabase/migrations/20260806000005_squashed_baseline.sql:1120` | us | Safe | Keep |
 | Passwords | bcrypt | Supabase GoTrue | vendor | Safe (not a quantum target) | Keep |
-| Database backups / exports | **undocumented** | Coolify / Contabo | us | Unknown. Prime harvest-now-decrypt-later target | AES-256 or ML-KEM-768+X25519 hybrid recipients (US-701) |
+| Database backups | `scripts/backup-encrypt.sh` (US-701): pg_dump streamed into either age ≥ 1.3 post-quantum recipients (ML-KEM-768 + X25519, `age1pq1…`) or OpenPGP symmetric AES-256 with S2K SHA-512; never a plaintext file on disk. X25519-only, SSH and RSA recipients are refused | `scripts/backup-encrypt.sh`; round trip in CI (`verify-backend.yml`) | us | Safe once the Coolify backup job uses it (owner action). Until then: **unknown** | See "Database backups" below |
+| GDPR data exports | Private `gdpr-exports` bucket; the subject gets a signed link (bearer credential) valid for 7 days, after which the file is purged | `supabase/functions/_shared/gdpr-export-queue.ts` (`EXPORT_LINK_TTL_SECONDS`) | us | The file is plaintext in storage for up to 7 days; the link is served over the TLS in section 3. A storage-volume backup taken meanwhile holds it, so storage backups need the same cipher | Encrypt storage-volume backups the same way (owner action, US-701) |
 
 ## 2. Authentication and signatures
 
@@ -100,3 +101,27 @@ The first run of `pq-runtime.yml` after merge writes the table to its run
 summary; copy it here with its date (US-715).
 
 Rotating the keyring (add a kid, switch `PII_ACTIVE_KID`, let `pii_rewrap` move `enc:v2` values off the old kid, drop it): `docs/security/KEY_ROTATION.md` (US-697). `get_crypto_kid_status()` shows what each kid still holds.
+
+## Database backups
+
+US-701. `scripts/backup-encrypt.sh dump <file>` streams `pg_dump --format=custom`
+straight into the cipher; `verify <file>` decrypts the whole file (so the
+integrity check runs) and lists it; `decrypt <file> | pg_restore …` restores.
+CI dumps the migrated schema, verifies it, restores it into an empty database
+and compares the table count on every push.
+
+Choose one mode:
+
+| Mode | Cipher | The server holds | Kept offline, in the vault |
+| --- | --- | --- | --- |
+| Recipient (preferred) | age ≥ 1.3.0 to `age1pq1…` recipients: ML-KEM-768 + X25519 hybrid, ChaCha20-Poly1305 payload | `BACKUP_AGE_RECIPIENTS_FILE`, a public recipient only: the server cannot read its own backups | The identity (`AGE-SECRET-KEY-PQ-1…`), item "AgentBio backup identity <year>". Needed only to restore |
+| Passphrase | OpenPGP symmetric, AES-256, S2K SHA-512 (65M iterations), integrity-protected | `BACKUP_PASSPHRASE_FILE`: at least 32 random characters (`openssl rand -base64 32`) | The same passphrase, item "AgentBio backup passphrase <year>". Losing it loses every backup |
+
+The values never appear in this repository, a log or a ticket. A backup made
+before the switch, or under an X25519-only age key, is a harvest-now-decrypt-later
+target: re-encrypt it with this script or delete it.
+
+Out of scope of the script: the Supabase storage volume (avatars, listing
+photos, `gdpr-exports`). Back it up with a tool whose at-rest cipher is
+symmetric AES-256 or ChaCha20 (restic, or `tar | age -R` with the same
+post-quantum recipients).

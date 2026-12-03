@@ -357,14 +357,19 @@ production. Never point staging at the production database.
 
 - **Automated backups**: Supabase takes daily backups (Pro plan: PITR). Verify
   in Supabase → Database → Backups.
-- **Manual backup** before risky migrations:
+- **Backups are encrypted (US-701).** Never keep a plaintext dump. Use
+  `scripts/backup-encrypt.sh`, configured as in
+  `docs/security/CRYPTOGRAPHY.md` → "Database backups":
   ```bash
-  supabase db dump -f backup_$(date +%Y%m%d).sql
+  scripts/backup-encrypt.sh check
+  scripts/backup-encrypt.sh dump backup_$(date +%Y%m%d).dump.age
+  scripts/backup-encrypt.sh verify backup_$(date +%Y%m%d).dump.age
   ```
 - **Restore**:
   - Point-in-time: Supabase → Database → Backups → Restore (choose timestamp).
-  - From dump: `psql "$DATABASE_URL" < backup_YYYYMMDD.sql` into a fresh project,
-    then re-point `VITE_SUPABASE_URL`.
+  - From an encrypted dump: `scripts/backup-encrypt.sh verify <file>` first,
+    then `scripts/backup-encrypt.sh decrypt <file> | pg_restore --dbname=<target>`
+    into a fresh database, then re-point `VITE_SUPABASE_URL`.
 - Test the restore path on staging at least once per quarter.
 
 ---
