@@ -71,6 +71,15 @@ describe('hashUnhashedContacts (US-640)', () => {
     expect(saved.phone_hash).toBe(await phoneLookupHash('(512) 555-0142', SECRET));
     expect(rows.find((r) => r.id === 'old')!.hashes).toBeUndefined();
     expect(rows.find((r) => r.id === 'theirs')!.hashes).toBeUndefined();
+    // US-694: each value is opened for its own field and row (enc:v2 AAD).
+    expect(deps.decrypt).toHaveBeenCalledWith(enc('just-saved@example.com'), {
+      field: 'contacts.encrypted_email',
+      rowId: 'just-saved',
+    });
+    expect(deps.decrypt).toHaveBeenCalledWith(enc('(512) 555-0142'), {
+      field: 'contacts.encrypted_phone',
+      rowId: 'just-saved',
+    });
   });
 
   it('reports complete once nothing is left', async () => {

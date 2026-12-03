@@ -145,8 +145,16 @@ Plan: `docs/security/POST_QUANTUM_PLAN.md`.
    misconfigured: ...` names the entry and what is wrong, never the key (even
    when kid and key are swapped).
 
-Until US-694 ships nothing writes with the keyring, so setting it early is
-harmless. Rotation later works like this:
+Once US-694 is deployed, server-side writes (public lead capture, MFA
+enrolment) use the keyring whenever it is set.
+
+- **A keyring that is set but invalid stops those writes:** submit-lead and
+  setup-mfa return 500 rather than quietly writing data under the legacy key.
+  Check the boot log after every change to it.
+- **Leaving it unset keeps the legacy behaviour** (enc:v1) and logs one
+  warning per worker.
+- **Keep `PII_ENCRYPTION_KEY`** until US-705 and US-697 say otherwise. The
+  dashboard's own saves and every older value still need it. Rotation later works like this:
 
 1. Add a second `kid:key` entry.
 2. Switch `PII_ACTIVE_KID` to it.

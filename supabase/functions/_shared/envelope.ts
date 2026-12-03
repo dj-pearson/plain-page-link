@@ -125,7 +125,11 @@ export async function decryptV2(value: string, ctx: FieldContext, keyring: Keyri
   checkContext(ctx);
   const kid = v2Kid(value);
   if (!kid) throw new EnvelopeError('Not an enc:v2 value');
-  if (!keyring.kids.includes(kid)) throw new EnvelopeError(`enc:v2 value is under kid "${kid}", which is not in PII_KEYRING`);
+  if (!keyring.kids.includes(kid)) {
+    // Echo the kid only if it is kid-shaped; the value came from the database.
+    const shown = /^[A-Za-z0-9][A-Za-z0-9_-]{0,15}$/.test(kid) ? `"${kid}"` : '(an invalid kid)';
+    throw new EnvelopeError(`enc:v2 value is under kid ${shown}, which is not in PII_KEYRING`);
+  }
   const payload = fromBase64Url(value.slice(V2_PREFIX.length + kid.length + 1));
   if (payload.length < IV_BYTES + TAG_BYTES) throw new EnvelopeError('enc:v2 payload is too short');
   try {

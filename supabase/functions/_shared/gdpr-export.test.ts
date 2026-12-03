@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   buildExportDocument,
+  decryptPiiRows,
+  type Decrypt,
   collectSections,
   ExportIncompleteError,
   exportDocumentChunks,
@@ -476,5 +478,31 @@ describe('writeExportDocument (US-576)', () => {
       await expect(body.cancel()).resolves.toBeUndefined();
       expect(calls).toBe(1);
     });
+  });
+});
+
+describe('decryptPiiRows (US-694)', () => {
+  it('opens each value for its own table, column and row', async () => {
+    const calls: unknown[] = [];
+    const decrypt: Decrypt = async (v, ctx) => {
+      calls.push([v, ctx]);
+      return v ? `plain:${v}` : v;
+    };
+    const out = await decryptPiiRows(
+      [{ id: 'lead-1', encrypted_email: 'e1', encrypted_phone: null, name: 'Jo' }],
+      decrypt,
+      'leads'
+    );
+    expect(out).toEqual([{ id: 'lead-1', name: 'Jo', email: 'plain:e1', phone: null }]);
+    expect(calls).toEqual([
+      ['e1', { field: 'leads.encrypted_email', rowId: 'lead-1' }],
+      [null, { field: 'leads.encrypted_phone', rowId: 'lead-1' }],
+    ]);
+    calls.length = 0;
+    await decryptPiiRows([{ id: 'c-9', encrypted_email: 'e2', encrypted_phone: 'p2' }], decrypt, 'contacts');
+    expect(calls).toEqual([
+      ['e2', { field: 'contacts.encrypted_email', rowId: 'c-9' }],
+      ['p2', { field: 'contacts.encrypted_phone', rowId: 'c-9' }],
+    ]);
   });
 });

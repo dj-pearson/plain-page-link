@@ -87,6 +87,16 @@ describe('enc:v2 envelope', () => {
     await expect(decryptV2(v, at('leads.encrypted_email'), RING_A)).rejects.toThrow(msg);
   });
 
+  it('does not echo a malformed kid from a stored value', async () => {
+    const err = (await decryptV2('enc:v2:<script>xx:AAAA', at('leads.encrypted_email'), RING_A).catch((e) => e)) as Error;
+    expect(err.message).toContain('(an invalid kid)');
+    expect(err.message).not.toContain('<script>');
+  });
+
+  it('rejects a payload with a colon after the kid', async () => {
+    await expect(decryptV2('enc:v2:ka:AAAA:BBBB', at('leads.encrypted_email'), RING_A)).rejects.toThrow(/base64url/);
+  });
+
   it.each([
     ['an unknown field', { field: 'leads.notes', rowId: LEAD }],
     ['a non-uuid row id', { field: 'leads.encrypted_email', rowId: '42' }],
@@ -155,6 +165,14 @@ describe('encryption.ts field API (enc:v1 compatibility, v2 when the keyring is 
     env.PII_ACTIVE_KID = 'ka';
     const { encryptField } = await load();
     await expect(encryptField('a@b.co', at('leads.encrypted_email'))).rejects.toThrow(/PII_KEYRING/);
+  });
+
+  it('after an invalid-keyring throw, the next call throws again (no stale fallback)', async () => {
+    env.PII_KEYRING = 'ka:short';
+    env.PII_ACTIVE_KID = 'ka';
+    const { encryptField } = await load();
+    await expect(encryptField('a', at('leads.encrypted_email'))).rejects.toThrow(/PII_KEYRING/);
+    await expect(encryptField('b', at('leads.encrypted_email'))).rejects.toThrow(/PII_KEYRING/);
   });
 
   it('reading enc:v2 without the keyring fails closed', async () => {

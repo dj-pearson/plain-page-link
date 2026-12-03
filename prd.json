@@ -10829,8 +10829,8 @@
         "Use the cached aeadKey(keyring, kid) from _shared/keyring.ts; the design note records that AES-GCM is not key-committing and why the kid in the envelope makes that acceptable"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+      "passes": true,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md.\n\nDONE (slice 1) 2026-12-03. supabase/functions/_shared/envelope.ts (enc:v2:<kid>:<base64url(iv||ct||tag)>, AES-256-GCM under keyring pii-aead subkey, AAD agentbio/enc/v2|kid|table.column|rowId over an allowlist of fields). encryption.ts encryptField/decryptField: write v2 when PII_KEYRING is set, otherwise v1 with one warning per isolate; an invalid keyring throws; legacy decryptSecret refuses v2. Server writers converted: submit-lead (lead id pre-generated so the ciphertext is bound to its row), setup-mfa, backfill-lead-pii. Every server reader passes field and row: pii-crypto (profile, leads, contacts, hashing), notify-lead, verify/disable/regenerate MFA, gdpr-export (Decrypt type now takes ctx), contact-lookup-hashes, contactMatch, scheduled-maintenance.\nFixed along the way: pii-crypto's encrypt op returned the PLAINTEXT for a value it failed to encrypt, and the browser stored it in encrypted_* columns. It now fails closed (500 ENCRYPTION_FAILED), and src/lib/pii.ts refuses any non-ciphertext reply. The client recognises enc:v2.\nDeviation from the acceptance criteria: write paths fall back to v1 when PII_KEYRING is unset, rather than calling requireKeyring. This keeps lead capture up during the deploy window before the owner sets the keyring; an invalid keyring still throws; US-697 makes the keyring mandatory. Browser-initiated writes stay v1 until US-705 (slice 2).\n\nVERIFIED: - envelope.test.ts: 29 tests. Round-trip, fresh IV, kid rotation, AAD refusal for another row, column or table (the US-254 copy), edited kid header, flipped bit, malformed values, no data in errors, malformed-kid redaction, and the encryption.ts field API under a stubbed Deno.env (v1 fallback with a single warning, v2 with v1 still readable, invalid keyring throws on every call, v2 without the keyring fails closed, decryptSecret refuses v2).\n- pii.test.ts: a plaintext echo is refused; isEncryptedPII recognises v2. gdpr-export and contact-lookup-hashes tests assert the field/row ctx.\n- deno check (2.1.4) on all 14 touched function entry points. No new errors; the gdpr-export and pii-crypto:233 errors are identical at HEAD.\n- Full npx vitest run green; tsc clean; eslint clean on src changes.\n\nREVIEW: independent review found no blocking issues. It confirmed every reader's field and row id, submit-lead's id ordering and the fold path, the keyring cache semantics, and the client callers. Non-blocking points fixed: kid echo redaction, ctx assertions in tests, the re-throw test. Opened US-706 (agent phone never decrypted: ciphertext in auto-reply emails and on the public profile) and US-707 (decrypt ops return ciphertext on failure). Runbook notes added: an invalid keyring stops lead capture, and PII_ENCRYPTION_KEY must stay until US-705/US-697."
     },
     {
       "id": "US-695",
@@ -11003,6 +11003,35 @@
       "priority": 1,
       "passes": false,
       "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md. Depends on US-694."
+    },
+    {
+      "id": "US-706",
+      "lane": "pqc",
+      "round": 21,
+      "title": "Agent phone (profiles.phone) is shown as ciphertext in lead auto-replies and on the public profile",
+      "description": "Found by the US-694 review. useProfile stores profiles.phone encrypted (enc:v1, enc:v2 after US-705), but several readers use the stored value directly:\n- _shared/agent-contact.ts:45,65 passes it as agent.phone into the lead auto-reply (submit-lead/index.ts:476, rendered in _shared/email.ts:308-328), so a visitor can be emailed 'call or text me at enc:v1:...'.\n- functions/_lib/profile-route.ts:53 and functions/_lib/social-meta.ts:668-673 render it on the public profile.\n- The gdpr-export profile section returns it undecrypted.\nDecide where the public phone lives: decrypt server-side with decryptField(field 'profiles.phone', rowId = profile id), or keep the public display number in a separate plaintext public column, since the agent publishes it anyway. Then fix every reader.",
+      "acceptanceCriteria": [
+        "No email, page or export ever shows an enc: value for the agent phone (tests per reader)",
+        "The decision on whether the agent phone is public or private data is recorded in docs/security/CRYPTOGRAPHY.md"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+    },
+    {
+      "id": "US-707",
+      "lane": "pqc",
+      "round": 21,
+      "title": "decrypt_leads / decrypt_contacts return ciphertext to the browser when a value will not open",
+      "description": "Found by the US-694 review. pii-crypto/index.ts decryptOne (around :395-401) returns the stored ciphertext when decryption fails: a corrupt value, a retired kid, or a keyring outage. For leads that sends leads.encrypted_* to the browser, which US-254 made unreadable there. Return null with an `undecryptable: true` flag instead, and update src/lib/pii.ts and its callers, which currently detect failure by isEncryptedPII on the result. Also decide whether one bad value should fail a whole GDPR export (failFast in gdpr-export) or export as 'undecryptable'.",
+      "acceptanceCriteria": [
+        "No pii-crypto response contains an enc: value (test)",
+        "The dashboard shows a clear 'could not decrypt' state instead of ciphertext (test)",
+        "The GDPR export behaviour for an undecryptable value is decided and tested"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
     }
   ]
 }

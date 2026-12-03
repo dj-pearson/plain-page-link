@@ -6571,3 +6571,15 @@ Final: tsc clean, 346 files / 3582 tests pass, deno check clean. Independent rev
 
 Owner actions:
 - US-693 (optional now, required before US-694 deploys): generate one key with `openssl rand -base64 32` on a trusted machine and store it in the production password manager first. Then set PII_KEYRING=k2026a:<key> and PII_ACTIVE_KID=k2026a on the edge-functions Coolify app, and redeploy. The boot log should read "PII keyring: 1 key(s) [k2026a], active k2026a". Keep PII_ENCRYPTION_KEY unchanged. Steps: docs/deploy/DEPLOYMENT.md §2.3.
+
+- US-694 [pqc] (slice 1) enc:v2 field envelope: AES-256-GCM under the keyring, kid in the header, bound to table/column/row. Server writers and every server reader converted. pii-crypto's encrypt op no longer echoes plaintext on failure.
+Final: full vitest green, tsc clean, deno check clean (no new errors). Independent review: no blocking findings.
+
+Owner actions:
+- US-694: Redeploy the edge-functions Coolify app (functions.agentbio.net). With PII_KEYRING set (US-693), new public leads and MFA enrolments are written as enc:v2; without it, behaviour is unchanged (enc:v1) apart from one warning per worker. A keyring that is set but invalid makes submit-lead and setup-mfa return 500, so check the boot log line after deploying. Keep PII_ENCRYPTION_KEY.
+- US-694: Redeploy Cloudflare Pages too (src/lib/pii.ts now refuses a non-ciphertext encrypt reply and recognises enc:v2). Deploy the functions first.
+
+Opened:
+- US-705 [pqc] Browser-initiated encryption writes enc:v2 (slice 2 of US-694)
+- US-706 [pqc] Agent phone is shown as ciphertext in lead auto-replies and on the public profile
+- US-707 [pqc] decrypt_leads/decrypt_contacts return ciphertext to the browser when a value will not open
