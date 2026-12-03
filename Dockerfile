@@ -1,10 +1,11 @@
 # Edge Functions Server for Self-Hosted Supabase
 #
 # US-698: Deno 2.9.8, pinned by tag and digest. Its TLS stack offers the hybrid
-# post-quantum key exchange X25519MLKEM768 (ML-KEM-768, FIPS 203), so every
-# outbound call (Supabase, Postgres, Stripe, Resend, OpenAI, Google) is
-# protected against harvest-now-decrypt-later wherever the far end supports it.
-# 1.42.0 offered only classical groups. Proven in CI by
+# post-quantum key exchange X25519MLKEM768 (ML-KEM-768, FIPS 203); 1.42.0
+# offered only classical groups. It lists it last and sends only an X25519 key
+# share, so an outbound call is post-quantum only when the server insists on
+# it (HelloRetryRequest); an OpenSSL 3.5 server that also accepts X25519 picks
+# X25519. Leading with ML-KEM is US-709. Proven in CI by
 # .github/workflows/pq-runtime.yml (scripts/pq-tls-probe/). The Deno version in
 # verify-backend.yml must match this one (src/test/edgeRuntimePin.test.ts).
 FROM denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0

@@ -6594,3 +6594,16 @@ Owner actions:
 
 Updated:
 - US-697 [pqc] gains: kid-to-kid re-wrap for rotation, settling held copies (including cross-agent copies of profiles.phone), and a note on locked-lead v1 values pasted into another lead.
+
+- US-698 [pqc] (slice 1) Edge-functions runtime Deno 1.42.0 -> 2.9.8 (Dockerfile pinned by digest; CI deno pinned to match), PQ TLS probe in CI (.github/workflows/pq-runtime.yml, scripts/pq-tls-probe/), pin test (src/test/edgeRuntimePin.test.ts)
+Final: 349 files / 3632 tests pass, tsc clean, smoke of 85 functions on 2.9.8 clean, go vet / deno check of the probe clean. Measured: 2.9.8 offers X25519MLKEM768 (1.42.0 does not) but leads with an X25519 key share, so a server accepting both may pick X25519 (OpenSSL 3.5 does; Go does not). Independent review: 1 blocking finding (docs over-claimed "negotiated"), fixed by measuring and rewording, plus US-709.
+Note: the edge-function deno check job in verify-backend.yml has failed on main since at least 2026-10-29 (29 type errors, identical on 2.1.4) — opened US-708.
+
+Owner actions:
+- US-698: Redeploy the edge-functions Coolify app (functions.agentbio.net); it now builds from denoland/deno:2.9.8. Check the boot log, then smoke: submit the public lead form once (submit-lead), open a lead's contact details (pii-crypto), send a Stripe test webhook and expect 2xx (stripe-webhook). Steps: docs/deploy/edge-functions.md "Runtime".
+- US-698: After merge, check the first "PQ runtime probe" workflow run on GitHub Actions: the PQ-only step must show group=X25519MLKEM768 and the control step must say Deno 1.42.0 was refused.
+
+Opened:
+- US-708 [pqc] Clear the 29 deno-check errors so CI's edge-function type check is green
+- US-709 [pqc] Outbound TLS leads with an ML-KEM key share; measure each vendor's negotiated group
+

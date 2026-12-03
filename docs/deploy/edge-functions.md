@@ -165,14 +165,19 @@ Setup, backup and rotation: `docs/deploy/DEPLOYMENT.md` §2.3.
 
 The root `Dockerfile` pins `denoland/deno:2.9.8` by tag and digest. Unlike
 1.42.0, it offers the hybrid key exchange X25519MLKEM768 (ML-KEM-768 + X25519)
-on every outbound `fetch`, so calls to Supabase, Stripe, Resend, OpenAI and
-Google use post-quantum key exchange wherever the far end supports it.
+on every outbound `fetch`. It is **offered, not led with**: Deno lists it last
+and sends only an X25519 key share, so a call is post-quantum only when the
+server insists on it with a HelloRetryRequest (Go-based servers do). An
+OpenSSL 3.5 server that also accepts X25519 picks X25519. Making the functions
+lead with ML-KEM, and measuring what each vendor picks, is US-709.
 
 - **Proof:** `.github/workflows/pq-runtime.yml` builds the image and fetches
-  from an endpoint that accepts only X25519MLKEM768
-  (`scripts/pq-tls-probe/`); the job log shows `group=X25519MLKEM768`. A
-  control run on 1.42.0 must be refused. It runs weekly and on every change to
-  the runtime files.
+  from two local endpoints (`scripts/pq-tls-probe/`). One accepts only
+  X25519MLKEM768 and must answer `group=X25519MLKEM768`. The other accepts
+  both; the job records what it got and the client's group order, so a Deno
+  that starts leading with ML-KEM shows up there. A control run on 1.42.0 must
+  be refused for lack of a common group. It runs weekly and on every change
+  to the runtime files.
 - **Raising the version:** change the tag *and* digest in the `Dockerfile` and
   `deno-version` in `verify-backend.yml` together; `src/test/edgeRuntimePin.test.ts`
   fails if they differ or drop below 2.9.8.

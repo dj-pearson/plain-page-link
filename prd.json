@@ -10890,14 +10890,14 @@
       "title": "PQC 7: edge-functions runtime from Deno 1.42 to a current Deno 2.x that negotiates X25519MLKEM768",
       "description": "The edge-functions image is FROM denoland/deno:1.42.0 (Dockerfile:2, April 2024). Its TLS stack predates hybrid post-quantum key exchange, so every outbound call (Supabase API, Postgres, Stripe, Resend, OpenAI, Google) is open to harvest-now-decrypt-later. Stripe, Resend and Cloudflare already offer X25519MLKEM768. Upgrade to a current pinned Deno 2.x release whose rustls offers X25519MLKEM768, fix what the upgrade breaks (std imports, Deno.serve, npm specifiers, edge-functions-server.ts, the import map), and prove the handshake. This is likely larger than one session: slice 1 is the upgrade plus a green local smoke of every function's import graph.",
       "acceptanceCriteria": [
-        "Dockerfile pins an exact Deno 2.x version; deno check passes on edge-functions-server.ts and every supabase/functions/*/index.ts",
+        "Dockerfile pins an exact Deno 2.x version; deno check passes on edge-functions-server.ts and every supabase/functions/*/index.ts — the deno check half moved to US-708 (29 errors that predate this story and fail identically on 2.1.4)",
         "A CI job builds the image and runs a probe inside it against a PQ-only test endpoint, showing X25519MLKEM768 negotiated (record the group in the log)",
         "Full vitest passes; the existing edge-function unit tests are unchanged in behaviour",
         "Owner action: redeploy functions.agentbio.net (Coolify) and smoke submit-lead, pii-crypto and stripe-webhook"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+      "passes": true,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md.\n\nDONE (slice 1) 2026-12-03. Dockerfile FROM denoland/deno:2.9.8@sha256:a0d88a7f… (OCI index, amd64+arm64); verify-backend.yml deno-version pinned to v2.9.8; src/test/edgeRuntimePin.test.ts keeps tag+digest pin, minimum 2.9.8 and CI version together. scripts/pq-tls-probe: server.go (Go 1.25; -mode pq-only accepts only X25519MLKEM768, -mode dual prefers it but accepts X25519; reports ConnectionState.CurveID, logs ClientHello group order), probe.ts (plain fetch, CA via --cert), gen-certs.sh. .github/workflows/pq-runtime.yml builds the image, requires group=X25519MLKEM768 from the PQ-only endpoint, records the dual-stack result and client group order, and requires Deno 1.42.0 (digest-pinned) to be refused for 'no key exchanges supported'.\nVERIFIED locally (no Docker daemon here, so the CI job itself is unrun): PQ-only endpoint accepts Deno 2.9.8 and 2.5.6, refuses Deno 1.42.0 and OpenSSL 3.0 curl. Dual-stack: Go server (insists on PQ via HelloRetryRequest) -> X25519MLKEM768; OpenSSL 3.5 server via Node, PQ listed first or second -> X25519 (ServerHello parsed by a relay). Deno 2.9.8 ClientHello groups: X25519, P-256, P-384, X25519MLKEM768, key share X25519 only. scripts/smoke-edge-functions.mjs on 2.9.8: 85 functions, none 5xx. Dockerfile's deno cache and HEALTHCHECK deno eval work on 2.9.8. Full vitest 349 files / 3631 pass; tsc clean; probe.ts deno check/lint clean; go vet clean.\nREVIEW: independent reviewer, 1 blocking: docs claimed 'negotiated' but Deno 2.9.8 only offers ML-KEM with an X25519 key share — measured, docs corrected to 'offered, not led with', dual-stack leg added, follow-up US-709. Non-blocking fixed: control step now checks the refusal reason; negotiated group reported from CurveID not a constant; COOLIFY_SOURCE_FIX snippet comment; control image digest-pinned; setup-go cache off. deno-check criterion moved to US-708."
     },
     {
       "id": "US-699",
@@ -11050,6 +11050,20 @@
       "priority": 1,
       "passes": false,
       "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md.\n\nOpened by US-698 (2026-12-03): the runtime upgrade does not cause these errors (identical set under 2.1.4); they were hiding behind an already-red CI job."
+    },
+    {
+      "id": "US-709",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC 7c: outbound TLS from the edge functions leads with an ML-KEM key share, and each vendor's choice is measured",
+      "description": "Deno 2.9.8 (US-698) offers X25519MLKEM768 but lists it last and sends only an X25519 key share. A server that accepts both and does not insist on PQ with a HelloRetryRequest (OpenSSL 3.5 measured) then uses X25519, so harvest-now-decrypt-later exposure on calls to Stripe, Resend, Supabase, OpenAI and Google depends on each vendor. (1) Measure: from CI, record the group each vendor endpoint the functions call actually negotiates with the production image (capture the ServerHello key_share, e.g. tshark on the runner, or the probe relay in scripts/pq-tls-probe). (2) Lead with ML-KEM: track Deno releases (pq-runtime.yml logs the client group order weekly) and raise the pin when one leads with X25519MLKEM768; if none does within a quarter, decide whether a TLS-originating egress proxy whose client leads with ML-KEM (Go 1.24+ does by default) is worth running for the calls that carry PII.",
+      "acceptanceCriteria": [
+        "A CI job lists, per vendor host the functions call, the group negotiated by the production image; the result is copied into docs/security/CRYPTOGRAPHY.md with the date",
+        "Either the pinned Deno leads with an X25519MLKEM768 key share (pq-runtime.yml's client group order starts with it), or an owner decision on the egress-proxy option is recorded in POST_QUANTUM_PLAN.md"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md.\n\nOpened by the US-698 review (2026-12-03)."
     }
   ]
 }

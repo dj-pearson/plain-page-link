@@ -33,8 +33,9 @@ real exposures are elsewhere:
    key id and no row binding (AAD), so it cannot be rotated.
 2. **Transport (harvest now, decrypt later).** The edge-functions image is Deno
    1.42.0 (April 2024), whose TLS predates hybrid ML-KEM, so every outbound
-   call from functions uses classical key exchange only (fixed by US-698:
-   Deno 2.9.8 negotiates X25519MLKEM768, proven in CI). The origin legs
+   call from functions uses classical key exchange only (US-698: Deno 2.9.8
+   offers X25519MLKEM768 but leads with an X25519 key share, so a server that
+   accepts both may still choose X25519; US-709). The origin legs
    (Coolify/Traefik, Postgres) are unverified. This sandbox cannot check them:
    its egress proxy terminates TLS, so the probe has to run in CI.
 3. **Signatures.** Auth JWTs are HS256 (symmetric, which is fine). The one

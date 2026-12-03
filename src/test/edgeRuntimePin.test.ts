@@ -3,7 +3,8 @@
  * hybrid post-quantum key exchange X25519MLKEM768 on outbound TLS.
  *
  * Deno 1.42.0 (the image until US-698) offers only classical groups; 2.9.8 was
- * shown to negotiate X25519MLKEM768 against a PQ-only endpoint
+ * shown to offer X25519MLKEM768 (lowest preference, X25519 key share first;
+ * see US-709) against a PQ-only endpoint
  * (scripts/pq-tls-probe, .github/workflows/pq-runtime.yml). This keeps the
  * Dockerfile pinned exactly (tag and digest) to that version or later, and
  * keeps CI's type check and smoke test on the same Deno the image runs.
@@ -54,9 +55,11 @@ describe('edge-functions runtime pin (US-698)', () => {
     const wf = read('.github/workflows/pq-runtime.yml');
     expect(wf).toContain('docker build -t agentbio-edge-functions:probe .');
     expect(wf).toContain("grep -q 'group=X25519MLKEM768'");
-    expect(wf).toContain('denoland/deno:1.42.0');
+    expect(wf).toContain('denoland/deno:1.42.0@sha256:');
+    expect(wf).toContain('no key exchanges supported by both client and server');
+    // The PQ-only mode allows nothing but the hybrid group.
     expect(read('scripts/pq-tls-probe/server.go')).toMatch(
-      /CurvePreferences:\s*\[\]tls\.CurveID\{tls\.X25519MLKEM768\}/
+      /groups = \[\]tls\.CurveID\{tls\.X25519MLKEM768\}\n/
     );
   });
 });
