@@ -73,15 +73,19 @@ describe('verifyTotp', () => {
     for (const offset of [-60, 60]) expect(await verifyTotp(secret, await totpAt(RFC_SECRET, now + offset), now)).toBe(false);
   });
 
-  it('is false for a malformed code or secret, never a throw', async () => {
+  it('is false for a malformed code', async () => {
     const code = await totpAt(RFC_SECRET, now);
     expect(await verifyTotp(secret, `${code}0`, now)).toBe(false);
     expect(await verifyTotp(secret, '12a456', now)).toBe(false);
-    expect(await verifyTotp('not base32!', code, now)).toBe(false);
-    expect(await verifyTotp('', code, now)).toBe(false);
   });
 
-  it('reads the secret the way the old copies did (std base32, upper case)', async () => {
+  it('throws for a corrupt stored secret, so it is not counted as the user\'s failed attempt', async () => {
+    const code = await totpAt(RFC_SECRET, now);
+    await expect(verifyTotp('not base32!', code, now)).rejects.toThrow();
+    await expect(verifyTotp('', code, now)).rejects.toThrow();
+  });
+
+  it('also reads a lower-case secret (stored secrets are upper case)', async () => {
     expect(await verifyTotp(secret.toLowerCase(), await totpAt(RFC_SECRET, now), now)).toBe(true);
   });
 });

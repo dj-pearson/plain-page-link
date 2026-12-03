@@ -10990,8 +10990,8 @@
         "docs/security/CRYPTOGRAPHY.md has a dated quarterly review checklist"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md."
+      "passes": true,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md. VERIFIED 2026-12-03: supabase/functions/_shared/totp.ts (own RFC 4648 base32, HOTP/TOTP, ±1 step, constant-time compare, otpauth URI) replaces the copies in setup-mfa, verify-mfa, disable-mfa and regenerate-backup-codes; totp.test.ts pins RFC 4226 and RFC 6238 (SHA-1) vectors; mfa-backup-codes tests pass unchanged. A corrupt stored secret throws (500, as before) rather than counting as the user's failed attempt. Reviewer compared old and new side by side in Deno with the real std@0.168.0 base32: 3000 random secrets, 18000 code checks, 0 mismatches; setup-mfa URI byte-identical. cryptoPolicy allowlist: the four sha1 entries replaced by one for _shared/totp.ts (x2); PBKDF2 notes now point at US-720. CRYPTOGRAPHY.md: TOTP row records the accepted risk; section 4 is the full vendor register (12 rows, hosts matching VENDOR_HOSTS, published vs measured, review dates); section 5 is a dated quarterly checklist with a review log (next 2027-03). Deno check, tsc clean; full vitest 3887 passed; smoke OK (86 functions). Independent review: no blocking findings; suggestions applied."
     },
     {
       "id": "US-703",

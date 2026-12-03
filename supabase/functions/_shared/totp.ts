@@ -97,8 +97,10 @@ function sameCode(a: string, b: string): boolean {
 }
 
 /**
- * True when `code` matches the current step or one either side. A secret that
- * is not base32, or a code that is not six digits, is simply false.
+ * True when `code` matches the current step or one either side. A code that is
+ * not six digits is false. A stored secret that is not base32 throws (the
+ * caller answers 500, as before US-702), so a corrupt secret is not counted
+ * as the user's failed attempt and does not lock them out.
  */
 export async function verifyTotp(
   secret: string,
@@ -107,13 +109,8 @@ export async function verifyTotp(
   drift: number = TOTP_DRIFT_STEPS
 ): Promise<boolean> {
   if (!/^\d{6}$/.test(code)) return false;
-  let bytes: Uint8Array;
-  try {
-    bytes = base32Decode(secret);
-  } catch {
-    return false;
-  }
-  if (bytes.length === 0) return false;
+  const bytes = base32Decode(secret);
+  if (bytes.length === 0) throw new Error('empty TOTP secret');
   const step = Math.floor(nowSeconds / TOTP_PERIOD_SECONDS);
   let ok = false;
   for (let i = -drift; i <= drift; i++) {

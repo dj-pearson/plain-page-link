@@ -6786,3 +6786,10 @@ Owner actions:
 - US-701: On the server, set BACKUP_AGE_RECIPIENTS_FILE (or BACKUP_PASSPHRASE_FILE) and BACKUP_DATABASE_URL (password in PGPASSFILE, not the URL), run `scripts/backup-encrypt.sh check`, then one `dump` and `verify` against staging.
 - US-701: Switch the Coolify backup job to `scripts/backup-encrypt.sh dump`, and turn off any plaintext pg_dump backups.
 - US-701: Re-encrypt or delete existing plaintext backups. Back up the Supabase storage volume with an AES-256 tool (restic) or `tar | age -R <recipients>`.
+
+- US-702 [pqc] The four copies of the authenticator-code (TOTP) check are now one shared module, tested against the published RFC vectors and compared against the old code on 18,000 codes with no difference. Existing MFA users need do nothing. TOTP stays HMAC-SHA1, recorded as an accepted risk (authenticator apps require it; not exposed to quantum attack). CRYPTOGRAPHY.md now holds the full vendor register (every outside service we call, its quantum-vulnerable part, published vs measured status) and a dated quarterly review checklist.
+Final: deno check, tsc, full vitest (3887 tests), smoke (86 functions) green. No migration. Independent review: no blocking findings; suggestions applied.
+
+Owner actions:
+- US-702: Redeploy setup-mfa, verify-mfa, disable-mfa and regenerate-backup-codes.
+- US-702: Put the quarterly review (docs/security/CRYPTOGRAPHY.md section 5) in the calendar: first week of March, June, September, December. First: March 2027.
