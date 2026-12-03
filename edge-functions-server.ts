@@ -58,6 +58,20 @@ function report(error: unknown, context: Record<string, unknown>): void {
 const PORT = Number(Deno.env.get('PORT') ?? 8000);
 
 /**
+ * US-693: check the PII keyring once at boot and log kids only, never keys.
+ * A malformed keyring is logged loudly rather than crashing the server: the
+ * functions that need it refuse to run on their own (keyringFromEnv throws),
+ * and every other function keeps serving.
+ */
+import(`${FUNCTIONS_DIR}/_shared/keyring.ts`)
+  .then((m) => console.log(`[edge-functions] ${m.describeKeyring(m.loadKeyring())}`))
+  .catch((e) =>
+    console.error(
+      `[edge-functions] PII keyring misconfigured: ${e instanceof Error ? e.message : e}`
+    )
+  );
+
+/**
  * Every function on disk, discovered at startup.
  *
  * Discovery rather than a literal map is the point of US-199: a map a person

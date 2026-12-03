@@ -52,6 +52,7 @@ variables lives in **`.env.example`** — treat it as the source of truth. Summa
 | `FROM_EMAIL` | ⬜ | Verified sender (default noreply@agentbio.net) |
 | `COMPANY_POSTAL_ADDRESS` | ✅ (marketing email) | CAN-SPAM postal address printed in every free-tool drip footer (US-447). Not a secret, but set on the same deployment. Unset = the footer has no address line |
 | `PII_ENCRYPTION_KEY` | ✅ | At-rest encryption: lead email/phone, profile phone, MFA seeds. See §2.1 |
+| `PII_KEYRING` / `PII_ACTIVE_KID` | ⬜ (✅ once US-694 ships) | Post-quantum keyring (US-693): `kid:base64` entries of 32 random bytes each, plus the active kid. Keep `PII_ENCRYPTION_KEY` too until US-697. See §2.3 |
 | `SITE_URL` | ⬜ | Base URL for links in emails |
 
 > **Never** commit `.env.local` or any secret. `VITE_*` values are embedded in
@@ -80,6 +81,31 @@ Environment variables and redeploy the frontend.
 Rotating to a fresh key is a **separate** job: every stored `enc:v1:` value
 would become undecryptable, so it needs a backfill that decrypts under the old
 key and re-encrypts under the new one before the old key is retired.
+
+### 2.3 Setting up the PII keyring (US-693)
+
+The keyring replaces the password-style `PII_ENCRYPTION_KEY` with random
+256-bit keys that carry a key id. Each purpose (field encryption, lookup
+hashes, unsubscribe tokens, ...) gets its own subkey through HKDF-SHA-512.
+Plan: `docs/security/POST_QUANTUM_PLAN.md`.
+
+1. Generate one key on a trusted machine: `openssl rand -base64 32`. Do not
+   paste it into chat, a ticket, a commit or a note.
+2. Store it first in the password manager or vault you use for production
+   secrets, under a name such as "AgentBio PII keyring k2026a". Losing it
+   means losing every value written under it.
+3. On the edge-functions app (functions.agentbio.net, Coolify), set
+   `PII_KEYRING=k2026a:<the key>` and `PII_ACTIVE_KID=k2026a`.
+4. Leave `PII_ENCRYPTION_KEY` exactly as it is. Existing data is still under
+   it until the re-encryption job (US-695) reports zero.
+5. Redeploy and check the boot log. It should print
+   `PII keyring: 1 key(s) [k2026a], active k2026a`. `PII keyring
+   misconfigured: ...` names what is wrong without showing the key.
+
+Until US-694 ships nothing writes with the keyring, so setting it early is
+harmless. Rotation later works like this: add a second `kid:key` entry, switch
+`PII_ACTIVE_KID`, run the re-encryption job, and only then remove the old
+entry.
 
 ### 2.2 Retiring the plaintext lead columns (US-086)
 
