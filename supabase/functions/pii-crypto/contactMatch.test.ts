@@ -15,6 +15,8 @@ import {
   type MatchLeadRow,
   type UnhashedContactRow,
 } from './contactMatch';
+import { parseKeyring } from '../_shared/keyring';
+import { writeLookupHash } from '../_shared/lookup-hash';
 import { emailLookupHash, phoneLookupHash } from '../_shared/spam-guard';
 
 const SECRET = 'test-secret-at-least-16-chars';
@@ -398,5 +400,38 @@ describe('parseDetailsBody (US-670)', () => {
       ok: true,
       input: { excludeContactId: '55555555-5555-4555-8555-555555555555' },
     });
+  });
+});
+
+describe('matching across v1 and h2 lookup hashes (US-711)', () => {
+  const key = (seed: number) =>
+    btoa(String.fromCharCode(...Uint8Array.from({ length: 32 }, (_, i) => (i * 37 + seed * 11 + 3) & 0xff)));
+  const ring = parseKeyring(`k1:${key(1)},k2:${key(2)}`, 'k2');
+
+  it('a contact hashed as v1, and one hashed under an older kid, are both found once the keyring is set', async () => {
+    const v1 = await writeLookupHash({ keyring: null, legacySecret: SECRET }, 'email', 'dana@example.com');
+    const oldKid = await writeLookupHash(
+      { keyring: parseKeyring(`k1:${key(1)}`, 'k1'), legacySecret: null },
+      'phone',
+      '512 555 0142'
+    );
+    const { deps } = setup({
+      contacts: [
+        contact('v1', { email_hash: v1, hashed: true }),
+        contact('k1', { phone_hash: oldKid, hashed: true }),
+      ],
+    });
+    deps.keys = { keyring: ring, legacySecret: SECRET };
+    const result = await matchContactsForLead(deps, AGENT, LEAD);
+    expect(result.status).toBe('ok');
+    const ids = result.status === 'ok' ? result.matches.map((m) => m.id).sort() : [];
+    expect(ids).toEqual(['k1', 'v1']);
+  });
+
+  it('a contact hashed now is stored as h2 under the active kid', async () => {
+    const { deps, contacts } = setup({ contacts: [contact('new', { email: 'sam@example.com' })] });
+    deps.keys = { keyring: ring, legacySecret: SECRET };
+    await matchContactsForLead(deps, AGENT, LEAD);
+    expect(contacts[0].email_hash).toMatch(/^h2:k2:[0-9a-f]{96}$/);
   });
 });

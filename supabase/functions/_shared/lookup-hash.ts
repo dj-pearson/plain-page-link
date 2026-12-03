@@ -162,7 +162,14 @@ export async function lookupHashCandidates(
   return out;
 }
 
-/** A PostgREST `in` list: each value quoted, as h2 values contain ':'. */
+/**
+ * A PostgREST `in` list: each value quoted, as h2 values contain ':'. Hashes
+ * are hex and kids match KID_RE, so a quote or backslash means a bug: throw
+ * rather than alter the value.
+ */
 export function postgrestInList(values: readonly string[]): string {
-  return `(${values.map((v) => `"${v.replace(/["\\]/g, '')}"`).join(',')})`;
+  for (const v of values) {
+    if (/["\\,()]/.test(v)) throw new Error('postgrestInList: unexpected character in a lookup hash');
+  }
+  return `(${values.map((v) => `"${v}"`).join(',')})`;
 }

@@ -6711,3 +6711,10 @@ Owner actions:
 
 Opened:
 - US-716 [pqc] Retire decrypt_profile once no profiles.phone ciphertext remains
+
+- US-711 [pqc] (slice of US-696) The fingerprints used to spot a repeat enquiry, match a lead to an existing client and honour an email opt-out are now made with HMAC-SHA-384 under the keyring (h2) once PII_KEYRING is set. Every lookup checks the old and new forms under every key in the ring, so nothing is missed during the switch or after a key change. Existing rows are converted in US-712.
+Final: deno check, tsc, smoke (85 functions), verify:schema (all checks passed), full vitest (360 files / 3798 tests) green. Independent review: no blocking findings; nits fixed (stray comment, strict in-list quoting, cross-form tests) or moved to US-712.
+
+Owner actions:
+- US-711: Redeploy edge functions. Nothing else; with PII_KEYRING unset behaviour is unchanged.
+- Do NOT remove PII_ENCRYPTION_KEY yet: old opt-outs and fingerprints still need it until US-712 ships and its backfill reports done.

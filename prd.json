@@ -11085,8 +11085,8 @@
       "lane": "pqc",
       "round": 21,
       "priority": 2,
-      "passes": false,
-      "notes": "Post-quantum programme follow-up: slice of US-696. Plan: docs/security/POST_QUANTUM_PLAN.md.",
+      "passes": true,
+      "notes": "Post-quantum programme follow-up: slice of US-696. Plan: docs/security/POST_QUANTUM_PLAN.md. VERIFIED 2026-12-03: _shared/lookup-hash.ts writes h2:<kid>:<HMAC-SHA-384 hex> under hmacKey(keyring,'lookup') over 'agentbio/lookup/v2|field|value' once PII_KEYRING is set (v1 before); every lookup asks lookupHashCandidates (h2 under every kid, active first, then v1): submit-lead fold (.in), pii-crypto findCandidates (.or email_hash.in.(...)), contactMatch rankMatches, isSuppressed (.in().limit(1)), resend-webhook and email-unsubscribe writes, scheduled-maintenance backlog. Invalid keyring: drip senders send nothing, resend-webhook 503, pii-crypto hash ops 503, a v1 unsubscribe link still records the opt-out in v1. No SQL assumes 64-hex; grants unchanged; verify:schema all checks passed. Tests: lookup-hash.test.ts (v1 parity, h2 format, field separation, kid rotation, legacy removal), cross-form tests in spam-guard, contactMatch, marketing-unsubscribe. tsc, deno check, smoke (85), full vitest 360 files / 3798 tests green. Independent review: no blocking findings; nits fixed or moved to US-712.",
       "id": "US-711",
       "title": "PQC 5b: lookup hashes written as h2 (HMAC-SHA-384 under the lookup subkey) and matched across v1 and h2",
       "description": "leads/contacts email_hash and phone_hash and email_suppressions.email_hash are HMAC-SHA256 keyed from PII_ENCRYPTION_KEY (_shared/spam-guard.ts emailLookupHash/phoneLookupHash, _shared/contact-lookup-hashes.ts). Write h2:<kid>:<hex> = HMAC-SHA-384 under hmacKey(keyring,'lookup') with a field tag in the MAC input (email vs phone). Every lookup (submit-lead duplicate check, pii-crypto contact matching US-629, isSuppressed, resend-webhook suppressions, email-unsubscribe) asks for the v1 hash and the h2 hash under every kid (hmacKeysAll), so a match is found during the transition and after a change of active kid. Check SQL functions and triggers that compare or clear these hashes (20261108000629 contact lookup hashes, 20261203000695) for length/format assumptions.",
@@ -11108,7 +11108,10 @@
       "acceptanceCriteria": [
         "Scheduled backfill with progress reporting; second run is a no-op (test)",
         "After the backfill no code path reads PII_ENCRYPTION_KEY for hashing, except matching v1 suppressions for as long as they must be honoured (documented)",
-        "docs/security/CRYPTOGRAPHY.md updated"
+        "docs/security/CRYPTOGRAPHY.md updated",
+        "email_suppressions: collapse the several rows one address can hold after US-711 (v1, h2 per kid) where derivable; a removed PII_ENCRYPTION_KEY must not silently stop honouring v1 opt-outs: guard (refuse to start the drip senders / log loudly) or keep v1 matching until the suppressions are re-derived (US-711 review)",
+        "resend-webhook and the drip senders work with PII_KEYRING alone (today they 503/skip without PII_ENCRYPTION_KEY) (US-711 review)",
+        "COMMENT ON COLUMN text for the hash columns (20261108000434, 20261108000629) updated to describe v1/h2 (US-711 review)"
       ]
     },
     {

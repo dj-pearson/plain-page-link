@@ -28,6 +28,7 @@ import {
 } from './marketing-unsubscribe.ts';
 import { emailLookupHash } from './spam-guard.ts';
 import { parseKeyring } from './keyring.ts';
+import { writeLookupHash } from './lookup-hash.ts';
 
 const SECRET = 'test-secret-value';
 const V1 = { secret: SECRET };
@@ -335,5 +336,40 @@ describe('v2 unsubscribe tokens (US-696)', () => {
     expect(loads.length).toBe(1);
     expect(loads[0]).toBeGreaterThan(gate);
     expect(src.slice(gate, loads[0])).toContain('try {');
+  });
+});
+
+describe('isSuppressed across v1 and h2 (US-711)', () => {
+  const key = (seed: number) =>
+    btoa(String.fromCharCode(...Uint8Array.from({ length: 32 }, (_, i) => (i * 37 + seed * 11 + 3) & 0xff)));
+
+  it('honours an opt-out stored as v1, or as h2 under a kid that is no longer active', async () => {
+    const ring = parseKeyring(`k1:${key(1)},k2:${key(2)}`, 'k2');
+    const keys = { keyring: ring, legacySecret: SECRET };
+    const v1 = await writeLookupHash({ keyring: null, legacySecret: SECRET }, 'email', 'dana@example.com');
+    const oldKid = await writeLookupHash(
+      { keyring: parseKeyring(`k1:${key(1)}`, 'k1'), legacySecret: null },
+      'email',
+      'sam@example.com'
+    );
+    const { client } = fakeClient([v1!, oldKid!]);
+    expect(await isSuppressed(client, 'Dana@Example.com', keys)).toBe(true);
+    expect(await isSuppressed(client, 'sam@example.com', keys)).toBe(true);
+    expect(await isSuppressed(client, 'kim@example.com', keys)).toBe(false);
+  });
+
+  it('every drip sender loads the keyring before it asks isSuppressed, so a bad ring sends nothing', () => {
+    for (const fn of [
+      'send-scheduled-bio-emails',
+      'send-listing-generator-email',
+      'send-scheduled-listing-emails',
+      'send-bio-analyzer-email',
+    ]) {
+      const src = readFileSync(join(process.cwd(), `supabase/functions/${fn}/index.ts`), 'utf-8');
+      const load = src.indexOf('loadKeyring()');
+      expect(load, fn).toBeGreaterThan(-1);
+      expect(load, fn).toBeLessThan(src.indexOf('isSuppressed(supabase'));
+      expect(src, fn).toContain('legacySecret: secret');
+    }
   });
 });

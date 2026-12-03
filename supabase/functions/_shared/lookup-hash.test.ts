@@ -101,6 +101,7 @@ describe('helpers', () => {
 
   it('quotes a PostgREST in-list, since h2 values contain colons', () => {
     expect(postgrestInList(['h2:k1:ab', 'cd'])).toBe('("h2:k1:ab","cd")');
-    expect(postgrestInList(['a"b\\c'])).toBe('("abc")');
+    expect(() => postgrestInList(['a"b'])).toThrow();
+    expect(() => postgrestInList(['a,b'])).toThrow();
   });
 });

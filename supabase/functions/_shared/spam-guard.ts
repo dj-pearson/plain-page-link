@@ -19,7 +19,6 @@
  * step if that proves not to be enough.
  */
 
-/** Names the forms send. Deliberately bland so autofill does not touch them. */
 import {
   hasLookupKeys,
   lookupHashCandidates,
@@ -30,6 +29,7 @@ import {
   type LookupKeys,
 } from './lookup-hash.ts';
 
+/** Names the forms send. Deliberately bland so autofill does not touch them. */
 export const HONEYPOT_FIELD = '_hp';
 export const ELAPSED_FIELD = '_elapsed_ms';
 

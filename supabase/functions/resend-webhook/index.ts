@@ -87,7 +87,9 @@ serve(async (req) => {
     const rows = hashed.filter((row): row is typeof row & { email_hash: string } => row.email_hash !== null);
 
     const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-    // An address that already opted out keeps its original row.
+    // An address already stored in this form keeps its original row. The same
+    // address may also hold a v1 or another kid's h2 row (US-711); US-712
+    // collapses those.
     const { error } = await supabase
       .from('email_suppressions')
       .upsert(rows, { onConflict: 'email_hash', ignoreDuplicates: true });
