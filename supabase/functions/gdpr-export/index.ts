@@ -211,7 +211,7 @@ serve(async (req: Request) => {
           p_details: {
             records_exported: summary.counts,
             truncated: summary.truncated,
-            ...(summary.undecryptable ? { undecryptable: summary.undecryptable } : {}),
+            undecryptable: summary.undecryptable ?? 0,
           },
           p_risk_level: 'medium',
         });

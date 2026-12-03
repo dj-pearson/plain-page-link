@@ -416,11 +416,15 @@ check("every rpc() call's named arguments exist on the function", () => {
       if (!params) continue; // check 5 already reports a function that does not exist
       const body = rpcArgObject(text, m.index + m[0].length);
       if (body === null) {
-        notes.push(`rpc('${fn}') in ${file.replace(ROOT + '/', '')} passes a non-literal argument object — not checked`);
+        notes.push(
+          `rpc('${fn}') in ${file.replace(ROOT + '/', '')} passes a non-literal argument object — not checked`
+        );
         continue;
       }
       if (/\.\.\./.test(body) || /\[/.test(body.split(':')[0] ?? '')) {
-        notes.push(`rpc('${fn}') in ${file.replace(ROOT + '/', '')} uses a spread or computed key — not checked`);
+        notes.push(
+          `rpc('${fn}') in ${file.replace(ROOT + '/', '')} uses a spread or computed key — not checked`
+        );
         continue;
       }
       for (const key of topLevelKeys(body)) {
@@ -497,9 +501,7 @@ check('plpgsql function bodies reference only real columns', () => {
     }
 
     // INSERT INTO [public.]<table> ( a, b, c )
-    for (const m of body.matchAll(
-      /\bINSERT\s+INTO\s+(?:public\.)?([a-z0-9_]+)\s*\(([^)]*)\)/gi
-    )) {
+    for (const m of body.matchAll(/\bINSERT\s+INTO\s+(?:public\.)?([a-z0-9_]+)\s*\(([^)]*)\)/gi)) {
       const table = m[1].toLowerCase();
       const known = relations.has(table) ? cols(table) : null;
       if (!known || known.size === 0) continue;
@@ -589,9 +591,7 @@ check('check_rate_limit refuses the 11th call in a window', () => {
     // cleanup_rate_limits() must be able to reach the row check_rate_limit
     // wrote. It used to delete from `rate_limits`, a different and orphaned
     // table, so nothing was ever collected (fixed in 20260902000002).
-    const before = q(
-      `SELECT count(*) FROM public.rate_limit_entries WHERE identifier = '${id}';`
-    );
+    const before = q(`SELECT count(*) FROM public.rate_limit_entries WHERE identifier = '${id}';`);
     if (before[0] === '0') {
       out.push('check_rate_limit wrote no rate_limit_entries row');
     }
@@ -599,9 +599,7 @@ check('check_rate_limit refuses the 11th call in a window', () => {
       `UPDATE public.rate_limit_entries SET window_end = now() - INTERVAL '2 days' WHERE identifier = '${id}';`
     );
     q(`SELECT public.cleanup_rate_limits();`);
-    const after = q(
-      `SELECT count(*) FROM public.rate_limit_entries WHERE identifier = '${id}';`
-    );
+    const after = q(`SELECT count(*) FROM public.rate_limit_entries WHERE identifier = '${id}';`);
     if (after[0] !== '0') {
       out.push('cleanup_rate_limits() left an expired rate_limit_entries row behind');
     }
@@ -770,7 +768,8 @@ check('zip routing rules match against the property address', () => {
     const [stillActive] = q(
       `SELECT is_active::text FROM public.lead_routing_rules WHERE team_id = '${team}' AND name = 'Schema check zip';`
     );
-    if (stillActive !== 'false') out.push("a departed member's routing rule was not paused when they left");
+    if (stillActive !== 'false')
+      out.push("a departed member's routing rule was not paused when they left");
     // US-475 (US-465): the leads the zip rule already gave them (cases 1 and
     // 2) are unassigned, so the assignee policies no longer let them in. The
     // round-robin member's leads (cases 3 and 4) are left alone.
@@ -1294,7 +1293,9 @@ check('subscription entitlement survives a scheduled cancellation', () => {
       return out;
     }
 
-    const [freePrice] = q(`SELECT price_monthly::text FROM public.subscription_plans WHERE name = 'free';`);
+    const [freePrice] = q(
+      `SELECT price_monthly::text FROM public.subscription_plans WHERE name = 'free';`
+    );
     if (freePrice !== '0.00' && freePrice !== '0') {
       out.push(`the free plan costs ${freePrice}`);
     }
@@ -1311,16 +1312,16 @@ check('subscription entitlement survives a scheduled cancellation', () => {
         FROM public.subscription_plans WHERE name = 'professional';
     `);
 
-    const [cancelled] = q(
-      `SELECT public.get_user_plan('${uid}')->>'plan_name';`
-    );
+    const [cancelled] = q(`SELECT public.get_user_plan('${uid}')->>'plan_name';`);
     if (cancelled !== 'professional') {
       out.push(
         `a cancellation scheduled for 20 days' time already reads as "${cancelled}", not professional`
       );
     }
 
-    q(`UPDATE public.user_subscriptions SET status = 'past_due', current_period_end = now() - interval '2 days' WHERE user_id = '${uid}';`);
+    q(
+      `UPDATE public.user_subscriptions SET status = 'past_due', current_period_end = now() - interval '2 days' WHERE user_id = '${uid}';`
+    );
     const [pastDue] = q(`SELECT public.get_user_plan('${uid}')->>'plan_name';`);
     if (pastDue !== 'professional') {
       out.push(`a payment that just failed already reads as "${pastDue}"; there is no grace`);
@@ -1337,12 +1338,18 @@ check('subscription entitlement survives a scheduled cancellation', () => {
 
     // A failed renewal. Stripe has already rolled into the unpaid period, so
     // current_period_end is weeks away; the grace must not follow it.
-    q(`UPDATE public.user_subscriptions SET past_due_since = now() - interval '2 days', current_period_start = now() - interval '2 days', current_period_end = now() + interval '28 days' WHERE user_id = '${uid}';`);
+    q(
+      `UPDATE public.user_subscriptions SET past_due_since = now() - interval '2 days', current_period_start = now() - interval '2 days', current_period_end = now() + interval '28 days' WHERE user_id = '${uid}';`
+    );
     const [renewalFailed] = q(`SELECT public.get_user_plan('${uid}')->>'plan_name';`);
     if (renewalFailed !== 'professional') {
-      out.push(`a renewal that failed 2 days ago already reads as "${renewalFailed}"; there is no grace`);
+      out.push(
+        `a renewal that failed 2 days ago already reads as "${renewalFailed}"; there is no grace`
+      );
     }
-    q(`UPDATE public.user_subscriptions SET past_due_since = now() - interval '10 days', current_period_start = now() - interval '10 days', current_period_end = now() + interval '20 days' WHERE user_id = '${uid}';`);
+    q(
+      `UPDATE public.user_subscriptions SET past_due_since = now() - interval '10 days', current_period_start = now() - interval '10 days', current_period_end = now() + interval '20 days' WHERE user_id = '${uid}';`
+    );
     const [unpaidPeriod] = q(`SELECT public.get_user_plan('${uid}')->>'plan_name';`);
     if (unpaidPeriod !== 'free') {
       out.push(
@@ -1353,8 +1360,12 @@ check('subscription entitlement survives a scheduled cancellation', () => {
     // Stripe leaves it past_due and rolls into a second unpaid period: the
     // stored current_period_start is now the end of an UNPAID period. The
     // webhook's update does not touch past_due_since; the grace must not reopen.
-    q(`UPDATE public.user_subscriptions SET past_due_since = now() - interval '31 days', current_period_start = now() - interval '31 days', current_period_end = now() - interval '1 day' WHERE user_id = '${uid}';`);
-    q(`UPDATE public.user_subscriptions SET status = 'past_due', current_period_start = now() - interval '1 day', current_period_end = now() + interval '29 days' WHERE user_id = '${uid}';`);
+    q(
+      `UPDATE public.user_subscriptions SET past_due_since = now() - interval '31 days', current_period_start = now() - interval '31 days', current_period_end = now() - interval '1 day' WHERE user_id = '${uid}';`
+    );
+    q(
+      `UPDATE public.user_subscriptions SET status = 'past_due', current_period_start = now() - interval '1 day', current_period_end = now() + interval '29 days' WHERE user_id = '${uid}';`
+    );
     const [rolledAgain] = q(`SELECT public.get_user_plan('${uid}')->>'plan_name';`);
     if (rolledAgain !== 'free') {
       out.push(
@@ -1365,14 +1376,18 @@ check('subscription entitlement survives a scheduled cancellation', () => {
       `SELECT (past_due_since < now() - interval '30 days')::text FROM public.user_subscriptions WHERE user_id = '${uid}';`
     );
     if (kept !== 'true') {
-      out.push('a period roll while past_due moved past_due_since; it must keep the moment the row entered past_due');
+      out.push(
+        'a period roll while past_due moved past_due_since; it must keep the moment the row entered past_due'
+      );
     }
     q(`UPDATE public.user_subscriptions SET past_due_since = NULL WHERE user_id = '${uid}';`);
     const [notCleared] = q(
       `SELECT (past_due_since IS NOT NULL)::text FROM public.user_subscriptions WHERE user_id = '${uid}';`
     );
     if (notCleared !== 'true') {
-      out.push('a writer cleared past_due_since while the row stayed past_due, reopening the grace');
+      out.push(
+        'a writer cleared past_due_since while the row stayed past_due, reopening the grace'
+      );
     }
 
     // Leaving past_due clears it; re-entering starts a new clock.
@@ -1383,21 +1398,27 @@ check('subscription entitlement survives a scheduled cancellation', () => {
     if (cleared !== 'true') {
       out.push('leaving past_due did not clear past_due_since');
     }
-    q(`UPDATE public.user_subscriptions SET status = 'past_due', past_due_since = now() - interval '30 days' WHERE user_id = '${uid}';`);
+    q(
+      `UPDATE public.user_subscriptions SET status = 'past_due', past_due_since = now() - interval '30 days' WHERE user_id = '${uid}';`
+    );
     const [restarted] = q(
       `SELECT (past_due_since > now() - interval '1 minute')::text FROM public.user_subscriptions WHERE user_id = '${uid}';`
     );
     if (restarted !== 'true') {
-      out.push('entering past_due took the writer\'s past_due_since instead of now()');
+      out.push("entering past_due took the writer's past_due_since instead of now()");
     }
 
-    q(`UPDATE public.user_subscriptions SET past_due_since = now() - interval '30 days', current_period_start = NULL, current_period_end = now() - interval '30 days' WHERE user_id = '${uid}';`);
+    q(
+      `UPDATE public.user_subscriptions SET past_due_since = now() - interval '30 days', current_period_start = NULL, current_period_end = now() - interval '30 days' WHERE user_id = '${uid}';`
+    );
     const [expired] = q(`SELECT public.get_user_plan('${uid}')->>'plan_name';`);
     if (expired !== 'free') {
       out.push(`a subscription 30 days past due still reads as "${expired}"; the grace never ends`);
     }
 
-    q(`UPDATE public.user_subscriptions SET status = 'canceled', current_period_end = now() - interval '1 day' WHERE user_id = '${uid}';`);
+    q(
+      `UPDATE public.user_subscriptions SET status = 'canceled', current_period_end = now() - interval '1 day' WHERE user_id = '${uid}';`
+    );
     const [over] = q(`SELECT public.get_user_plan('${uid}')->>'plan_name';`);
     if (over !== 'free') {
       out.push(`a cancelled subscription whose period ended still reads as "${over}"`);
@@ -1516,7 +1537,9 @@ check('audit logs redact secrets, lockout is per-address, webhooks are bounded',
       `SELECT is_blocked::text FROM public.check_login_throttle('authz-victim@example.test', '203.0.113.9');`
     );
     if (victimBlocked !== 'false') {
-      out.push('five failures from one address locked out a visitor from another — anyone can lock any account');
+      out.push(
+        'five failures from one address locked out a visitor from another — anyone can lock any account'
+      );
     }
 
     const [attackerBlocked] = q(
@@ -1575,9 +1598,7 @@ check('lead insert pipeline works end to end', () => {
     `);
 
     // auto_log_lead_creation must have logged an activity.
-    const acts = q(
-      `SELECT count(*) FROM public.lead_activities WHERE lead_id = '${lid}';`
-    );
+    const acts = q(`SELECT count(*) FROM public.lead_activities WHERE lead_id = '${lid}';`);
     if (acts[0] === '0') {
       out.push('lead created but auto_log_lead_creation logged no activity');
     }
@@ -1643,9 +1664,13 @@ check('client sphere is per-agent and open houses hide private notes', () => {
                 now() + interval '1 day 2 hours', 'lockbox 4321');
     `);
 
-    const [firstDue] = q(`SELECT next_touch_at::date::text FROM public.contacts WHERE id = '${contact}';`);
+    const [firstDue] = q(
+      `SELECT next_touch_at::date::text FROM public.contacts WHERE id = '${contact}';`
+    );
     if (firstDue !== '2026-01-31') {
-      out.push(`next_touch_at is ${firstDue} for a 30-day cadence from 2026-01-01; expected 2026-01-31`);
+      out.push(
+        `next_touch_at is ${firstDue} for a 30-day cadence from 2026-01-01; expected 2026-01-31`
+      );
     }
 
     // A logged call moves the touch forward; back-filling an older one must not
@@ -1663,7 +1688,9 @@ check('client sphere is per-agent and open houses hide private notes', () => {
          FROM public.contacts WHERE id = '${contact}';`
     );
     if (touched !== '2026-03-01 2026-03-31') {
-      out.push(`after a call on 03-01, an older text and a later note, contact reads "${touched}"; expected "2026-03-01 2026-03-31"`);
+      out.push(
+        `after a call on 03-01, an older text and a later note, contact reads "${touched}"; expected "2026-03-01 2026-03-31"`
+      );
     }
 
     // Agent B sees none of agent A's sphere, and cannot hang a date off it.
@@ -1673,7 +1700,8 @@ check('client sphere is per-agent and open houses hide private notes', () => {
            + (SELECT count(*) FROM public.contact_interactions)
            + (SELECT count(*) FROM public.open_houses);
     `);
-    if (seen !== '0') out.push(`another agent can read ${seen} of this agent's sphere/open house rows`);
+    if (seen !== '0')
+      out.push(`another agent can read ${seen} of this agent's sphere/open house rows`);
     try {
       q(`
         SET ROLE authenticated; SET request.jwt.claim.sub = '${b}';
@@ -1692,7 +1720,9 @@ check('client sphere is per-agent and open houses hide private notes', () => {
         FROM public.list_public_open_houses('${a}');
     `);
     if (publicRow !== '1:1 Verify Way') {
-      out.push(`list_public_open_houses returned "${publicRow}"; expected the one scheduled open house`);
+      out.push(
+        `list_public_open_houses returned "${publicRow}"; expected the one scheduled open house`
+      );
     }
     const leaked = q(`
       SELECT proname FROM pg_proc
@@ -1701,7 +1731,8 @@ check('client sphere is per-agent and open houses hide private notes', () => {
     `);
     for (const fn of leaked) out.push(`${fn}() returns private_notes to visitors`);
     const [direct] = q(`SET ROLE anon; SELECT count(*) FROM public.open_houses;`);
-    if (direct !== '0') out.push(`anon can select ${direct} open_houses rows directly, private_notes included`);
+    if (direct !== '0')
+      out.push(`anon can select ${direct} open_houses rows directly, private_notes included`);
 
     // US-669: visitors format the times in the agent's zone, so every visitor
     // read of the open house carries it — including the one-round-trip page.
@@ -1715,11 +1746,15 @@ check('client sphere is per-agent and open houses hide private notes', () => {
         || '|' || coalesce(public.get_public_profile_page((SELECT username FROM public.profiles WHERE id = '${a}')) -> 'openHouses' -> 0 ->> 'time_zone', '-');
     `);
     if (zones !== 'America/Chicago|America/Chicago|America/Chicago') {
-      out.push(`open-house time_zone for visitors (list|kiosk|page) was "${zones}"; expected the agent's America/Chicago in all three`);
+      out.push(
+        `open-house time_zone for visitors (list|kiosk|page) was "${zones}"; expected the agent's America/Chicago in all three`
+      );
     }
 
     q(`UPDATE public.open_houses SET status = 'cancelled' WHERE id = '${oh}';`);
-    const [cancelled] = q(`SET ROLE anon; SELECT count(*) FROM public.get_public_open_house('${oh}');`);
+    const [cancelled] = q(
+      `SET ROLE anon; SELECT count(*) FROM public.get_public_open_house('${oh}');`
+    );
     if (cancelled !== '0') out.push('get_public_open_house still serves a cancelled open house');
   } catch (e) {
     const msg = String(e.stderr || e.message)
@@ -1753,19 +1788,21 @@ check('client sphere is per-agent and open houses hide private notes', () => {
 //      profile_shows_branding (a read of the plan, US-674) are asserted for a visitor, for
 //      another signed-in agent, and for the owner, then again once published.
 // ---------------------------------------------------------------------------
-check("an unpublished agent's listings, links, reviews, open houses, custom page and plan are hidden from visitors", () => {
-  const out = [];
-  const agent = '00000000-dead-beef-0000-000000030801';
-  const other = '00000000-dead-beef-0000-000000030802';
-  const listing = '00000000-dead-beef-0000-0000003080a1';
-  const oh = '00000000-dead-beef-0000-0000003080b1';
-  const as = (role, sub, sql) =>
-    q(`SET ROLE ${role}; ${sub ? `SET request.jwt.claim.sub = '${sub}';` : ''} ${sql}`);
-  const visible = (role, sub) => {
-    const [row] = as(
-      role,
-      sub,
-      `SELECT (SELECT count(*) FROM public.listings WHERE user_id = '${agent}')
+check(
+  "an unpublished agent's listings, links, reviews, open houses, custom page and plan are hidden from visitors",
+  () => {
+    const out = [];
+    const agent = '00000000-dead-beef-0000-000000030801';
+    const other = '00000000-dead-beef-0000-000000030802';
+    const listing = '00000000-dead-beef-0000-0000003080a1';
+    const oh = '00000000-dead-beef-0000-0000003080b1';
+    const as = (role, sub, sql) =>
+      q(`SET ROLE ${role}; ${sub ? `SET request.jwt.claim.sub = '${sub}';` : ''} ${sql}`);
+    const visible = (role, sub) => {
+      const [row] = as(
+        role,
+        sub,
+        `SELECT (SELECT count(*) FROM public.listings WHERE user_id = '${agent}')
            || '|' || (SELECT count(*) FROM public.links WHERE user_id = '${agent}')
            || '|' || (SELECT count(*) FROM public.testimonials WHERE user_id = '${agent}')
            || '|' || (SELECT count(*) FROM public.list_public_open_houses('${agent}'))
@@ -1773,14 +1810,14 @@ check("an unpublished agent's listings, links, reviews, open houses, custom page
            || '|' || coalesce(public.public_agent_response_hours('${agent}')::text, 'null')
            || '|' || (SELECT count(*) FROM public.custom_pages WHERE user_id = '${agent}')
            || '|' || coalesce(public.profile_shows_branding('${agent}')::text, 'null');`
-    );
-    return row;
-  };
-  // US-674 added the page-builder page and the branding flag (a read of the plan).
-  const NONE = '0|0|0|0|0|null|0|null';
-  const ALL = '1|1|1|1|1|2.0|1|true';
-  try {
-    q(`INSERT INTO auth.users (id, email) VALUES
+      );
+      return row;
+    };
+    // US-674 added the page-builder page and the branding flag (a read of the plan).
+    const NONE = '0|0|0|0|0|null|0|null';
+    const ALL = '1|1|1|1|1|2.0|1|true';
+    try {
+      q(`INSERT INTO auth.users (id, email) VALUES
          ('${agent}', 'us308agent@example.test'), ('${other}', 'us308other@example.test')
          ON CONFLICT (id) DO NOTHING;
        INSERT INTO public.profiles (id, username, full_name, is_published) VALUES
@@ -1802,30 +1839,41 @@ check("an unpublished agent's listings, links, reviews, open houses, custom page
        INSERT INTO public.custom_pages (user_id, slug, title, published, is_active)
          VALUES ('${agent}', 'us308agent', 'My page', true, true);`);
 
-    const anonSees = visible('anon', null);
-    if (anonSees !== NONE)
-      out.push(`unpublished: a visitor sees "${anonSees}" (listings|links|reviews|open houses|kiosk|response hours|custom page|branding); expected "${NONE}"`);
-    const otherSees = visible('authenticated', other);
-    if (otherSees !== NONE)
-      out.push(`unpublished: another signed-in agent sees "${otherSees}"; expected "${NONE}"`);
-    const ownerSees = visible('authenticated', agent);
-    if (ownerSees !== ALL)
-      out.push(`unpublished: the owner sees "${ownerSees}" of their own page; expected "${ALL}" (preview and kiosk)`);
+      const anonSees = visible('anon', null);
+      if (anonSees !== NONE)
+        out.push(
+          `unpublished: a visitor sees "${anonSees}" (listings|links|reviews|open houses|kiosk|response hours|custom page|branding); expected "${NONE}"`
+        );
+      const otherSees = visible('authenticated', other);
+      if (otherSees !== NONE)
+        out.push(`unpublished: another signed-in agent sees "${otherSees}"; expected "${NONE}"`);
+      const ownerSees = visible('authenticated', agent);
+      if (ownerSees !== ALL)
+        out.push(
+          `unpublished: the owner sees "${ownerSees}" of their own page; expected "${ALL}" (preview and kiosk)`
+        );
 
-    // A NULL is unpublished for the profile row, so it is for its content too.
-    q(`UPDATE public.profiles SET is_published = NULL WHERE id = '${agent}';`);
-    const nullSees = visible('anon', null);
-    if (nullSees !== NONE) out.push(`is_published NULL: a visitor sees "${nullSees}"; expected "${NONE}"`);
+      // A NULL is unpublished for the profile row, so it is for its content too.
+      q(`UPDATE public.profiles SET is_published = NULL WHERE id = '${agent}';`);
+      const nullSees = visible('anon', null);
+      if (nullSees !== NONE)
+        out.push(`is_published NULL: a visitor sees "${nullSees}"; expected "${NONE}"`);
 
-    q(`UPDATE public.profiles SET is_published = true WHERE id = '${agent}';`);
-    const publishedSees = visible('anon', null);
-    if (publishedSees !== ALL)
-      out.push(`published: a visitor sees "${publishedSees}"; expected "${ALL}" — publishing must still show the page`);
-  } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
-  } finally {
-    try {
-      q(`RESET ROLE;
+      q(`UPDATE public.profiles SET is_published = true WHERE id = '${agent}';`);
+      const publishedSees = visible('anon', null);
+      if (publishedSees !== ALL)
+        out.push(
+          `published: a visitor sees "${publishedSees}"; expected "${ALL}" — publishing must still show the page`
+        );
+    } catch (e) {
+      out.push(
+        String(e.stderr || e.message)
+          .split('\n')
+          .find((l) => l.includes('ERROR')) || 'check raised'
+      );
+    } finally {
+      try {
+        q(`RESET ROLE;
          DELETE FROM public.open_houses WHERE user_id IN ('${agent}', '${other}');
          DELETE FROM public.custom_pages WHERE user_id IN ('${agent}', '${other}');
          DELETE FROM public.leads WHERE user_id IN ('${agent}', '${other}');
@@ -1834,12 +1882,13 @@ check("an unpublished agent's listings, links, reviews, open houses, custom page
          DELETE FROM public.listings WHERE user_id IN ('${agent}', '${other}');
          DELETE FROM public.profiles WHERE id IN ('${agent}', '${other}');
          DELETE FROM auth.users WHERE id IN ('${agent}', '${other}');`);
-    } catch {
-      /* best effort */
+      } catch {
+        /* best effort */
+      }
     }
+    return out;
   }
-  return out;
-});
+);
 
 // ---------------------------------------------------------------------------
 // 7b3. Link clicks count only on links a visitor can see (US-396 / US-317).
@@ -1878,12 +1927,15 @@ check('increment_link_clicks counts only links a visitor can see', () => {
     click('anon', null, '00000000-dead-beef-0000-0000003960ff');
     let seen = counts();
     if (seen !== '0|0|0')
-      out.push(`unpublished: anon clicks left "${seen}" (live|off|rate-limit rows); expected "0|0|0"`);
+      out.push(
+        `unpublished: anon clicks left "${seen}" (live|off|rate-limit rows); expected "0|0|0"`
+      );
 
     q(`UPDATE public.profiles SET is_published = NULL WHERE id = '${agent}';`);
     click('anon', null, live);
     seen = counts();
-    if (seen !== '0|0|0') out.push(`is_published NULL: anon click left "${seen}"; expected "0|0|0"`);
+    if (seen !== '0|0|0')
+      out.push(`is_published NULL: anon click left "${seen}"; expected "0|0|0"`);
 
     click('authenticated', agent, live);
     seen = counts();
@@ -1895,9 +1947,15 @@ check('increment_link_clicks counts only links a visitor can see', () => {
     click('anon', null, off);
     seen = counts();
     if (!seen.startsWith('2|0|'))
-      out.push(`published: anon clicks left "${seen}"; expected live=2, off=0 — an inactive link must not count`);
+      out.push(
+        `published: anon clicks left "${seen}"; expected live=2, off=0 — an inactive link must not count`
+      );
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`RESET ROLE;
@@ -1933,7 +1991,9 @@ check('plan limits are enforced for every metered table', () => {
     } catch (e) {
       const text = String(e.stderr || e.message);
       const key = /plan_limit:(\w+)/.exec(text);
-      return key ? `blocked:${key[1]}` : `error:${text.split('\n').find((l) => l.includes('ERROR'))}`;
+      return key
+        ? `blocked:${key[1]}`
+        : `error:${text.split('\n').find((l) => l.includes('ERROR'))}`;
     }
   };
   const listing = (n, status = 'active') =>
@@ -1954,7 +2014,8 @@ check('plan limits are enforced for every metered table', () => {
       if (r !== 'ok') out.push(`free plan: active listing ${n} of 3 was refused (${r})`);
     }
     const fourth = attempt(listing(4));
-    if (fourth !== 'blocked:listings') out.push(`free plan: a 4th active listing was "${fourth}", not blocked`);
+    if (fourth !== 'blocked:listings')
+      out.push(`free plan: a 4th active listing was "${fourth}", not blocked`);
 
     // Marking one sold moves it to the sold bucket, which frees an active slot.
     const sold = attempt(
@@ -1962,7 +2023,8 @@ check('plan limits are enforced for every metered table', () => {
     );
     if (sold !== 'ok') out.push(`free plan: marking a listing sold was "${sold}"`);
     const refill = attempt(listing(5));
-    if (refill !== 'ok') out.push(`free plan: after one sold, a new active listing was "${refill}"`);
+    if (refill !== 'ok')
+      out.push(`free plan: after one sold, a new active listing was "${refill}"`);
     // Editing a listing that stays active costs nothing at the limit.
     const edit = attempt(
       `UPDATE public.listings SET status = 'pending' WHERE id = '00000000-dead-beef-0000-0000000f1002';`
@@ -1972,11 +2034,16 @@ check('plan limits are enforced for every metered table', () => {
     const relist = attempt(
       `UPDATE public.listings SET status = 'active' WHERE id = '00000000-dead-beef-0000-0000000f1001';`
     );
-    if (relist !== 'blocked:listings') out.push(`free plan: re-listing a sold home at the limit was "${relist}"`);
+    if (relist !== 'blocked:listings')
+      out.push(`free plan: re-listing a sold home at the limit was "${relist}"`);
 
     // Free: 50 clients.
-    q(`INSERT INTO public.contacts (user_id, first_name) SELECT '${uid}', 'C' || g FROM generate_series(1, 50) g;`);
-    const client = attempt(`INSERT INTO public.contacts (user_id, first_name) VALUES ('${uid}', 'One too many');`);
+    q(
+      `INSERT INTO public.contacts (user_id, first_name) SELECT '${uid}', 'C' || g FROM generate_series(1, 50) g;`
+    );
+    const client = attempt(
+      `INSERT INTO public.contacts (user_id, first_name) VALUES ('${uid}', 'One too many');`
+    );
     if (client !== 'blocked:contacts') out.push(`free plan: a 51st client was "${client}"`);
 
     // Free: one open house a month, counted by the month it happens in.
@@ -1987,13 +2054,15 @@ check('plan limits are enforced for every metered table', () => {
     const freeOh = attempt(openHouse(freeMonth));
     if (freeOh !== 'ok') out.push(`free plan: the one open house a month was "${freeOh}"`);
     const freeOh2 = attempt(openHouse(`${freeMonth} + interval '5 hours'`));
-    if (freeOh2 !== 'blocked:open_houses_per_month') out.push(`free plan: a 2nd open house in a month was "${freeOh2}"`);
+    if (freeOh2 !== 'blocked:open_houses_per_month')
+      out.push(`free plan: a 2nd open house in a month was "${freeOh2}"`);
 
     // Free: no follow-up workflows switched on.
     const freeWorkflow = attempt(
       `INSERT INTO public.workflows (user_id, name, is_active) VALUES ('${uid}', 'Nurture', true);`
     );
-    if (freeWorkflow !== 'blocked:workflows') out.push(`free plan: an active workflow was "${freeWorkflow}"`);
+    if (freeWorkflow !== 'blocked:workflows')
+      out.push(`free plan: an active workflow was "${freeWorkflow}"`);
 
     // Free: a custom domain is not included.
     const freeDomain = attempt(
@@ -2010,7 +2079,8 @@ check('plan limits are enforced for every metered table', () => {
     const [lockedCount] = q(`
       SELECT count(*) FROM public.locked_lead_ids('${uid}',
         ARRAY(SELECT id FROM public.leads WHERE user_id = '${uid}'));`);
-    if (lockedCount !== '2') out.push(`free plan: ${lockedCount} of 12 leads locked; expected the 2 past the allowance`);
+    if (lockedCount !== '2')
+      out.push(`free plan: ${lockedCount} of 12 leads locked; expected the 2 past the allowance`);
     const [firstLocked] = q(`
       SELECT count(*) FROM public.locked_lead_ids('${uid}',
         ARRAY(SELECT id FROM public.leads WHERE user_id = '${uid}' AND name = 'Lead 1'));`);
@@ -2031,30 +2101,47 @@ check('plan limits are enforced for every metered table', () => {
       if (r !== 'ok') out.push(`starter: open house ${n} of 5 was refused (${r})`);
     }
     const sixth = attempt(openHouse(`${nextMonth} + interval '9 hours'`));
-    if (sixth !== 'blocked:open_houses_per_month') out.push(`starter: a 6th open house in one month was "${sixth}"`);
+    if (sixth !== 'blocked:open_houses_per_month')
+      out.push(`starter: a 6th open house in one month was "${sixth}"`);
     const otherMonth = attempt(openHouse(`${nextMonth} + interval '1 month'`));
     if (otherMonth !== 'ok') out.push(`starter: an open house the month after was "${otherMonth}"`);
 
     // Starter: three active workflows.
     for (let n = 1; n <= 3; n++) {
-      const r = attempt(`INSERT INTO public.workflows (user_id, name, is_active) VALUES ('${uid}', 'W${n}', true);`);
+      const r = attempt(
+        `INSERT INTO public.workflows (user_id, name, is_active) VALUES ('${uid}', 'W${n}', true);`
+      );
       if (r !== 'ok') out.push(`starter: active workflow ${n} of 3 was refused (${r})`);
     }
-    const fourthWorkflow = attempt(`INSERT INTO public.workflows (user_id, name, is_active) VALUES ('${uid}', 'W4', true);`);
-    if (fourthWorkflow !== 'blocked:workflows') out.push(`starter: a 4th active workflow was "${fourthWorkflow}"`);
-    const draftWorkflow = attempt(`INSERT INTO public.workflows (user_id, name, is_active) VALUES ('${uid}', 'Draft', false);`);
-    if (draftWorkflow !== 'ok') out.push(`starter: saving an inactive workflow at the limit was "${draftWorkflow}"`);
+    const fourthWorkflow = attempt(
+      `INSERT INTO public.workflows (user_id, name, is_active) VALUES ('${uid}', 'W4', true);`
+    );
+    if (fourthWorkflow !== 'blocked:workflows')
+      out.push(`starter: a 4th active workflow was "${fourthWorkflow}"`);
+    const draftWorkflow = attempt(
+      `INSERT INTO public.workflows (user_id, name, is_active) VALUES ('${uid}', 'Draft', false);`
+    );
+    if (draftWorkflow !== 'ok')
+      out.push(`starter: saving an inactive workflow at the limit was "${draftWorkflow}"`);
 
     // Starter: ten AI descriptions a month, charged at the moment of use.
-    const [tenth] = q(`SELECT public.consume_plan_quota('${uid}', 'ai_listing_descriptions_per_month', 10) ->> 'allowed';`);
+    const [tenth] = q(
+      `SELECT public.consume_plan_quota('${uid}', 'ai_listing_descriptions_per_month', 10) ->> 'allowed';`
+    );
     if (tenth !== 'true') out.push('starter: the 10 included AI descriptions were refused');
-    const [eleventh] = q(`SELECT public.consume_plan_quota('${uid}', 'ai_listing_descriptions_per_month') ->> 'allowed';`);
+    const [eleventh] = q(
+      `SELECT public.consume_plan_quota('${uid}', 'ai_listing_descriptions_per_month') ->> 'allowed';`
+    );
     if (eleventh !== 'false') out.push('starter: an 11th AI description was allowed');
     q(`SELECT public.consume_plan_quota('${uid}', 'ai_listing_descriptions_per_month', -1);`);
-    const [refunded] = q(`SELECT public.consume_plan_quota('${uid}', 'ai_listing_descriptions_per_month') ->> 'allowed';`);
+    const [refunded] = q(
+      `SELECT public.consume_plan_quota('${uid}', 'ai_listing_descriptions_per_month') ->> 'allowed';`
+    );
     if (refunded !== 'true') out.push('starter: a refunded AI description was not available again');
     try {
-      asAgent(`SELECT public.consume_plan_quota('${uid}', 'ai_listing_descriptions_per_month', -100);`);
+      asAgent(
+        `SELECT public.consume_plan_quota('${uid}', 'ai_listing_descriptions_per_month', -100);`
+      );
       out.push('consume_plan_quota is callable by agents; they could refund their own usage');
     } catch {
       /* expected: service role only */
@@ -2073,13 +2160,19 @@ check('plan limits are enforced for every metered table', () => {
     q(`UPDATE public.user_subscriptions SET status = 'canceled', current_period_end = now() - interval '1 day'
          WHERE user_id = '${uid}';`);
     const lapsed = attempt(listing(7));
-    if (lapsed !== 'blocked:listings') out.push(`a lapsed starter plan still allowed a 5th active listing ("${lapsed}")`);
+    if (lapsed !== 'blocked:listings')
+      out.push(`a lapsed starter plan still allowed a 5th active listing ("${lapsed}")`);
 
     // Analytics history follows the plan: free reads back 30 days.
     q(`INSERT INTO public.analytics_views (user_id, viewed_at) VALUES
          ('${uid}', now() - interval '5 days'), ('${uid}', now() - interval '60 days');`);
-    const [visible] = asAgent(`SELECT count(*) FROM public.analytics_views WHERE user_id = '${uid}';`);
-    if (visible !== '1') out.push(`free plan reads ${visible} analytics rows; only the one inside 30 days should show`);
+    const [visible] = asAgent(
+      `SELECT count(*) FROM public.analytics_views WHERE user_id = '${uid}';`
+    );
+    if (visible !== '1')
+      out.push(
+        `free plan reads ${visible} analytics rows; only the one inside 30 days should show`
+      );
 
     // Branding shows on free, and the internal helpers are not callable directly.
     const [branding] = q(`SET ROLE anon; SELECT public.profile_shows_branding('${uid}')::text;`);
@@ -2097,7 +2190,8 @@ check('plan limits are enforced for every metered table', () => {
     const own = attempt(
       `INSERT INTO public.testimonials (user_id, client_name, review, rating) VALUES ('${uid}', 'Fourth', 'Great', 5);`
     );
-    if (own !== 'blocked:testimonials') out.push(`free plan: the agent's own 4th testimonial was "${own}"`);
+    if (own !== 'blocked:testimonials')
+      out.push(`free plan: the agent's own 4th testimonial was "${own}"`);
     // A visitor's review arrives through submit-review, as the service role
     // (US-236 dropped the anon INSERT policy that used to carry it).
     try {
@@ -2105,7 +2199,9 @@ check('plan limits are enforced for every metered table', () => {
          INSERT INTO public.testimonials (user_id, client_name, review, rating, is_published)
            VALUES ('${uid}', 'A visitor', 'Lovely to work with', 5, false);`);
     } catch (e) {
-      out.push(`a visitor's review was refused because the agent is at their limit: ${String(e.stderr || e.message).split('\n')[0]}`);
+      out.push(
+        `a visitor's review was refused because the agent is at their limit: ${String(e.stderr || e.message).split('\n')[0]}`
+      );
     }
   } catch (e) {
     const msg = String(e.stderr || e.message)
@@ -2180,14 +2276,23 @@ const DEFINER_CALLABLE = new Map([
   ['list_public_open_houses', { anon: true, why: 'public profile; omits private_notes' }],
   ['get_public_open_house', { anon: true, why: 'open house kiosk; omits private_notes' }],
   ['increment_link_clicks', { anon: true, why: 'the only writer of links.click_count; throttled' }],
-  ['increment_article_view', { anon: true, why: 'blog view counter; published rows only, throttled (US-262)' }],
-  ['profile_shows_branding',{ anon: true, why: 'public profile; returns a boolean' }],
-  ['public_profile_custom_css', { anon: true, why: 'public profile; published-or-owner and customThemes plans only (US-514)' }],
+  [
+    'increment_article_view',
+    { anon: true, why: 'blog view counter; published rows only, throttled (US-262)' },
+  ],
+  ['profile_shows_branding', { anon: true, why: 'public profile; returns a boolean' }],
+  [
+    'public_profile_custom_css',
+    { anon: true, why: 'public profile; published-or-owner and customThemes plans only (US-514)' },
+  ],
   ['public_agent_response_hours', { anon: true, why: 'public profile; aggregate only' }],
   // authenticated only: each checks auth.uid() or admin itself.
   ['get_plan_usage', { why: 'reads auth.uid() only' }],
   ['analytics_visible_since', { why: 'reads auth.uid() only' }],
-  ['get_user_plan', { why: "assert_caller_is unless admin (US-235); nested SQL calls resolve_user_plan" }],
+  [
+    'get_user_plan',
+    { why: 'assert_caller_is unless admin (US-235); nested SQL calls resolve_user_plan' },
+  ],
   ['get_own_profile', { why: 'returns the row WHERE id = auth.uid() only (US-235)' }],
   ['get_user_sessions', { why: 'assert_caller_is' }],
   ['get_connected_search_platforms', { why: 'assert_caller_is' }],
@@ -2216,7 +2321,8 @@ check('SECURITY DEFINER functions are not callable by anon/authenticated unless 
     const [name, args, anon, authed] = row.split('|');
     const allowed = DEFINER_CALLABLE.get(name);
     if (anon === 'true' && !allowed?.anon) out.push(`${name}(${args}) is executable by anon`);
-    else if (authed === 'true' && !allowed) out.push(`${name}(${args}) is executable by authenticated`);
+    else if (authed === 'true' && !allowed)
+      out.push(`${name}(${args}) is executable by authenticated`);
   }
   return out;
 });
@@ -2262,8 +2368,15 @@ check('account deletion and session reads are refused for another user', () => {
     `);
 
     // The exploit, as a visitor and as another signed-in user.
-    for (const [role, sub] of [['anon', null], ['authenticated', other]]) {
-      if (!refused(() => as(role, sub, `SELECT public.request_account_deletion('${victim}', 'x', NULL, NULL, -1);`)))
+    for (const [role, sub] of [
+      ['anon', null],
+      ['authenticated', other],
+    ]) {
+      if (
+        !refused(() =>
+          as(role, sub, `SELECT public.request_account_deletion('${victim}', 'x', NULL, NULL, -1);`)
+        )
+      )
         out.push(`${role} could schedule another user's account deletion`);
       if (!refused(() => as(role, sub, `SELECT public.process_scheduled_account_deletions();`)))
         out.push(`${role} could run process_scheduled_account_deletions`);
@@ -2278,20 +2391,29 @@ check('account deletion and session reads are refused for another user', () => {
     if (present !== '1') out.push('the victim account was deleted');
 
     // The owner still reads their own sessions.
-    if (refused(() => as('authenticated', victim, `SELECT * FROM public.get_user_sessions('${victim}');`)))
-      out.push("a user was refused their own sessions");
+    if (
+      refused(() =>
+        as('authenticated', victim, `SELECT * FROM public.get_user_sessions('${victim}');`)
+      )
+    )
+      out.push('a user was refused their own sessions');
 
     // The service role (gdpr-deletion) can still schedule one, but never sooner than 30 days.
     q(`SET request.jwt.claim.role = 'service_role';
        SELECT public.request_account_deletion('${victim}', 'x', NULL, NULL, -1);`);
     const [days] = q(`SELECT floor(extract(epoch FROM scheduled_for - now()) / 86400)::int
                         FROM public.account_deletion_scheduled WHERE user_id = '${victim}';`);
-    if (!(Number(days) >= 29)) out.push(`a grace period of -1 scheduled the deletion ${days} days out`);
+    if (!(Number(days) >= 29))
+      out.push(`a grace period of -1 scheduled the deletion ${days} days out`);
     q(`SELECT public.process_scheduled_account_deletions();`);
     const [still] = q(`SELECT count(*) FROM auth.users WHERE id = '${victim}';`);
     if (still !== '1') out.push('a freshly scheduled deletion was executed immediately');
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`DELETE FROM public.account_deletion_scheduled WHERE user_id IN ('${victim}', '${other}');
@@ -2335,7 +2457,11 @@ check('an account with a live Stripe subscription is not erased until it is canc
       out.push(`the account was not erased once its subscription was cancelled ${why}`.trim());
     }
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`DELETE FROM public.account_deletion_scheduled WHERE user_id = '${user}';
@@ -2354,7 +2480,8 @@ check('is_sample cannot be written by an agent, and samples are never public', (
   const out = [];
   const uid = '00000000-dead-beef-0000-0000005a3b1e';
   const admin = '00000000-dead-beef-0000-0000005a3b1f';
-  const as = (sub, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${sub}'; ${sql}`);
+  const as = (sub, sql) =>
+    q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${sub}'; ${sql}`);
   const refused = (fn) => {
     try {
       fn();
@@ -2373,26 +2500,51 @@ check('is_sample cannot be written by an agent, and samples are never public', (
     `);
 
     // 1. Insert as a sample to dodge the limit.
-    if (!refused(() => as(uid, `INSERT INTO public.links (user_id, title, url, position, is_sample)
-                                VALUES ('${uid}', 'x', 'https://example.test', 1, true);`)))
+    if (
+      !refused(() =>
+        as(
+          uid,
+          `INSERT INTO public.links (user_id, title, url, position, is_sample)
+                                VALUES ('${uid}', 'x', 'https://example.test', 1, true);`
+        )
+      )
+    )
       out.push('an agent inserted a link with is_sample = true');
-    if (!refused(() => as(uid, `INSERT INTO public.listings (user_id, address, city, price, status, is_sample)
-                                VALUES ('${uid}', '1 Sample St', 'Testville', '1', 'active', true);`)))
+    if (
+      !refused(() =>
+        as(
+          uid,
+          `INSERT INTO public.listings (user_id, address, city, price, status, is_sample)
+                                VALUES ('${uid}', '1 Sample St', 'Testville', '1', 'active', true);`
+        )
+      )
+    )
       out.push('an agent inserted a listing with is_sample = true');
 
     // 2. Flip a real row to a sample (this is how locked leads were unlocked).
     q(`INSERT INTO public.leads (id, user_id, lead_type, name, encrypted_email)
          VALUES ('00000000-dead-beef-0000-0000005a3b20', '${uid}', 'buyer', 'L', 'enc:v1:x');`);
-    if (!refused(() => as(uid, `UPDATE public.leads SET is_sample = true WHERE user_id = '${uid}';`)))
+    if (
+      !refused(() => as(uid, `UPDATE public.leads SET is_sample = true WHERE user_id = '${uid}';`))
+    )
       out.push('an agent flipped their own lead to is_sample = true');
 
     // An agent's ordinary edits still work.
-    if (refused(() => as(uid, `UPDATE public.leads SET timeline = 'asap' WHERE user_id = '${uid}';`)))
+    if (
+      refused(() => as(uid, `UPDATE public.leads SET timeline = 'asap' WHERE user_id = '${uid}';`))
+    )
       out.push("an agent could not edit their own lead's timeline");
 
     // The admin tool still seeds samples, and visitors never see them.
-    if (refused(() => as(admin, `INSERT INTO public.listings (user_id, address, city, price, status, is_sample)
-                                 VALUES ('${admin}', '2 Sample St', 'Testville', '1', 'active', true);`)))
+    if (
+      refused(() =>
+        as(
+          admin,
+          `INSERT INTO public.listings (user_id, address, city, price, status, is_sample)
+                                 VALUES ('${admin}', '2 Sample St', 'Testville', '1', 'active', true);`
+        )
+      )
+    )
       out.push('an admin could not seed a sample listing');
     q(`INSERT INTO public.links (user_id, title, url, position, is_active, is_sample)
          VALUES ('${admin}', 'demo', 'https://example.test', 1, true, true);`);
@@ -2401,7 +2553,11 @@ check('is_sample cannot be written by an agent, and samples are never public', (
            + (SELECT count(*) FROM public.links WHERE user_id = '${admin}');`);
     if (pub !== '0') out.push(`visitors can see ${pub} sample rows`);
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`DELETE FROM public.leads WHERE user_id IN ('${uid}', '${admin}');
@@ -2429,11 +2585,15 @@ check('lead_stats counts every lead the caller owns, and only those', () => {
            FROM generate_series(1, 120) g;
        INSERT INTO public.leads (user_id, lead_type, name, encrypted_email, status)
          SELECT '${other}', 'buyer', 'O' || g, 'enc', 'new' FROM generate_series(1, 7) g;`);
-    const [raw] = q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${me}'; SELECT public.lead_stats()::text;`);
+    const [raw] = q(
+      `SET ROLE authenticated; SET request.jwt.claim.sub = '${me}'; SELECT public.lead_stats()::text;`
+    );
     const stats = JSON.parse(raw);
-    if (stats.total !== 120) out.push(`total is ${stats.total}, expected 120 (more than one page of 50)`);
+    if (stats.total !== 120)
+      out.push(`total is ${stats.total}, expected 120 (more than one page of 50)`);
     for (const s of ['new', 'contacted', 'converted']) {
-      if (stats.by_status?.[s] !== 40) out.push(`by_status.${s} is ${stats.by_status?.[s]}, expected 40`);
+      if (stats.by_status?.[s] !== 40)
+        out.push(`by_status.${s} is ${stats.by_status?.[s]}, expected 40`);
     }
     // US-534: the assignee filter narrows the counts the way the list does.
     // Hand 10 of my leads to `other`, then ask for theirs, mine unassigned,
@@ -2441,11 +2601,16 @@ check('lead_stats counts every lead the caller owns, and only those', () => {
     q(`UPDATE public.leads SET assigned_to = '${other}'
          WHERE id IN (SELECT id FROM public.leads WHERE user_id = '${me}' ORDER BY name LIMIT 10);`);
     const asMe = (args) =>
-      JSON.parse(q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${me}'; SELECT public.lead_stats(${args})::text;`)[0]);
+      JSON.parse(
+        q(
+          `SET ROLE authenticated; SET request.jwt.claim.sub = '${me}'; SELECT public.lead_stats(${args})::text;`
+        )[0]
+      );
     const held = asMe(`p_assignee => '${other}'`);
     if (held.total !== 10) out.push(`p_assignee => other counted ${held.total}, expected 10`);
     const unassigned = asMe(`p_assignee => 'unassigned'`);
-    if (unassigned.total !== 110) out.push(`p_assignee => 'unassigned' counted ${unassigned.total}, expected 110`);
+    if (unassigned.total !== 110)
+      out.push(`p_assignee => 'unassigned' counted ${unassigned.total}, expected 110`);
     const junk = asMe(`p_assignee => 'not-a-uuid'`);
     if (junk.total !== 0) out.push(`a malformed p_assignee counted ${junk.total}, expected 0`);
     if (asMe('').total !== 120) out.push('p_assignee left out no longer counts every owned lead');
@@ -2453,19 +2618,22 @@ check('lead_stats counts every lead the caller owns, and only those', () => {
       `SET ROLE authenticated; SET request.jwt.claim.sub = '${other}'; SELECT public.lead_stats(p_assignee => '${other}')::text;`
     );
     const assigned = JSON.parse(assignedRaw);
-    if (assigned.total !== 10) out.push(`an assignee's "assigned to me" counted ${assigned.total}, expected 10`);
+    if (assigned.total !== 10)
+      out.push(`an assignee's "assigned to me" counted ${assigned.total}, expected 10`);
     // US-557: the type filter and the name search narrow the counts too.
     // Names run L1..L120, so 'l11' (case-insensitive) matches L11 and L110-L119.
     q(`UPDATE public.leads SET lead_type = 'seller'
          WHERE id IN (SELECT id FROM public.leads WHERE user_id = '${me}' ORDER BY name DESC LIMIT 5);`);
     const sellers = asMe(`p_lead_type => 'seller'`);
-    if (sellers.total !== 5) out.push(`p_lead_type => 'seller' counted ${sellers.total}, expected 5`);
+    if (sellers.total !== 5)
+      out.push(`p_lead_type => 'seller' counted ${sellers.total}, expected 5`);
     const named = asMe(`p_search => 'l11'`);
     if (named.total !== 11) out.push(`p_search => 'l11' counted ${named.total}, expected 11`);
     const blank = asMe(`p_search => '   '`);
     if (blank.total !== 120) out.push(`a blank p_search counted ${blank.total}, expected 120`);
     const both = asMe(`p_lead_type => 'buyer', p_search => 'l11'`);
-    if (both.total !== 11) out.push(`p_lead_type => 'buyer' with p_search => 'l11' counted ${both.total}, expected 11`);
+    if (both.total !== 11)
+      out.push(`p_lead_type => 'buyer' with p_search => 'l11' counted ${both.total}, expected 11`);
     try {
       q(`SET ROLE anon; SELECT public.lead_stats();`);
       out.push('anon can call lead_stats');
@@ -2473,7 +2641,11 @@ check('lead_stats counts every lead the caller owns, and only those', () => {
       /* expected */
     }
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`DELETE FROM public.leads WHERE user_id IN ('${me}', '${other}');
@@ -2498,24 +2670,38 @@ check('leads.status holds only the one vocabulary (US-428)', () => {
     }
   };
   try {
-    q(`INSERT INTO auth.users (id, email) VALUES ('${me}', 'status428@example.test') ON CONFLICT (id) DO NOTHING;`);
+    q(
+      `INSERT INTO auth.users (id, email) VALUES ('${me}', 'status428@example.test') ON CONFLICT (id) DO NOTHING;`
+    );
     for (const s of ['new', 'contacted', 'qualified', 'nurturing', 'converted', 'closed', 'lost']) {
-      if (refused(`INSERT INTO public.leads (user_id, lead_type, name, encrypted_email, status)
-                     VALUES ('${me}', 'buyer', 'S', 'enc', '${s}');`)) {
+      if (
+        refused(`INSERT INTO public.leads (user_id, lead_type, name, encrypted_email, status)
+                     VALUES ('${me}', 'buyer', 'S', 'enc', '${s}');`)
+      ) {
         out.push(`status '${s}' is refused`);
       }
     }
     const [dflt] = q(`INSERT INTO public.leads (user_id, lead_type, name, encrypted_email)
                         VALUES ('${me}', 'buyer', 'D', 'enc') RETURNING status;`);
     if (dflt !== 'new') out.push(`an insert without a status stored '${dflt}', expected 'new'`);
-    for (const [label, value] of [['spam', `'spam'`], ['Contacted', `'Contacted'`], ['NULL', 'NULL']]) {
-      if (!refused(`INSERT INTO public.leads (user_id, lead_type, name, encrypted_email, status)
-                      VALUES ('${me}', 'buyer', 'X', 'enc', ${value});`)) {
+    for (const [label, value] of [
+      ['spam', `'spam'`],
+      ['Contacted', `'Contacted'`],
+      ['NULL', 'NULL'],
+    ]) {
+      if (
+        !refused(`INSERT INTO public.leads (user_id, lead_type, name, encrypted_email, status)
+                      VALUES ('${me}', 'buyer', 'X', 'enc', ${value});`)
+      ) {
         out.push(`status ${label} is accepted`);
       }
     }
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`DELETE FROM public.leads WHERE user_id = '${me}';
@@ -2542,15 +2728,26 @@ check('a routed lead reaches the accepted teammate, who can read it and is notif
     // The owner's own row is left out on purpose: round robin then has one member.
     q(`INSERT INTO public.leads (user_id, lead_type, name, encrypted_email)
          VALUES ('${owner}', 'buyer', 'Routed Lead', 'enc');`);
-    const [assigned] = q(`SELECT assigned_to FROM public.leads WHERE user_id = '${owner}' AND name = 'Routed Lead';`);
-    if (assigned !== mate) out.push(`the lead was assigned to "${assigned}", expected the accepted teammate`);
+    const [assigned] = q(
+      `SELECT assigned_to FROM public.leads WHERE user_id = '${owner}' AND name = 'Routed Lead';`
+    );
+    if (assigned !== mate)
+      out.push(`the lead was assigned to "${assigned}", expected the accepted teammate`);
     const [visible] = q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${mate}';
       SELECT count(*) FROM public.leads WHERE user_id = '${owner}';`);
-    if (visible !== '1') out.push(`the teammate can read ${visible} of the owner's leads, expected the 1 assigned`);
-    const [notified] = q(`SELECT count(*) FROM public.notifications WHERE user_id = '${mate}' AND type = 'lead_assigned';`);
-    if (notified !== '1') out.push(`the teammate has ${notified} lead_assigned notifications, expected 1`);
+    if (visible !== '1')
+      out.push(`the teammate can read ${visible} of the owner's leads, expected the 1 assigned`);
+    const [notified] = q(
+      `SELECT count(*) FROM public.notifications WHERE user_id = '${mate}' AND type = 'lead_assigned';`
+    );
+    if (notified !== '1')
+      out.push(`the teammate has ${notified} lead_assigned notifications, expected 1`);
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`DELETE FROM public.notifications WHERE user_id IN ('${owner}', '${mate}');
@@ -2578,7 +2775,9 @@ check('funnel events are accepted from visitors and campaign_conversion reads th
         q(`SET ROLE anon; INSERT INTO public.analytics_events (user_id, visitor_id, event_type, utm_source)
              VALUES ('${agent}', 'v-${type}', '${type}', 'instagram');`);
       } catch (e) {
-        out.push(`a visitor could not record ${type}: ${String(e.stderr || e.message).split('\n')[0]}`);
+        out.push(
+          `a visitor could not record ${type}: ${String(e.stderr || e.message).split('\n')[0]}`
+        );
       }
     }
     q(`SET ROLE anon; INSERT INTO public.analytics_views (user_id, visitor_id, utm_source)
@@ -2589,10 +2788,16 @@ check('funnel events are accepted from visitors and campaign_conversion reads th
       SELECT source || ':' || views || ':' || form_opens || ':' || leads FROM public.campaign_conversion() ORDER BY source;`);
     const expected = ['direct:1:0:0', 'instagram:2:1:1'];
     if (JSON.stringify(rows) !== JSON.stringify(expected)) {
-      out.push(`campaign_conversion returned ${JSON.stringify(rows)}, expected ${JSON.stringify(expected)}`);
+      out.push(
+        `campaign_conversion returned ${JSON.stringify(rows)}, expected ${JSON.stringify(expected)}`
+      );
     }
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`DELETE FROM public.analytics_events WHERE user_id = '${agent}';
@@ -2616,14 +2821,22 @@ check('a signup records who referred it, and the agent cannot rewrite it', () =>
        UPDATE public.profiles SET username = 'verifyreferrer' WHERE id = '${referrer}';
        INSERT INTO auth.users (id, email, raw_user_meta_data)
          VALUES ('${newbie}', 'newbie@example.test', '{"ref": "VerifyReferrer", "signup_source": "profile_badge"}');`);
-    const [row] = q(`SELECT coalesce(referred_by, '-') || '|' || coalesce(signup_source, '-') FROM public.profiles WHERE id = '${newbie}';`);
-    if (row !== 'verifyreferrer|profile_badge') out.push(`the new profile recorded "${row}", expected verifyreferrer|profile_badge`);
+    const [row] = q(
+      `SELECT coalesce(referred_by, '-') || '|' || coalesce(signup_source, '-') FROM public.profiles WHERE id = '${newbie}';`
+    );
+    if (row !== 'verifyreferrer|profile_badge')
+      out.push(`the new profile recorded "${row}", expected verifyreferrer|profile_badge`);
     q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${newbie}';
        UPDATE public.profiles SET referred_by = 'someoneelse' WHERE id = '${newbie}';`);
     const [after] = q(`SELECT referred_by FROM public.profiles WHERE id = '${newbie}';`);
-    if (after !== 'verifyreferrer') out.push(`the agent rewrote their own referred_by to "${after}"`);
+    if (after !== 'verifyreferrer')
+      out.push(`the agent rewrote their own referred_by to "${after}"`);
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`DELETE FROM public.user_roles WHERE user_id IN ('${referrer}', '${newbie}');
@@ -2664,19 +2877,24 @@ check('analytics_summary counts past the old row caps, inside the plan history w
     const [raw] = q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${me}';
       SELECT public.analytics_summary(now() - interval '365 days', NULL, 'America/Chicago')::text;`);
     const s = JSON.parse(raw);
-    if (s.views !== 1500) out.push(`views is ${s.views}, expected 1500 (past the old 1,000 cap, none older than the plan window)`);
+    if (s.views !== 1500)
+      out.push(
+        `views is ${s.views}, expected 1500 (past the old 1,000 cap, none older than the plan window)`
+      );
     if (s.visitors !== 300) out.push(`visitors is ${s.visitors}, expected 300`);
     const dayTotal = (s.by_day ?? []).reduce((n, d) => n + d.views, 0);
     if (dayTotal !== 1500) out.push(`by_day sums to ${dayTotal}, expected 1500`);
     if (s.leads !== 600) out.push(`leads is ${s.leads}, expected 600 (past the old 500 cap)`);
     if (s.conversions !== 60) out.push(`conversions is ${s.conversions}, expected 60`);
-    if (s.leads_by_type?.buyer !== 300) out.push(`leads_by_type.buyer is ${s.leads_by_type?.buyer}, expected 300`);
+    if (s.leads_by_type?.buyer !== 300)
+      out.push(`leads_by_type.buyer is ${s.leads_by_type?.buyer}, expected 300`);
     const zillow = (s.events ?? []).find((e) => e.type === 'link_click' && e.label === 'Zillow');
     if (zillow?.count !== 1200) out.push(`Zillow link clicks are ${zillow?.count}, expected 1200`);
     const [prev] = q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${me}';
       SELECT public.analytics_summary(now() - interval '400 days', now() - interval '100 days')::text;`);
     const p = JSON.parse(prev);
-    if (p.views !== 0) out.push(`a window behind the plan's history limit counted ${p.views} views, expected 0`);
+    if (p.views !== 0)
+      out.push(`a window behind the plan's history limit counted ${p.views} views, expected 0`);
     try {
       q(`SET ROLE anon; SELECT public.analytics_summary(now() - interval '1 day');`);
       out.push('anon can call analytics_summary');
@@ -2684,7 +2902,11 @@ check('analytics_summary counts past the old row caps, inside the plan history w
       /* expected */
     }
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`DELETE FROM public.analytics_events WHERE user_id IN ('${me}', '${other}');
@@ -2731,10 +2953,14 @@ check('listing_view_stats counts views per own listing, and nothing else', () =>
          ('${me}', 'click', 'link_click', '${mine}', now());`);
     const rows = q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${me}';
       SELECT listing_id || '|' || views_7d || '|' || views_30d || '|' || visitors_30d FROM public.listing_view_stats();`);
-    if (rows.length !== 1) out.push(`returned ${rows.length} rows, expected 1 (only my viewed listing): ${rows.join(', ')}`);
+    if (rows.length !== 1)
+      out.push(
+        `returned ${rows.length} rows, expected 1 (only my viewed listing): ${rows.join(', ')}`
+      );
     const [, v7, v30, vis] = (rows.find((r) => r.startsWith(mine)) ?? '').split('|');
     if (v7 !== '3') out.push(`views_7d is ${v7}, expected 3`);
-    if (v30 !== '5') out.push(`views_30d is ${v30}, expected 5 (none older than 30 days, no link_click)`);
+    if (v30 !== '5')
+      out.push(`views_30d is ${v30}, expected 5 (none older than 30 days, no link_click)`);
     if (vis !== '5') out.push(`visitors_30d is ${vis}, expected 5`);
     try {
       q(`SET ROLE anon; SELECT * FROM public.listing_view_stats();`);
@@ -2743,7 +2969,11 @@ check('listing_view_stats counts views per own listing, and nothing else', () =>
       /* expected */
     }
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`DELETE FROM public.analytics_events WHERE user_id IN ('${me}', '${other}');
@@ -2793,8 +3023,7 @@ check('top_listings ranks own listings by range, inside the plan history window'
          ('${me}', 'tforged', 'listing_view', '${theirs}', now()),
          ('${other}', 'ttheirs', 'listing_view', '${theirs}', now()),
          ('${me}', 'tclick', 'link_click', '${recent}', now());`);
-    const as = (sql) =>
-      q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${me}'; ${sql}`);
+    const as = (sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${me}'; ${sql}`);
     const week = as(`SELECT listing_id || '|' || views || '|' || visitors
       FROM public.top_listings(now() - interval '7 days');`);
     if (week.join(',') !== `${recent}|3|3,${steady}|1|1`) {
@@ -2809,7 +3038,9 @@ check('top_listings ranks own listings by range, inside the plan history window'
     }
     const one = as(`SELECT listing_id FROM public.top_listings(now() - interval '90 days', 1);`);
     if (one.length !== 1) out.push(`p_limit 1 returned ${one.length} rows`);
-    const capped = as(`SELECT count(*) FROM public.top_listings(now() - interval '90 days', 100000);`);
+    const capped = as(
+      `SELECT count(*) FROM public.top_listings(now() - interval '90 days', 100000);`
+    );
     if (capped[0] !== '2') out.push(`a huge p_limit returned ${capped[0]} rows, expected 2`);
     try {
       q(`SET ROLE anon; SELECT * FROM public.top_listings(now() - interval '7 days');`);
@@ -2818,7 +3049,11 @@ check('top_listings ranks own listings by range, inside the plan history window'
       /* expected */
     }
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`DELETE FROM public.analytics_events WHERE user_id IN ('${me}', '${other}');
@@ -2860,7 +3095,9 @@ check('a locked lead cannot be backdated, and lead/contact/open-house dates are 
     }
   };
   try {
-    q(`INSERT INTO auth.users (id, email) VALUES ('${agent}', 'backdate@example.test') ON CONFLICT (id) DO NOTHING;`);
+    q(
+      `INSERT INTO auth.users (id, email) VALUES ('${agent}', 'backdate@example.test') ON CONFLICT (id) DO NOTHING;`
+    );
     const [limit] = q(`SELECT public.plan_limit('${agent}', 'leads_per_month');`);
     if (Number(limit) < 0) {
       out.push(`the default plan has unlimited leads_per_month (${limit}); nothing to lock`);
@@ -2870,21 +3107,43 @@ check('a locked lead cannot be backdated, and lead/contact/open-house dates are 
     q(`INSERT INTO public.leads (user_id, lead_type, name, encrypted_email, created_at)
          SELECT '${agent}', 'buyer', 'B' || g, 'enc', date_trunc('month', now()) + g * interval '1 second'
            FROM generate_series(1, ${Number(limit) + 1}) g;`);
-    const [locked] = q(`SELECT id FROM public.leads WHERE user_id = '${agent}' ORDER BY created_at DESC LIMIT 1;`);
+    const [locked] = q(
+      `SELECT id FROM public.leads WHERE user_id = '${agent}' ORDER BY created_at DESC LIMIT 1;`
+    );
     const isLocked = () =>
-      q(`SELECT count(*) FROM public.locked_lead_ids('${agent}', ARRAY['${locked}']::uuid[]);`)[0] === '1';
+      q(
+        `SELECT count(*) FROM public.locked_lead_ids('${agent}', ARRAY['${locked}']::uuid[]);`
+      )[0] === '1';
     if (!isLocked()) out.push('setup: the lead past the monthly allowance is not locked');
 
     // The exploit: move it into last month, where the allowance is untouched.
-    if (!refused(() => as(`UPDATE public.leads SET created_at = now() - interval '45 days' WHERE id = '${locked}';`)))
+    if (
+      !refused(() =>
+        as(
+          `UPDATE public.leads SET created_at = now() - interval '45 days' WHERE id = '${locked}';`
+        )
+      )
+    )
       out.push("an agent changed a lead's created_at");
     if (!isLocked()) out.push('backdating created_at unlocked a locked lead');
 
     // The agent's ordinary edits still work, including on the locked lead.
-    if (refused(() => as(`UPDATE public.leads SET status = 'contacted', timeline = 'asap' WHERE id = '${locked}';`)))
+    if (
+      refused(() =>
+        as(
+          `UPDATE public.leads SET status = 'contacted', timeline = 'asap' WHERE id = '${locked}';`
+        )
+      )
+    )
       out.push("an agent could not update their own lead's status and timeline");
     // Writing the unchanged value (a full-row PATCH) is not a change.
-    if (refused(() => as(`UPDATE public.leads SET created_at = created_at, user_id = user_id WHERE id = '${locked}';`)))
+    if (
+      refused(() =>
+        as(
+          `UPDATE public.leads SET created_at = created_at, user_id = user_id WHERE id = '${locked}';`
+        )
+      )
+    )
       out.push('an agent was refused a write that left created_at and user_id unchanged');
 
     // contacts and open_houses carry created_at too; neither is the agent's to rewrite.
@@ -2894,20 +3153,46 @@ check('a locked lead cannot be backdated, and lead/contact/open-house dates are 
          VALUES ('${contact}', '${agent}', 'C', 'past_client');
        INSERT INTO public.open_houses (id, user_id, listing_id, starts_at, ends_at)
          VALUES ('${openHouse}', '${agent}', '${listing}', now() + interval '1 day', now() + interval '1 day 2 hours');`);
-    if (!refused(() => as(`UPDATE public.contacts SET created_at = now() - interval '1 year' WHERE id = '${contact}';`)))
+    if (
+      !refused(() =>
+        as(
+          `UPDATE public.contacts SET created_at = now() - interval '1 year' WHERE id = '${contact}';`
+        )
+      )
+    )
       out.push("an agent changed a contact's created_at");
-    if (!refused(() => as(`UPDATE public.open_houses SET created_at = now() - interval '1 year' WHERE id = '${openHouse}';`)))
+    if (
+      !refused(() =>
+        as(
+          `UPDATE public.open_houses SET created_at = now() - interval '1 year' WHERE id = '${openHouse}';`
+        )
+      )
+    )
       out.push("an agent changed an open house's created_at");
     if (refused(() => as(`UPDATE public.contacts SET notes = 'x' WHERE id = '${contact}';`)))
       out.push('an agent could not edit their own contact');
-    if (refused(() => as(`UPDATE public.open_houses SET public_notes = 'x' WHERE id = '${openHouse}';`)))
+    if (
+      refused(() =>
+        as(`UPDATE public.open_houses SET public_notes = 'x' WHERE id = '${openHouse}';`)
+      )
+    )
       out.push('an agent could not edit their own open house');
 
     // The service role (backfills, admin repair) is not bound by it.
-    if (refused(() => q(`SET ROLE service_role; UPDATE public.leads SET created_at = created_at - interval '1 second' WHERE id = '${locked}';`)))
+    if (
+      refused(() =>
+        q(
+          `SET ROLE service_role; UPDATE public.leads SET created_at = created_at - interval '1 second' WHERE id = '${locked}';`
+        )
+      )
+    )
       out.push("the service role could not correct a lead's created_at");
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`DELETE FROM public.open_houses WHERE user_id = '${agent}';
@@ -2960,44 +3245,74 @@ check('an open house cannot be scheduled in the past by a client role', () => {
        INSERT INTO public.listings (id, user_id, address, city, price, status)
          VALUES ('${listing}', '${agent}', '651 Past Ln', 'Testville', '1', 'active');`);
 
-    const hourAgo = attempt(() => as(insert('00000000-0651-4000-8000-0000000a6e10', `now() - interval '1 hour'`)));
+    const hourAgo = attempt(() =>
+      as(insert('00000000-0651-4000-8000-0000000a6e10', `now() - interval '1 hour'`))
+    );
     if (hourAgo !== 'open_house:past_start')
-      out.push(`an agent's open house starting an hour ago was "${hourAgo}", not refused with open_house:past_start`);
+      out.push(
+        `an agent's open house starting an hour ago was "${hourAgo}", not refused with open_house:past_start`
+      );
 
     const anon = attempt(() =>
-      q(`SET ROLE anon; ${insert('00000000-0651-4000-8000-0000000a6e11', `now() - interval '1 day'`)}`)
+      q(
+        `SET ROLE anon; ${insert('00000000-0651-4000-8000-0000000a6e11', `now() - interval '1 day'`)}`
+      )
     );
     if (anon === 'ok') out.push('anon inserted an open house that started yesterday');
 
-    const onNow = attempt(() => as(insert('00000000-0651-4000-8000-0000000a6e12', `now() - interval '10 minutes'`)));
-    if (onNow !== 'ok') out.push(`an open house that started 10 minutes ago (inside the grace) was "${onNow}"`);
+    const onNow = attempt(() =>
+      as(insert('00000000-0651-4000-8000-0000000a6e12', `now() - interval '10 minutes'`))
+    );
+    if (onNow !== 'ok')
+      out.push(`an open house that started 10 minutes ago (inside the grace) was "${onNow}"`);
 
-    const ahead = attempt(() => as(insert('00000000-0651-4000-8000-0000000a6e13', `now() + interval '1 day'`)));
+    const ahead = attempt(() =>
+      as(insert('00000000-0651-4000-8000-0000000a6e13', `now() + interval '1 day'`))
+    );
     if (ahead !== 'ok') out.push(`an open house tomorrow was "${ahead}"`);
 
     // One that already happened, written by the service role (exempt).
-    const svc = attempt(() => q(`SET ROLE service_role; ${insert(past, `now() - interval '3 days'`)}`));
+    const svc = attempt(() =>
+      q(`SET ROLE service_role; ${insert(past, `now() - interval '3 days'`)}`)
+    );
     if (svc !== 'ok') out.push(`the service role could not record a past open house ("${svc}")`);
 
     // Editing it without moving the start: notes, cancelling, a full-row PATCH.
-    const notes = attempt(() => as(`UPDATE public.open_houses SET private_notes = 'went well' WHERE id = '${past}';`));
-    if (notes !== 'ok') out.push(`an agent could not edit the notes of a past open house ("${notes}")`);
-    const same = attempt(() => as(`UPDATE public.open_houses SET starts_at = starts_at, status = 'completed' WHERE id = '${past}';`));
+    const notes = attempt(() =>
+      as(`UPDATE public.open_houses SET private_notes = 'went well' WHERE id = '${past}';`)
+    );
+    if (notes !== 'ok')
+      out.push(`an agent could not edit the notes of a past open house ("${notes}")`);
+    const same = attempt(() =>
+      as(
+        `UPDATE public.open_houses SET starts_at = starts_at, status = 'completed' WHERE id = '${past}';`
+      )
+    );
     if (same !== 'ok') out.push(`a write that left a past starts_at unchanged was "${same}"`);
 
     // Moving it to another past time is a new past start.
     const moved = attempt(() =>
-      as(`UPDATE public.open_houses SET starts_at = now() - interval '2 days', ends_at = now() - interval '2 days' + interval '2 hours' WHERE id = '${past}';`)
+      as(
+        `UPDATE public.open_houses SET starts_at = now() - interval '2 days', ends_at = now() - interval '2 days' + interval '2 hours' WHERE id = '${past}';`
+      )
     );
-    if (moved !== 'open_house:past_start') out.push(`moving a start to two days ago was "${moved}"`);
+    if (moved !== 'open_house:past_start')
+      out.push(`moving a start to two days ago was "${moved}"`);
 
     // Moving it into the future is fine.
     const future = attempt(() =>
-      as(`UPDATE public.open_houses SET starts_at = now() + interval '2 days', ends_at = now() + interval '2 days 2 hours' WHERE id = '${past}';`)
+      as(
+        `UPDATE public.open_houses SET starts_at = now() + interval '2 days', ends_at = now() + interval '2 days 2 hours' WHERE id = '${past}';`
+      )
     );
-    if (future !== 'ok') out.push(`moving a past open house to the day after tomorrow was "${future}"`);
+    if (future !== 'ok')
+      out.push(`moving a past open house to the day after tomorrow was "${future}"`);
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`DELETE FROM public.open_houses WHERE user_id = '${agent}';
@@ -3033,7 +3348,9 @@ check("the browser cannot select a lead's ciphertext, and a copied one is recogn
     }
   };
   try {
-    q(`INSERT INTO auth.users (id, email) VALUES ('${agent}', 'us254@example.test') ON CONFLICT (id) DO NOTHING;`);
+    q(
+      `INSERT INTO auth.users (id, email) VALUES ('${agent}', 'us254@example.test') ON CONFLICT (id) DO NOTHING;`
+    );
     const [limit] = q(`SELECT public.plan_limit('${agent}', 'leads_per_month');`);
     if (Number(limit) < 0) {
       out.push(`the default plan has unlimited leads_per_month (${limit}); nothing to lock`);
@@ -3059,18 +3376,32 @@ check("the browser cannot select a lead's ciphertext, and a copied one is recogn
     // Writes that ask only for readable columns back still work.
     if (
       refused(() =>
-        as(`INSERT INTO public.contacts (user_id, first_name, relationship) VALUES ('${agent}', 'C', 'past_client') RETURNING id;`)
+        as(
+          `INSERT INTO public.contacts (user_id, first_name, relationship) VALUES ('${agent}', 'C', 'past_client') RETURNING id;`
+        )
       )
     )
       out.push('setup: the owner could not add a contact');
-    if (refused(() => as(`UPDATE public.leads SET timeline = 'asap', encrypted_phone = 'enc:v1:new' WHERE user_id = '${agent}' AND name = 'L1' RETURNING id, name;`)))
-      out.push('the owner could not update a lead (including its ciphertext) and read back id, name');
+    if (
+      refused(() =>
+        as(
+          `UPDATE public.leads SET timeline = 'asap', encrypted_phone = 'enc:v1:new' WHERE user_id = '${agent}' AND name = 'L1' RETURNING id, name;`
+        )
+      )
+    )
+      out.push(
+        'the owner could not update a lead (including its ciphertext) and read back id, name'
+      );
 
     // locked_lead_ciphertexts: the locked lead's values, nobody else's.
     const asked = `ARRAY['enc:v1:email-${lockedN}', 'enc:v1:phone-${lockedN}', 'enc:v1:email-2', 'enc:v1:typed']`;
-    const got = q(`SET ROLE service_role; SELECT v FROM public.locked_lead_ciphertexts('${agent}', ${asked}) v ORDER BY 1;`);
+    const got = q(
+      `SET ROLE service_role; SELECT v FROM public.locked_lead_ciphertexts('${agent}', ${asked}) v ORDER BY 1;`
+    );
     if (got.join(',') !== `enc:v1:email-${lockedN},enc:v1:phone-${lockedN}`)
-      out.push(`locked_lead_ciphertexts returned [${got.join(', ')}]; expected only the locked lead's two values`);
+      out.push(
+        `locked_lead_ciphertexts returned [${got.join(', ')}]; expected only the locked lead's two values`
+      );
     const [otherOwner] = q(
       `SET ROLE service_role; SELECT count(*) FROM public.locked_lead_ciphertexts('00000000-dead-beef-0000-000000254a99', ${asked});`
     );
@@ -3078,7 +3409,11 @@ check("the browser cannot select a lead's ciphertext, and a copied one is recogn
     if (!refused(() => as(`SELECT public.locked_lead_ciphertexts('${agent}', ${asked});`)))
       out.push('authenticated could execute locked_lead_ciphertexts');
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`DELETE FROM public.contacts WHERE user_id = '${agent}';
@@ -3099,60 +3434,81 @@ check("the browser cannot select a lead's ciphertext, and a copied one is recogn
 //   (trigger), and a changed email or phone clears them so a stale hash never
 //   matches.
 // ---------------------------------------------------------------------------
-check("contact lookup hashes are unreadable and unwritable by the browser, and reset on edit", () => {
-  const out = [];
-  const agent = '00000000-dead-beef-0000-000000629a01';
-  const contact = '00000000-dead-beef-0000-000000629c01';
-  const as = (sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${agent}'; ${sql}`);
-  const refused = (fn) => {
-    try {
-      fn();
-      return false;
-    } catch {
-      return true;
-    }
-  };
-  const hashes = () =>
-    q(`SELECT coalesce(email_hash, '-') || ' ' || coalesce(phone_hash, '-') || ' ' ||
+check(
+  'contact lookup hashes are unreadable and unwritable by the browser, and reset on edit',
+  () => {
+    const out = [];
+    const agent = '00000000-dead-beef-0000-000000629a01';
+    const contact = '00000000-dead-beef-0000-000000629c01';
+    const as = (sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${agent}'; ${sql}`);
+    const refused = (fn) => {
+      try {
+        fn();
+        return false;
+      } catch {
+        return true;
+      }
+    };
+    const hashes = () =>
+      q(`SELECT coalesce(email_hash, '-') || ' ' || coalesce(phone_hash, '-') || ' ' ||
               (lookup_hashed_at IS NOT NULL)::text
          FROM public.contacts WHERE id = '${contact}';`)[0];
-  try {
-    q(`INSERT INTO auth.users (id, email) VALUES ('${agent}', 'us629@example.test') ON CONFLICT (id) DO NOTHING;`);
-
-    // The browser's own insert cannot plant a fingerprint.
-    as(`INSERT INTO public.contacts (id, user_id, first_name, relationship, encrypted_email, email_hash, lookup_hashed_at)
-          VALUES ('${contact}', '${agent}', 'C', 'past_client', 'enc:v1:a', 'planted', now()) RETURNING id;`);
-    if (hashes() !== '- - false') out.push(`a browser insert stored fingerprints: ${hashes()}`);
-
-    for (const col of ['email_hash', 'phone_hash', 'lookup_hashed_at', '*']) {
-      if (!refused(() => as(`SELECT ${col} FROM public.contacts WHERE id = '${contact}';`)))
-        out.push(`authenticated could select contacts.${col}`);
-    }
-    if (refused(() => as(`SELECT id, first_name, encrypted_email, next_touch_at FROM public.contacts WHERE id = '${contact}';`)))
-      out.push('the owner could not read their own contact');
-    if (!refused(() => q(`SET ROLE anon; SELECT id FROM public.contacts;`))) out.push('anon could select contacts');
-
-    // The service role writes them; the browser cannot overwrite them.
-    q(`SET ROLE service_role; UPDATE public.contacts SET email_hash = 'e1', phone_hash = 'p1', lookup_hashed_at = now() WHERE id = '${contact}';`);
-    if (hashes() !== 'e1 p1 true') out.push(`the service role could not store fingerprints: ${hashes()}`);
-    as(`UPDATE public.contacts SET email_hash = 'forged', notes = 'n' WHERE id = '${contact}';`);
-    if (hashes() !== 'e1 p1 true') out.push(`a browser update changed the fingerprints: ${hashes()}`);
-
-    // A new email clears them, so the contact is hashed again.
-    as(`UPDATE public.contacts SET encrypted_email = 'enc:v1:b' WHERE id = '${contact}';`);
-    if (hashes() !== '- - false') out.push(`changing the email left the fingerprints: ${hashes()}`);
-  } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
-  } finally {
     try {
-      q(`DELETE FROM public.contacts WHERE user_id = '${agent}';
+      q(
+        `INSERT INTO auth.users (id, email) VALUES ('${agent}', 'us629@example.test') ON CONFLICT (id) DO NOTHING;`
+      );
+
+      // The browser's own insert cannot plant a fingerprint.
+      as(`INSERT INTO public.contacts (id, user_id, first_name, relationship, encrypted_email, email_hash, lookup_hashed_at)
+          VALUES ('${contact}', '${agent}', 'C', 'past_client', 'enc:v1:a', 'planted', now()) RETURNING id;`);
+      if (hashes() !== '- - false') out.push(`a browser insert stored fingerprints: ${hashes()}`);
+
+      for (const col of ['email_hash', 'phone_hash', 'lookup_hashed_at', '*']) {
+        if (!refused(() => as(`SELECT ${col} FROM public.contacts WHERE id = '${contact}';`)))
+          out.push(`authenticated could select contacts.${col}`);
+      }
+      if (
+        refused(() =>
+          as(
+            `SELECT id, first_name, encrypted_email, next_touch_at FROM public.contacts WHERE id = '${contact}';`
+          )
+        )
+      )
+        out.push('the owner could not read their own contact');
+      if (!refused(() => q(`SET ROLE anon; SELECT id FROM public.contacts;`)))
+        out.push('anon could select contacts');
+
+      // The service role writes them; the browser cannot overwrite them.
+      q(
+        `SET ROLE service_role; UPDATE public.contacts SET email_hash = 'e1', phone_hash = 'p1', lookup_hashed_at = now() WHERE id = '${contact}';`
+      );
+      if (hashes() !== 'e1 p1 true')
+        out.push(`the service role could not store fingerprints: ${hashes()}`);
+      as(`UPDATE public.contacts SET email_hash = 'forged', notes = 'n' WHERE id = '${contact}';`);
+      if (hashes() !== 'e1 p1 true')
+        out.push(`a browser update changed the fingerprints: ${hashes()}`);
+
+      // A new email clears them, so the contact is hashed again.
+      as(`UPDATE public.contacts SET encrypted_email = 'enc:v1:b' WHERE id = '${contact}';`);
+      if (hashes() !== '- - false')
+        out.push(`changing the email left the fingerprints: ${hashes()}`);
+    } catch (e) {
+      out.push(
+        String(e.stderr || e.message)
+          .split('\n')
+          .find((l) => l.includes('ERROR')) || 'check raised'
+      );
+    } finally {
+      try {
+        q(`DELETE FROM public.contacts WHERE user_id = '${agent}';
          DELETE FROM auth.users WHERE id = '${agent}';`);
-    } catch {
-      /* best effort */
+      } catch {
+        /* best effort */
+      }
     }
+    return out;
   }
-  return out;
-});
+);
 
 // ---------------------------------------------------------------------------
 // US-322: an agent marks their own notifications read, and changes nothing else.
@@ -3167,7 +3523,8 @@ check('an agent can mark a notification read but not rewrite it', () => {
   const other = '00000000-dead-beef-0000-000000322a02';
   const note = '00000000-dead-beef-0000-000000322b01';
   const theirs = '00000000-dead-beef-0000-000000322b02';
-  const as = (sub, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${sub}'; ${sql}`);
+  const as = (sub, sql) =>
+    q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${sub}'; ${sql}`);
   const refused = (fn) => {
     try {
       fn();
@@ -3186,9 +3543,18 @@ check('an agent can mark a notification read but not rewrite it', () => {
 
     // What the dashboard does (useNotifications.markAsRead), including the
     // `.select('id')` read-back.
-    if (refused(() => as(agent, `UPDATE public.notifications SET read_at = now() WHERE id = '${note}' RETURNING id;`)))
+    if (
+      refused(() =>
+        as(
+          agent,
+          `UPDATE public.notifications SET read_at = now() WHERE id = '${note}' RETURNING id;`
+        )
+      )
+    )
       out.push('the owner could not mark their notification read');
-    const [readAt] = q(`SELECT read_at IS NOT NULL FROM public.notifications WHERE id = '${note}';`);
+    const [readAt] = q(
+      `SELECT read_at IS NOT NULL FROM public.notifications WHERE id = '${note}';`
+    );
     if (readAt !== 't') out.push('marking read did not set read_at');
 
     for (const [col, val] of [
@@ -3199,20 +3565,32 @@ check('an agent can mark a notification read but not rewrite it', () => {
       ['user_id', `'${other}'`],
       ['created_at', 'now()'],
     ]) {
-      if (!refused(() => as(agent, `UPDATE public.notifications SET ${col} = ${val} WHERE id = '${note}';`)))
+      if (
+        !refused(() =>
+          as(agent, `UPDATE public.notifications SET ${col} = ${val} WHERE id = '${note}';`)
+        )
+      )
         out.push(`the owner could update notifications.${col}`);
     }
-    const [row] = q(`SELECT type || '|' || (data ->> 'lead_id') FROM public.notifications WHERE id = '${note}';`);
+    const [row] = q(
+      `SELECT type || '|' || (data ->> 'lead_id') FROM public.notifications WHERE id = '${note}';`
+    );
     if (row !== 'lead_overdue|l-1') out.push(`the system-written row changed to ${row}`);
 
     // Someone else's row is not reached at all, and anon may not update.
     as(agent, `UPDATE public.notifications SET read_at = now() WHERE id = '${theirs}';`);
-    const [otherRead] = q(`SELECT read_at IS NULL FROM public.notifications WHERE id = '${theirs}';`);
+    const [otherRead] = q(
+      `SELECT read_at IS NULL FROM public.notifications WHERE id = '${theirs}';`
+    );
     if (otherRead !== 't') out.push("an agent marked another agent's notification read");
     if (!refused(() => q(`SET ROLE anon; UPDATE public.notifications SET read_at = now();`)))
       out.push('anon could update notifications.read_at');
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`DELETE FROM public.notifications WHERE id IN ('${note}', '${theirs}');
@@ -3239,7 +3617,8 @@ check('the deletion schedule and GDPR requests are not writable by their subject
   const agent = '00000000-dead-beef-0000-000000353a01';
   const other = '00000000-dead-beef-0000-000000353a02';
   const theirReq = '00000000-dead-beef-0000-000000353b02';
-  const as = (sub, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${sub}'; ${sql}`);
+  const as = (sub, sql) =>
+    q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${sub}'; ${sql}`);
   const refused = (fn) => {
     try {
       fn();
@@ -3261,7 +3640,10 @@ check('the deletion schedule and GDPR requests are not writable by their subject
         WHERE user_id = '${agent}';`);
 
     // The owner still reads their own schedule (gdpr-deletion's status read).
-    const [seen] = as(agent, `SELECT count(*) FROM public.account_deletion_scheduled WHERE user_id = '${agent}';`);
+    const [seen] = as(
+      agent,
+      `SELECT count(*) FROM public.account_deletion_scheduled WHERE user_id = '${agent}';`
+    );
     if (seen !== '1') out.push(`the owner saw ${seen} rows of their own deletion schedule`);
 
     for (const [col, val] of [
@@ -3271,41 +3653,88 @@ check('the deletion schedule and GDPR requests are not writable by their subject
       ['scheduled_for', `now()`],
       ['cancelled', 'true'],
     ]) {
-      if (!refused(() => as(agent, `UPDATE public.account_deletion_scheduled SET ${col} = ${val} WHERE user_id = '${agent}';`)))
+      if (
+        !refused(() =>
+          as(
+            agent,
+            `UPDATE public.account_deletion_scheduled SET ${col} = ${val} WHERE user_id = '${agent}';`
+          )
+        )
+      )
         out.push(`the owner could update account_deletion_scheduled.${col}`);
     }
-    const [row] = q(`SELECT stripe_subscription_id || '|' || cancelled FROM public.account_deletion_scheduled WHERE user_id = '${agent}';`);
+    const [row] = q(
+      `SELECT stripe_subscription_id || '|' || cancelled FROM public.account_deletion_scheduled WHERE user_id = '${agent}';`
+    );
     if (row !== 'sub_own_353|false') out.push(`the schedule row changed to ${row}`);
-    if (!refused(() => as(agent, `DELETE FROM public.account_deletion_scheduled WHERE user_id = '${agent}';`)))
+    if (
+      !refused(() =>
+        as(agent, `DELETE FROM public.account_deletion_scheduled WHERE user_id = '${agent}';`)
+      )
+    )
       out.push('the owner could delete their deletion schedule directly');
-    if (!refused(() => as(agent, `INSERT INTO public.account_deletion_scheduled (user_id, scheduled_for) VALUES ('${agent}', now());`)))
+    if (
+      !refused(() =>
+        as(
+          agent,
+          `INSERT INTO public.account_deletion_scheduled (user_id, scheduled_for) VALUES ('${agent}', now());`
+        )
+      )
+    )
       out.push('the owner could insert a deletion schedule directly');
 
     // GDPR requests: no direct insert (e.g. one born 'completed'), no rewrite.
     if (
       !refused(() =>
-        as(agent, `INSERT INTO public.gdpr_data_requests (user_id, request_type, status, file_url)
-                   VALUES ('${agent}', 'export', 'completed', 'https://example.test/x');`)
+        as(
+          agent,
+          `INSERT INTO public.gdpr_data_requests (user_id, request_type, status, file_url)
+                   VALUES ('${agent}', 'export', 'completed', 'https://example.test/x');`
+        )
       )
     )
       out.push('the owner could insert a gdpr_data_requests row directly');
-    if (!refused(() => as(agent, `UPDATE public.gdpr_data_requests SET file_url = 'https://example.test/x' WHERE user_id = '${agent}';`)))
+    if (
+      !refused(() =>
+        as(
+          agent,
+          `UPDATE public.gdpr_data_requests SET file_url = 'https://example.test/x' WHERE user_id = '${agent}';`
+        )
+      )
+    )
       out.push('the owner could update their gdpr_data_requests');
-    const [ownReqs] = as(agent, `SELECT count(*) FROM public.gdpr_data_requests WHERE user_id = '${agent}';`);
-    if (ownReqs !== '1') out.push(`the owner saw ${ownReqs} of their own GDPR requests, expected the 1 the system wrote`);
+    const [ownReqs] = as(
+      agent,
+      `SELECT count(*) FROM public.gdpr_data_requests WHERE user_id = '${agent}';`
+    );
+    if (ownReqs !== '1')
+      out.push(
+        `the owner saw ${ownReqs} of their own GDPR requests, expected the 1 the system wrote`
+      );
 
     // Cancelling still works the supported way, through the definer function.
-    q(`SET request.jwt.claim.role = 'service_role'; SELECT public.cancel_account_deletion('${agent}', 'stayed');`);
-    const [cancelled] = q(`SELECT cancelled FROM public.account_deletion_scheduled WHERE user_id = '${agent}';`);
+    q(
+      `SET request.jwt.claim.role = 'service_role'; SELECT public.cancel_account_deletion('${agent}', 'stayed');`
+    );
+    const [cancelled] = q(
+      `SELECT cancelled FROM public.account_deletion_scheduled WHERE user_id = '${agent}';`
+    );
     if (cancelled !== 't') out.push('cancel_account_deletion no longer cancels the schedule');
 
     for (const t of ['account_deletion_scheduled', 'gdpr_data_requests']) {
-      if (!refused(() => q(`SET ROLE anon; UPDATE public.${t} SET user_id = user_id;`))) out.push(`anon could update ${t}`);
+      if (!refused(() => q(`SET ROLE anon; UPDATE public.${t} SET user_id = user_id;`)))
+        out.push(`anon could update ${t}`);
     }
-    const [theirStatus] = q(`SELECT status FROM public.gdpr_data_requests WHERE id = '${theirReq}';`);
+    const [theirStatus] = q(
+      `SELECT status FROM public.gdpr_data_requests WHERE id = '${theirReq}';`
+    );
     if (theirStatus !== 'pending') out.push(`another user's GDPR request became ${theirStatus}`);
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`DELETE FROM public.account_deletion_scheduled WHERE user_id IN ('${agent}', '${other}');
@@ -3331,7 +3760,8 @@ check('api keys cannot be minted, un-revoked or deleted by their owner', () => {
   const agent = '00000000-dead-beef-0000-000000377a01';
   const other = '00000000-dead-beef-0000-000000377a02';
   const key = '00000000-dead-beef-0000-000000377b01';
-  const as = (sub, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${sub}'; ${sql}`);
+  const as = (sub, sql) =>
+    q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${sub}'; ${sql}`);
   const refused = (fn) => {
     try {
       fn();
@@ -3355,8 +3785,11 @@ check('api keys cannot be minted, un-revoked or deleted by their owner', () => {
 
     if (
       !refused(() =>
-        as(agent, `INSERT INTO public.api_keys (user_id, name, key_hash, key_prefix)
-                   VALUES ('${agent}', 'chosen', 'hash_us377_chosen', 'ab_chose');`)
+        as(
+          agent,
+          `INSERT INTO public.api_keys (user_id, name, key_hash, key_prefix)
+                   VALUES ('${agent}', 'chosen', 'hash_us377_chosen', 'ab_chose');`
+        )
       )
     )
       out.push('the owner could insert an api key with a hash they chose');
@@ -3367,7 +3800,9 @@ check('api keys cannot be minted, un-revoked or deleted by their owner', () => {
       ['expires_at', `now() + interval '10 years'`],
       ['key_hash', `'hash_us377_swapped'`],
     ]) {
-      if (!refused(() => as(agent, `UPDATE public.api_keys SET ${col} = ${val} WHERE id = '${key}';`)))
+      if (
+        !refused(() => as(agent, `UPDATE public.api_keys SET ${col} = ${val} WHERE id = '${key}';`))
+      )
         out.push(`the owner could update api_keys.${col}`);
     }
     if (!refused(() => as(agent, `DELETE FROM public.api_keys WHERE id = '${key}';`)))
@@ -3390,7 +3825,11 @@ check('api keys cannot be minted, un-revoked or deleted by their owner', () => {
     const [fnRow] = q(`SELECT is_active FROM public.api_keys WHERE key_hash = 'hash_us377_fn';`);
     if (fnRow !== 'f') out.push('the service role could not create and revoke an api key');
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`DELETE FROM public.api_keys WHERE user_id IN ('${agent}', '${other}');
@@ -3455,7 +3894,11 @@ check('a revoked api key is never is_active', () => {
     );
     if (row !== 'true|false') out.push(`the function's revoke left the key as ${row}`);
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`DELETE FROM public.api_keys WHERE user_id = '${agent}';
@@ -3475,22 +3918,25 @@ check('a revoked api key is never is_active', () => {
 //   reset the TOTP lockout, or un-revoke a session. The browser also no longer
 //   reads totp_secret, backup_codes or session_token_hash.
 // ---------------------------------------------------------------------------
-check('MFA settings and sessions cannot be written by their owner, and their secrets are not browser-readable', () => {
-  const out = [];
-  const agent = '00000000-dead-beef-0000-000000413a01';
-  const other = '00000000-dead-beef-0000-000000413a02';
-  const sess = '00000000-dead-beef-0000-000000413b01';
-  const as = (sub, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${sub}'; ${sql}`);
-  const refused = (fn) => {
+check(
+  'MFA settings and sessions cannot be written by their owner, and their secrets are not browser-readable',
+  () => {
+    const out = [];
+    const agent = '00000000-dead-beef-0000-000000413a01';
+    const other = '00000000-dead-beef-0000-000000413a02';
+    const sess = '00000000-dead-beef-0000-000000413b01';
+    const as = (sub, sql) =>
+      q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${sub}'; ${sql}`);
+    const refused = (fn) => {
+      try {
+        fn();
+        return false;
+      } catch {
+        return true;
+      }
+    };
     try {
-      fn();
-      return false;
-    } catch {
-      return true;
-    }
-  };
-  try {
-    q(`INSERT INTO auth.users (id, email) VALUES
+      q(`INSERT INTO auth.users (id, email) VALUES
          ('${agent}', 'us413a@example.test'), ('${other}', 'us413b@example.test')
        ON CONFLICT (id) DO NOTHING;
        INSERT INTO public.user_mfa_settings (user_id, mfa_enabled, mfa_method, totp_secret, backup_codes, verified_at, failed_attempts, locked_until)
@@ -3498,91 +3944,142 @@ check('MFA settings and sessions cannot be written by their owner, and their sec
        INSERT INTO public.user_sessions (id, user_id, session_token_hash, expires_at, revoked, revoked_at, ip_address)
          VALUES ('${sess}', '${agent}', 'hash_us413', now() + interval '1 day', true, now(), '203.0.113.7');`);
 
-    // The reads the browser actually makes still work for the owner only.
-    const [mfa] = as(agent, `SELECT mfa_enabled || '|' || (verified_at IS NOT NULL) FROM public.user_mfa_settings WHERE user_id = '${agent}';`);
-    if (mfa !== 'true|true') out.push(`the owner read mfa_enabled/verified_at as ${mfa}`);
-    const [theirs] = as(other, `SELECT count(*) FROM public.user_mfa_settings WHERE user_id = '${agent}';`);
-    if (theirs !== '0') out.push(`another user saw ${theirs} of the agent's MFA rows`);
-    const [sessions] = as(agent, `SELECT count(*) FROM public.user_sessions WHERE user_id = '${agent}';`);
-    if (sessions !== '1') out.push(`the owner saw ${sessions} of their own sessions, expected 1`);
+      // The reads the browser actually makes still work for the owner only.
+      const [mfa] = as(
+        agent,
+        `SELECT mfa_enabled || '|' || (verified_at IS NOT NULL) FROM public.user_mfa_settings WHERE user_id = '${agent}';`
+      );
+      if (mfa !== 'true|true') out.push(`the owner read mfa_enabled/verified_at as ${mfa}`);
+      const [theirs] = as(
+        other,
+        `SELECT count(*) FROM public.user_mfa_settings WHERE user_id = '${agent}';`
+      );
+      if (theirs !== '0') out.push(`another user saw ${theirs} of the agent's MFA rows`);
+      const [sessions] = as(
+        agent,
+        `SELECT count(*) FROM public.user_sessions WHERE user_id = '${agent}';`
+      );
+      if (sessions !== '1') out.push(`the owner saw ${sessions} of their own sessions, expected 1`);
 
-    for (const col of ['totp_secret', 'backup_codes', 'phone_number', 'failed_attempts', 'locked_until']) {
-      if (!refused(() => as(agent, `SELECT ${col} FROM public.user_mfa_settings WHERE user_id = '${agent}';`)))
-        out.push(`the owner could select user_mfa_settings.${col}`);
-    }
-    if (!refused(() => as(agent, `SELECT * FROM public.user_mfa_settings;`)))
-      out.push('the owner could select * from user_mfa_settings');
-    if (!refused(() => as(agent, `SELECT session_token_hash FROM public.user_sessions;`)))
-      out.push('the owner could select user_sessions.session_token_hash');
+      for (const col of [
+        'totp_secret',
+        'backup_codes',
+        'phone_number',
+        'failed_attempts',
+        'locked_until',
+      ]) {
+        if (
+          !refused(() =>
+            as(agent, `SELECT ${col} FROM public.user_mfa_settings WHERE user_id = '${agent}';`)
+          )
+        )
+          out.push(`the owner could select user_mfa_settings.${col}`);
+      }
+      if (!refused(() => as(agent, `SELECT * FROM public.user_mfa_settings;`)))
+        out.push('the owner could select * from user_mfa_settings');
+      if (!refused(() => as(agent, `SELECT session_token_hash FROM public.user_sessions;`)))
+        out.push('the owner could select user_sessions.session_token_hash');
 
-    for (const [col, val] of [
-      ['mfa_enabled', 'false'],
-      ['backup_codes', `ARRAY['chosen']`],
-      ['failed_attempts', '0'],
-      ['locked_until', 'NULL'],
-      ['totp_secret', `'enc:v1:chosen'`],
-    ]) {
-      if (!refused(() => as(agent, `UPDATE public.user_mfa_settings SET ${col} = ${val} WHERE user_id = '${agent}';`)))
-        out.push(`the owner could update user_mfa_settings.${col}`);
-    }
-    if (!refused(() => as(agent, `DELETE FROM public.user_mfa_settings WHERE user_id = '${agent}';`)))
-      out.push('the owner could delete their MFA row');
-    if (
-      !refused(() =>
-        as(other, `INSERT INTO public.user_mfa_settings (user_id, mfa_enabled, verified_at) VALUES ('${other}', true, now());`)
+      for (const [col, val] of [
+        ['mfa_enabled', 'false'],
+        ['backup_codes', `ARRAY['chosen']`],
+        ['failed_attempts', '0'],
+        ['locked_until', 'NULL'],
+        ['totp_secret', `'enc:v1:chosen'`],
+      ]) {
+        if (
+          !refused(() =>
+            as(
+              agent,
+              `UPDATE public.user_mfa_settings SET ${col} = ${val} WHERE user_id = '${agent}';`
+            )
+          )
+        )
+          out.push(`the owner could update user_mfa_settings.${col}`);
+      }
+      if (
+        !refused(() =>
+          as(agent, `DELETE FROM public.user_mfa_settings WHERE user_id = '${agent}';`)
+        )
       )
-    )
-      out.push('a user could insert their own MFA row');
-
-    for (const [col, val] of [
-      ['revoked', 'false'],
-      ['revoked_at', 'NULL'],
-      ['ip_address', `'198.51.100.1'`],
-      ['expires_at', `now() + interval '10 years'`],
-    ]) {
-      if (!refused(() => as(agent, `UPDATE public.user_sessions SET ${col} = ${val} WHERE id = '${sess}';`)))
-        out.push(`the owner could update user_sessions.${col}`);
-    }
-    if (!refused(() => as(agent, `DELETE FROM public.user_sessions WHERE id = '${sess}';`)))
-      out.push('the owner could delete a session row');
-    if (
-      !refused(() =>
-        as(agent, `INSERT INTO public.user_sessions (user_id, session_token_hash, expires_at) VALUES ('${agent}', 'x', now() + interval '1 day');`)
+        out.push('the owner could delete their MFA row');
+      if (
+        !refused(() =>
+          as(
+            other,
+            `INSERT INTO public.user_mfa_settings (user_id, mfa_enabled, verified_at) VALUES ('${other}', true, now());`
+          )
+        )
       )
-    )
-      out.push('the owner could insert a session row');
-    if (!refused(() => q(`SET ROLE anon; UPDATE public.user_mfa_settings SET mfa_enabled = false;`)))
-      out.push('anon could update user_mfa_settings');
+        out.push('a user could insert their own MFA row');
 
-    const [mfaRow] = q(
-      `SELECT mfa_enabled || '|' || failed_attempts || '|' || array_to_string(backup_codes, ',') FROM public.user_mfa_settings WHERE user_id = '${agent}';`
-    );
-    if (mfaRow !== 'true|5|h1,h2') out.push(`the MFA row changed to ${mfaRow}`);
-    const [sessRow] = q(`SELECT revoked || '|' || host(ip_address) FROM public.user_sessions WHERE id = '${sess}';`);
-    if (sessRow !== 'true|203.0.113.7') out.push(`the revoked session changed to ${sessRow}`);
+      for (const [col, val] of [
+        ['revoked', 'false'],
+        ['revoked_at', 'NULL'],
+        ['ip_address', `'198.51.100.1'`],
+        ['expires_at', `now() + interval '10 years'`],
+      ]) {
+        if (
+          !refused(() =>
+            as(agent, `UPDATE public.user_sessions SET ${col} = ${val} WHERE id = '${sess}';`)
+          )
+        )
+          out.push(`the owner could update user_sessions.${col}`);
+      }
+      if (!refused(() => as(agent, `DELETE FROM public.user_sessions WHERE id = '${sess}';`)))
+        out.push('the owner could delete a session row');
+      if (
+        !refused(() =>
+          as(
+            agent,
+            `INSERT INTO public.user_sessions (user_id, session_token_hash, expires_at) VALUES ('${agent}', 'x', now() + interval '1 day');`
+          )
+        )
+      )
+        out.push('the owner could insert a session row');
+      if (
+        !refused(() => q(`SET ROLE anon; UPDATE public.user_mfa_settings SET mfa_enabled = false;`))
+      )
+        out.push('anon could update user_mfa_settings');
 
-    // The service role (the edge functions) still writes both tables.
-    q(`SET ROLE service_role;
+      const [mfaRow] = q(
+        `SELECT mfa_enabled || '|' || failed_attempts || '|' || array_to_string(backup_codes, ',') FROM public.user_mfa_settings WHERE user_id = '${agent}';`
+      );
+      if (mfaRow !== 'true|5|h1,h2') out.push(`the MFA row changed to ${mfaRow}`);
+      const [sessRow] = q(
+        `SELECT revoked || '|' || host(ip_address) FROM public.user_sessions WHERE id = '${sess}';`
+      );
+      if (sessRow !== 'true|203.0.113.7') out.push(`the revoked session changed to ${sessRow}`);
+
+      // The service role (the edge functions) still writes both tables.
+      q(`SET ROLE service_role;
        UPDATE public.user_mfa_settings SET failed_attempts = 0, locked_until = NULL WHERE user_id = '${agent}';
        INSERT INTO public.user_sessions (user_id, session_token_hash, expires_at)
          VALUES ('${agent}', 'hash_us413_fn', now() + interval '1 day');
        UPDATE public.user_sessions SET revoked = true, revoked_at = now() WHERE session_token_hash = 'hash_us413_fn';`);
-    const [fnRow] = q(`SELECT revoked FROM public.user_sessions WHERE session_token_hash = 'hash_us413_fn';`);
-    if (fnRow !== 't') out.push('the service role could not record and revoke a session');
-  } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
-  } finally {
-    try {
-      q(`DELETE FROM public.user_sessions WHERE user_id IN ('${agent}', '${other}');
+      const [fnRow] = q(
+        `SELECT revoked FROM public.user_sessions WHERE session_token_hash = 'hash_us413_fn';`
+      );
+      if (fnRow !== 't') out.push('the service role could not record and revoke a session');
+    } catch (e) {
+      out.push(
+        String(e.stderr || e.message)
+          .split('\n')
+          .find((l) => l.includes('ERROR')) || 'check raised'
+      );
+    } finally {
+      try {
+        q(`DELETE FROM public.user_sessions WHERE user_id IN ('${agent}', '${other}');
          DELETE FROM public.user_mfa_settings WHERE user_id IN ('${agent}', '${other}');
          DELETE FROM public.profiles WHERE id IN ('${agent}', '${other}');
          DELETE FROM auth.users WHERE id IN ('${agent}', '${other}');`);
-    } catch {
-      /* best effort */
+      } catch {
+        /* best effort */
+      }
     }
+    return out;
   }
-  return out;
-});
+);
 
 check('an assignee works a lead but cannot take it or hand it away', () => {
   const out = [];
@@ -3591,8 +4088,12 @@ check('an assignee works a lead but cannot take it or hand it away', () => {
   const third = '00000000-dead-beef-0000-000000236b03';
   const lead = '00000000-dead-beef-0000-000000236b04';
   const team = '00000000-dead-beef-0000-000000236b05';
-  const as = (sub, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${sub}'; ${sql}`);
-  const row = () => q(`SELECT user_id || '|' || coalesce(assigned_to::text, '-') FROM public.leads WHERE id = '${lead}';`)[0];
+  const as = (sub, sql) =>
+    q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${sub}'; ${sql}`);
+  const row = () =>
+    q(
+      `SELECT user_id || '|' || coalesce(assigned_to::text, '-') FROM public.leads WHERE id = '${lead}';`
+    )[0];
   const refused = (fn) => {
     try {
       fn();
@@ -3632,17 +4133,29 @@ check('an assignee works a lead but cannot take it or hand it away', () => {
     if (row() !== `${owner}|${mate}`) out.push(`an assignee reassigned the lead (now ${row()})`);
 
     // The assignee still works it.
-    if (refused(() => as(mate, `UPDATE public.leads SET status = 'contacted' WHERE id = '${lead}';`)))
-      out.push("an assignee could not update the status of a lead assigned to them");
+    if (
+      refused(() => as(mate, `UPDATE public.leads SET status = 'contacted' WHERE id = '${lead}';`))
+    )
+      out.push('an assignee could not update the status of a lead assigned to them');
     // The owner still reassigns it, and a stranger cannot touch it.
-    if (refused(() => as(owner, `UPDATE public.leads SET assigned_to = '${third}' WHERE id = '${lead}';`)))
+    if (
+      refused(() =>
+        as(owner, `UPDATE public.leads SET assigned_to = '${third}' WHERE id = '${lead}';`)
+      )
+    )
       out.push('the owner could not reassign their own lead');
-    if (row() !== `${owner}|${third}`) out.push(`the owner's reassignment did not land (now ${row()})`);
+    if (row() !== `${owner}|${third}`)
+      out.push(`the owner's reassignment did not land (now ${row()})`);
     as(mate, `UPDATE public.leads SET status = 'lost' WHERE id = '${lead}';`);
     const [status] = q(`SELECT status FROM public.leads WHERE id = '${lead}';`);
-    if (status !== 'contacted') out.push(`a former assignee still changed the lead's status to ${status}`);
+    if (status !== 'contacted')
+      out.push(`a former assignee still changed the lead's status to ${status}`);
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`DELETE FROM public.notifications WHERE user_id IN ('${owner}', '${mate}', '${third}');
@@ -3669,7 +4182,8 @@ check('an assignee can log calls, emails, notes and follow-ups on a routed lead'
   const mate = '00000000-dead-beef-0000-000000326a02';
   const third = '00000000-dead-beef-0000-000000326a03';
   const lead = '00000000-dead-beef-0000-000000326a04';
-  const as = (sub, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${sub}'; ${sql}`);
+  const as = (sub, sql) =>
+    q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${sub}'; ${sql}`);
   const refused = (fn) => {
     try {
       fn();
@@ -3688,19 +4202,37 @@ check('an assignee can log calls, emails, notes and follow-ups on a routed lead'
        INSERT INTO public.leads (id, user_id, assigned_to, lead_type, name, encrypted_email)
          VALUES ('${lead}', '${owner}', '${mate}', 'buyer', 'Routed Log Lead', 'enc');`);
 
-    if (refused(() => as(mate, `SELECT public.log_lead_call('${lead}', 'connected', 90, 'Talked budget');`)))
+    if (
+      refused(() =>
+        as(mate, `SELECT public.log_lead_call('${lead}', 'connected', 90, 'Talked budget');`)
+      )
+    )
       out.push('an assignee could not log a call on a lead assigned to them');
-    if (refused(() => as(mate, `SELECT public.log_lead_email('${lead}', 'Hi', 'lead@example.test', 'body');`)))
+    if (
+      refused(() =>
+        as(mate, `SELECT public.log_lead_email('${lead}', 'Hi', 'lead@example.test', 'body');`)
+      )
+    )
       out.push('an assignee could not log an email on a lead assigned to them');
-    if (refused(() => as(mate, `SELECT public.log_lead_activity('${lead}', 'note', 'Prefers texts', 'Note added');`)))
+    if (
+      refused(() =>
+        as(
+          mate,
+          `SELECT public.log_lead_activity('${lead}', 'note', 'Prefers texts', 'Note added');`
+        )
+      )
+    )
       out.push('an assignee could not add a note to a lead assigned to them');
     if (refused(() => as(mate, task(mate))))
       out.push('an assignee could not add a follow-up to a lead assigned to them');
 
     const [authors] = q(`SELECT string_agg(DISTINCT user_id::text, ',') FROM public.lead_activities
                            WHERE lead_id = '${lead}' AND activity_type IN ('call', 'email', 'note', 'task');`);
-    if (authors && authors !== mate) out.push(`the assignee's activity was attributed to ${authors}, not to them`);
-    const [contacted] = q(`SELECT (contacted_at IS NOT NULL)::text FROM public.leads WHERE id = '${lead}';`);
+    if (authors && authors !== mate)
+      out.push(`the assignee's activity was attributed to ${authors}, not to them`);
+    const [contacted] = q(
+      `SELECT (contacted_at IS NOT NULL)::text FROM public.leads WHERE id = '${lead}';`
+    );
     if (contacted !== 'true') out.push("an assignee's logged call did not set leads.contacted_at");
 
     // The assignee cannot write a row in the owner's name.
@@ -3712,7 +4244,11 @@ check('an assignee can log calls, emails, notes and follow-ups on a routed lead'
     if (!refused(() => as(third, task(third))))
       out.push('a user with no claim on the lead added a follow-up to it');
     // The owner still can; and once reassigned, the former assignee cannot.
-    if (refused(() => as(owner, `SELECT public.log_lead_activity('${lead}', 'note', 'Owner note', 'Note added');`)))
+    if (
+      refused(() =>
+        as(owner, `SELECT public.log_lead_activity('${lead}', 'note', 'Owner note', 'Note added');`)
+      )
+    )
       out.push('the owner could not add a note to their own lead');
     q(`UPDATE public.leads SET assigned_to = '${third}' WHERE id = '${lead}';`);
     if (!refused(() => as(mate, `SELECT public.log_lead_call('${lead}', 'connected', 10, 'x');`)))
@@ -3720,7 +4256,11 @@ check('an assignee can log calls, emails, notes and follow-ups on a routed lead'
     if (!refused(() => as(mate, task(mate))))
       out.push('a former assignee still added a follow-up to the lead');
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`RESET ROLE;
@@ -3746,7 +4286,8 @@ check('log_lead_meeting records the meeting and first contact', () => {
   const mate = '00000000-dead-beef-0000-000000373a02';
   const third = '00000000-dead-beef-0000-000000373a03';
   const lead = '00000000-dead-beef-0000-000000373a04';
-  const as = (sub, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${sub}'; ${sql}`);
+  const as = (sub, sql) =>
+    q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${sub}'; ${sql}`);
   const refused = (fn) => {
     try {
       fn();
@@ -3770,12 +4311,20 @@ check('log_lead_meeting records the meeting and first contact', () => {
       out.push('a user with no claim on the lead logged a meeting on it');
     if (contactedAt()) out.push('a refused meeting set leads.contacted_at');
 
-    if (refused(() => as(mate, `SELECT public.log_lead_meeting('${lead}', 'in_person', '12 Oak St', now() - interval '1 hour', 'Walked the house');`)))
+    if (
+      refused(() =>
+        as(
+          mate,
+          `SELECT public.log_lead_meeting('${lead}', 'in_person', '12 Oak St', now() - interval '1 hour', 'Walked the house');`
+        )
+      )
+    )
       out.push('an assignee could not log a meeting on a lead assigned to them');
     const first = contactedAt();
     if (!first) out.push('log_lead_meeting did not set leads.contacted_at');
 
-    const [row] = q(`SELECT concat_ws('|', user_id, meeting_type, meeting_location, (meeting_scheduled_at IS NOT NULL)::text, content)
+    const [row] =
+      q(`SELECT concat_ws('|', user_id, meeting_type, meeting_location, (meeting_scheduled_at IS NOT NULL)::text, content)
                        FROM public.lead_activities WHERE lead_id = '${lead}' AND activity_type = 'meeting';`);
     if (row !== `${mate}|in_person|12 Oak St|true|Walked the house`)
       out.push(`log_lead_meeting wrote an unexpected row: ${row ?? 'none'}`);
@@ -3784,7 +4333,11 @@ check('log_lead_meeting records the meeting and first contact', () => {
       out.push('the owner could not log a meeting on their own lead');
     if (first && contactedAt() !== first) out.push('a later meeting moved leads.contacted_at');
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`RESET ROLE;
@@ -3810,7 +4363,8 @@ check("a lead's system timeline rows cannot be forged, rewritten or deleted", ()
   const owner = '00000000-dead-beef-0000-000000349a01';
   const mate = '00000000-dead-beef-0000-000000349a02';
   const lead = '00000000-dead-beef-0000-000000349a03';
-  const as = (sub, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${sub}'; ${sql}`);
+  const as = (sub, sql) =>
+    q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${sub}'; ${sql}`);
   const refused = (fn) => {
     try {
       fn();
@@ -3820,7 +4374,9 @@ check("a lead's system timeline rows cannot be forged, rewritten or deleted", ()
     }
   };
   const count = (type) =>
-    q(`SELECT count(*) FROM public.lead_activities WHERE lead_id = '${lead}' AND activity_type = '${type}';`)[0];
+    q(
+      `SELECT count(*) FROM public.lead_activities WHERE lead_id = '${lead}' AND activity_type = '${type}';`
+    )[0];
   try {
     q(`INSERT INTO auth.users (id, email) VALUES
          ('${owner}', 'tl-owner@example.test'), ('${mate}', 'tl-mate@example.test')
@@ -3829,18 +4385,27 @@ check("a lead's system timeline rows cannot be forged, rewritten or deleted", ()
          VALUES ('${lead}', '${owner}', '${mate}', 'buyer', 'Timeline Lead', 'enc', 'new');`);
     // The triggers still write as definer when the owner changes the status.
     as(owner, `UPDATE public.leads SET status = 'contacted' WHERE id = '${lead}';`);
-    if (count('form_submission') !== '1') out.push('auto_log_lead_creation no longer logged the lead');
-    if (count('status_change') !== '1') out.push("the owner's status change was not logged by the trigger");
+    if (count('form_submission') !== '1')
+      out.push('auto_log_lead_creation no longer logged the lead');
+    if (count('status_change') !== '1')
+      out.push("the owner's status change was not logged by the trigger");
 
     // Forgery, by RPC and by direct insert, for the owner and the assignee.
     for (const who of [owner, mate]) {
       for (const type of ['status_change', 'form_submission']) {
-        if (!refused(() => as(who, `SELECT public.log_lead_activity('${lead}', '${type}', 'x', 'Forged');`)))
+        if (
+          !refused(() =>
+            as(who, `SELECT public.log_lead_activity('${lead}', '${type}', 'x', 'Forged');`)
+          )
+        )
           out.push(`log_lead_activity accepted a forged ${type}`);
         if (
           !refused(() =>
-            as(who, `INSERT INTO public.lead_activities (lead_id, user_id, activity_type, title)
-                       VALUES ('${lead}', '${who}', '${type}', 'Forged');`)
+            as(
+              who,
+              `INSERT INTO public.lead_activities (lead_id, user_id, activity_type, title)
+                       VALUES ('${lead}', '${who}', '${type}', 'Forged');`
+            )
           )
         )
           out.push(`a direct insert of a forged ${type} was accepted`);
@@ -3850,7 +4415,10 @@ check("a lead's system timeline rows cannot be forged, rewritten or deleted", ()
       out.push('a forged system row reached the timeline');
 
     // The owner cannot delete or rewrite the system rows.
-    as(owner, `DELETE FROM public.lead_activities WHERE lead_id = '${lead}' AND activity_type IN ('status_change', 'form_submission');`);
+    as(
+      owner,
+      `DELETE FROM public.lead_activities WHERE lead_id = '${lead}' AND activity_type IN ('status_change', 'form_submission');`
+    );
     if (count('status_change') !== '1' || count('form_submission') !== '1')
       out.push('the owner deleted a system timeline row');
     for (const [col, val] of [
@@ -3859,39 +4427,63 @@ check("a lead's system timeline rows cannot be forged, rewritten or deleted", ()
       ['user_id', `'${mate}'`],
       ['content', `'rewritten'`],
     ]) {
-      if (!refused(() => as(owner, `UPDATE public.lead_activities SET ${col} = ${val} WHERE lead_id = '${lead}';`)))
+      if (
+        !refused(() =>
+          as(owner, `UPDATE public.lead_activities SET ${col} = ${val} WHERE lead_id = '${lead}';`)
+        )
+      )
         out.push(`the owner could update lead_activities.${col}`);
     }
 
     // What the dashboard does still works: notes, a follow-up the assignee
     // completes, and deleting your own note.
-    if (refused(() => as(owner, `SELECT public.log_lead_activity('${lead}', 'note', 'Real note', 'Note added');`)))
+    if (
+      refused(() =>
+        as(owner, `SELECT public.log_lead_activity('${lead}', 'note', 'Real note', 'Note added');`)
+      )
+    )
       out.push('the owner could not add a note');
     if (
       refused(() =>
-        as(owner, `INSERT INTO public.lead_activities (lead_id, user_id, activity_type, title, task_due_date)
-                     VALUES ('${lead}', '${owner}', 'task', 'Call back', now() + interval '1 day');`)
+        as(
+          owner,
+          `INSERT INTO public.lead_activities (lead_id, user_id, activity_type, title, task_due_date)
+                     VALUES ('${lead}', '${owner}', 'task', 'Call back', now() + interval '1 day');`
+        )
       )
     )
       out.push('the owner could not add a follow-up');
     if (
       refused(() =>
-        as(mate, `UPDATE public.lead_activities SET task_completed_at = now()
-                    WHERE lead_id = '${lead}' AND activity_type = 'task' RETURNING id;`)
+        as(
+          mate,
+          `UPDATE public.lead_activities SET task_completed_at = now()
+                    WHERE lead_id = '${lead}' AND activity_type = 'task' RETURNING id;`
+        )
       )
     )
       out.push('the assignee could not complete a follow-up on the lead');
     const [done] = q(`SELECT count(*) FROM public.lead_activities
                         WHERE lead_id = '${lead}' AND activity_type = 'task' AND task_completed_at IS NOT NULL;`);
     if (done !== '1') out.push('completing the follow-up did not set task_completed_at');
-    as(mate, `UPDATE public.lead_activities SET task_completed_at = now() WHERE lead_id = '${lead}' AND activity_type = 'status_change';`);
+    as(
+      mate,
+      `UPDATE public.lead_activities SET task_completed_at = now() WHERE lead_id = '${lead}' AND activity_type = 'status_change';`
+    );
     const [stamped] = q(`SELECT count(*) FROM public.lead_activities
                            WHERE lead_id = '${lead}' AND activity_type = 'status_change' AND task_completed_at IS NOT NULL;`);
     if (stamped !== '0') out.push('a system row was updated through the follow-up policy');
-    as(owner, `DELETE FROM public.lead_activities WHERE lead_id = '${lead}' AND activity_type = 'note';`);
+    as(
+      owner,
+      `DELETE FROM public.lead_activities WHERE lead_id = '${lead}' AND activity_type = 'note';`
+    );
     if (count('note') !== '0') out.push('the owner could not delete their own note');
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`RESET ROLE;
@@ -3910,7 +4502,9 @@ check('reviews reach testimonials only through submit-review (service role)', ()
   const out = [];
   const agent = '00000000-dead-beef-0000-000000236c01';
   const other = '00000000-dead-beef-0000-000000236c02';
-  const insert = (who) => `INSERT INTO public.testimonials (user_id, client_name, review, rating, is_published)
+  const insert = (
+    who
+  ) => `INSERT INTO public.testimonials (user_id, client_name, review, rating, is_published)
                              VALUES ('${agent}', '${who}', 'Great agent', 5, false);`;
   const refused = (fn) => {
     try {
@@ -3926,17 +4520,29 @@ check('reviews reach testimonials only through submit-review (service role)', ()
        UPDATE public.profiles SET is_published = true WHERE id = '${agent}';`);
     if (!refused(() => q(`SET ROLE anon; ${insert('Anon')}`)))
       out.push('a visitor inserted a testimonial directly, bypassing submit-review');
-    if (!refused(() => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${other}'; ${insert('Other')}`)))
+    if (
+      !refused(() =>
+        q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${other}'; ${insert('Other')}`)
+      )
+    )
       out.push("a signed-in user inserted a testimonial on another agent's profile");
     // Clear anything that got through, so the plan's testimonial limit does not
     // decide the legitimate inserts below.
     q(`DELETE FROM public.testimonials WHERE user_id = '${agent}';`);
     if (refused(() => q(`SET ROLE service_role; ${insert('Edge')}`)))
       out.push('submit-review (service role) could not insert a testimonial');
-    if (refused(() => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${agent}'; ${insert('Own')}`)))
+    if (
+      refused(() =>
+        q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${agent}'; ${insert('Own')}`)
+      )
+    )
       out.push('an agent could not add a testimonial to their own profile');
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`DELETE FROM public.testimonials WHERE user_id IN ('${agent}', '${other}');
@@ -3974,8 +4580,18 @@ check("a signed-in user cannot read another agent's private profile columns or p
       return true;
     }
   };
-  const PRIVATE = ['zapier_webhook_url', 'notification_preferences', 'referred_by', 'signup_source',
-    'custom_domain', 'custom_css', 'onboarding_completed_at', 'view_count', 'lead_count', 'link_click_count'];
+  const PRIVATE = [
+    'zapier_webhook_url',
+    'notification_preferences',
+    'referred_by',
+    'signup_source',
+    'custom_domain',
+    'custom_css',
+    'onboarding_completed_at',
+    'view_count',
+    'lead_count',
+    'link_click_count',
+  ];
   try {
     q(`INSERT INTO auth.users (id, email) VALUES
          ('${owner}', 'us235owner@example.test'), ('${other}', 'us235other@example.test'),
@@ -3990,13 +4606,26 @@ check("a signed-in user cannot read another agent's private profile columns or p
 
     // Another signed-in user: the published row is visible, its private columns are not.
     for (const col of PRIVATE) {
-      if (!refused(() => as('authenticated', other, `SELECT ${col} FROM public.profiles WHERE id = '${owner}';`)))
+      if (
+        !refused(() =>
+          as('authenticated', other, `SELECT ${col} FROM public.profiles WHERE id = '${owner}';`)
+        )
+      )
         out.push(`authenticated could select another profile's ${col}`);
     }
-    if (!refused(() => as('authenticated', other, `SELECT * FROM public.profiles WHERE id = '${owner}';`)))
+    if (
+      !refused(() =>
+        as('authenticated', other, `SELECT * FROM public.profiles WHERE id = '${owner}';`)
+      )
+    )
       out.push('authenticated could select * from another profile');
-    const [username] = as('authenticated', other, `SELECT username FROM public.profiles WHERE id = '${owner}';`);
-    if (username !== 'us235owner') out.push('authenticated lost the public columns of a published profile');
+    const [username] = as(
+      'authenticated',
+      other,
+      `SELECT username FROM public.profiles WHERE id = '${owner}';`
+    );
+    if (username !== 'us235owner')
+      out.push('authenticated lost the public columns of a published profile');
     if (!refused(() => as('authenticated', other, `SELECT public.get_user_plan('${owner}');`)))
       out.push("authenticated could read another agent's plan through get_user_plan");
     if (!refused(() => as('anon', null, `SELECT public.get_user_plan('${owner}');`)))
@@ -4008,12 +4637,21 @@ check("a signed-in user cannot read another agent's private profile columns or p
       owner,
       `SELECT zapier_webhook_url || '|' || (notification_preferences ->> 'leads') FROM public.get_own_profile();`
     );
-    if (own !== 'https://hooks.zapier.com/x|instant') out.push(`get_own_profile returned "${own}" to the owner`);
-    const [none] = as('authenticated', other, `SELECT count(*) FROM public.get_own_profile() WHERE id = '${owner}';`);
+    if (own !== 'https://hooks.zapier.com/x|instant')
+      out.push(`get_own_profile returned "${own}" to the owner`);
+    const [none] = as(
+      'authenticated',
+      other,
+      `SELECT count(*) FROM public.get_own_profile() WHERE id = '${owner}';`
+    );
     if (none !== '0') out.push("get_own_profile returned someone else's row");
     if (
       refused(() =>
-        as('authenticated', owner, `UPDATE public.profiles SET bio = 'x', notification_preferences = '{}' WHERE id = '${owner}';`)
+        as(
+          'authenticated',
+          owner,
+          `UPDATE public.profiles SET bio = 'x', notification_preferences = '{}' WHERE id = '${owner}';`
+        )
       )
     )
       out.push('the owner could not update their own profile');
@@ -4027,14 +4665,20 @@ check("a signed-in user cannot read another agent's private profile columns or p
       out.push("an admin was refused another agent's plan");
     if (
       refused(() =>
-        q(`SET request.jwt.claim.role = 'service_role'; SET ROLE service_role; SELECT public.get_user_plan('${owner}');`)
+        q(
+          `SET request.jwt.claim.role = 'service_role'; SET ROLE service_role; SELECT public.get_user_plan('${owner}');`
+        )
       )
     )
       out.push("the service role was refused an agent's plan");
     if (refused(() => as('anon', null, `SELECT public.profile_shows_branding('${owner}');`)))
       out.push('a visitor could no longer ask profile_shows_branding');
   } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR')) || 'check raised'
+    );
   } finally {
     try {
       q(`DELETE FROM public.user_roles WHERE user_id IN ('${owner}', '${other}', '${admin}');
@@ -4052,22 +4696,24 @@ check("a signed-in user cannot read another agent's private profile columns or p
 //     else (US-514). The column stays private; public_profile_custom_css is the
 //     visitor's only read, and the trigger keeps a free agent from setting it.
 // ---------------------------------------------------------------------------
-check('custom CSS is served only for published, entitled pages and only entitled owners can set it', () => {
-  const out = [];
-  const paid = '00000000-dead-beef-0000-000000051401';
-  const free = '00000000-dead-beef-0000-000000051402';
-  const as = (role, sub, sql) =>
-    q(`SET ROLE ${role}; ${sub ? `SET request.jwt.claim.sub = '${sub}';` : ''} ${sql}`);
-  const attempt = (fn) => {
+check(
+  'custom CSS is served only for published, entitled pages and only entitled owners can set it',
+  () => {
+    const out = [];
+    const paid = '00000000-dead-beef-0000-000000051401';
+    const free = '00000000-dead-beef-0000-000000051402';
+    const as = (role, sub, sql) =>
+      q(`SET ROLE ${role}; ${sub ? `SET request.jwt.claim.sub = '${sub}';` : ''} ${sql}`);
+    const attempt = (fn) => {
+      try {
+        fn();
+        return 'ok';
+      } catch (e) {
+        return String(e.stderr || e.message);
+      }
+    };
     try {
-      fn();
-      return 'ok';
-    } catch (e) {
-      return String(e.stderr || e.message);
-    }
-  };
-  try {
-    q(`INSERT INTO auth.users (id, email) VALUES
+      q(`INSERT INTO auth.users (id, email) VALUES
          ('${paid}', 'us514paid@example.test'), ('${free}', 'us514free@example.test')
          ON CONFLICT (id) DO NOTHING;
        INSERT INTO public.profiles (id, username, is_published) VALUES
@@ -4078,58 +4724,113 @@ check('custom CSS is served only for published, entitled pages and only entitled
          SELECT '${paid}', id, 'active', now() + interval '20 days'
          FROM public.subscription_plans WHERE name = 'starter';`);
 
-    const setPaid = attempt(() =>
-      as('authenticated', paid, `UPDATE public.profiles SET custom_css = 'h1 { color: red }' WHERE id = '${paid}';`)
-    );
-    if (setPaid !== 'ok') out.push(`a starter agent could not save custom CSS: ${setPaid.split('\n')[0]}`);
+      const setPaid = attempt(() =>
+        as(
+          'authenticated',
+          paid,
+          `UPDATE public.profiles SET custom_css = 'h1 { color: red }' WHERE id = '${paid}';`
+        )
+      );
+      if (setPaid !== 'ok')
+        out.push(`a starter agent could not save custom CSS: ${setPaid.split('\n')[0]}`);
 
-    const setFree = attempt(() =>
-      as('authenticated', free, `UPDATE public.profiles SET custom_css = 'h1 { color: red }' WHERE id = '${free}';`)
-    );
-    if (!setFree.includes('Custom CSS is part of the paid plans'))
-      out.push('a free agent could save custom CSS');
-    if (attempt(() => as('authenticated', free, `UPDATE public.profiles SET custom_css = '' WHERE id = '${free}';`)) !== 'ok')
-      out.push('a free agent could not clear custom CSS');
+      const setFree = attempt(() =>
+        as(
+          'authenticated',
+          free,
+          `UPDATE public.profiles SET custom_css = 'h1 { color: red }' WHERE id = '${free}';`
+        )
+      );
+      if (!setFree.includes('Custom CSS is part of the paid plans'))
+        out.push('a free agent could save custom CSS');
+      if (
+        attempt(() =>
+          as(
+            'authenticated',
+            free,
+            `UPDATE public.profiles SET custom_css = '' WHERE id = '${free}';`
+          )
+        ) !== 'ok'
+      )
+        out.push('a free agent could not clear custom CSS');
 
-    const tooLong = attempt(() =>
-      as('authenticated', paid, `UPDATE public.profiles SET custom_css = repeat('a', 10001) WHERE id = '${paid}';`)
-    );
-    if (!tooLong.includes('limited to 10,000')) out.push('custom CSS over 10,000 characters was accepted');
+      const tooLong = attempt(() =>
+        as(
+          'authenticated',
+          paid,
+          `UPDATE public.profiles SET custom_css = repeat('a', 10001) WHERE id = '${paid}';`
+        )
+      );
+      if (!tooLong.includes('limited to 10,000'))
+        out.push('custom CSS over 10,000 characters was accepted');
 
-    const [served] = as('anon', null, `SELECT coalesce(public.public_profile_custom_css('${paid}'), '<null>');`);
-    if (served !== 'h1 { color: red }') out.push(`a visitor got "${served}" for a published starter page`);
+      const [served] = as(
+        'anon',
+        null,
+        `SELECT coalesce(public.public_profile_custom_css('${paid}'), '<null>');`
+      );
+      if (served !== 'h1 { color: red }')
+        out.push(`a visitor got "${served}" for a published starter page`);
 
-    const [inPage] = as('anon', null, `SELECT coalesce(public.get_public_profile_page('us514paid') ->> 'customCss', '<null>');`);
-    if (inPage !== 'h1 { color: red }') out.push(`get_public_profile_page returned customCss "${inPage}"`);
+      const [inPage] = as(
+        'anon',
+        null,
+        `SELECT coalesce(public.get_public_profile_page('us514paid') ->> 'customCss', '<null>');`
+      );
+      if (inPage !== 'h1 { color: red }')
+        out.push(`get_public_profile_page returned customCss "${inPage}"`);
 
-    // Stored CSS on a free plan (a downgrade) is not served.
-    q(`UPDATE public.profiles SET custom_css = 'p { color: blue }' WHERE id = '${free}';`);
-    const [freeServed] = as('anon', null, `SELECT coalesce(public.public_profile_custom_css('${free}'), '<null>');`);
-    if (freeServed !== '<null>') out.push('custom CSS was served for an agent whose plan lacks customThemes');
+      // Stored CSS on a free plan (a downgrade) is not served.
+      q(`UPDATE public.profiles SET custom_css = 'p { color: blue }' WHERE id = '${free}';`);
+      const [freeServed] = as(
+        'anon',
+        null,
+        `SELECT coalesce(public.public_profile_custom_css('${free}'), '<null>');`
+      );
+      if (freeServed !== '<null>')
+        out.push('custom CSS was served for an agent whose plan lacks customThemes');
 
-    // Unpublished: not for visitors, still for the owner's preview.
-    q(`UPDATE public.profiles SET is_published = false WHERE id = '${paid}';`);
-    const [hidden] = as('anon', null, `SELECT coalesce(public.public_profile_custom_css('${paid}'), '<null>');`);
-    if (hidden !== '<null>') out.push('custom CSS was served for an unpublished page');
-    const [preview] = as('authenticated', paid, `SELECT coalesce(public.public_profile_custom_css('${paid}'), '<null>');`);
-    if (preview !== 'h1 { color: red }') out.push("the owner's preview did not get their custom CSS");
+      // Unpublished: not for visitors, still for the owner's preview.
+      q(`UPDATE public.profiles SET is_published = false WHERE id = '${paid}';`);
+      const [hidden] = as(
+        'anon',
+        null,
+        `SELECT coalesce(public.public_profile_custom_css('${paid}'), '<null>');`
+      );
+      if (hidden !== '<null>') out.push('custom CSS was served for an unpublished page');
+      const [preview] = as(
+        'authenticated',
+        paid,
+        `SELECT coalesce(public.public_profile_custom_css('${paid}'), '<null>');`
+      );
+      if (preview !== 'h1 { color: red }')
+        out.push("the owner's preview did not get their custom CSS");
 
-    // The column itself stays private.
-    if (attempt(() => as('anon', null, `SELECT custom_css FROM public.profiles WHERE id = '${free}';`)) === 'ok')
-      out.push('anon could select profiles.custom_css directly');
-  } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
-  } finally {
-    try {
-      q(`DELETE FROM public.user_subscriptions WHERE user_id IN ('${paid}', '${free}');
+      // The column itself stays private.
+      if (
+        attempt(() =>
+          as('anon', null, `SELECT custom_css FROM public.profiles WHERE id = '${free}';`)
+        ) === 'ok'
+      )
+        out.push('anon could select profiles.custom_css directly');
+    } catch (e) {
+      out.push(
+        String(e.stderr || e.message)
+          .split('\n')
+          .find((l) => l.includes('ERROR')) || 'check raised'
+      );
+    } finally {
+      try {
+        q(`DELETE FROM public.user_subscriptions WHERE user_id IN ('${paid}', '${free}');
          DELETE FROM public.profiles WHERE id IN ('${paid}', '${free}');
          DELETE FROM auth.users WHERE id IN ('${paid}', '${free}');`);
-    } catch {
-      /* best effort */
+      } catch {
+        /* best effort */
+      }
     }
+    return out;
   }
-  return out;
-});
+);
 
 // ---------------------------------------------------------------------------
 // 9. Every column named in a .select('...') list must exist on the target table.
@@ -4311,67 +5012,82 @@ check('no secret-shaped column is reachable by anon', () =>
 //      nobody was invited to, past the cap the teams function enforces. Every
 //      write to these tables goes through the teams edge function (service role).
 // ---------------------------------------------------------------------------
-check('team owners cannot change max_seats/owner_id and admins cannot insert accepted members', () => {
-  const out = [];
-  const owner = '00000000-dead-beef-0000-0000000e2591';
-  const other = '00000000-dead-beef-0000-0000000e2592';
-  const team = '00000000-dead-beef-0000-0000000e2593';
-  const as = (sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${owner}'; ${sql}`);
-  const refused = (label, sql) => {
+check(
+  'team owners cannot change max_seats/owner_id and admins cannot insert accepted members',
+  () => {
+    const out = [];
+    const owner = '00000000-dead-beef-0000-0000000e2591';
+    const other = '00000000-dead-beef-0000-0000000e2592';
+    const team = '00000000-dead-beef-0000-0000000e2593';
+    const as = (sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${owner}'; ${sql}`);
+    const refused = (label, sql) => {
+      try {
+        as(sql);
+      } catch {
+        return; // an error is a refusal
+      }
+      return label;
+    };
     try {
-      as(sql);
-    } catch {
-      return; // an error is a refusal
-    }
-    return label;
-  };
-  try {
-    q(`INSERT INTO auth.users (id, email) VALUES ('${owner}', 'teamown@example.test'), ('${other}', 'teamother@example.test')
+      q(`INSERT INTO auth.users (id, email) VALUES ('${owner}', 'teamown@example.test'), ('${other}', 'teamother@example.test')
          ON CONFLICT (id) DO NOTHING;
        INSERT INTO public.teams (id, owner_id, name, max_seats) VALUES ('${team}', '${owner}', 'Seat Check', 5);
        INSERT INTO public.team_members (team_id, user_id, email, role, accepted_at)
          VALUES ('${team}', '${owner}', 'teamown@example.test', 'owner', now());`);
 
-    const [seen] = as(`SELECT count(*) FROM public.teams WHERE id = '${team}';`);
-    if (seen !== '1') out.push('the owner can no longer read their own team');
-    const [roster] = as(`SELECT count(*) FROM public.team_members WHERE team_id = '${team}';`);
-    if (roster !== '1') out.push('the owner can no longer read their own roster');
+      const [seen] = as(`SELECT count(*) FROM public.teams WHERE id = '${team}';`);
+      if (seen !== '1') out.push('the owner can no longer read their own team');
+      const [roster] = as(`SELECT count(*) FROM public.team_members WHERE team_id = '${team}';`);
+      if (roster !== '1') out.push('the owner can no longer read their own roster');
 
-    refused('', `UPDATE public.teams SET max_seats = 1000 WHERE id = '${team}';`);
-    refused('', `UPDATE public.teams SET owner_id = '${other}' WHERE id = '${team}';`);
-    const [after] = q(`SELECT max_seats || '|' || owner_id FROM public.teams WHERE id = '${team}';`);
-    if (after !== `5|${owner}`) out.push(`the owner rewrote their team to max_seats|owner_id = ${after}`);
+      refused('', `UPDATE public.teams SET max_seats = 1000 WHERE id = '${team}';`);
+      refused('', `UPDATE public.teams SET owner_id = '${other}' WHERE id = '${team}';`);
+      const [after] = q(
+        `SELECT max_seats || '|' || owner_id FROM public.teams WHERE id = '${team}';`
+      );
+      if (after !== `5|${owner}`)
+        out.push(`the owner rewrote their team to max_seats|owner_id = ${after}`);
 
-    const ins = refused(
-      'the owner inserted a second team with max_seats 1000 directly',
-      `INSERT INTO public.teams (owner_id, name, max_seats) VALUES ('${owner}', 'Bypass', 1000);`
-    );
-    if (ins) out.push(ins);
+      const ins = refused(
+        'the owner inserted a second team with max_seats 1000 directly',
+        `INSERT INTO public.teams (owner_id, name, max_seats) VALUES ('${owner}', 'Bypass', 1000);`
+      );
+      if (ins) out.push(ins);
 
-    const mem = refused(
-      'a team admin inserted an already-accepted team_members row directly',
-      `INSERT INTO public.team_members (team_id, user_id, email, role, accepted_at)
+      const mem = refused(
+        'a team admin inserted an already-accepted team_members row directly',
+        `INSERT INTO public.team_members (team_id, user_id, email, role, accepted_at)
          VALUES ('${team}', '${other}', 'teamother@example.test', 'member', now());`
-    );
-    if (mem) out.push(mem);
+      );
+      if (mem) out.push(mem);
 
-    refused('', `UPDATE public.team_members SET role = 'admin', accepted_at = now() WHERE team_id = '${team}';`);
-    const [roleNow] = q(`SELECT role FROM public.team_members WHERE team_id = '${team}' AND user_id = '${owner}';`);
-    if (roleNow !== 'owner') out.push(`a team admin rewrote a roster row's role to ${roleNow}`);
-  } catch (e) {
-    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
-  } finally {
-    try {
-      q(`DELETE FROM public.team_members WHERE team_id IN (SELECT id FROM public.teams WHERE owner_id = '${owner}');
+      refused(
+        '',
+        `UPDATE public.team_members SET role = 'admin', accepted_at = now() WHERE team_id = '${team}';`
+      );
+      const [roleNow] = q(
+        `SELECT role FROM public.team_members WHERE team_id = '${team}' AND user_id = '${owner}';`
+      );
+      if (roleNow !== 'owner') out.push(`a team admin rewrote a roster row's role to ${roleNow}`);
+    } catch (e) {
+      out.push(
+        String(e.stderr || e.message)
+          .split('\n')
+          .find((l) => l.includes('ERROR')) || 'check raised'
+      );
+    } finally {
+      try {
+        q(`DELETE FROM public.team_members WHERE team_id IN (SELECT id FROM public.teams WHERE owner_id = '${owner}');
          DELETE FROM public.teams WHERE owner_id = '${owner}';
          DELETE FROM public.profiles WHERE id IN ('${owner}', '${other}');
          DELETE FROM auth.users WHERE id IN ('${owner}', '${other}');`);
-    } catch {
-      /* best effort */
+      } catch {
+        /* best effort */
+      }
     }
+    return out;
   }
-  return out;
-});
+);
 
 // ---------------------------------------------------------------------------
 // 12b. The public media buckets are served by public URL, which never reads
@@ -4422,14 +5138,22 @@ check('apply_pii_rewrap is a compare-and-swap that does not hide edits (US-695)'
       ROLLBACK;
     `);
   } catch (e) {
-    return [`apply_pii_rewrap check raised: ${String(e.stderr || e.message).split('\n').filter((l) => l.includes('ERROR')).join('; ')}`];
+    return [
+      `apply_pii_rewrap check raised: ${String(e.stderr || e.message)
+        .split('\n')
+        .filter((l) => l.includes('ERROR'))
+        .join('; ')}`,
+    ];
   }
   const v = Object.fromEntries(rows.map((r) => r.split(/=(.*)/s).slice(0, 2)));
   const a0 = Number(v.audit0);
   if (v.stale !== '0') out.push('apply_pii_rewrap wrote over a value that had changed');
-  if (v.lead !== '1' || v.contact !== '1') out.push('apply_pii_rewrap did not swap a current enc:v1 value');
-  if (v.leadrow !== 'enc:v2:k:a|true') out.push('a lead re-wrap bumped updated_at or did not write');
-  if (v.contactrow !== 'enc:v2:k:b|h|true') out.push('a contact re-wrap cleared its fingerprints or bumped updated_at');
+  if (v.lead !== '1' || v.contact !== '1')
+    out.push('apply_pii_rewrap did not swap a current enc:v1 value');
+  if (v.leadrow !== 'enc:v2:k:a|true')
+    out.push('a lead re-wrap bumped updated_at or did not write');
+  if (v.contactrow !== 'enc:v2:k:b|h|true')
+    out.push('a contact re-wrap cleared its fingerprints or bumped updated_at');
   if (Number(v.audit1) !== a0) out.push('a re-wrap wrote a per-row audit row');
   if (v.retired !== '1') out.push("a lead re-wrap did not record the retired ciphertext's digest");
   if (Number(v.audit2) !== a0 + 1 || v.bumped !== 'true') {
@@ -4437,7 +5161,10 @@ check('apply_pii_rewrap is a compare-and-swap that does not hide edits (US-695)'
   }
   for (const [label, sql] of [
     ['a v2 -> plaintext move', `'[{"row_id":"${lead}","old":"enc:v2:x","new":"plain"}]'`],
-    ['a duplicated row id', `'[{"row_id":"${lead}","old":"enc:v1:a","new":"enc:v2:a"},{"row_id":"${lead}","old":"enc:v1:b","new":"enc:v2:b"}]'`],
+    [
+      'a duplicated row id',
+      `'[{"row_id":"${lead}","old":"enc:v1:a","new":"enc:v2:a"},{"row_id":"${lead}","old":"enc:v1:b","new":"enc:v2:b"}]'`,
+    ],
   ]) {
     try {
       q(`BEGIN; SELECT public.apply_pii_rewrap('leads.encrypted_email', ${sql}); ROLLBACK;`);
@@ -4449,12 +5176,91 @@ check('apply_pii_rewrap is a compare-and-swap that does not hide edits (US-695)'
   return out;
 });
 
+// ---------------------------------------------------------------------------
+// US-710: the pending trigger that refuses ciphertext in profiles.phone. It is
+// gated (supabase/migrations/pending/README.md), so it is applied here inside
+// a transaction that is rolled back: the file is proven against the real
+// schema now, and moving it into supabase/migrations/ changes nothing here.
+// ---------------------------------------------------------------------------
+check(
+  'profiles.phone refuses ciphertext from the browser, not from the service role (US-710)',
+  () => {
+    const PENDING =
+      'supabase/migrations/pending/20261203000710_refuse_profile_phone_ciphertext.sql';
+    const user = '00000000-0710-4000-8000-000000000001';
+    const sealed = '00000000-0710-4000-8000-000000000002';
+    const applied =
+      q(`SELECT count(*) FROM pg_trigger WHERE tgname = 'refuse_profile_phone_ciphertext'`)[0] ===
+      '1';
+    const migration = applied ? '' : readFileSync(join(ROOT, PENDING), 'utf8');
+    let rows;
+    try {
+      rows = q(`
+      BEGIN;
+      ${migration}
+      INSERT INTO auth.users (id) VALUES ('${user}'), ('${sealed}');
+      INSERT INTO public.profiles (id, username, full_name, phone) VALUES
+        ('${user}', 'us710plain', 'Plain', '801-555-0100'),
+        ('${sealed}', 'us710sealed', 'Sealed', 'enc:v1:still-sealed')
+        ON CONFLICT (id) DO UPDATE SET username = EXCLUDED.username, phone = EXCLUDED.phone;
+      CREATE SCHEMA us710_check;
+      CREATE FUNCTION us710_check.attempt(stmt text) RETURNS text LANGUAGE plpgsql AS $f$
+      BEGIN
+        EXECUTE stmt;
+        RETURN 'ok';
+      EXCEPTION WHEN check_violation THEN
+        RETURN 'refused';
+      END $f$;
+      CREATE FUNCTION us710_check.definer_write(uid uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER AS $f$
+      BEGIN
+        UPDATE public.profiles SET phone = 'enc:v2:k:via-definer' WHERE id = uid;
+      END $f$;
+      GRANT USAGE ON SCHEMA us710_check TO authenticated, service_role;
+      GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA us710_check TO authenticated, service_role;
+      SET LOCAL ROLE authenticated;
+      SET LOCAL request.jwt.claim.sub = '${user}';
+      SELECT 'paste=' || us710_check.attempt($$UPDATE public.profiles SET phone = 'enc:v2:k:someone-else' WHERE id = '${user}'$$);
+      SELECT 'plain=' || us710_check.attempt($$UPDATE public.profiles SET phone = '801-555-0199' WHERE id = '${user}'$$);
+      SELECT 'definer=' || us710_check.attempt($$SELECT us710_check.definer_write('${user}')$$);
+      SET LOCAL request.jwt.claim.sub = '${sealed}';
+      SELECT 'othercol=' || us710_check.attempt($$UPDATE public.profiles SET full_name = 'Still sealed', phone = phone WHERE id = '${sealed}'$$);
+      RESET ROLE;
+      SET LOCAL ROLE service_role;
+      SELECT 'service=' || us710_check.attempt($$UPDATE public.profiles SET phone = 'enc:v2:k:unseal-job' WHERE id = '${user}'$$);
+      RESET ROLE;
+      SELECT 'final=' || phone FROM public.profiles WHERE id = '${user}';
+      ROLLBACK;
+    `);
+    } catch (e) {
+      return [
+        `US-710 check raised: ${String(e.stderr || e.message)
+          .split('\n')
+          .filter((l) => l.includes('ERROR'))
+          .join('; ')}`,
+      ];
+    }
+    const v = Object.fromEntries(rows.map((r) => r.split(/=(.*)/s).slice(0, 2)));
+    const out = [];
+    if (v.paste !== 'refused')
+      out.push(`an agent wrote an enc: value into their own profiles.phone (${v.paste})`);
+    if (v.plain !== 'ok') out.push(`an agent could not save a plain phone number (${v.plain})`);
+    if (v.definer !== 'refused')
+      out.push(`a SECURITY DEFINER path let an agent write an enc: phone (${v.definer})`);
+    if (v.othercol !== 'ok')
+      out.push(`a row still holding ciphertext could not save its other fields (${v.othercol})`);
+    if (v.service !== 'ok')
+      out.push(`the service role (the unseal job) was refused (${v.service})`);
+    if (v.final !== 'enc:v2:k:unseal-job') out.push(`unexpected final phone: ${v.final}`);
+    return out;
+  }
+);
+
 check('media buckets are not listable beyond the owner (US-592)', () => {
   const out = [];
   const a = '00000000-dead-beef-0000-0000000059a1';
   const b = '00000000-dead-beef-0000-0000000059b1';
-  const buckets = [...STORAGE_BUCKETS].filter((id) =>
-    q(`SELECT 1 FROM storage.buckets WHERE id = '${id}';`).length
+  const buckets = [...STORAGE_BUCKETS].filter(
+    (id) => q(`SELECT 1 FROM storage.buckets WHERE id = '${id}';`).length
   );
   try {
     q(`

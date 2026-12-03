@@ -11071,7 +11071,7 @@
       "lane": "pqc",
       "round": 21,
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "title": "Refuse ciphertext written into profiles.phone, and retire decrypt_profile once the unseal is done",
       "description": "Found in the US-706 review. profiles.phone is plaintext since US-706, but nothing stops a browser write of an enc: value into it. Anyone can read a published agent's phone ciphertext (anon SELECT) and paste it into their own profile: the victim's row is then a 'copy', held by profile_phone_unseal, and their page shows no number until they retype it. An agent can also paste an old enc:v1 value from elsewhere (e.g. a locked lead's) into profiles.phone and have pii-crypto decrypt_profile, or the unseal job once the original has moved, open it.",
       "acceptanceCriteria": [
@@ -11079,7 +11079,7 @@
         "pii-crypto's decrypt_profile op and decryptOwnProfilePhone are removed once get_crypto_migration_status shows no encrypted profiles.phone left; the dashboard reads the phone from get_own_profile",
         "verify:schema behavioural check for the trigger"
       ],
-      "notes": "Post-quantum programme follow-up to US-706."
+      "notes": "Post-quantum programme follow-up to US-706.\n\nVERIFIED 2026-12-03 (slice 1: the trigger; retiring decrypt_profile moved to US-716, which waits for the unseal to finish in production). supabase/migrations/pending/20261203000710_refuse_profile_phone_ciphertext.sql: BEFORE INSERT OR UPDATE OF phone on profiles refuses a CHANGE of phone to an enc: value when current_user or the role setting is anon/authenticated (so a SECURITY DEFINER path the browser calls is covered), check_violation with DETAIL profile_phone_ciphertext and a message that tells the agent to reload; service_role (the unseal job) exempt; a row still holding ciphertext can save its other fields. Pending, per the repo's pending-migration convention, until the US-706 Pages build has been live 7 days (the AC's 'only after the pre-US-706 bundle is gone'); supabase/migrations/pending/README.md says when and how to apply it. verify:schema behavioural check applies the pending file inside a rolled-back transaction (or uses the applied trigger once moved): paste refused, plain saved, definer path refused, other-column save on a sealed row allowed, service role allowed. Mutation-tested: without the trigger, and with a current_user-only check, it fails. Fresh Postgres 16: all checks pass except the pre-existing 'zip routing … departed member audit row' (progress.txt:6476). The dashboard already shows the trigger's message ('Your profile was not saved: …')."
     },
     {
       "lane": "pqc",
@@ -11159,6 +11159,22 @@
       "priority": 2,
       "passes": false,
       "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md.\n\nOpened by US-709 (2026-12-03). Blocked on: the first CI run after merge, then an owner decision."
+    },
+    {
+      "id": "US-716",
+      "lane": "pqc",
+      "round": 21,
+      "title": "PQC: retire decrypt_profile and decryptOwnProfilePhone once no profiles.phone ciphertext remains",
+      "description": "Slice 2 of US-710. Once get_crypto_migration_status() reports no enc: value left in profiles.phone (the US-706 unseal has moved every row), remove pii-crypto's decrypt_profile op and src/lib/pii.ts decryptOwnProfilePhone; useProfile reads the phone from get_own_profile like every other column. The GDPR export's decryptProfilePhone can go at the same time. Also move the US-710 pending trigger into supabase/migrations/ if it is still pending.",
+      "acceptanceCriteria": [
+        "get_crypto_migration_status() shows zero encrypted profiles.phone in production (owner confirms the number)",
+        "pii-crypto has no decrypt_profile op; a request for it is refused; src has no decryptOwnProfilePhone",
+        "The dashboard profile form shows and saves the phone from get_own_profile; its tests cover it",
+        "supabase/migrations/pending/20261203000710_refuse_profile_phone_ciphertext.sql has been applied (moved up one level)"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Post-quantum programme (2026-12-03), prompted by the ONCD/NSA/CISA joint statement of 2026-12-02 and EO 14412. Target standard: NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), NIST IR 8547 (quantum-vulnerable public-key crypto deprecated 2030, disallowed 2035) and CNSA 2.0 (AES-256, SHA-384/512). Plan: docs/security/POST_QUANTUM_PLAN.md.\n\nOpened by US-710 (2026-12-03). Blocked on: the US-706 unseal finishing in production (an owner check of get_crypto_migration_status)."
     }
   ]
 }
