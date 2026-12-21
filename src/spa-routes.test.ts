@@ -8,12 +8,14 @@
  * prerendered to a file nor listed in _redirects is now a broken page rather
  * than a working one.
  *
- * Cloudflare Pages routing cannot be exercised here, so this test is the thing
- * standing in for a deploy. It reads App.tsx and _redirects and asserts they
- * agree, in both directions: no route without a way to serve it, and no rule
- * for a route that does not exist.
+ * This reads App.tsx and _redirects and asserts they agree, in both directions:
+ * no route without a way to serve it, and no rule for a route that does not
+ * exist. Reading is all it does. For months it agreed that every rule worked
+ * while Pages answered each with a redirect to the homepage (US-692), so what
+ * Pages really does with this file is checked by scripts/verify-routing.mjs in
+ * CI, and the three rules it taught us are held below.
  */
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { STATIC_ROUTES, locationRoutes } from './config/prerender-routes';
@@ -78,12 +80,38 @@ const PRERENDERED = new Set([
 
 /**
  * Route patterns whose concrete URLs are prerendered per row rather than as a
- * fixed list, so PRERENDERED cannot name them.
+ * fixed list, so PRERENDERED cannot name them. /blog itself is one of them: it
+ * is rendered from the same database read.
  *
  * A real /blog/{slug} is written to a file by the prerender; a made-up one is
  * meant to 404, which is the point of removing the catch-all.
  */
-const PRERENDERED_PER_ROW = ['/blog/:slug', '/blog/category/:category', '/for/:slug'];
+const PRERENDERED_PER_ROW = ['/blog', '/blog/:slug', '/blog/category/:category', '/for/:slug'];
+
+/**
+ * Routes a Pages Function serves, because no rule can: one segment is also
+ * /robots.txt and /pricing, and rules run before files (US-692).
+ */
+const SERVED_BY_FUNCTION: Record<string, string> = {
+  '/:slug': 'functions/[username].ts',
+  '/:username/listing/:listingId': 'functions/[username]/listing/[listingId].ts',
+};
+
+/** Every file public/ puts at the site's root, plus the ones the build adds. */
+function rootFiles(): string[] {
+  const walk = (dir: string, prefix: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory()
+        ? walk(join(dir, entry.name), `${prefix}/${entry.name}`)
+        : [`${prefix}/${entry.name}`]
+    );
+  return [
+    ...walk(join(ROOT, 'public'), '').filter((f) => f !== '/_redirects' && f !== '/_headers'),
+    '/index.html',
+    '/sitemap.xml',
+    '/assets/index-abc.js',
+  ];
+}
 
 describe('every route the app defines', () => {
   const routes = appRoutes().filter(
@@ -105,7 +133,7 @@ describe('every route the app defines', () => {
 
   it('is either prerendered to a file or covered by a rule', () => {
     const stranded = routes.filter((route) => {
-      if (PRERENDERED.has(route)) return false;
+      if (PRERENDERED.has(route) || route in SERVED_BY_FUNCTION) return false;
       const url = sample(route);
       return !rules.some((rule) => rule.status === '200' && ruleMatches(rule.from, url));
     });
@@ -119,8 +147,34 @@ describe('every route the app defines', () => {
   });
 });
 
+describe('routes served by a Pages Function', () => {
+  it.each(Object.entries(SERVED_BY_FUNCTION))('%s has %s behind it', (route, file) => {
+    expect(appRoutes()).toContain(route);
+    expect(readFileSync(join(ROOT, file), 'utf8')).toContain('export const onRequestGet');
+  });
+});
+
 describe('the redirect rules', () => {
   const rules = redirectRules();
+
+  it('never rewrite to /index.html, which Pages turns into a redirect to / (US-692)', () => {
+    // `/x /index.html 200` answers 308 with Location: /, and `/x/* /index.html
+    // 200` is dropped. The app is reached by rewriting to `/`.
+    const broken = rules.filter((rule) => /\/index(\.html)?$/.test(rule.to));
+    expect(broken).toEqual([]);
+    const elsewhere = rules.filter((rule) => rule.status === '200' && rule.to !== '/');
+    expect(elsewhere, 'a rewrite serves the app, and the app is /').toEqual([]);
+  });
+
+  it('hide no file and no prerendered page, because Pages runs them first (US-692)', () => {
+    const files = [...rootFiles(), ...PRERENDERED, '/blog', '/blog/a-post', '/version.json'];
+    const hidden = files.flatMap((file) =>
+      rules
+        .filter((rule) => ruleMatches(rule.from, file))
+        .map((rule) => `${rule.from} hides ${file}`)
+    );
+    expect(hidden).toEqual([]);
+  });
 
   it('no longer contain the catch-all that made every URL a 200', () => {
     expect(rules.some((rule) => rule.from === '/*')).toBe(false);

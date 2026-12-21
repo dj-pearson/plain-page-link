@@ -35,7 +35,7 @@ export interface Env {
   SUPABASE_ANON_KEY?: string;
   /** The site's canonical origin (US-595); see site-origin.ts. */
   VITE_APP_URL?: string;
-  /** Cloudflare Pages' static-asset binding, used to read dist/404.html. */
+  /** Cloudflare Pages' static-asset binding, used to read the app's document. */
   ASSETS?: { fetch: (request: Request) => Promise<Response> };
 }
 
@@ -100,36 +100,52 @@ async function fetchJson<T>(url: string, apiKey: string): Promise<T[] | null> {
 /**
  * The site's 404 document, with a 404 status.
  *
- * dist/404.html is what Cloudflare Pages serves for a request matching no asset
- * and no rule. This function is invoked for /:username, which _redirects DOES
- * rewrite to index.html, so Pages' own 404 handling never runs here — it has to
- * be fetched and returned deliberately.
- *
- * If that fetch fails for any reason, fall through rather than invent a
- * response: a working profile page is worth more than a correct status code on
- * a page nobody asked for.
+ * `missing` is what next() answered: no rule in _redirects matches a profile
+ * URL, so for a path with no file the asset server returns dist/404.html
+ * itself. Only the caching and the marker header are ours. This used to fetch
+ * /404.html through env.ASSETS, which Pages answers with a redirect to /404 —
+ * the status was right and the body was empty (US-692).
  */
-async function notFoundResponse(context: PagesContext): Promise<Response> {
-  const { request, env, next } = context;
-  try {
-    const documentUrl = new URL('/404.html', new URL(request.url).origin).toString();
-    // env.ASSETS reads the deployed file directly. Plain fetch() would work too
-    // but costs a real subrequest per unknown username, which crawlers generate
-    // in bulk; it is the fallback for a runtime that does not expose the
-    // binding.
-    const document = env.ASSETS
-      ? await env.ASSETS.fetch(new Request(documentUrl, { headers: { Accept: 'text/html' } }))
-      : await fetch(documentUrl, { headers: { Accept: 'text/html' } });
-    if (!document.ok) return next();
+function notFoundResponse(missing: Response): Response {
+  if (missing.status !== 404) return missing;
+  const headers = new Headers(missing.headers);
+  headers.set('cache-control', 'public, max-age=0, s-maxage=60');
+  headers.set('x-agentbio-prerender', 'not-found');
+  return new Response(missing.body, { status: 404, statusText: 'Not Found', headers });
+}
 
-    const headers = new Headers(document.headers);
-    headers.set('content-type', 'text/html; charset=utf-8');
-    headers.set('cache-control', 'public, max-age=0, s-maxage=60');
-    headers.set('x-agentbio-prerender', 'not-found');
-    return new Response(await document.text(), { status: 404, statusText: 'Not Found', headers });
+/**
+ * The app's document (dist/index.html), for a URL that is an agent's page.
+ *
+ * A `/:username /index.html 200` rule in _redirects cannot do this (US-692):
+ * Pages canonicalises /index.html to /, so the rule answered 308 with
+ * Location: / and every agent's page sent its visitor to the homepage. A
+ * `/:username / 200` rule would serve it, but rules run before static files,
+ * so it would also answer /robots.txt and /pricing with the homepage.
+ *
+ * Asked for as `/`, never `/index.html`, for the same reason. The visitor's
+ * conditional headers are not forwarded: a 304 has no body to rewrite.
+ */
+async function appDocument(context: PagesContext, missing: Response): Promise<Response> {
+  try {
+    const url = new URL('/', context.request.url).toString();
+    const document = await context.env.ASSETS?.fetch(
+      new Request(url, { headers: { Accept: 'text/html' } })
+    );
+    return document?.ok ? document : missing;
   } catch {
-    return next();
+    return missing;
   }
+}
+
+/** One permanent redirect to the same URL on another path, keeping the query. */
+function movedTo(request: Request, pathname: string): Response {
+  const url = new URL(request.url);
+  url.pathname = pathname;
+  return new Response(null, {
+    status: 301,
+    headers: { location: url.toString(), 'cache-control': 'public, max-age=3600' },
+  });
 }
 
 /**
@@ -321,11 +337,18 @@ export async function serveProfileRoute(
     return next();
   }
   if (isReservedSegment(segment)) {
+    // A page, a file or a rule in _redirects: the asset server's answer stands.
+    const asset = await next();
     // A reserved word that is not a page (/about, /legal, /api, ...) is a 404
-    // for crawlers and people alike (US-435). It used to fall through to the
-    // /:username rewrite and answer 200 with the homepage. Real routes and
-    // assets still fall through untouched.
-    return isReservedNonRoute(segment) ? notFoundResponse(context) : next();
+    // for crawlers and people alike (US-435).
+    if (isReservedNonRoute(segment)) return notFoundResponse(asset);
+    // /Pricing, as a phone's keyboard capitalises it: its one address is lower
+    // case, like an agent's below.
+    const lower = segment.toLowerCase();
+    if (asset.status === 404 && !listingPath && !segment.includes('.') && segment !== lower) {
+      return movedTo(request, `/${lower}`);
+    }
+    return asset;
   }
 
   // Usernames are stored lower case, so /JaneDoe used to query
@@ -335,28 +358,32 @@ export async function serveProfileRoute(
   // people alike: FullProfilePage already redirects in the browser, and this
   // gives the URL a single address before any script runs (US-242).
   if (needsCanonicalRedirect(segment)) {
-    const url = new URL(request.url);
     const profilePath = `/${encodeURIComponent(normalizeUsername(segment))}`;
-    url.pathname =
+    return movedTo(
+      request,
       listingPath && listingId
         ? `${profilePath}/listing/${encodeURIComponent(listingId)}`
-        : profilePath;
-    return new Response(null, {
-      status: 301,
-      headers: { location: url.toString(), 'cache-control': 'public, max-age=3600' },
-    });
+        : profilePath
+    );
   }
+
+  // Whatever the build wrote at this path wins (US-692). This function matches
+  // every one-segment URL, and /privacy, /press and /for-real-estate-agents are
+  // pages rather than agents: without this a crawler's /privacy was looked up
+  // as a username and answered 404, and a person's named a "privacy" manifest.
+  const asset = await next();
+  if (asset.status !== 404) return asset;
   const username = segment;
 
   if (!isCrawler(request.headers.get('user-agent'))) {
-    return serveHumanDocument(await next(), username);
+    return serveHumanDocument(await appDocument(context, asset), username);
   }
 
   const restUrl = env.VITE_SUPABASE_URL || env.SUPABASE_URL;
   const apiKey = env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY;
   if (!restUrl || !apiKey) {
     console.error('[social-meta] no Supabase binding on this Pages project');
-    return next();
+    return appDocument(context, asset);
   }
 
   const base = restUrl.replace(/\/$/, '');
@@ -377,15 +404,14 @@ export async function serveProfileRoute(
     //
     // An empty array means PostgREST answered and there is no published profile
     // with that username. Before this, that returned 200 with the prerendered
-    // homepage, because _redirects rewrote every single-segment URL to
-    // index.html — so every typo of an agent's handle was a duplicate homepage
+    // homepage, so every typo of an agent's handle was a duplicate homepage
     // that Google had to crawl and discard. /:username is the one shape the
-    // static rules cannot resolve, because telling a real handle from a typo
+    // static files cannot resolve, because telling a real handle from a typo
     // takes the database lookup this function has just done.
     if (profiles === null) {
-      return next();
+      return appDocument(context, asset);
     }
-    return notFoundResponse(context);
+    return notFoundResponse(asset);
   }
 
   // The canonical origin, not the host that served this request (US-595): on
@@ -432,7 +458,7 @@ export async function serveProfileRoute(
   // The agent's page itself: what answer engines read about them (US-539).
   // Read alongside the document rather than before it.
   const [assetResponse, bodyOptions] = await Promise.all([
-    next(),
+    appDocument(context, asset),
     wantsProfileBody ? fetchProfileBodyOptions(base, apiKey, profile.id) : Promise.resolve(null),
   ]);
   if (bodyOptions) {
@@ -441,7 +467,7 @@ export async function serveProfileRoute(
     body = buildProfileBody(profile, tags, origin, bodyOptions);
   }
   const contentType = assetResponse.headers.get('content-type') ?? '';
-  if (!contentType.includes('text/html')) {
+  if (!assetResponse.ok || !contentType.includes('text/html')) {
     return assetResponse;
   }
 

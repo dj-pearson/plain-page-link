@@ -11,12 +11,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { onRequestGet } from '../[username]';
-import { onRequestGet as onListingRequestGet } from '../[username]/listing/[listingId]';
+import { onRequestGet, onRequestHead } from '../[username]';
+import {
+  onRequestGet as onListingRequestGet,
+  onRequestHead as onListingRequestHead,
+} from '../[username]/listing/[listingId]';
 
 /**
- * What next() really returns for /:username: dist/index.html, which since
- * US-147 is the PRERENDERED HOMEPAGE — Landing's full body in #root, the
+ * What the asset server returns for `/`, which is where the route gets the
+ * app's document (US-692): dist/index.html, since US-147 the PRERENDERED
+ * HOMEPAGE — Landing's full body in #root, the
  * helmet-managed tags (data-rh="true") and the homepage's JSON-LD @graph.
  *
  * This used to be a five-line shell with an empty #root, which is why the
@@ -34,15 +38,34 @@ const NOT_FOUND_HTML = `<!DOCTYPE html><html><head>
   <meta name="robots" content="noindex, follow" />
 </head><body><div id="root"><h1>404</h1></div></body></html>`;
 
+const HTML = { 'content-type': 'text/html; charset=utf-8' };
+
+/** next() for a URL with no file and no rule: dist/404.html, as Pages answers it. */
+const missingResponse = () =>
+  new Response(NOT_FOUND_HTML, { status: 404, statusText: 'Not Found', headers: HTML });
+
+/**
+ * env.ASSETS as Pages behaves (verified by scripts/verify-routing.mjs): `/` is
+ * index.html, and asking for it by file name is a redirect with no document.
+ */
+function assetServer(index: () => Response = () => new Response(INDEX_HTML, { headers: HTML })) {
+  return {
+    fetch: async (request: Request) => {
+      const { pathname } = new URL(request.url);
+      if (pathname === '/') return index();
+      if (pathname.endsWith('.html')) {
+        return new Response(null, { status: 308, headers: { location: '/' } });
+      }
+      return missingResponse();
+    },
+  };
+}
+
 const ENV = {
   VITE_SUPABASE_URL: 'https://api.example.test',
   VITE_SUPABASE_ANON_KEY: 'anon-key',
-  // Cloudflare Pages' static-asset binding. The route reads dist/404.html
-  // through it to answer an unknown username with a real 404 (US-176).
-  ASSETS: {
-    fetch: async () =>
-      new Response(NOT_FOUND_HTML, { headers: { 'content-type': 'text/html; charset=utf-8' } }),
-  },
+  // Cloudflare Pages' static-asset binding, which the route asks for the app.
+  ASSETS: assetServer(),
 };
 
 const PROFILE_ROW = {
@@ -93,10 +116,10 @@ const call = (opts: {
   path?: string;
   username?: string;
   userAgent?: string;
-  env?: Record<string, string>;
+  env?: Record<string, unknown>;
   next?: () => Promise<Response>;
 }) => {
-  const next = opts.next ?? vi.fn(async () => indexResponse());
+  const next = opts.next ?? vi.fn(async () => missingResponse());
   const promise = onRequestGet({
     request: new Request(`https://agentbio.net${opts.path ?? '/jane'}`, {
       headers: { 'user-agent': opts.userAgent ?? CRAWLER },
@@ -222,9 +245,62 @@ describe('GET /:username', () => {
   });
 
   it('does not redirect an app route that happens to be capitalised', async () => {
-    const { promise, next } = call({ path: '/Dashboard', username: 'Dashboard' });
+    const { promise, next } = call({
+      path: '/Dashboard',
+      username: 'Dashboard',
+      next: vi.fn(async () => indexResponse()),
+    });
     expect((await promise).status).toBe(200);
     expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a capitalised page nothing serves to its lower-case address (US-692)', async () => {
+    const moved = await call({ path: '/Pricing?ref=card', username: 'Pricing' }).promise;
+    expect(moved.status).toBe(301);
+    expect(moved.headers.get('location')).toBe('https://agentbio.net/pricing?ref=card');
+    // Not a loop, not for files, and not for words that are no page at all.
+    for (const segment of ['pricing', 'Missing.PNG', 'About']) {
+      expect((await call({ path: `/${segment}`, username: segment }).promise).status).toBe(404);
+    }
+  });
+
+  it('steps aside for a page or file the build wrote, whoever asks (US-692)', async () => {
+    // /privacy is not a reserved word, so a crawler's was looked up as a
+    // username and answered 404, and a person's was given a manifest link for
+    // an agent called "privacy".
+    for (const userAgent of [CRAWLER, HUMAN]) {
+      fetchMock.mockClear();
+      const redirect = new Response(null, { status: 308, headers: { location: '/privacy/' } });
+      const page = new Response('<html><head></head>Privacy</html>', { headers: HTML });
+      for (const asset of [redirect, page]) {
+        const next = vi.fn(async () => asset);
+        const response = await call({ path: '/privacy', username: 'privacy', userAgent, next })
+          .promise;
+        expect(response).toBe(asset);
+      }
+      expect(fetchMock).not.toHaveBeenCalled();
+    }
+  });
+
+  it('answers HEAD as it answers GET (US-692)', () => {
+    expect(onRequestHead).toBe(onRequestGet);
+    expect(onListingRequestHead).toBe(onListingRequestGet);
+  });
+
+  it('gives the 404 document, never a redirect, when the app cannot be read', async () => {
+    for (const ASSETS of [
+      undefined,
+      assetServer(() => new Response(null, { status: 308, headers: { location: '/' } })),
+      {
+        fetch: async () => {
+          throw new Error('asset server down');
+        },
+      },
+    ]) {
+      const response = await call({ userAgent: HUMAN, env: { ...ENV, ASSETS } }).promise;
+      expect(response.status).toBe(404);
+      expect(await response.text()).toBe(NOT_FOUND_HTML);
+    }
   });
 
   it("only resolves a ?listing= that belongs to the profile's agent (US-242)", async () => {
@@ -264,8 +340,8 @@ describe('GET /:username', () => {
   });
 
   it("drops the asset's length and ETag but keeps its caching for a person", async () => {
-    const next = vi.fn(
-      async () =>
+    const ASSETS = assetServer(
+      () =>
         new Response(INDEX_HTML, {
           headers: {
             'content-type': 'text/html; charset=utf-8',
@@ -275,7 +351,7 @@ describe('GET /:username', () => {
           },
         })
     );
-    const response = await call({ userAgent: HUMAN, next }).promise;
+    const response = await call({ userAgent: HUMAN, env: { ...ENV, ASSETS } }).promise;
     expect(response.headers.get('content-length')).toBeNull();
     expect(response.headers.get('etag')).toBeNull();
     expect(response.headers.get('cache-control')).toBe('public, max-age=0, must-revalidate');
@@ -321,13 +397,10 @@ describe('GET /:username', () => {
         'About',
       ]) {
         fetchMock.mockClear();
-        const next = vi.fn(async () => indexResponse());
-        const response = await call({ path: `/${segment}`, username: segment, userAgent, next })
-          .promise;
+        const response = await call({ path: `/${segment}`, username: segment, userAgent }).promise;
         expect(response.status, segment).toBe(404);
         expect(await response.text(), segment).toBe(NOT_FOUND_HTML);
         expect(response.headers.get('x-agentbio-prerender'), segment).toBe('not-found');
-        expect(next, segment).not.toHaveBeenCalled();
         expect(fetchMock, segment).not.toHaveBeenCalled();
       }
     }
@@ -363,8 +436,7 @@ describe('GET /:username', () => {
   });
 
   it('answers 404 for a username that does not exist (US-176)', async () => {
-    // PostgREST answered, with no rows. Before this the route called next(),
-    // which _redirects rewrote to index.html — so every typo of an agent's
+    // PostgREST answered, with no rows. Before this every typo of an agent's
     // handle returned 200 with the prerendered homepage.
     fetchMock.mockImplementation(async () => Response.json([]));
 
@@ -386,20 +458,15 @@ describe('GET /:username', () => {
     expect(await response.text()).toBe(INDEX_HTML);
   });
 
-  it('falls through rather than inventing a response when the 404 document is missing', async () => {
+  it('passes on what the asset server said when that was not a 404', async () => {
     fetchMock.mockImplementation(async () => Response.json([]));
-
+    const failed = new Response('nope', { status: 500 });
     const response = await call({
       path: '/nobody',
       username: 'nobody',
-      env: {
-        ...ENV,
-        ASSETS: { fetch: async () => new Response('nope', { status: 500 }) },
-      } as never,
+      next: async () => failed,
     }).promise;
-
-    expect(response.status).toBe(200);
-    expect(await response.text()).toBe(INDEX_HTML);
+    expect(response).toBe(failed);
   });
 
   it('falls through when the database is unreachable — the page still loads', async () => {
@@ -413,7 +480,7 @@ describe('GET /:username', () => {
   });
 
   it('falls through when the Pages project has no Supabase binding', async () => {
-    const { promise } = call({ env: {} });
+    const { promise } = call({ env: { ASSETS: ENV.ASSETS } });
     expect(await (await promise).text()).toBe(INDEX_HTML);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -572,7 +639,7 @@ describe("the agent's page body for crawlers (US-539)", () => {
         }),
         env: ENV as never,
         params: { username: 'jane', listingId: 'sold-1' },
-        next: async () => indexResponse(),
+        next: async () => missingResponse(),
       });
       expect(response.status).toBe(404);
       const html = await response.text();
@@ -642,7 +709,7 @@ describe("the agent's page body for crawlers (US-539)", () => {
         }),
         env: ENV as never,
         params: { username: 'jane', listingId: 'abc-123' },
-        next: async () => indexResponse(),
+        next: async () => missingResponse(),
       })
     ).text();
     expect(html).toContain('<p>Active · $525,000 · 3 bd · 2 ba · 1,980 sqft</p>');
@@ -664,7 +731,7 @@ describe('/:username/listing/:listingId (US-275)', () => {
     listingId?: string;
     userAgent?: string;
   }) => {
-    const next = vi.fn(async () => indexResponse());
+    const next = vi.fn(async () => missingResponse());
     const promise = onListingRequestGet({
       request: new Request(`https://agentbio.net${opts.path}`, {
         headers: { 'user-agent': opts.userAgent ?? CRAWLER },
@@ -909,7 +976,7 @@ describe('the canonical origin (US-595)', () => {
       request: new Request(`${ALIAS}${path}`, { headers: { 'user-agent': CRAWLER } }),
       env: env as never,
       params: { username, listingId },
-      next: async () => indexResponse(),
+      next: async () => missingResponse(),
     };
     return listingId ? onListingRequestGet(context) : onRequestGet(context);
   };
@@ -945,7 +1012,7 @@ describe('the canonical origin (US-595)', () => {
       request: new Request(`${ALIAS}/JaneDoe`, { headers: { 'user-agent': CRAWLER } }),
       env: ENV as never,
       params: { username: 'JaneDoe' },
-      next: async () => indexResponse(),
+      next: async () => missingResponse(),
     });
     expect(response.status).toBe(301);
     expect(response.headers.get('location')).toBe(`${ALIAS}/janedoe`);

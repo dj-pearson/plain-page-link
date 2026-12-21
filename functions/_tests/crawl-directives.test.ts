@@ -3,7 +3,7 @@
  * (US-242).
  *
  * _redirects answers /dashboard/*, /admin/*, /onboarding/* and /team/* with
- * index.html under a 200, and dist/index.html is the prerendered homepage — so
+ * the app under a 200, and dist/index.html is the prerendered homepage — so
  * each of those URLs was another copy of the homepage. The header fixes that
  * only if robots.txt does not Disallow the path: a crawler that may not fetch
  * a URL never reads its headers, and indexes it from links anyway.
@@ -74,7 +74,7 @@ describe('crawl directives for the signed-in app', () => {
  * The review form is noindex before any script runs (US-262).
  *
  * /:username/review is two segments, so functions/[username].ts never sees it
- * and _redirects answers it with index.html — the prerendered homepage. The
+ * and _redirects answers it with the app — the prerendered homepage. The
  * page told a crawler it was the homepage, title and canonical both.
  */
 describe('crawl directives for an agent review form', () => {

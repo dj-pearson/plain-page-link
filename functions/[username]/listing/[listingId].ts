@@ -15,3 +15,6 @@ export const onRequestGet = (context: PagesContext): Promise<Response> =>
     routeParam(context.params.listingId) ?? null,
     true
   );
+
+/** A HEAD is not routed to onRequestGet; link checkers and some crawlers send one (US-692). */
+export const onRequestHead = onRequestGet;

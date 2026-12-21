@@ -13,6 +13,7 @@ respond. Owned by Engineering.
 | Core Web Vitals | `web-vitals` → Google Analytics | `src/lib/web-vitals.ts` |
 | Audit trail | `audit_logs` table + triggers | `supabase/migrations/*audit*` |
 | Dependency CVEs | `npm audit` in CI | `.github/workflows/ci.yml` |
+| Live URLs answer as they should, hourly | `scripts/smoke-live.mjs` | `.github/workflows/smoke-live.yml` |
 
 ## Sentry Configuration
 

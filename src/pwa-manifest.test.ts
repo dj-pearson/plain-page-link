@@ -55,10 +55,10 @@ function dashboardChildren(): Set<string> {
   return new Set([...block.matchAll(/<Route\s+path="([^"]+)"/g)].map((m) => m[1]));
 }
 
-/** Whether _redirects serves the SPA shell (200 /index.html) for a path. */
+/** Whether _redirects serves the SPA shell (a 200 rewrite to `/`, US-692) for a path. */
 function servedAsApp(path: string): boolean {
   return redirects.some(([from, to, status]) => {
-    if (to !== '/index.html' || status !== '200') return false;
+    if (to !== '/' || status !== '200') return false;
     if (from === path) return true;
     return from.endsWith('/*') && path.startsWith(from.slice(0, -1));
   });
