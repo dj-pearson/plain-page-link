@@ -32,6 +32,13 @@ vi.mock('@/components/clients/ContactDetail', () => {
     ),
   };
 });
+vi.mock('@/components/clients/ImportContactsDialog', () => {
+  loaded.add('import');
+  return {
+    ImportContactsDialog: ({ open }: { open: boolean }) =>
+      open ? <div role="dialog" aria-label="Import clients" /> : null,
+  };
+});
 vi.mock('@/components/UpgradeModal', () => {
   loaded.add('upgrade');
   return {
@@ -97,6 +104,20 @@ describe('Clients dialogs load on first open (US-431)', () => {
     expect(await screen.findByRole('dialog', { name: 'Add client form' })).toBeInTheDocument();
   });
 
+  it('opens the import from Import, or the upgrade prompt when the plan is full', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderWithProviders(<Clients />);
+    await clickWarmed(user, screen.getByRole('button', { name: 'Import' }));
+    expect(await screen.findByRole('dialog', { name: 'Import clients' })).toBeInTheDocument();
+    unmount();
+
+    canAdd.value = false;
+    renderWithProviders(<Clients />);
+    await clickWarmed(user, screen.getByRole('button', { name: 'Import' }));
+    expect(await screen.findByRole('dialog', { name: 'Upgrade' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Import clients' })).not.toBeInTheDocument();
+  });
+
   it('opens a contact when its row is clicked', async () => {
     const user = userEvent.setup();
     renderWithProviders(<Clients />);
@@ -118,6 +139,7 @@ describe('Clients dialogs load on first open (US-431)', () => {
       ...FORM_STACK,
       '@/components/clients/ContactFormDialog',
       '@/components/clients/ContactDetail',
+      '@/components/clients/ImportContactsDialog',
       '@/components/UpgradeModal',
     ]);
   });

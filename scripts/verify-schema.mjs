@@ -3092,6 +3092,126 @@ check("the browser cannot select a lead's ciphertext, and a copied one is recogn
 });
 
 // ---------------------------------------------------------------------------
+// US-700: importing clients from a spreadsheet.
+//   import_contacts() runs as the service role, which the contacts plan-limit
+//   trigger deliberately does not meter, so the limit, the duplicate check and
+//   the safety of repeating a batch are all this one function's to keep.
+// ---------------------------------------------------------------------------
+check('import_contacts skips people already there, holds the plan limit and can be repeated', () => {
+  const out = [];
+  const agent = '00000000-dead-beef-0000-000000700a01';
+  const other = '00000000-dead-beef-0000-000000700a02';
+  const id = (n) => `00000000-dead-beef-0700-${String(n).padStart(12, '0')}`;
+  const person = (n, extra = {}) => ({
+    row: n,
+    id: id(n),
+    first_name: `P${n}`,
+    last_name: 'Import',
+    encrypted_email: `enc:v1:e${n}`,
+    email_hash: `e${n}`,
+    relationship: 'past_client',
+    tags: ['a'],
+    key_dates: [],
+    ...extra,
+  });
+  const noDetails = { encrypted_email: null, email_hash: null };
+  const run = (rows, user = agent) => {
+    const [json] = q(
+      `SET ROLE service_role; SELECT public.import_contacts('${user}', $j$${JSON.stringify(rows)}$j$::jsonb)::text;`
+    );
+    const result = JSON.parse(json);
+    return result.ready ? result.results.map((r) => `${r.row}:${r.status}`).join(' ') : 'not ready';
+  };
+  const count = () => Number(q(`SELECT count(*) FROM public.contacts WHERE user_id = '${agent}';`)[0]);
+  const expect = (label, got, want) => {
+    if (got !== want) out.push(`${label}: got "${got}", expected "${want}"`);
+  };
+  try {
+    for (const role of ['anon', 'authenticated']) {
+      const [can] = q(
+        `SELECT has_function_privilege('${role}', 'public.import_contacts(uuid, jsonb)', 'EXECUTE')::text;`
+      );
+      if (can !== 'false') out.push(`${role} can execute import_contacts`);
+    }
+    q(`INSERT INTO auth.users (id, email) VALUES
+         ('${agent}', 'us700@example.test'), ('${other}', 'us700b@example.test') ON CONFLICT (id) DO NOTHING;`);
+
+    const first = [
+      person(1, {
+        phone_hash: 'p1',
+        key_dates: [
+          { kind: 'birthday', label: 'Birthday', event_date: '2000-05-14', year_known: false, recurs_annually: true },
+          { kind: 'home_anniversary', label: 'Home anniversary', event_date: '2021-08-20', year_known: true, recurs_annually: true },
+        ],
+      }),
+      person(2, { email_hash: 'other', phone_hash: 'p1' }), // same phone as row 1
+      person(3, { ...noDetails, first_name: 'No', last_name: 'Details' }),
+      person(4, { relationship: 'nonsense' }), // refused by a CHECK; must not lose the rest
+      person(5),
+    ];
+    const firstAnswer = '1:added 2:duplicate 3:added 4:failed 5:added';
+    expect('first batch', run(first), firstAnswer);
+    const [dates] = q(
+      `SELECT string_agg(kind || ' ' || event_date || ' ' || year_known || ' ' || user_id, ', ' ORDER BY kind)
+         FROM public.contact_key_dates WHERE contact_id = '${id(1)}';`
+    );
+    expect('key dates', dates, `birthday 2000-05-14 false ${agent}, home_anniversary 2021-08-20 true ${agent}`);
+
+    // The same request again (its answer was lost): the same answer, nobody new.
+    expect('repeated batch', run(first), firstAnswer);
+    // The same file imported another day carries new ids.
+    const again = [
+      person(11, { email_hash: 'e1' }),
+      person(13, { ...noDetails, first_name: 'no', last_name: 'details' }),
+      person(15, { email_hash: 'e5' }),
+    ];
+    expect('second import', run(again), '11:duplicate 13:duplicate 15:duplicate');
+    expect('clients after three runs', String(count()), '3');
+    // Another agent's clients are not this agent's duplicates, nor are their ids.
+    expect('another agent', run([person(21, { email_hash: 'e1' })], other), '21:added');
+    expect("another agent's id", run([person(1, { email_hash: 'x1' })], other), '1:failed');
+
+    // A client typed in by hand and not yet fingerprinted stops the batch.
+    q(`INSERT INTO public.contacts (user_id, first_name, encrypted_email) VALUES ('${agent}', 'Hand', 'enc:v1:hand');`);
+    expect('an unhashed client', run([person(31)]), 'not ready');
+    q(`UPDATE public.contacts SET email_hash = 'hand', lookup_hashed_at = now()
+        WHERE user_id = '${agent}' AND first_name = 'Hand';`);
+    expect('once hashed', run([person(31, { email_hash: 'hand' })]), '31:duplicate');
+
+    // A client holding a locked lead's ciphertext must not confirm its address.
+    q(`INSERT INTO public.leads (user_id, name, lead_type, encrypted_email, created_at)
+         SELECT '${agent}', 'L' || g, 'contact', 'enc:v1:lead' || g, date_trunc('month', now()) + g * interval '1 second'
+           FROM generate_series(1, public.plan_limit('${agent}', 'leads_per_month') + 1) g;
+       INSERT INTO public.contacts (user_id, first_name, encrypted_email, email_hash, lookup_hashed_at)
+         SELECT '${agent}', 'Copied', 'enc:v1:lead' || (public.plan_limit('${agent}', 'leads_per_month') + 1), 'locked', now();`);
+    expect("a locked lead's copy", run([person(41, { email_hash: 'locked' })]), '41:added');
+
+    // Free: 50 clients. A duplicate past the limit is still only a duplicate.
+    const room = 50 - count();
+    const result = run([
+      ...Array.from({ length: 60 }, (_, i) => person(100 + i)),
+      person(200, { email_hash: 'e1' }),
+    ]);
+    const tally = (status) => String(result.split(' ').filter((r) => r.endsWith(`:${status}`)).length);
+    expect('added up to the limit', tally('added'), String(room));
+    expect('left out past the limit', tally('over_limit'), String(60 - room));
+    expect('duplicates past the limit', tally('duplicate'), '1');
+    expect('clients at the limit', String(count()), '50');
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+  } finally {
+    try {
+      q(`DELETE FROM public.contacts WHERE user_id IN ('${agent}', '${other}');
+         DELETE FROM public.leads WHERE user_id = '${agent}';
+         DELETE FROM auth.users WHERE id IN ('${agent}', '${other}');`);
+    } catch {
+      /* best effort */
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // US-629: contact lookup fingerprints are the service role's alone.
 //   contacts.email_hash / phone_hash let pii-crypto find the client a lead
 //   already is. The browser cannot read them (column grant), cannot write them

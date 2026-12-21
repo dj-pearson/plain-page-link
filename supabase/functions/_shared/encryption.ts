@@ -79,8 +79,25 @@ export async function encryptSecret(plaintext: string | null | undefined): Promi
   if (plaintext === null || plaintext === undefined || plaintext === '') return plaintext;
 
   const salt = crypto.getRandomValues(new Uint8Array(SALT_LENGTH));
-  const iv = crypto.getRandomValues(new Uint8Array(IV_LENGTH));
+  return sealWith(await deriveKey(getMasterKey(), salt), salt, plaintext);
+}
+
+/**
+ * Encrypts many values with one key derivation (US-700): encryptSecret spends
+ * 100k PBKDF2 iterations per value, which is most of the time a 1,000-row
+ * import takes. The values share a random salt, and so a key; each has its own
+ * random IV, which is what AES-GCM needs. The envelope is the same, so
+ * decryptSecret opens them like any other. Empty values come back as null.
+ */
+export async function encryptSecretBatch(values: (string | null)[]): Promise<(string | null)[]> {
+  if (!values.some(Boolean)) return values.map(() => null);
+  const salt = crypto.getRandomValues(new Uint8Array(SALT_LENGTH));
   const key = await deriveKey(getMasterKey(), salt);
+  return await Promise.all(values.map((v) => (v ? sealWith(key, salt, v) : null)));
+}
+
+async function sealWith(key: CryptoKey, salt: Uint8Array, plaintext: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(IV_LENGTH));
 
   const encrypted = new Uint8Array(
     await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(plaintext))

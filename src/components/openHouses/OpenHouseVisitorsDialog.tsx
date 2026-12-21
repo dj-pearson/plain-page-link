@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { toCsv } from '@/lib/csv';
 import {
   formatOpenHouseAddress,
   useOpenHouseVisitors,
@@ -50,16 +51,6 @@ function answersOf(lead: Lead): VisitorAnswers {
 const yesNo = (v: boolean | null | undefined): string =>
   v === true ? 'Yes' : v === false ? 'No' : '';
 
-/**
- * One CSV cell: quoted when it holds a comma, quote or newline, and prefixed
- * with an apostrophe when it starts like a formula — visitor-typed text opened
- * in a spreadsheet must not execute.
- */
-function csvCell(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-}
-
 function exportVisitorsCsv(openHouse: OpenHouse, visitors: Lead[]): void {
   const headers = [
     'Name',
@@ -84,7 +75,7 @@ function exportVisitorsCsv(openHouse: OpenHouse, visitors: Lead[]): void {
       a.heardFrom ?? '',
     ];
   });
-  const csv = [headers, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  const csv = toCsv([headers, ...rows]);
 
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);

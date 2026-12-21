@@ -1,7 +1,7 @@
 import { lazy, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { formatDistanceToNowWords } from '@/lib/relativeTime';
-import { AlertCircle, ChevronRight, Plus, RefreshCw, Search, Users } from 'lucide-react';
+import { AlertCircle, ChevronRight, Plus, RefreshCw, Search, Upload, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,16 +31,20 @@ import { daysBetween, isTouchDue } from '@/lib/keyDates';
 const ALL = 'all';
 
 /*
- * The add form, the contact detail and the upgrade prompt load when they are
+ * The add form, the import, the contact detail and the upgrade prompt load when they are
  * first opened, not with the page (US-431, the US-412 pattern). The form and
  * the detail (which embeds the same form for editing) put react-hook-form and
  * zod (form-vendor, 23 KB gzip) on the route of an agent who came to look at
  * their list. Hovering or focusing what opens them warms the chunk.
  */
 const loadContactFormDialog = () => import('@/components/clients/ContactFormDialog');
+const loadImportDialog = () => import('@/components/clients/ImportContactsDialog');
 const loadContactDetail = () => import('@/components/clients/ContactDetail');
 const ContactFormDialog = lazy(() =>
   loadContactFormDialog().then((m) => ({ default: m.ContactFormDialog }))
+);
+const ImportContactsDialog = lazy(() =>
+  loadImportDialog().then((m) => ({ default: m.ImportContactsDialog }))
 );
 const ContactDetail = lazy(() => loadContactDetail().then((m) => ({ default: m.ContactDetail })));
 const UpgradeModal = lazy(() =>
@@ -49,6 +53,7 @@ const UpgradeModal = lazy(() =>
 
 /** A failed prefetch is retried by the click that needs the chunk. */
 const preloadContactForm = () => void loadContactFormDialog().catch(() => undefined);
+const preloadImport = () => void loadImportDialog().catch(() => undefined);
 const preloadContactDetail = () => void loadContactDetail().catch(() => undefined);
 
 /** "Sam · Emma, Leo": the partner, then everyone else in the household. */
@@ -94,15 +99,21 @@ export default function Clients() {
   const [relationship, setRelationship] = useState<string>(ALL);
   const [dueOnly, setDueOnly] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const { canAdd, planName } = usePlanUsage();
   const addForm = useMountOnFirstOpen(adding);
+  const importDialog = useMountOnFirstOpen(importing);
   const upgradeModal = useMountOnFirstOpen(upgradeOpen);
 
   // The database refuses a client past the plan's limit; asking first means
   // the agent meets the upgrade prompt before filling in a long form, not after.
   const startAdding = () => {
     if (canAdd('contacts')) setAdding(true);
+    else setUpgradeOpen(true);
+  };
+  const startImport = () => {
+    if (canAdd('contacts')) setImporting(true);
     else setUpgradeOpen(true);
   };
 
@@ -138,6 +149,10 @@ export default function Clients() {
     [contacts, query, relationship, dueOnly, now]
   );
 
+  // An agent with nobody here is best served by their old spreadsheet (US-700),
+  // so the empty page leads with that and the header steps back.
+  const isEmpty = !isLoading && !error && contacts.length === 0;
+
   const hasFilters = query.trim() !== '' || relationship !== ALL || dueOnly;
 
   return (
@@ -150,15 +165,28 @@ export default function Clients() {
             checked in.
           </p>
         </div>
-        <Button
-          onClick={startAdding}
-          onPointerEnter={preloadContactForm}
-          onFocus={preloadContactForm}
-          className="self-start sm:self-auto"
-        >
-          <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
-          Add client
-        </Button>
+        <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+          {!isEmpty && (
+            <Button
+              variant="outline"
+              onClick={startImport}
+              onPointerEnter={preloadImport}
+              onFocus={preloadImport}
+            >
+              <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
+              Import
+            </Button>
+          )}
+          <Button
+            variant={isEmpty ? 'outline' : 'default'}
+            onClick={startAdding}
+            onPointerEnter={preloadContactForm}
+            onFocus={preloadContactForm}
+          >
+            <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
+            Add client
+          </Button>
+        </div>
       </div>
 
       <PlanLimitNotice limitKey="contacts" />
@@ -181,24 +209,30 @@ export default function Clients() {
             Try again
           </Button>
         </div>
-      ) : contacts.length === 0 ? (
+      ) : isEmpty ? (
         <div className="rounded-xl border border-dashed border-border bg-card px-6 py-12 text-center">
           <Users className="mx-auto h-10 w-10 text-muted-foreground" aria-hidden="true" />
           <h2 className="mt-4 text-lg font-semibold text-foreground">Start your client sphere</h2>
           <p className="mx-auto mt-2 max-w-prose text-muted-foreground">
-            Add past clients and the people in your sphere, with their partners, kids and pets, the
-            birthdays and home anniversaries worth a card, and how often you want to check in. We
-            will tell you when someone is due.
+            Bring your past clients in from a spreadsheet, birthdays and closing dates included. We
+            will tell you when a birthday or home anniversary is coming up, and when someone is due
+            for a check-in.
           </p>
-          <Button
-            className="mt-6"
-            onClick={startAdding}
-            onPointerEnter={preloadContactForm}
-            onFocus={preloadContactForm}
-          >
-            <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
-            Add your first client
-          </Button>
+          <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Button onClick={startImport} onPointerEnter={preloadImport} onFocus={preloadImport}>
+              <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
+              Import from a spreadsheet
+            </Button>
+            <Button
+              variant="outline"
+              onClick={startAdding}
+              onPointerEnter={preloadContactForm}
+              onFocus={preloadContactForm}
+            >
+              <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
+              Add your first client
+            </Button>
+          </div>
         </div>
       ) : (
         <>
@@ -323,6 +357,16 @@ export default function Clients() {
           }}
         >
           <ContactFormDialog open={adding} onOpenChange={setAdding} onSaved={openContact} />
+        </LazyModal>
+      )}
+      {importDialog.mounted && (
+        <LazyModal
+          onClose={() => {
+            setImporting(false);
+            importDialog.unmount();
+          }}
+        >
+          <ImportContactsDialog open={importing} onOpenChange={setImporting} />
         </LazyModal>
       )}
       {upgradeModal.mounted && (
