@@ -6,6 +6,7 @@ import { getErrorMessage } from '../_shared/errorHelpers.ts';
 import { requireAdmin } from '../_shared/auth.ts';
 import { safeFetch } from '../_shared/ssrf-guard.ts';
 import { errorStatus } from '../_shared/http-error.ts';
+import { CLAUDE_DEFAULT_MODEL, claudeText } from '../_shared/anthropic.ts';
 
 /**
  * Optimize Page Content with AI
@@ -173,8 +174,10 @@ Format your response as JSON with this structure:
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          model: aiConfig.name || 'claude-3-sonnet-20240229',
-          max_tokens: 1500,
+          model: aiConfig.name || CLAUDE_DEFAULT_MODEL,
+          // Thinking counts against max_tokens; low effort keeps it short.
+          max_tokens: 4000,
+          output_config: { effort: 'low' },
           messages: [{
             role: 'user',
             content: prompt + '\n\nRespond with valid JSON only, no other text.'
@@ -188,7 +191,7 @@ Format your response as JSON with this structure:
       }
 
       const anthropicData = await anthropicResponse.json();
-      const content = anthropicData.content[0].text;
+      const content = claudeText(anthropicData);
       // Extract JSON from response (might be wrapped in markdown code blocks)
       const jsonMatch = content.match(/\{[\s\S]*\}/);
       if (jsonMatch) {

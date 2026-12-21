@@ -24,6 +24,7 @@ import {
   rateLimitResponse,
 } from '../_shared/response.ts';
 import { safeFetch } from '../_shared/ssrf-guard.ts';
+import { claudeModelOr, claudeText } from '../_shared/anthropic.ts';
 import { deliveryOutcome, parseMarketingPostRequest, webhookHeaders } from './request.ts';
 
 /**
@@ -144,7 +145,7 @@ Deno.serve(async (req: Request) => {
     const { data: configData } = await supabase
       .from('ai_configuration')
       .select('setting_key, setting_value')
-      .in('setting_key', ['default_model', 'temperature_creative', 'max_tokens_large']);
+      .in('setting_key', ['default_model', 'max_tokens_large']);
 
     const config: Record<string, unknown> = {};
     configData?.forEach((item: { setting_key: string; setting_value: string }) => {
@@ -159,9 +160,11 @@ Deno.serve(async (req: Request) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: config.default_model || 'claude-sonnet-4-5-20250929',
+        // ai_configuration.default_model is shared with the Gemini-backed
+        // functions; only a claude-* value is sent here. No temperature:
+        // claude-sonnet-5-6 rejects sampling parameters.
+        model: claudeModelOr(config.default_model),
         max_tokens: config.max_tokens_large || 8000,
-        temperature: config.temperature_creative || 0.7,
         system:
           'You are a creative social media marketing expert specializing in real estate. Generate unique, engaging content that stands out. NEVER repeat the same angles or hooks. You MUST respond ONLY with valid JSON, no markdown formatting, no code blocks, just pure JSON.',
         messages: [{ role: 'user', content: PROMPT }],
@@ -173,7 +176,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const aiData = await aiResponse.json();
-    const socialContent = parseSocialContent(aiData.content[0].text);
+    const socialContent = parseSocialContent(claudeText(aiData));
 
     const payload = {
       postType: 'marketing',

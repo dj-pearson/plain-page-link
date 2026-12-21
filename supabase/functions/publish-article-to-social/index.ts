@@ -5,6 +5,7 @@ import { safeFetch } from '../_shared/ssrf-guard.ts';
 import { isValidWebhookUrl } from '../_shared/validation.ts';
 import { getSiteUrl } from '../_shared/env.ts';
 import { checkRateLimitDb, type RateLimitConfig } from '../_shared/rate-limiter.ts';
+import { CLAUDE_DEFAULT_MODEL, claudeText } from '../_shared/anthropic.ts';
 
 // Each call spends a Claude request per webhook; generate-article publishes one
 // article at a time, and an admin re-publishing by hand needs a handful.
@@ -162,13 +163,14 @@ Return ONLY valid JSON with this exact structure:
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-5-20250929',
-        max_tokens: 1024,
+        model: CLAUDE_DEFAULT_MODEL,
+        // Thinking counts against max_tokens; low effort keeps it short.
+        max_tokens: 4000,
+        output_config: { effort: 'low' },
         system: 'You are a social media marketing expert. You MUST respond ONLY with valid JSON, no markdown formatting, no code blocks, just pure JSON.',
         messages: [
           { role: 'user', content: prompt }
         ],
-        temperature: 0.7,
       }),
     });
 
@@ -179,7 +181,7 @@ Return ONLY valid JSON with this exact structure:
     }
 
     const aiData = await aiResponse.json();
-    const generatedContent = (aiData.content as Array<{ text?: string }>)?.[0]?.text || '';
+    const generatedContent = claudeText(aiData);
     
     console.log('AI Raw response:', generatedContent);
 

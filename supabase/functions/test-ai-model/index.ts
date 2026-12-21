@@ -3,6 +3,7 @@ import { requireAdmin } from '../_shared/auth.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import { getCorsHeaders } from '../_shared/cors.ts';
 import { successResponse, errorResponse, rateLimitResponse, handleUnexpectedError } from '../_shared/response.ts';
+import { claudeText } from '../_shared/anthropic.ts';
 
 serve(async (req) => {
   const corsHeaders = getCorsHeaders(req.headers.get('origin'));
@@ -71,7 +72,10 @@ serve(async (req) => {
             content: "Reply with exactly: AI model test successful"
           }
         ],
-        max_tokens: 50,
+        // Current Claude models think adaptively and thinking counts against
+        // max_tokens, so 50 would starve the answer.
+        max_tokens: 4000,
+        output_config: { effort: 'low' },
       };
     } else {
       // OpenAI/Lovable AI format
@@ -116,7 +120,7 @@ serve(async (req) => {
     // Extract response based on provider
     let testResult = '';
     if (modelConfig.provider.toLowerCase() === 'anthropic') {
-      testResult = data.content?.[0]?.text || '';
+      testResult = claudeText(data);
     } else {
       testResult = data.choices?.[0]?.message?.content || '';
     }

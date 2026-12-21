@@ -4,6 +4,7 @@ import { getAuthenticatedUser, isServiceRoleRequest } from '../_shared/service-a
 import { successResponse, errorResponse, handleUnexpectedError } from '../_shared/response.ts';
 import { checkRateLimitDb } from '../_shared/rate-limiter.ts';
 import { getFunctionsUrl } from '../_shared/env.ts';
+import { CLAUDE_DEFAULT_MODEL, claudeText, ClaudeRefusalError } from '../_shared/anthropic.ts';
 
 // Timeout constants
 const AI_API_TIMEOUT_MS = 120000; // 2 minutes for AI generation
@@ -221,8 +222,9 @@ export default async (req: Request) => {
     }
 
     // Claude configuration
-    const claudeModel = "claude-sonnet-4-5-20250929";
-    const maxTokens = 8000;
+    const claudeModel = CLAUDE_DEFAULT_MODEL;
+    // Thinking is always on for sonnet-5-6 and counts against max_tokens.
+    const maxTokens = 16000;
     const apiEndpoint = "https://api.anthropic.com/v1/messages";
 
     console.log("[generate-article] Generating article:", { topic: selectedTopic, category: articleCategory });
@@ -368,7 +370,14 @@ mobile real estate marketing`;
 
     // Extract content from Claude response
     let content = '';
-    content = (aiData.content as Array<{ text?: string }>)?.[0]?.text || '';
+    try {
+      content = claudeText(aiData);
+    } catch (e) {
+      if (e instanceof ClaudeRefusalError) {
+        return errorResponse('Claude declined to write this article. Try a different topic.', 'ARTICLE_GENERATE_FAILED', req, 502);
+      }
+      throw e;
+    }
 
     // Validate that content was actually generated
     if (!content || content.trim().length < 100) {

@@ -84,7 +84,7 @@ export function AddModelDialog({ onAdd, isAdding }: AddModelDialogProps) {
               <Label htmlFor="model_name">Display Name *</Label>
               <Input
                 id="model_name"
-                placeholder="e.g., Claude Sonnet 4.5"
+                placeholder="e.g., Claude Sonnet 5.6"
                 value={formData.model_name}
                 onChange={(e) => setFormData({ ...formData, model_name: e.target.value })}
                 required
@@ -96,7 +96,7 @@ export function AddModelDialog({ onAdd, isAdding }: AddModelDialogProps) {
               <Label htmlFor="model_id">Model ID *</Label>
               <Input
                 id="model_id"
-                placeholder="e.g., claude-sonnet-4-5-20250929"
+                placeholder="e.g., claude-sonnet-5-6"
                 value={formData.model_id}
                 onChange={(e) => setFormData({ ...formData, model_id: e.target.value })}
                 required

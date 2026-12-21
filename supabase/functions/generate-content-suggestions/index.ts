@@ -3,6 +3,7 @@ import { requireAdmin } from '../_shared/auth.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.7";
 import { getCorsHeaders } from '../_shared/cors.ts';
 import { errorStatus } from '../_shared/http-error.ts';
+import { claudeText } from '../_shared/anthropic.ts';
 
 serve(async (req) => {
   const corsHeaders = getCorsHeaders(req.headers.get('origin'));
@@ -225,7 +226,7 @@ IMPORTANT: Return ONLY the JSON array, no additional text or explanation.`;
     // Extract content based on provider format
     let content = '';
     if (isAnthropic) {
-      content = aiData.content?.[0]?.text || '';
+      content = claudeText(aiData);
     } else {
       content = aiData.choices?.[0]?.message?.content || '';
     }
