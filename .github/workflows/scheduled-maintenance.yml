@@ -10,6 +10,14 @@ name: Scheduled Maintenance
 # this deploys to does not have the extension, and this needs no new
 # infrastructure to stand up.
 #
+# US-698: the hourly run does real work only once the repository VARIABLE
+# SCHEDULED_MAINTENANCE_LIVE is `true`. The secrets were never set, so the
+# first run that works also handles everything that has been waiting, including
+# account deletions. Without the switch, saving the secrets would set that off
+# at the next :17, before anyone could look at a dry run. Until then each
+# scheduled run is a dry run and is marked failed, so it cannot be mistaken for
+# a working job. Order of events: docs/improvement-loops/DEPLOY.md, Part 3.
+#
 # GitHub's scheduler is best-effort and can be delayed by several minutes under
 # load, and it disables schedules on repositories with no activity for 60 days.
 # Neither matters for hourly maintenance, but both are reasons this must not be
@@ -21,6 +29,11 @@ on:
     # scheduled workflow on GitHub fires at once and queueing is worst.
     - cron: '17 * * * *'
   workflow_dispatch: # so it can be run by hand when something is stuck
+    inputs:
+      dry_run:
+        description: 'Dry run: report what would happen, and change, send or delete nothing'
+        type: boolean
+        default: true
 
 concurrency:
   group: scheduled-maintenance
@@ -38,6 +51,9 @@ jobs:
         env:
           FUNCTIONS_URL: ${{ secrets.SUPABASE_FUNCTIONS_URL }}
           SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          EVENT_NAME: ${{ github.event_name }}
+          ASKED_DRY_RUN: ${{ inputs.dry_run }}
+          LIVE: ${{ vars.SCHEDULED_MAINTENANCE_LIVE }}
         run: |
           set -euo pipefail
 
@@ -47,14 +63,58 @@ jobs:
             exit 1
           fi
 
+          # Real work only when it was asked for in so many words: the switch
+          # for the schedule, the unticked box for a run by hand.
+          mode=dry
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            if [ "${ASKED_DRY_RUN}" = "false" ]; then mode=live; fi
+          elif [ "${LIVE:-}" = "true" ]; then
+            mode=live
+          fi
+
           # -sS shows errors without a progress bar; the body is captured so a
           # partial failure (HTTP 207) can be surfaced in the log.
-          http_status=$(curl -sS -o response.json -w '%{http_code}' \
-            -X POST "${FUNCTIONS_URL}/scheduled-maintenance" \
-            -H "Authorization: Bearer ${SERVICE_ROLE_KEY}" \
-            -H 'Content-Type: application/json' \
-            --max-time 300 \
-            -d '{}')
+          call() {
+            curl -sS -o response.json -w '%{http_code}' \
+              -H "Authorization: Bearer ${SERVICE_ROLE_KEY}" \
+              --max-time 300 "$@"
+          }
+
+          if [ "${mode}" = "dry" ]; then
+            # GET, not POST: a functions app built before the dry run existed
+            # refuses a GET, but would treat the POST as a real run.
+            http_status=$(call "${FUNCTIONS_URL}/scheduled-maintenance?dry_run=true")
+            echo "Dry run. Nothing was changed, sent or deleted. HTTP ${http_status}"
+            if [ "${http_status}" = "405" ]; then
+              echo "::error::The functions app is older than the dry run. Rebuild it, then try again."
+              exit 1
+            fi
+            if ! { [ "${http_status}" = "200" ] || [ "${http_status}" = "207" ]; } \
+              || ! jq -e '.data.dry_run == true' response.json > /dev/null; then
+              echo "::error::The dry run did not come back with a report (HTTP ${http_status})."
+              exit 1
+            fi
+            jq -r '.data.results[] | (if .ok then "  ok    " else "  CHECK " end) + .task + ": " + .detail' response.json
+            {
+              echo '### Dry run: what the hourly job would do'
+              echo
+              echo '| Task | Result |'
+              echo '| --- | --- |'
+              jq -r '.data.results[] | "| " + .task + (if .ok then "" else " (check)" end) + " | " + (.detail | gsub("[|\n]"; " ")) + " |"' response.json
+            } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+            if [ "${http_status}" = "207" ]; then
+              echo "::error::Some tasks could not be worked out (marked CHECK). Fix those before switching the schedule on."
+              exit 1
+            fi
+            if [ "${EVENT_NAME}" != "workflow_dispatch" ]; then
+              echo "::error::The hourly job is not switched on, so this was only a dry run. When the numbers look right, set the repository variable SCHEDULED_MAINTENANCE_LIVE to true."
+              exit 1
+            fi
+            exit 0
+          fi
+
+          http_status=$(call -X POST -H 'Content-Type: application/json' -d '{}' \
+            "${FUNCTIONS_URL}/scheduled-maintenance")
 
           echo "HTTP ${http_status}"
           cat response.json

@@ -1,9 +1,145 @@
 # Deploying the improvement-loop branch
 
-One runbook for everything on `claude/continuous-improvement-loops-fx2ob1`
-that production does not have yet. Lane notes in `progress.txt` give each
-step's reason; this file gives the order. Update it whenever a round adds a
-migration, an edge-function change or a setting.
+One runbook for getting production up to date. Lane notes in `progress.txt`
+give each step's reason; this file gives the order. Update it whenever a round
+adds a migration, an edge-function change or a setting.
+
+**Production is further behind than the list at the bottom of this file.** On
+2026-12-21 it was missing tables, columns and functions from migrations older
+than that list too (for example `teams`, `notifications`, `email_suppressions`,
+`stripe_processed_events`, `leads.email_hash`). Running the list as it stands
+would stop part way through. So start with Part 1, every time.
+
+## Part 1: find out exactly what production is missing
+
+Nothing in this part changes production.
+
+1. **Open a terminal on the server** that runs Supabase (SSH, or Coolify's
+   terminal).
+2. **Find the database container:**
+
+   ```bash
+   docker ps --format '{{.Names}}' | grep supabase-db
+   ```
+
+   Use the name it prints wherever `<db>` appears below.
+3. **Take a full backup.** This one holds everybody's data. Keep it private,
+   copy it off the server, and do not send it to anyone or put it in the
+   repository.
+
+   ```bash
+   docker exec <db> pg_dump -U postgres -h localhost -Fc postgres > agentbio-backup.dump
+   ls -lh agentbio-backup.dump
+   docker exec -i <db> pg_restore --list < agentbio-backup.dump | head
+   ```
+
+   The file must not be empty, and the last command must print a list. If
+   `pg_dump` stops with "permission denied", use `-U supabase_admin`. If it asks
+   for a password, it is `POSTGRES_PASSWORD` in the Supabase stack's settings.
+4. **Take the shape of the database.** This one holds table and rule
+   definitions only, no rows:
+
+   ```bash
+   docker exec <db> pg_dump -U postgres -h localhost --schema-only --schema=public postgres > prod-schema.sql
+   ```
+
+   Do not commit it: a function's code can contain an address or a key.
+5. **Hand over `prod-schema.sql`.** Give it to Claude Code (or whoever works on
+   the repository) and ask for the drift report. They run, on their own
+   computer, with a throwaway Postgres of the same version or newer:
+
+   ```bash
+   docker run --rm -d --name drift-pg -p 127.0.0.1:5433:5432 -e POSTGRES_PASSWORD=scratch postgres:17
+   node scripts/schema-drift.mjs --rehearse --dump prod-schema.sql \
+     --server postgresql://postgres:scratch@localhost:5433/postgres
+   docker stop drift-pg
+   ```
+
+   It needs `psql` and `pg_dump` (the PostgreSQL client tools, version 17 for
+   this image). It refuses any server that is not on the same computer, so it
+   cannot touch production.
+6. **Read `schema-drift-report.md`**, top to bottom:
+
+   | Section | What to do |
+   | --- | --- |
+   | Missing, and the app uses it | These features are broken today. They come first. |
+   | Who can read or change what | "Allows more" lets people see or change what they should not. Fix in the same session. |
+   | Missing, with no direct mention | Still needed. Comes with the migration named beside it. |
+   | Present, but not the same | Usually an older version; the migration named beside it replaces it. |
+   | Only in production | **Leave it.** Ask before removing anything. |
+   | Could not be checked | Look at these by hand. |
+   | Migration by migration | Which files were applied, partly applied, or never. |
+   | Rehearsal | Which files run cleanly on production's own structure, and which stop. |
+   | Not covered by this dump | Storage buckets, storage rules and the sign-up trigger. Check them in the Supabase dashboard. |
+
+## Part 2: catch production up
+
+Do not run any migration on production until the rehearsal is clean.
+
+1. **Get one catch-up plan written from the report:** the ordered list of
+   migrations to run, plus a script for anything that failed in the rehearsal.
+   The first file (`20260806000005_squashed_baseline.sql`) can never be run on a
+   database that already has tables, so whatever is missing from it always needs
+   a script.
+2. **Rehearse the plan on a copy of production with its data.** Restore
+   `agentbio-backup.dump` into a second, private database on the server, and run
+   the plan there. Empty tables accept things real rows do not, so the
+   rehearsal in Part 1 is not enough on its own. Delete the copy afterwards.
+   In particular, these files change or remove data:
+   - `20260901000001` drops the readable email and phone columns on leads. It
+     refuses to run while a lead has no encrypted copy; the note at its top says
+     how to make them (`backfill-lead-pii`).
+   - `20261108000452` moves lead notes into the timeline and drops the old column.
+   - `20261108000456` blanks agent URLs it cannot repair.
+3. **Take a fresh backup** (Part 1, step 3), in a quiet hour.
+4. **Run the plan on production**, then steps 2 and 3 of "Order" below in the
+   same sitting. Stop at the first error and do not skip past it: hand the error
+   over instead.
+5. **Repeat Part 1, steps 4 to 6.** You are done when the first four sections
+   are gone from the report.
+
+## Part 3: switch on the hourly job
+
+The "Scheduled Maintenance" workflow has never once succeeded, because its two
+secrets were never set. Its first real run will send morning emails, email
+agents about leads nobody answered, and **permanently erase accounts whose
+deletion came due months ago**. Do these in order:
+
+1. **Catch up the schema** (Part 2), and rebuild the functions app (step 2 of
+   "Order" below). The dry run needs the new functions code; an older functions
+   app refuses it and does nothing.
+2. **Set two repository secrets** in GitHub, under Settings, Secrets and
+   variables, Actions, tab "Secrets":
+   - `SUPABASE_FUNCTIONS_URL`: the address of the functions app, with no slash
+     at the end.
+   - `SUPABASE_SERVICE_ROLE_KEY`: the same value the functions app has under
+     that name in Coolify.
+
+   Saving them does not start anything. Until step 5, the hourly run only does a
+   dry run, and stays red on purpose.
+3. **Do a dry run.** GitHub, Actions, "Scheduled Maintenance", "Run workflow".
+   Leave "Dry run" ticked. It changes, sends and deletes nothing, and names
+   nobody.
+4. **Read the result** on the run's page:
+   - `account_deletions`: how many accounts would be erased, and how many still
+     have a paid subscription that would be cancelled first. If the number
+     surprises you, stop and look at those requests before going on. Erasing
+     cannot be undone.
+   - `digests`: how many morning emails would go out now, and over the day.
+   - `overdue_leads`: how many agents would be emailed about leads from the
+     last seven days.
+   - `data_exports`: how many people asked for their data and are waiting. The
+     job sends three an hour.
+   - Anything marked CHECK could not be worked out, usually because a table or
+     column is still missing. Go back to Part 1.
+   - The dry run reads; it does not prove the writes will work. That is what
+     catching up the schema first is for.
+5. **Let it run.** In the same settings page, tab "Variables", add
+   `SCHEDULED_MAINTENANCE_LIVE` with the value `true`. The next hourly run (17
+   minutes past) is real. To pause it later, delete the variable. To run it once
+   by hand instead, use "Run workflow" with "Dry run" unticked.
+6. **Check the first real run.** It should be green. A warning that some tasks
+   failed is explained in its log, and those tasks are tried again an hour later.
 
 ## Before you start
 
@@ -40,8 +176,8 @@ app and the frontend depend on each other in both directions:
   those away, so the live Leads page errors from step 1 until step 3 is done.
 - The new functions need the new columns, so step 2 cannot go first.
 
-1. **Apply the migrations** in filename order (list below), then run
-   `NOTIFY pgrst, 'reload schema';`.
+1. **Apply the migrations your catch-up plan names** (Part 2), in its order,
+   then run `NOTIFY pgrst, 'reload schema';`.
    - It has to come before step 2. The new submit-lead writes
      `leads.phone_hash` and `leads.visitor_id`. If the new code runs before
      those columns exist, every lead insert fails.
@@ -72,7 +208,11 @@ app and the frontend depend on each other in both directions:
 9. **Search consoles.** Submit `/sitemap-profiles.xml` to Google Search
    Console and Bing if you have not already.
 
-## Migrations not yet in production (filename order)
+## Newest migrations (filename order)
+
+None of these had reached production when they were written. They are **not the
+whole list**: older ones are missing too. Which files to run comes from the
+drift report (Part 1), not from here.
 
 ```
 20261107000263_listing_view_stats.sql

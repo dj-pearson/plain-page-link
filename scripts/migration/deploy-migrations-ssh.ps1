@@ -10,7 +10,7 @@ $SSH_USER = "root"  # Or your SSH username
 $SSH_PORT = "22"
 $SSH_PASSWORD = "Foot5ballCloser08!"  # Your SSH password - will use sshpass if available
 
-$DB_PASSWORD = "C2o2aHEhDjLf5R6Q5mKnD7O1FTSR0s24"
+$DB_PASSWORD = $env:PGPASSWORD
 $CONTAINER_NAME = "supabase-db-rwwccs4k8o8kog4s0w4ggggg"  # From your screenshot
 
 # Local paths
