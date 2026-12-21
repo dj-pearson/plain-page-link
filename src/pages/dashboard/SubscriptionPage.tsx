@@ -12,7 +12,8 @@ import { clearPlanIntent } from '@/lib/signupIntent';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Loader2, ExternalLink, CreditCard, CircleCheck, Clock, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { useSubscription, stripePriceIdFor, type SubscriptionPlan } from '@/hooks/useSubscription';
+import { useSubscription, type SubscriptionPlan } from '@/hooks/useSubscription';
+import { checkoutErrorMessage, planUnavailable, stripePriceIdFor } from '@/lib/stripePrice';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useToast } from '@/hooks/use-toast';
 import { edgeFunctions } from '@/lib/edgeFunctions';
@@ -124,20 +125,10 @@ export default function SubscriptionPage() {
     plan: SubscriptionPlan,
     chosenInterval: 'month' | 'year' = interval
   ) => {
-    // From the plan row, at the interval the agent chose. This read
-    // plan.stripe_price_id_monthly off src/config/pricing-plans.ts, whose
-    // values were the literals 'price_starter_monthly' and friends — not price
-    // ids that exist in any Stripe account. create-checkout-session only checks
-    // /^price_/, so they passed validation and Stripe answered "No such price",
-    // which reached the agent as "Could not start checkout" (US-118).
+    // From the plan row, at the interval the agent chose; null for a
+    // placeholder id (US-118, US-696). requestChange has already said so.
     const priceId = stripePriceIdFor(plan, chosenInterval);
-    if (!priceId) {
-      toast({
-        title: 'Not available yet',
-        description: `${plan.name} has no ${chosenInterval === 'year' ? 'annual' : 'monthly'} price configured. Please contact support.`,
-      });
-      return;
-    }
+    if (!priceId) return;
     setActionPlan(plan.name);
     try {
       const { data, error } = await edgeFunctions.invoke('create-checkout-session', {
@@ -166,10 +157,10 @@ export default function SubscriptionPage() {
           void queryClient.invalidateQueries({ queryKey: ['user-subscription'] });
         }
       }
-    } catch {
+    } catch (error) {
       toast({
         title: 'Error',
-        description: 'Could not change your plan. Please try again.',
+        description: checkoutErrorMessage(error, 'Could not change your plan. Please try again.'),
         variant: 'destructive',
       });
     } finally {
@@ -200,6 +191,11 @@ export default function SubscriptionPage() {
 
   /** Free agents go straight to Checkout; paying agents confirm first. */
   const requestChange = (plan: SubscriptionPlan, chosenInterval: 'month' | 'year' = interval) => {
+    const unavailable = planUnavailable(plan, chosenInterval);
+    if (unavailable) {
+      toast({ title: 'Not on sale yet', description: unavailable.message });
+      return;
+    }
     if (currentPlanId === 'free') {
       void handleUpgrade(plan, chosenInterval);
     } else {
@@ -349,7 +345,7 @@ export default function SubscriptionPage() {
                 <th className="p-3 text-left font-medium text-muted-foreground">Feature</th>
                 {plans.map((plan) => {
                   const price = interval === 'year' ? plan.price_yearly : plan.price_monthly;
-                  const purchasable = Number(price) > 0 && !!stripePriceIdFor(plan, interval);
+                  const unavailable = planUnavailable(plan, interval);
                   return (
                     <th key={plan.name} className="p-3 text-center">
                       <div className="font-semibold capitalize text-foreground">{plan.name}</div>
@@ -365,12 +361,10 @@ export default function SubscriptionPage() {
                       ) : Number(price) > 0 ? (
                         <Button
                           size="sm"
-                          className="mt-2"
+                          className="mt-2 min-h-[44px]"
                           onClick={() => requestChange(plan)}
-                          disabled={actionPlan === plan.name || !purchasable}
-                          // A plan with no Stripe price is not purchasable. It
-                          // used to send a placeholder id and fail at Stripe.
-                          title={purchasable ? undefined : 'Not available for purchase yet'}
+                          disabled={actionPlan === plan.name || !!unavailable}
+                          aria-describedby={unavailable ? `plan-note-${plan.name}` : undefined}
                         >
                           {actionPlan === plan.name ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
@@ -381,6 +375,14 @@ export default function SubscriptionPage() {
                           )}
                         </Button>
                       ) : null}
+                      {unavailable && Number(price) > 0 && currentPlanId !== plan.name && (
+                        <div
+                          id={`plan-note-${plan.name}`}
+                          className="mt-1 text-xs font-normal text-muted-foreground"
+                        >
+                          {unavailable.short}
+                        </div>
+                      )}
                     </th>
                   );
                 })}
@@ -399,6 +401,17 @@ export default function SubscriptionPage() {
               ))}
             </tbody>
           </table>
+          {plans.some(
+            (plan) =>
+              Number(plan.price_monthly) > 0 &&
+              plan.name !== currentPlanId &&
+              planUnavailable(plan, interval)?.short === 'Not on sale yet'
+          ) && (
+            <p className="mt-4 text-sm text-muted-foreground">
+              Some plans can&apos;t be bought online yet. Email support@agentbio.net and we&apos;ll
+              help you.
+            </p>
+          )}
         </CardContent>
       </Card>
 

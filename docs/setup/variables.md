@@ -109,10 +109,14 @@ These are automatically available in all Edge Functions - you don't need to set 
 
 | Plan | Monthly | Yearly (17% off) | Features |
 |------|---------|------------------|----------|
-| **Starter** | $19/month | $189/year | 10 listings, 15 links, 90-day analytics |
-| **Professional** | $39/month | $389/year | 25 listings, unlimited links, custom domain |
-| **Team** | $29/agent/month | $289/agent/year | Unlimited everything, priority support |
-| **Enterprise** | $99/month | $989/year | Custom solutions, API access, dedicated support |
+| **Starter** | $29/month | $290/year | 10 listings, 15 links, 90-day analytics |
+| **Professional** | $49/month | $490/year | 25 listings, unlimited links, 1-year analytics |
+| **Team** | $99/month | $990/year | Unlimited listings and links, priority support |
+| **Enterprise** | $299/month | $2,990/year | Unlimited everything, priority support |
+
+Checkout reads its prices from `subscription_plans`, not from these variables:
+set them with `docs/deploy/stripe-prices.md`. The variables only help
+`stripe-webhook` recognise a price that is no longer in the table.
 
 #### Setting Up Stripe Products
 

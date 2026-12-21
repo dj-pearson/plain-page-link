@@ -14,7 +14,8 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
-import { useSubscription, stripePriceIdFor } from '@/hooks/useSubscription';
+import { useSubscription, type SubscriptionPlan } from '@/hooks/useSubscription';
+import { checkoutErrorMessage, planUnavailable, stripePriceIdFor } from '@/lib/stripePrice';
 import { supabase } from '@/integrations/supabase/client';
 import { edgeFunctions } from '@/lib/edgeFunctions';
 import { AddOnWaitlist } from '@/components/pricing/AddOnWaitlist';
@@ -229,8 +230,8 @@ export default function Pricing() {
         window.location.href = checkoutSuccessUrl(window.location.origin, planName);
     } catch (error) {
       toast({
-        title: 'Error',
-        description: 'Failed to create checkout session',
+        title: "Checkout didn't open",
+        description: checkoutErrorMessage(error, 'Please try again in a minute.'),
         variant: 'destructive',
       });
     }
@@ -246,6 +247,14 @@ export default function Pricing() {
   const isCurrentPlan = (planName: string) => {
     return subscription?.plan_name === planName;
   };
+
+  const interval = isYearly ? 'year' : 'month';
+
+  /** Why a paid plan has no working button, in words (US-696). */
+  const unavailableMessage = (plan: SubscriptionPlan) =>
+    plan.name === 'free' || isCurrentPlan(plan.name)
+      ? null
+      : (planUnavailable(plan, interval)?.message ?? null);
 
   return (
     <>
@@ -344,17 +353,21 @@ export default function Pricing() {
                       </ul>
                     </CardContent>
 
-                    <CardFooter>
+                    <CardFooter className="flex-col items-stretch gap-2">
                       <Button
                         className="w-full"
                         variant={plan.name === 'professional' ? 'default' : 'outline'}
                         disabled={
-                          isCurrentPlan(plan.name) ||
-                          plan.name === 'enterprise' ||
-                          !stripePriceIdFor(plan, isYearly ? 'year' : 'month')
+                          plan.name !== 'free' &&
+                          (isCurrentPlan(plan.name) ||
+                            plan.name === 'enterprise' ||
+                            !stripePriceIdFor(plan, interval))
+                        }
+                        aria-describedby={
+                          unavailableMessage(plan) ? `plan-note-${plan.name}` : undefined
                         }
                         onClick={() => {
-                          const priceId = stripePriceIdFor(plan, isYearly ? 'year' : 'month');
+                          const priceId = stripePriceIdFor(plan, interval);
                           if (priceId) handleSubscribe(priceId, plan.name);
                         }}
                         asChild={plan.name === 'free'}
@@ -365,12 +378,17 @@ export default function Pricing() {
                           'Current Plan'
                         ) : plan.name === 'enterprise' ? (
                           'Contact Sales'
-                        ) : !stripePriceIdFor(plan, isYearly ? 'year' : 'month') ? (
+                        ) : !stripePriceIdFor(plan, interval) ? (
                           'Coming Soon'
                         ) : (
                           'Subscribe'
                         )}
                       </Button>
+                      {unavailableMessage(plan) && (
+                        <p id={`plan-note-${plan.name}`} className="text-sm text-muted-foreground">
+                          {unavailableMessage(plan)}
+                        </p>
+                      )}
                     </CardFooter>
                   </Card>
                 ))}

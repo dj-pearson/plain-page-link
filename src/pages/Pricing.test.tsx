@@ -4,7 +4,9 @@
  * page an agent buys from.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { renderWithProviders, screen, within } from '@/test/test-utils';
+import { renderWithProviders, screen, userEvent, within } from '@/test/test-utils';
+
+const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 
 vi.mock('@/hooks/useSubscription', async (orig) => {
   const actual = await orig<typeof import('@/hooks/useSubscription')>();
@@ -31,8 +33,8 @@ vi.mock('@/hooks/useSubscription', async (orig) => {
           price_monthly: 49,
           price_yearly: 490,
           stripe_price_id: null,
-          stripe_price_id_monthly: 'price_pro_m',
-          stripe_price_id_yearly: 'price_pro_y',
+          stripe_price_id_monthly: 'price_1QproMonthlyAB',
+          stripe_price_id_yearly: 'price_1QproYearlyABC',
           features: {
             analytics: true,
             customThemes: true,
@@ -53,6 +55,29 @@ vi.mock('@/hooks/useSubscription', async (orig) => {
             sms_per_month: 500,
           },
         },
+        {
+          // What production held (US-696): an id Stripe has never issued.
+          id: 'p-team',
+          name: 'team',
+          price_monthly: 99,
+          price_yearly: 990,
+          stripe_price_id: null,
+          stripe_price_id_monthly: 'price_team_monthly',
+          stripe_price_id_yearly: null,
+          features: {},
+          limits: { listings: -1 },
+        },
+        {
+          id: 'p-starter',
+          name: 'starter',
+          price_monthly: 29,
+          price_yearly: 290,
+          stripe_price_id: null,
+          stripe_price_id_monthly: 'price_1QstarterMonth',
+          stripe_price_id_yearly: null,
+          features: {},
+          limits: { listings: 10 },
+        },
       ],
     }),
   };
@@ -62,7 +87,7 @@ vi.mock('@/components/pricing/AddOnWaitlist', () => ({ AddOnWaitlist: () => null
 vi.mock('@/components/layout/PublicHeader', () => ({ PublicHeader: () => null }));
 vi.mock('@/components/layout/PublicFooter', () => ({ PublicFooter: () => null }));
 vi.mock('@/components/SEOHead', () => ({ SEOHead: () => null }));
-vi.mock('@/lib/edgeFunctions', () => ({ edgeFunctions: { invoke: vi.fn() } }));
+vi.mock('@/lib/edgeFunctions', () => ({ edgeFunctions: { invoke: invokeMock } }));
 
 import Pricing from './Pricing';
 
@@ -85,5 +110,38 @@ describe('Pricing plan cards', () => {
     }
     // Metered in the database, not delivered by the product yet.
     expect(items.join(' ')).not.toMatch(/sms|text message|automated email|workflow|sequence/i);
+  });
+});
+
+describe('Pricing plans without a Stripe price (US-696)', () => {
+  const card = (name: RegExp) =>
+    within(screen.getByRole('heading', { name }).closest('div.relative') as HTMLElement);
+
+  it('keeps the card, says why it cannot be bought, and calls nothing', async () => {
+    renderWithProviders(<Pricing />);
+    const team = card(/^team$/i);
+    expect(team.getByText('$99')).toBeInTheDocument();
+    const button = team.getByRole('button', { name: 'Coming Soon' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription(/can't buy Team online yet/i);
+    await userEvent.click(button);
+    expect(invokeMock).not.toHaveBeenCalled();
+  });
+
+  it('sells the monthly plan but not a yearly one it has no price for', async () => {
+    renderWithProviders(<Pricing />);
+    expect(card(/^starter$/i).getByRole('button', { name: 'Subscribe' })).toBeEnabled();
+
+    await userEvent.click(screen.getByRole('switch'));
+    expect(card(/^starter$/i).getByRole('button', { name: 'Coming Soon' })).toBeDisabled();
+    expect(card(/^starter$/i).getByText(/Choose monthly billing/)).toBeInTheDocument();
+    expect(card(/^professional$/i).getByRole('button', { name: 'Subscribe' })).toBeEnabled();
+  });
+
+  it('leaves the free plan a working sign-up link', () => {
+    renderWithProviders(<Pricing />);
+    const link = card(/^free$/i).getByRole('link', { name: 'Get Started' });
+    expect(link).toHaveAttribute('href', '/auth/register');
+    expect(link).not.toHaveAttribute('disabled');
   });
 });
