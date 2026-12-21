@@ -10779,6 +10779,338 @@
       "priority": 2,
       "passes": false,
       "notes": "This was carried over from round 19 findings. It is the same class of bug as US-650, and the guard test's vh/dvh pair convention applies. (follow-up from US-678)"
+    },
+    {
+      "id": "US-692",
+      "lane": "seo",
+      "round": 21,
+      "wave": 1,
+      "title": "Every one-segment URL redirects to the homepage in production: agent profiles, /pricing, /blog, /dashboard, /robots.txt, /sitemap.xml",
+      "description": "public/_redirects ends with `/:username /index.html 200`. Cloudflare Pages canonicalises /index.html to /, so the rewrite answers 308 Location: / instead of 200. Redirect rules also run before static assets, so /robots.txt and /sitemap.xml are caught too. Rules of the form `/x/* /index.html 200` are dropped as infinite loops, so /dashboard/leads and /auth/callback answer 404. Reproduced locally with wrangler 4.176.2 pages dev. Rewriting to `/` instead of `/index.html` fixes profiles and /dashboard/* but still shadows robots.txt and serves the homepage for /pricing, so the one-segment rule must go and functions/[username].ts must serve the app shell itself.",
+      "acceptanceCriteria": [
+        "Under wrangler pages dev against a real or representative dist: a profile URL, /dashboard, /dashboard/leads, /auth/callback, /open-house/x, /jane/review and /jane/listing/x answer 200 with the app and no redirect",
+        "/robots.txt, /sitemap.xml, /llms.txt, /version.json and /manifest.json answer their own file",
+        "/pricing and /blog reach their own prerendered page (200, or a redirect to the trailing-slash form), never the homepage",
+        "Unknown nested paths and reserved segments still answer 404; crawler profile tags and the per-agent manifest link still work",
+        "No rule in _redirects targets /index.html with status 200; a unit test fails if one returns"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "From the 2026-12-21 deep dive (production checked read-only). Verified live 2026-12-21: 11 of 11 sitemap profiles answered 308 to /, for people and for Googlebot and facebookexternalhit."
+    },
+    {
+      "id": "US-693",
+      "lane": "seo",
+      "round": 21,
+      "wave": 1,
+      "title": "A smoke check of the live URLs, so a broken deploy is noticed in an hour rather than in weeks",
+      "description": "Nothing requests the deployed site after a deploy; US-692 was live unnoticed. Add a dependency-free script that requests key production URLs without following redirects and checks status, content type and an identifying string, plus a scheduled and manually runnable workflow.",
+      "acceptanceCriteria": [
+        "scripts/smoke-live.mjs checks homepage, pricing, blog, robots.txt, sitemap.xml, sitemap-profiles.xml, one profile taken from that sitemap, dashboard and the functions health check, against a base URL argument",
+        "It makes only GET/HEAD requests and prints no agent's name or username",
+        "It exits non-zero with one plain line per failure; its judging logic is unit tested",
+        "A workflow runs it on a schedule and by hand"
+      ],
+      "priority": 1,
+      "passes": false,
+      "dependsOn": ["US-692"],
+      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+    },
+    {
+      "id": "US-694",
+      "lane": "leads",
+      "round": 21,
+      "wave": 1,
+      "title": "An enquiry must be stored even when the database is behind the code",
+      "description": "supabase/functions/submit-lead/index.ts reads and writes leads.email_hash and leads.phone_hash. Production has neither column (42703), so the repeat-enquiry read throws or the insert is refused and the visitor's enquiry is lost with a 500. An optional lookup column must never cost a lead.",
+      "acceptanceCriteria": [
+        "A missing optional column (42703 or PGRST204) on the repeat lookup is logged, reported and treated as no earlier enquiry",
+        "The insert retries without the optional columns that do not exist (email_hash, phone_hash, visitor_id and similar) and stores the lead; required columns and any other error still fail",
+        "The step-two token and the locked-lead check degrade the same way: a failure to determine whether a lead is locked never hands contact details on",
+        "The logic lives in _shared without Deno globals and is unit tested, including that a real error is not swallowed"
+      ],
+      "priority": 1,
+      "passes": false,
+      "parent": "US-146",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+    },
+    {
+      "id": "US-695",
+      "lane": "enterprise",
+      "round": 21,
+      "wave": 1,
+      "title": "Tell exactly how production's schema differs from the migrations, and give one safe route to catch up",
+      "description": "Production lacks tables (teams, team_members, notifications, invoices, digest_runs, email_suppressions, stripe_processed_events, account_deletion_log, rate_limits, lead_routing_rules), columns (leads.email_hash, phone_hash, visitor_id, update_token_hash; profiles.timezone; contacts.email_hash) and functions. docs/improvement-loops/DEPLOY.md assumes everything before 20261107 is applied; it is not, so following it fails part way.",
+      "acceptanceCriteria": [
+        "scripts/schema-drift.mjs compares a schema-only pg_dump of production with a database built from the migrations and lists missing tables, columns, functions, policies, triggers and indexes, and objects only production has",
+        "It never connects to production and never prints row data",
+        "It is tested against a scratch Postgres with a deliberately drifted schema",
+        "DEPLOY.md starts with the drift check, states that older migrations are missing too, and says how to take the dump, a backup and what to do with the report; no step tells the owner to apply migrations blind"
+      ],
+      "priority": 1,
+      "passes": false,
+      "parent": "US-146",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+    },
+    {
+      "id": "US-696",
+      "lane": "enterprise",
+      "round": 21,
+      "wave": 1,
+      "title": "Checkout offers placeholder Stripe prices, so nobody can buy a plan",
+      "description": "subscription_plans in production holds the literals price_starter_monthly, price_professional_monthly and price_team_monthly, and no yearly prices. create-checkout-session accepts anything matching /^price_/, so Stripe refuses it and the agent sees a generic failure.",
+      "acceptanceCriteria": [
+        "A placeholder id is treated as not configured in the pricing page, the subscription page and create-checkout-session: the buyer gets a plain message and no Stripe call is made",
+        "A migration clears the placeholder values, touching no real id, and does not break the seed",
+        "create-checkout-session accepts only a price that belongs to a row in subscription_plans",
+        "One documented command or SQL snippet sets the six real ids; the admin or runbook says which are missing"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+    },
+    {
+      "id": "US-697",
+      "lane": "enterprise",
+      "round": 21,
+      "wave": 1,
+      "title": "CI on main has been red since at least 2026-10-01, so it protects nothing",
+      "description": "Playwright cannot install Chromium on the runner image (ubuntu26.04 unsupported by the pinned version), deno check reports 29 type errors, and npm audit reports 1 critical and 4 high advisories.",
+      "acceptanceCriteria": [
+        "Jobs that install Playwright run on an image the pinned version supports",
+        "deno check over the edge functions reports no errors, by fixing the types, not by loosening the check",
+        "npm audit at the level CI uses passes without a breaking upgrade forced blindly; any advisory that cannot be fixed is listed with its reason",
+        "No test or check is skipped, disabled or weakened"
+      ],
+      "priority": 1,
+      "passes": false,
+      "parent": "US-090",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+    },
+    {
+      "id": "US-698",
+      "lane": "enterprise",
+      "round": 21,
+      "wave": 1,
+      "title": "A dry run for the hourly job, so its first ever run in production holds no surprises",
+      "description": "The Scheduled Maintenance workflow has failed 2,500 times and never succeeded because SUPABASE_FUNCTIONS_URL and SUPABASE_SERVICE_ROLE_KEY are not set. Its first success will send digests and carry out due account deletions that have been waiting for months.",
+      "acceptanceCriteria": [
+        "scheduled-maintenance accepts dry_run: true and reports counts per task (overdue leads, deletions due, exports queued, digests due) without writing, sending or deleting anything",
+        "The workflow_dispatch form offers the dry run and the output names no person",
+        "Tests prove a dry run performs no write, send or delete",
+        "DEPLOY.md gives the order: catch up the schema, set the secrets, dry run, then let the schedule run"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+    },
+    {
+      "id": "US-699",
+      "lane": "marketing",
+      "round": 21,
+      "wave": 1,
+      "title": "'Your own domain' is sold on Professional and nothing serves it",
+      "description": "src/lib/planCardCopy.ts prints 'Your own domain' and SubscriptionPage and UpgradeModal list custom domains, but no code routes or verifies one.",
+      "acceptanceCriteria": [
+        "No pricing card, upgrade dialog, subscription page or marketing copy claims a custom domain",
+        "A claims test fails if it returns before the feature ships",
+        "The database column, trigger and plan flag stay, so the feature can be built later without a migration"
+      ],
+      "priority": 2,
+      "passes": false,
+      "parent": "US-127",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+    },
+    {
+      "id": "US-700",
+      "lane": "leads",
+      "round": 21,
+      "wave": 1,
+      "title": "Import past clients from a spreadsheet",
+      "description": "Clients can be added only by hand or from a lead (src/pages/dashboard/Clients.tsx has no import), so an agent with years of clients starts from an empty page and birthday reminders have nothing to remind about.",
+      "acceptanceCriteria": [
+        "Upload a CSV, columns are matched automatically with a manual mapping step, and the first rows are previewed: name, first, last, email, phone, tags, birthday, closing date, address, notes",
+        "Rows are encrypted and written through an edge function in batches, never by a direct browser insert of plaintext; malformed rows go to a downloadable rejects file",
+        "People who already exist (same email or phone) are skipped, so importing the same file twice adds nobody",
+        "The plan's contact limit is respected and explained before the import starts",
+        "Birthdays and closing dates become contact_key_dates; a date without a year is stored with year_known false",
+        "A template CSV can be downloaded and the empty Clients page leads with the import"
+      ],
+      "priority": 2,
+      "passes": false,
+      "parent": "US-129",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only). Owns US-680's import half."
+    },
+    {
+      "id": "US-701",
+      "lane": "marketing",
+      "round": 21,
+      "wave": 2,
+      "title": "Measure where new agents stall between signup and first lead",
+      "description": "No signup, onboarding or first-listing event is recorded anywhere, so the drop-off between about 11 published profiles and 5 public listings cannot be explained.",
+      "acceptanceCriteria": [
+        "An activation_events table (or equivalent) records signed_up, onboarding_completed, profile_published, first_listing, first_link_copied and first_lead once per agent, written by triggers or a guarded function, with no contact details",
+        "Agents cannot write or read other agents' rows",
+        "Admins see the funnel by signup week, with counts and conversion between steps",
+        "Existing agents are backfilled from rows that already prove a step"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+    },
+    {
+      "id": "US-702",
+      "lane": "marketing",
+      "round": 21,
+      "wave": 2,
+      "title": "Nudge agents who sign up and stop",
+      "description": "There is no activation email. Default decision, open to the owner's change: at most two nudges, on day 3 and day 7, naming the agent's own next step; treated as marketing, so they carry an unsubscribe link and honour suppressions.",
+      "acceptanceCriteria": [
+        "The hourly job sends at most two nudges per agent, each at most once, choosing the next step from the same logic as profileCompletion.ts",
+        "Nothing is sent unless ACTIVATION_NUDGES_ENABLED is 'true' and COMPANY_POSTAL_ADDRESS is set",
+        "Agents older than 14 days when the feature starts are never nudged",
+        "Each email carries List-Unsubscribe and honours email_suppressions and a settings opt-out"
+      ],
+      "priority": 3,
+      "passes": false,
+      "dependsOn": ["US-701"],
+      "parent": "US-626",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+    },
+    {
+      "id": "US-703",
+      "lane": "leads",
+      "round": 21,
+      "wave": 2,
+      "title": "Email a client in the agent's name, with consent and an unsubscribe link",
+      "description": "Every sequence, listing match and review request needs one compliant way to email an agent's client. _shared/email.ts sends only as the platform.",
+      "acceptanceCriteria": [
+        "sendClientEmail sends as '<agent> via AgentBio' with Reply-To the agent, a footer with the agent's name, brokerage, licence, postal address and unsubscribe link, and List-Unsubscribe headers",
+        "Marketing email is refused without recorded consent, without the agent's postal address, or to a suppressed address; every refusal returns a reason",
+        "An unsubscribe applies to that agent and takes one confirmation; bounces and complaints suppress globally",
+        "Each send appears on the client's timeline and is charged through consume_plan_quota, refunded if the send fails",
+        "Public forms and the kiosk record consent with an unticked checkbox; settings let the agent enter a postal address"
+      ],
+      "priority": 2,
+      "passes": false,
+      "parent": "US-135",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+    },
+    {
+      "id": "US-704",
+      "lane": "leads",
+      "round": 21,
+      "wave": 2,
+      "title": "A deal record with buyer and seller stages, and a pipeline page",
+      "description": "A lead marked converted is the end of the story: there is no side, stage, property, price or expected close.",
+      "acceptanceCriteria": [
+        "deals has owner-only RLS, a side (buy or sell), a stage restricted to that side's list, status, contact, optional lead and listing, prices, expected close and notes",
+        "/dashboard/pipeline has Buyers and Sellers tabs: columns on wide screens, a grouped list with a stage picker on phones, all usable by keyboard",
+        "A deal can be started from a lead or a client; starting from a lead creates or links the client and never duplicates one",
+        "Each stage change is recorded in the deal's history",
+        "Commission is never exposed publicly",
+        "GDPR export and account deletion include deals"
+      ],
+      "priority": 2,
+      "passes": false,
+      "parent": "US-131",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+    },
+    {
+      "id": "US-705",
+      "lane": "enterprise",
+      "round": 21,
+      "wave": 3,
+      "title": "Follow-up sequences run: a durable step queue behind the workflow builder",
+      "description": "start_workflow_execution only inserts a row, execute-workflow has no caller, its email step is skipped and its delay is an in-process timer.",
+      "acceptanceCriteria": [
+        "A new lead or a deal stage change queues each matching active workflow once",
+        "The hourly job claims due steps with FOR UPDATE SKIP LOCKED, runs them, and a delay step schedules the next one; two concurrent runs never run a step twice",
+        "Email steps send through sendClientEmail; a refusal is shown on the run as the reason, not as success",
+        "A failing step is retried up to three times and then stops the run",
+        "A sequence stops when the client unsubscribes, or the lead is closed or lost"
+      ],
+      "priority": 2,
+      "passes": false,
+      "dependsOn": ["US-703", "US-704"],
+      "parent": "US-136",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+    },
+    {
+      "id": "US-706",
+      "lane": "enterprise",
+      "round": 21,
+      "wave": 3,
+      "title": "Ready-made follow-up sequences an agent can switch on",
+      "description": "workflow_templates is empty, so every agent faces a blank builder.",
+      "acceptanceCriteria": [
+        "Four templates ship: new buyer, new seller, open house follow-up and past-client check-in; each copy step is plain, editable and makes no invented claim",
+        "Workflows offers 'Start from a template', created switched off",
+        "Before switching on, the agent sees what will be sent and when, and any missing setup such as postal address",
+        "Pricing and feature copy may mention follow-up emails only once US-705 passes, and says no more than ships"
+      ],
+      "priority": 2,
+      "passes": false,
+      "dependsOn": ["US-705"],
+      "parent": "US-136",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+    },
+    {
+      "id": "US-707",
+      "lane": "leads",
+      "round": 21,
+      "wave": 3,
+      "title": "Closing a deal makes a past client, a home anniversary and a review request",
+      "description": "Nothing happens after a deal closes, though the closing date and address drive every later touch.",
+      "acceptanceCriteria": [
+        "Mark closed collects closing date, price and property, in one transaction",
+        "The client becomes a past client and gets a home-anniversary key date; a sell-side close marks the linked listing sold with its date and price",
+        "A follow-up task to ask for a review, with the agent's review link, is created for 7 days later",
+        "Mark lost asks for a reason",
+        "Repeating the action creates nothing twice"
+      ],
+      "priority": 2,
+      "passes": false,
+      "dependsOn": ["US-704"],
+      "parent": "US-132",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+    },
+    {
+      "id": "US-708",
+      "lane": "listings",
+      "round": 21,
+      "wave": 3,
+      "title": "'3 buyers match this listing'",
+      "description": "Buyer criteria are captured by the forms and used by nothing.",
+      "acceptanceCriteria": [
+        "A buy-side deal holds criteria (price range, minimum beds and baths, property types, areas), prefilled from the lead",
+        "A SQL function returns the agent's own open buyers a listing suits, with a one-line reason; blank criteria match anything; a price that cannot be read as a number never matches a price limit silently",
+        "A listing shows its match count after add or edit and on its card; a buyer's deal shows matching listings",
+        "Tests cover price boundaries, blank criteria, area by city and by zip, and that another agent's buyers never appear"
+      ],
+      "priority": 2,
+      "passes": false,
+      "dependsOn": ["US-704"],
+      "parent": "US-139",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+    },
+    {
+      "id": "US-709",
+      "lane": "listings",
+      "round": 21,
+      "wave": 4,
+      "title": "Send a listing to the buyers it matches",
+      "description": "Once matches are known, the agent should be able to act on them in one step.",
+      "acceptanceCriteria": [
+        "The agent sees who will receive the email and who will not, with the reason, before sending",
+        "Sending goes through sendClientEmail as marketing, so consent, suppression and quota apply",
+        "The same listing is never sent to the same client twice, including under a double click"
+      ],
+      "priority": 3,
+      "passes": false,
+      "dependsOn": ["US-703", "US-708"],
+      "parent": "US-139",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
     }
   ]
 }

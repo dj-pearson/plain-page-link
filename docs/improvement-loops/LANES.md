@@ -71,10 +71,16 @@ updates it every round.
 
 ## Status
 
-Paused by the owner after round 20 (2026-11-09). Twenty rounds shipped about
-200 stories (US-263 to US-678); open follow-ups are the `passes: false`
-stories with a `lane` in `prd.json`. The branch has not been deployed yet: see
-`DEPLOY.md`.
+Round 21 opened by the owner on 2026-12-21, from the platform deep dive: stories
+US-692 to US-709. It runs in waves rather than one story per lane, because the
+stories depend on each other (`wave` and `dependsOn` in `prd.json`):
+
+1. Production repairs, plus the client import (US-692 to US-700)
+2. Activation, client email, deals (US-701 to US-704)
+3. Sequences, closing, buyer matching (US-705 to US-708)
+4. Sending a listing to matching buyers (US-709)
+
+Production is behind the repo: see US-695 before applying any migration.
 
 ## Running another round
 
