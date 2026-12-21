@@ -138,6 +138,13 @@ jobs:
         # allowed, and fails on a repeated URL.
         run: npm run route-weight
 
+      - name: Ask Cloudflare's asset server what each URL answers
+        # US-692. Every agent's page, /dashboard, /robots.txt and /pricing
+        # redirected to the homepage in production while the tests that read
+        # public/_redirects passed. This runs `wrangler pages dev` over the
+        # dist/ built above, with a local stand-in for the database.
+        run: npm run verify:routing
+
       - name: Verify prerendered pages
         # 44 URLs shipped for a year sharing one <title> because nothing
         # compared them. This is what compares them (US-150), and it has grown:

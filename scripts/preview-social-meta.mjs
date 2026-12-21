@@ -73,11 +73,19 @@ const server = createServer(async (req, res) => {
     env: {
       VITE_SUPABASE_URL: 'https://api.example.test',
       VITE_SUPABASE_ANON_KEY: 'anon-key',
+      // The asset server's `/`, which is where the route gets the app (US-692).
+      ASSETS: {
+        fetch: async () =>
+          new Response(INDEX_HTML, { headers: { 'content-type': 'text/html; charset=utf-8' } }),
+      },
     },
     params: { username: segment },
-    // The asset server: _redirects sends every unmatched path to index.html.
+    // No file and no rule matches a profile URL, so the asset server says 404.
     next: async () =>
-      new Response(INDEX_HTML, { headers: { 'content-type': 'text/html; charset=utf-8' } }),
+      new Response('<h1>404</h1>', {
+        status: 404,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      }),
   });
 
   res.writeHead(response.status, Object.fromEntries(response.headers));

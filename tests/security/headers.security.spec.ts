@@ -284,11 +284,11 @@ test.describe('Security Headers', () => {
      * Two things were wrong with it. A Vite dev server answers every unmatched
      * GET with index.html by design, so the status this asserted is not the
      * status the deployment returns; and the path it chose was a single
-     * segment, which `public/_redirects` deliberately routes to the app as a
-     * possible username, so even Cloudflare Pages answers it 200.
+     * segment, which functions/[username].ts deliberately answers with the app
+     * as a possible username, so even Cloudflare Pages answers it 200.
      *
-     * The status contract belongs to _redirects and is held by
-     * src/spa-routes.test.ts. What is testable through a browser, and is the
+     * The status contract belongs to _redirects and the Functions, and is held
+     * by scripts/verify-routing.mjs. What is testable through a browser, and is the
      * thing a visitor sees either way, is that an unknown path renders the 404
      * page rather than some other page's content under a different URL.
      */

@@ -483,34 +483,25 @@ async function renderAll(
  * Confirm the emitted layout is one Cloudflare Pages will actually serve, and
  * that `_redirects` cannot shadow it.
  *
- * This has to be reasoned about rather than executed, because Pages is not
- * running here (wrangler is not a dependency and `vite preview` answers a
- * different question — its SPA fallback fires before directory-index
- * resolution, so it returns dist/index.html for /pricing even when
- * dist/pricing/index.html exists. That is a preview-server behaviour, not a
- * Cloudflare one).
- *
- * Pages resolves a GET in this order:
+ * Pages resolves a GET in this order (US-692, verified by running its asset
+ * server; scripts/verify-routing.mjs asks it again in CI):
  *   1. a Function whose route matches
- *   2. a static asset: exact path, then <path>/index.html, then <path>.html
- *   3. the rules in _redirects
+ *   2. the rules in _redirects
+ *   3. a static asset: exact path, then <path>/index.html, then <path>.html
  *
- * The load-bearing claim is that step 2 precedes step 3, and it is not a guess:
- * `public/_redirects` is `/* /index.html 200`, and if a splat rewrite outranked
- * static assets then every SPA on Pages would answer its own /assets/*.js
- * requests with index.html and no Pages-hosted SPA would work at all. Assets
- * win, so dist/pricing/index.html is what /pricing returns.
+ * This comment used to put 3 before 2 and argue it could not be otherwise. The
+ * `/:username` rule therefore hid /robots.txt, /sitemap.xml and /pricing in
+ * production.
  *
- * What is checked here is therefore our half of the contract: that a file
- * exists exactly where step 2 looks for it, and that no author has added a
- * redirect rule that would intercept a prerendered path before step 2 is
- * reached.
+ * What is checked here is our half of the contract: that a file exists exactly
+ * where step 3 looks for it, and that no rule intercepts a prerendered path
+ * first.
  */
 async function verifyServedLayout(results: Rendered[]): Promise<void> {
   const problems: string[] = [];
 
   for (const { route } of results) {
-    // Where Pages' step-2 lookup lands for this URL.
+    // Where Pages' step-3 lookup lands for this URL.
     const resolved =
       route.path === '/' ? 'index.html' : `${route.path.replace(/^\//, '')}/index.html`;
     if (!existsSync(join(DIST, resolved))) {
@@ -535,12 +526,16 @@ async function verifyServedLayout(results: Rendered[]): Promise<void> {
 
     for (const line of lines) {
       const [from, to, status] = line.split(/\s+/);
-      if (!from || from === '/*') continue; // the SPA fallback, which step 2 outranks
-      // A concrete rule for a path we prerender would be consulted at step 3,
-      // but only if step 2 missed — except for a rule that is itself a redirect
-      // (3xx), which Pages honours regardless. Flag the overlap either way.
-      if (prerendered.has(from)) {
-        problems.push(`_redirects has a rule for ${from}, which is also prerendered: "${line}"`);
+      if (!from) continue;
+      // Rules run before files, so any rule matching a prerendered path hides
+      // the page (US-692). Placeholders are held by src/spa-routes.test.ts.
+      const hidden = from.endsWith('/*')
+        ? [...prerendered].filter((path) => path.startsWith(from.slice(0, -1)))
+        : prerendered.has(from)
+          ? [from]
+          : [];
+      if (hidden.length > 0) {
+        problems.push(`_redirects hides ${hidden[0]}, which is prerendered: "${line}"`);
       }
 
       // US-154 retires 26 blog slugs into five surviving URLs. A 301 into a page

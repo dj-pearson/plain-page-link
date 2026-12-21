@@ -94,19 +94,25 @@ The PWA icons are referenced in `manifest.json` but need to be generated:
 ## Pages Functions: social unfurls for `/:username`
 
 `functions/[username].ts` runs on Cloudflare's edge, ahead of the static asset
-server. It exists because `public/_redirects` is `/* /index.html 200` and
-nothing prerenders: every crawler that fetched `agentbio.net/jane` was served
-`index.html`'s marketing tags and `Cover.png`, because `SEOHead` sets the real
-ones in React and iMessage, Facebook, Slack and LinkedIn do not run JavaScript.
+server, for every one-segment URL. It serves agents' pages; no rule in
+`public/_redirects` can (see the note at the top of that file, US-692).
 
 Behaviour:
 
-- A **person** gets `next()` — the SPA, byte for byte, with no database call.
+- Anything the build wrote at that path (`/pricing`, `/privacy`, `/robots.txt`)
+  or that a rule serves (`/dashboard`) is passed through untouched.
+- A **person** gets the app's `index.html` with the agent's web app manifest
+  linked, and no database call.
 - A **crawler** (matched on User-Agent) gets the same document with the head
   replaced: the agent's name, bio, avatar and JSON-LD, or the property's
-  address, price and photo when the URL carries `?listing=<id>`.
-- Anything that fails — no binding, unreachable database, unknown username,
-  4 s timeout — falls through to `next()`. The card is never worth the page.
+  address, price and photo when the URL names a listing. An unknown username is
+  a 404.
+- Anything that fails (no binding, unreachable database, 4 s timeout) falls
+  back to the plain app. The card is never worth the page.
+
+After changing `public/_redirects` or anything in `functions/`, run
+`npm run build && npm run verify:routing`: it asks Cloudflare's own asset server
+(`wrangler pages dev`, local only) what each kind of URL answers. CI does too.
 
 **It needs the Supabase values at runtime, not only at build time.** Vite
 inlines `VITE_*` into the bundle during the build; a Pages Function reads them
