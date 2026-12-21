@@ -98,6 +98,49 @@ Do not run any migration on production until the rehearsal is clean.
 5. **Repeat Part 1, steps 4 to 6.** You are done when the first four sections
    are gone from the report.
 
+## Part 3: switch on the hourly job
+
+The "Scheduled Maintenance" workflow has never once succeeded, because its two
+secrets were never set. Its first real run will send morning emails, email
+agents about leads nobody answered, and **permanently erase accounts whose
+deletion came due months ago**. Do these in order:
+
+1. **Catch up the schema** (Part 2), and rebuild the functions app (step 2 of
+   "Order" below). The dry run needs the new functions code; an older functions
+   app refuses it and does nothing.
+2. **Set two repository secrets** in GitHub, under Settings, Secrets and
+   variables, Actions, tab "Secrets":
+   - `SUPABASE_FUNCTIONS_URL`: the address of the functions app, with no slash
+     at the end.
+   - `SUPABASE_SERVICE_ROLE_KEY`: the same value the functions app has under
+     that name in Coolify.
+
+   Saving them does not start anything. Until step 5, the hourly run only does a
+   dry run, and stays red on purpose.
+3. **Do a dry run.** GitHub, Actions, "Scheduled Maintenance", "Run workflow".
+   Leave "Dry run" ticked. It changes, sends and deletes nothing, and names
+   nobody.
+4. **Read the result** on the run's page:
+   - `account_deletions`: how many accounts would be erased, and how many still
+     have a paid subscription that would be cancelled first. If the number
+     surprises you, stop and look at those requests before going on. Erasing
+     cannot be undone.
+   - `digests`: how many morning emails would go out now, and over the day.
+   - `overdue_leads`: how many agents would be emailed about leads from the
+     last seven days.
+   - `data_exports`: how many people asked for their data and are waiting. The
+     job sends three an hour.
+   - Anything marked CHECK could not be worked out, usually because a table or
+     column is still missing. Go back to Part 1.
+   - The dry run reads; it does not prove the writes will work. That is what
+     catching up the schema first is for.
+5. **Let it run.** In the same settings page, tab "Variables", add
+   `SCHEDULED_MAINTENANCE_LIVE` with the value `true`. The next hourly run (17
+   minutes past) is real. To pause it later, delete the variable. To run it once
+   by hand instead, use "Run workflow" with "Dry run" unticked.
+6. **Check the first real run.** It should be green. A warning that some tasks
+   failed is explained in its log, and those tasks are tried again an hour later.
+
 ## Before you start
 
 1. **Check two production tables.** Make sure `user_mfa_settings` and
