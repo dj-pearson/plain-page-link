@@ -8,6 +8,8 @@ import { getAgentContact } from '../_shared/agent-contact.ts';
 import { decryptSecret } from '../_shared/encryption.ts';
 import { getSiteUrl } from '../_shared/env.ts';
 import { maskEmail } from '../_shared/log-redaction.ts';
+import { checkLeadLock, databaseError, withoutMissingColumns, type DbError } from '../_shared/lead-storage.ts';
+import { reportError } from '../_shared/report.ts';
 import { buildLeadNotificationDetails, type NotifiableLead } from '../_shared/lead-notification.ts';
 
 /**
@@ -53,8 +55,25 @@ interface LeadRecord {
 }
 
 /** Every column this function reads; the email is built from these alone. */
-const LEAD_NOTIFY_COLUMNS =
-  'id, user_id, name, encrypted_email, encrypted_phone, message, lead_type, listing_id, referrer_url, property_address, price_range, timeline, preapproved, form_data';
+const LEAD_NOTIFY_REQUIRED = ['id', 'user_id', 'name', 'encrypted_email', 'encrypted_phone'];
+/** Left out of the email when this database lacks the column (US-694). */
+const LEAD_NOTIFY_OPTIONAL = [
+  'message',
+  'lead_type',
+  'listing_id',
+  'referrer_url',
+  'property_address',
+  'price_range',
+  'timeline',
+  'preapproved',
+  'form_data',
+];
+
+/** Something was worked round; the agent is still told, and so are we. */
+function reportDegraded(error: Error): void {
+  console.error(`[notify-lead] ${error.message}`);
+  void reportError(error, { functionName: 'notify-lead' });
+}
 
 serve(async (req) => {
   const corsHeaders = getCorsHeaders(req.headers.get('origin'));
@@ -93,12 +112,19 @@ serve(async (req) => {
       return errorResponse('A lead_id is required', 'REQUEST_VALIDATION_FAILED', req);
     }
 
-    const { data: leadRow } = await supabase
-      .from('leads')
-      .select(LEAD_NOTIFY_COLUMNS)
-      .eq('id', leadId)
-      .single();
-    const lead = leadRow as LeadRecord | null;
+    const { result: leadResult, dropped } = await withoutMissingColumns<{ data: unknown; error: DbError | null }>({
+      table: 'leads',
+      columns: [...LEAD_NOTIFY_REQUIRED, ...LEAD_NOTIFY_OPTIONAL],
+      optional: LEAD_NOTIFY_OPTIONAL,
+      run: (columns) => supabase.from('leads').select(columns.join(', ')).eq('id', leadId).maybeSingle(),
+    });
+    // A failed read used to be ignored and answered as if the caller had sent
+    // no lead id, which hid the reason nobody was notified.
+    if (leadResult.error) throw databaseError('reading the lead', leadResult.error);
+    if (dropped.length > 0) {
+      reportDegraded(new Error(`leads has no ${dropped.join(', ')}; the email goes out without it`));
+    }
+    const lead = leadResult.data as LeadRecord | null;
 
     if (!lead || !lead.user_id) {
       return errorResponse('A lead record or lead_id is required', 'REQUEST_VALIDATION_FAILED', req);
@@ -154,18 +180,18 @@ serve(async (req) => {
     // A lead past the plan's monthly allowance is announced without its
     // contact details (20260923000003): the email is the one place those
     // details would otherwise reach the agent without pii-crypto's gate.
-    const { data: lockedIds } = await supabase.rpc('locked_lead_ids', {
-      _user_id: lead.user_id,
-      _lead_ids: [lead.id],
-    });
-    const locked = Array.isArray(lockedIds) && lockedIds.includes(lead.id);
+    //
+    // US-694: when that cannot be determined the details are left out too. The
+    // agent is still told, and pii-crypto shows them on the lead itself.
+    const lock = await checkLeadLock(supabase, lead.user_id, lead.id);
+    if (lock.state === 'unknown') reportDegraded(lock.error);
 
-    const [leadEmail, leadPhone] = locked
-      ? [null, null]
-      : await Promise.all([
+    const [leadEmail, leadPhone] = lock.state === 'unlocked'
+      ? await Promise.all([
           decryptSecret(lead.encrypted_email),
           decryptSecret(lead.encrypted_phone),
-        ]);
+        ])
+      : [null, null];
 
     // The score badge read lead.score ?? lead.lead_score. `leads` has neither
     // column — scores live in lead_scores, one row per lead — so the badge
@@ -204,7 +230,8 @@ serve(async (req) => {
       sourcePage: lead.referrer_url ?? undefined,
       leadScore: leadScore,
       dashboardUrl: details.dashboardUrl,
-      locked,
+      locked: lock.state === 'locked',
+      contactWithheld: lock.state === 'unknown',
       upgradeUrl: `${siteUrl}/dashboard/subscription`,
     });
 
