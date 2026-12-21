@@ -10830,9 +10830,9 @@
         "The logic lives in _shared without Deno globals and is unit tested, including that a real error is not swallowed"
       ],
       "priority": 1,
-      "passes": false,
+      "passes": true,
       "parent": "US-146",
-      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nNew supabase/functions/_shared/lead-storage.ts. Optional leads columns (email_hash, phone_hash, visitor_id, open_house_id, referrer_url, utm_*, device) are dropped only when the database names them as missing; any other error still fails. If locked_lead_ids cannot answer, Zapier gets nothing and the agent's email leaves out contact details. If check_rate_limit does not exist, limits are kept in process. VERIFIED: end to end by the lane with the functions server and PostgREST on a drifted scratch database (old code 500, new code stored and notified). REVIEW: integrator read the diff; production has locked_lead_ids and no longer has leads.email (read-only check 2026-12-21). OWNER ACTIONS: rebuild the functions app. Until the hash columns exist, a double submit makes two leads."
     },
     {
       "id": "US-695",
