@@ -43,9 +43,9 @@ what the application enforces.
 - **Free — $0**: 3 listings, 5 links, 3 testimonials, 10 leads a month,
   30 days of analytics history
 - **Starter — $29**: 10 listings, 15 links, 10 AI listing descriptions a month,
-  500 emails, 100 leads a month, 90 days of analytics
+  100 leads a month, 90 days of analytics
 - **Professional — $49**: 25 listings, unlimited links, unlimited leads,
-  market reports, virtual staging, video tours, CMA reports, 365 days of
+  25 AI listing descriptions a month, no AgentBio branding, 365 days of
   analytics
 - **Team — $99**: unlimited listings and testimonials, team collaboration,
   2 years of analytics history

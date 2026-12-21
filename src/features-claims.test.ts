@@ -249,6 +249,13 @@ describe('/features/* pages claim only what ships', () => {
     });
   });
 
+  // Professional's line sold four features nobody has built, and Starter's sold
+  // emails that nothing sends (US-136), to every AI assistant that reads it.
+  it('llms.txt lists no plan feature that is not built', () => {
+    const text = readFileSync(join(ROOT, 'public/llms.txt'), 'utf8');
+    expect(text).not.toMatch(/market reports?|virtual staging|video tours?|\bCMA\b|\d+ emails/i);
+  });
+
   it('strips comments but keeps copy JSX wrapped across lines', () => {
     const src = `{/* SMS was here */}\n// SMS too\n<p>Buyer gets email and\n  SMS reminder</p> https://x.test`;
     const text = visibleText(src);
