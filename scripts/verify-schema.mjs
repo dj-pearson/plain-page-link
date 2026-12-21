@@ -4438,6 +4438,41 @@ check('media buckets are not listable beyond the owner (US-592)', () => {
 });
 
 // ---------------------------------------------------------------------------
+// US-696: placeholder Stripe prices ('price_starter_monthly') never come back,
+// and re-running the migration that clears them keeps a real id.
+// ---------------------------------------------------------------------------
+check('US-696: no placeholder Stripe price, and a yearly plan never answers with the monthly price', () => {
+  const out = q(`
+    SELECT name FROM public.subscription_plans
+     WHERE concat_ws(' ', stripe_price_id, stripe_price_id_monthly, stripe_price_id_yearly) ~ '_(monthly|yearly)'
+     ORDER BY 1;`).map((name) => `${name} holds a placeholder Stripe price`);
+  const migration = readFileSync(
+    'supabase/migrations/20261222000696_clear_placeholder_stripe_prices.sql',
+    'utf8'
+  );
+  const rows = q(`
+    BEGIN;
+    UPDATE public.subscription_plans
+       SET stripe_price_id = 'price_starter_monthly', stripe_price_id_monthly = 'price_1QmonthlyABCDEF',
+           stripe_price_id_yearly = NULL WHERE name = 'starter';
+    UPDATE public.subscription_plans
+       SET stripe_price_id_monthly = 'price_team_monthly', stripe_price_id_yearly = 'price_team_yearly'
+     WHERE name = 'team';
+    ${migration}
+    SELECT 'row:' || concat_ws('|', name, coalesce(stripe_price_id, '-'), coalesce(stripe_price_id_monthly, '-'),
+             coalesce(stripe_price_id_yearly, '-'), coalesce(public.get_stripe_price_id(name, 'year'), '-'),
+             coalesce(public.get_stripe_price_id(name), '-'))
+      FROM public.subscription_plans WHERE name IN ('starter', 'team') ORDER BY name;
+    ROLLBACK;`).filter((r) => r.startsWith('row:'));
+  const expected = [
+    'row:starter|-|price_1QmonthlyABCDEF|-|-|price_1QmonthlyABCDEF',
+    'row:team|-|-|-|-|-',
+  ];
+  if (rows.join() !== expected.join()) out.push(`after clearing: ${rows.join(', ')}`);
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // 13. Every bucket named in storage.from() must be created by a migration.
 //     There are no storage.buckets rows and no storage.objects policies in the
 //     applied schema at all — bucket creation lives only in the unapplied

@@ -34,6 +34,7 @@ export interface PricingTier {
  */
 export interface PlanFeatures {
   // Core features
+  /** Kept equal to the database flag; not sold until something serves it (US-699). */
   customDomain: boolean;
   removeBranding: boolean;
   prioritySupport: boolean;

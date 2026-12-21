@@ -31,24 +31,6 @@ export type SubscriptionPlan = Omit<SubscriptionPlanRow, 'limits' | 'features'> 
   features: Record<string, unknown>;
 };
 
-/**
- * The Stripe price to charge for a plan at the chosen interval.
- *
- * Mirrors the get_stripe_price_id(_plan_name, _interval) function in the
- * squashed baseline, including its COALESCE order, so the two cannot disagree.
- */
-export function stripePriceIdFor(
-  plan: Pick<
-    SubscriptionPlan,
-    'stripe_price_id' | 'stripe_price_id_monthly' | 'stripe_price_id_yearly'
-  >,
-  interval: 'month' | 'year'
-): string | null {
-  return interval === 'year'
-    ? (plan.stripe_price_id_yearly ?? plan.stripe_price_id_monthly ?? plan.stripe_price_id)
-    : (plan.stripe_price_id_monthly ?? plan.stripe_price_id);
-}
-
 export interface UserSubscription {
   plan_name: string;
   limits: Record<string, number>;

@@ -39,11 +39,6 @@ const FEATURE_UNLOCKS: Record<string, { title: string; planId: string; points: s
     planId: 'starter',
     points: ['Every premium theme and layout', 'Custom colours and fonts'],
   },
-  custom_domain: {
-    title: 'Your own domain',
-    planId: 'professional',
-    points: ['Serve your page from your own domain', 'Remove AgentBio branding'],
-  },
   analytics: {
     title: 'Longer analytics history',
     planId: 'starter',

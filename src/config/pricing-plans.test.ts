@@ -90,6 +90,25 @@ describe('pricing config matches the seeded plans', () => {
     }
   });
 
+  it('the Stripe setup scripts create the prices the pages show (US-696)', () => {
+    // Both still created $19 / $39 / $29 / $99, the prices before US-118.
+    const sh = readFileSync(join(process.cwd(), 'scripts/setup-stripe-products.sh'), 'utf8');
+    const ps1 = readFileSync(join(process.cwd(), 'scripts/setup-stripe-products.ps1'), 'utf8');
+    for (const plan of PRICING_PLANS.filter((p) => p.price_monthly > 0)) {
+      const cents = [plan.price_monthly * 100, plan.price_yearly * 100];
+      const inSh = sh.match(
+        new RegExp(`"${plan.id}" \\\\\\n\\s+"[^"]+" \\\\\\n\\s+(\\d+) \\\\\\n\\s+(\\d+)`)
+      );
+      expect(inSh?.slice(1).map(Number), `${plan.id} in the .sh`).toEqual(cents);
+      const inPs1 = ps1.match(
+        new RegExp(
+          `internal_name = "${plan.id}"[\\s\\S]*?monthly_price = (\\d+)[\\s\\S]*?yearly_price = (\\d+)`
+        )
+      );
+      expect(inPs1?.slice(1).map(Number), `${plan.id} in the .ps1`).toEqual(cents);
+    }
+  });
+
   it('carries no Stripe price ids', () => {
     // They were the literals 'price_starter_monthly' and friends — strings that
     // pass create-checkout-session's /^price_/ check and are then rejected by
