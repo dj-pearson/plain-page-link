@@ -33,7 +33,6 @@ type PlanFeatureKey =
   | 'customThemes'
   | 'leadScoring'
   | 'aiListingDescriptions'
-  | 'customDomain'
   | 'removeBranding'
   | 'prioritySupport';
 import { Button } from '@/components/ui/button';
@@ -53,7 +52,6 @@ const FEATURE_ROWS: { key: PlanFeatureKey; label: string }[] = [
   { key: 'analytics', label: 'Analytics dashboard' },
   { key: 'customThemes', label: 'Custom themes' },
   { key: 'removeBranding', label: 'Remove AgentBio branding' },
-  { key: 'customDomain', label: 'Custom domain' },
   { key: 'aiListingDescriptions', label: 'AI listing descriptions' },
   { key: 'leadScoring', label: 'Lead scoring' },
   { key: 'prioritySupport', label: 'Priority support' },

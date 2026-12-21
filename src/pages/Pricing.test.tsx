@@ -101,7 +101,8 @@ describe('Pricing plan cards', () => {
 
     expect(card.getByText('25 AI listing descriptions a month')).toBeInTheDocument();
     expect(card.getByText('Premium themes')).toBeInTheDocument();
-    expect(card.getByText('Your own domain')).toBeInTheDocument();
+    // On the plan row, but nothing serves one yet (US-699).
+    expect(card.queryByText(/domain/i)).not.toBeInTheDocument();
     expect(card.getByText('No AgentBio branding')).toBeInTheDocument();
 
     const items = card.getAllByRole('listitem').map((li) => li.textContent ?? '');

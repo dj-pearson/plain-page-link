@@ -15,6 +15,8 @@
  *   openHouseManagement   covered by the open-house count line
  *   leadScoring           every plan gets scores; no code gates it, so listing
  *                         it on paid cards would imply Free lacks it
+ *   customDomain          nothing routes or verifies an agent's domain yet
+ *                         (US-699); the flag and column wait for the feature
  *   workflows,            follow-up sequences do not send email yet (US-136,
  *   emails_per_month      US-224); the quota exists so they cannot ship
  *                         unmetered, not because they are sold
@@ -34,7 +36,6 @@ export interface PlanCardSource {
 /** Yes/no plan features the card may name, with the words it uses. */
 export const PLAN_CARD_FEATURES = {
   customThemes: 'Premium themes',
-  customDomain: 'Your own domain',
   removeBranding: 'No AgentBio branding',
   prioritySupport: 'Priority support',
 } as const;

@@ -49,7 +49,7 @@ what the application enforces.
   analytics
 - **Team — $99**: unlimited listings and testimonials, team collaboration,
   2 years of analytics history
-- **Enterprise — $299**: unlimited everything, white-label, custom domain
+- **Enterprise — $299**: unlimited everything, no AgentBio branding
 
 ## Pages
 

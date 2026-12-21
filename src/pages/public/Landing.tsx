@@ -65,7 +65,7 @@ const LANDING_FAQS = [
   {
     question: 'Can I customize my AgentBio portfolio?',
     answer:
-      'Absolutely! You can customize colors, fonts, layout, profile photo, bio, social media links, and all content. Premium plans offer additional customization options including custom domains, advanced themes, and white-label branding to match your brokerage or personal brand.',
+      'Absolutely! You can customize colors, fonts, layout, profile photo, bio, social media links, and all content. Premium plans offer additional customization options including premium themes and removing the AgentBio branding from your page.',
   },
   {
     question: 'Do I need technical skills to use AgentBio?',
