@@ -17,6 +17,7 @@
  */
 
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
+import { withoutMissingColumns, type DbError } from './lead-storage.ts';
 
 export interface AgentContact {
   /** auth.users.email — the account's real address. Null if it cannot be resolved. */
@@ -29,8 +30,22 @@ export interface AgentContact {
   notificationPreferences: Record<string, unknown> | null;
 }
 
+const CONTACT_COLUMNS = ['full_name', 'email_display', 'phone', 'zapier_webhook_url', 'notification_preferences'];
+
+interface ContactRow {
+  full_name?: string | null;
+  email_display?: string | null;
+  phone?: string | null;
+  zapier_webhook_url?: string | null;
+  notification_preferences?: unknown;
+}
+
 /**
  * Look up an agent's contact details by user id.
+ *
+ * None of the profile columns is needed to reach the agent (the address is in
+ * auth.users), so one this database does not have is left null rather than
+ * costing them the notification (US-694).
  *
  * Returns null when the profile row or the auth user cannot be read, and logs
  * why. Callers must treat null as a failure worth reporting — the whole point
@@ -40,11 +55,17 @@ export async function getAgentContact(
   supabase: SupabaseClient,
   userId: string
 ): Promise<AgentContact | null> {
-  const { data: profile, error: profileError } = await supabase
-    .from('profiles')
-    .select('full_name, email_display, phone, zapier_webhook_url, notification_preferences')
-    .eq('id', userId)
-    .single();
+  const { result, dropped } = await withoutMissingColumns<{ data: unknown; error: DbError | null }>({
+    table: 'profiles',
+    columns: ['id', ...CONTACT_COLUMNS],
+    optional: CONTACT_COLUMNS,
+    run: (columns) => supabase.from('profiles').select(columns.join(', ')).eq('id', userId).single(),
+  });
+  const { error: profileError } = result;
+  const profile = result.data as ContactRow | null;
+  if (dropped.length > 0) {
+    console.error(`[agent-contact] profiles has no ${dropped.join(', ')}; is a migration missing?`);
+  }
 
   if (profileError) {
     console.error(`[agent-contact] profile lookup failed for ${userId}:`, profileError.message);

@@ -150,9 +150,15 @@ export function createLeadNotificationEmail(data: {
    * answers stay, as they do on the dashboard's locked lead.
    */
   locked?: boolean
+  /**
+   * Whether the lead is locked could not be determined (US-694). The same
+   * details are left out, but the email says to open the lead, not to upgrade:
+   * we do not know that the agent is over anything.
+   */
+  contactWithheld?: boolean
   upgradeUrl?: string
 }): EmailOptions {
-  if (data.locked) {
+  if (data.locked || data.contactWithheld) {
     data = { ...data, email: '', phone: undefined, message: undefined }
   }
   const listing = data.listing || 'your services'
@@ -169,6 +175,10 @@ export function createLeadNotificationEmail(data: {
   const lockedNotice = data.locked
     ? `You've reached this month's lead allowance on your plan. ${data.name}'s enquiry is saved, and their contact details unlock as soon as you upgrade (or when your allowance resets next month).`
     : ''
+  const withheldNotice =
+    data.contactWithheld && !data.locked
+      ? `This email leaves out ${data.name}'s contact details and message. Open the lead in AgentBio to see them.`
+      : ''
   const replyNote = replyTo ? `Reply to this email to answer ${data.name} directly.` : ''
 
   const rows: Array<[string, string | undefined]> = [
@@ -198,6 +208,7 @@ export function createLeadNotificationEmail(data: {
   const text = [
     'New lead captured on AgentBio:',
     lockedNotice ? `\n${lockedNotice}\nUpgrade: ${upgradeUrl}\n` : '',
+    withheldNotice ? `\n${withheldNotice}\n` : '',
     ...filled.map(([label, value]) => `${label}: ${value}`),
     typeof data.leadScore === 'number' ? `Lead score: ${data.leadScore}` : '',
     data.message ? `\nMessage:\n${data.message}` : '',
@@ -230,6 +241,7 @@ export function createLeadNotificationEmail(data: {
         ? `<div style="margin:0 0 20px;padding:16px;background:#fffbeb;border-radius:8px;"><p style="margin:0 0 12px;color:#78350f;font-size:14px;">${escapeHtml(lockedNotice)}</p><a href="${escapeHtml(upgradeUrl)}" style="display:inline-block;background:#1f2933;color:#ffffff;padding:10px 20px;text-decoration:none;border-radius:8px;font-weight:600;font-size:14px;">See plans</a></div>`
         : ''
     }
+    ${withheldNotice ? `<p style="margin:0 0 20px;color:#1f2933;font-size:14px;line-height:1.6;">${escapeHtml(withheldNotice)}</p>` : ''}
     <table role="presentation" style="width:100%;border-collapse:collapse;">${rowsHtml}</table>
     ${
       data.message
