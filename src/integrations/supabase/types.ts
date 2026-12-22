@@ -178,6 +178,38 @@ export type Database = {
           },
         ];
       };
+      activation_events: {
+        Row: {
+          event: string;
+          id: string;
+          occurred_at: string | null;
+          source: string;
+          user_id: string;
+        };
+        Insert: {
+          event: string;
+          id?: string;
+          occurred_at?: string | null;
+          source?: string;
+          user_id: string;
+        };
+        Update: {
+          event?: string;
+          id?: string;
+          occurred_at?: string | null;
+          source?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'activation_events_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       admin_audit_log: {
         Row: {
           action: string;
@@ -9133,6 +9165,10 @@ export type Database = {
       };
     };
     Functions: {
+      activation_funnel: {
+        Args: { p_weeks?: number };
+        Returns: Record<string, unknown>[];
+      };
       analytics_summary: {
         Args: { p_since: string; p_tz?: string; p_until?: string };
         Returns: Json;
@@ -9629,6 +9665,10 @@ export type Database = {
       record_feature_usage: {
         Args: { _count?: number; _feature_key: string; _metadata?: Json; _user_id: string };
         Returns: boolean;
+      };
+      record_first_link_copied: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
       };
       record_login_attempt: {
         Args: {

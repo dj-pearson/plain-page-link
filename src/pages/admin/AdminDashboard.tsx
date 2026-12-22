@@ -14,6 +14,7 @@ import {
   BarChart3,
   Globe,
   ScrollText,
+  TrendingUp,
   Activity,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -40,7 +41,7 @@ export function AdminDashboard() {
     <div className="min-h-screen bg-background">
       <div className="border-b">
         <div className="container mx-auto px-4 py-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <Settings className="h-8 w-8 text-primary" />
               <div>
@@ -48,7 +49,13 @@ export function AdminDashboard() {
                 <p className="text-muted-foreground">Manage AI, content, and platform settings</p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Link to="/admin/activation">
+                <Button variant="outline" className="gap-2">
+                  <TrendingUp className="h-4 w-4" />
+                  Activation
+                </Button>
+              </Link>
               <Link to="/admin/health">
                 <Button variant="outline" className="gap-2">
                   <Activity className="h-4 w-4" />

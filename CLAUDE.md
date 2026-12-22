@@ -680,6 +680,14 @@ Kiosk sign-ins are leads (`lead_type = 'open_house'`, `leads.open_house_id`)
 submitted through `submit-lead`. `listings.open_house_date` /
 `open_house_end_date` are superseded and no longer written.
 
+**activation_events** — one row per agent per step (`signed_up`,
+`onboarding_completed`, `profile_published`, `first_listing`,
+`first_link_copied`, `first_lead`), for the funnel at `/admin/activation`
+(US-701). Written by triggers that swallow their own errors, and by
+`record_first_link_copied()`; the browser cannot read or write it. Read it
+through `activation_funnel()` (admins). `occurred_at` is NULL when a backfilled
+step is proven but its time is not. Sample listings and leads do not count.
+
 **articles** — the blog. This is the table; `blog_posts` does not exist.
 ```
 id, title (NOT NULL), slug (NOT NULL), content (NOT NULL), excerpt

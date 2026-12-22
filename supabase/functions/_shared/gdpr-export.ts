@@ -60,6 +60,12 @@ export interface SectionSpec {
   columns: string;
   ownerColumn: string;
   single?: boolean;
+  /**
+   * For a table newer than the code that may export it: until its migration is
+   * applied there is no table, so it holds nothing about the subject, and that
+   * must not cost them the rest of their export.
+   */
+  mayNotExistYet?: boolean;
 }
 
 export const SECTIONS: readonly SectionSpec[] = [
@@ -102,6 +108,7 @@ export const SECTIONS: readonly SectionSpec[] = [
   { key: 'gdprRequests', table: 'gdpr_data_requests',
     columns: 'id, request_type, status, created_at, processed_at, completed_at, scheduled_deletion_at, failed_reason, ip_address, user_agent',
     ownerColumn: 'user_id' },
+  { key: 'activationEvents', table: 'activation_events', columns: '*', ownerColumn: 'user_id', mayNotExistYet: true },
 ];
 
 export interface CollectedSections {
@@ -219,16 +226,21 @@ export function maskLoginAttempt(attempt: Row): Row {
   return { ...attempt, device_fingerprint: attempt.device_fingerprint ? '[PRESENT]' : null };
 }
 
+/** Postgres 42P01 or PostgREST PGRST205: the table is not there. */
+const isMissingTable = (error: ReadError | null) => error?.code === '42P01' || error?.code === 'PGRST205';
+
 /** {@link ExportReader} over a service-role client. */
 export function supabaseExportReader(supabase: SupabaseClient): ExportReader {
   return {
-    page: (spec, userId, from, to) =>
-      supabase
+    page: async (spec, userId, from, to) => {
+      const result = (await supabase
         .from(spec.table)
         .select(spec.columns)
         .eq(spec.ownerColumn, userId)
         .order('id', { ascending: true })
-        .range(from, to) as unknown as PromiseLike<ReadResult<Row[]>>,
+        .range(from, to)) as unknown as ReadResult<Row[]>;
+      return spec.mayNotExistYet && isMissingTable(result.error) ? { data: [], error: null } : result;
+    },
     one: (spec, userId) =>
       supabase
         .from(spec.table)
@@ -327,6 +339,7 @@ export async function buildExportDocument(
       auditLogs: rows.auditLogs ?? [],
     },
     gdprRequests: rows.gdprRequests ?? [],
+    activationEvents: rows.activationEvents ?? [],
     meta: {
       counts: sectionCounts(collected),
       // Sections that hit the per-section ceiling. Named so a partial
@@ -400,6 +413,7 @@ const DOCUMENT_LAYOUT: LayoutNode = {
       },
     ],
     ['gdprRequests', section('gdprRequests')],
+    ['activationEvents', section('activationEvents')],
     ['meta', { computed: 'meta' }],
   ],
 };

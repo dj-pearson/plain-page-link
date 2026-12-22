@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { logger } from "@/lib/logger";
+import { recordFirstLinkCopied } from "@/lib/activation";
 
 interface ProfileURLCardProps {
   username: string;
@@ -17,6 +18,7 @@ export function ProfileURLCard({ username }: ProfileURLCardProps) {
   const copyToClipboard = async () => {
     try {
       await navigator.clipboard.writeText(profileURL);
+      recordFirstLinkCopied();
       setCopied(true);
       toast({
         title: "Copied!",
@@ -40,6 +42,7 @@ export function ProfileURLCard({ username }: ProfileURLCardProps) {
           text: "Check out my professional real estate profile",
           url: profileURL,
         });
+        recordFirstLinkCopied();
       } catch (err) {
         // User cancelled share or error occurred
         logger.debug("Share cancelled or failed");
