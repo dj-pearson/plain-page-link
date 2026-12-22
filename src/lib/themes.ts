@@ -509,6 +509,40 @@ export const hexToHSL = (hex: string): string => {
   return `${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
 };
 
+/** WCAG relative luminance of red, green and blue, each 0 to 1. */
+const relativeLuminance = (rgb: number[]): number => {
+  const [r, g, b] = rgb.map((c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+/** White text's contrast ratio on an "h s% l%" triplet. */
+export const whiteContrastOnHSL = (triplet: string): number => {
+  const [h, s, l] = triplet.split(' ').map((part) => parseFloat(part));
+  const sat = s / 100;
+  const light = l / 100;
+  const amount = sat * Math.min(light, 1 - light);
+  const channel = (n: number) => {
+    const k = (n + h / 30) % 12;
+    return light - amount * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  };
+  return 1.05 / (relativeLuminance([channel(0), channel(8), channel(4)]) + 0.05);
+};
+
+/**
+ * `hex` as an HSL triplet, darkened only as far as white text on it needs for
+ * 4.5:1 (US-750). A colour that is already dark enough comes back as it is.
+ */
+export const darkenForWhiteText = (hex: string): string => {
+  // Setting '' leaves the property unset, so the button's own colour is used.
+  if (!/^#?[0-9a-fA-F]{6}$/.test(hex)) return '';
+  const [h, s, l] = hexToHSL(hex).split(' ');
+  for (let light = parseInt(l, 10); light > 0; light--) {
+    const triplet = `${h} ${s} ${light}%`;
+    if (whiteContrastOnHSL(triplet) >= 4.5) return triplet;
+  }
+  return `${h} ${s} 0%`;
+};
+
 /**
  * The HSL triplet for text that sits on `hex`: white on a dark colour, near
  * black on a light one, picked by WCAG relative luminance (whichever of the two
@@ -520,11 +554,9 @@ export const hexToHSL = (hex: string): string => {
 export const contrastForegroundHSL = (hex: string): string => {
   const color = hex.replace('#', '');
   if (!/^[0-9a-fA-F]{6}$/.test(color)) return '0 0% 100%';
-  const channel = (offset: number) => {
-    const c = parseInt(color.substring(offset, offset + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-  };
-  const luminance = 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+  const luminance = relativeLuminance(
+    [0, 2, 4].map((offset) => parseInt(color.substring(offset, offset + 2), 16) / 255)
+  );
   const onWhite = 1.05 / (luminance + 0.05);
   const onDark = (luminance + 0.05) / 0.05;
   return onWhite >= onDark ? '0 0% 100%' : '222 47% 11%';
@@ -535,9 +567,11 @@ const THEME_PROPERTIES = [
   'primary',
   'primary-foreground',
   'secondary',
+  'secondary-button',
   'background',
   'text',
   'accent',
+  'accent-button',
   'font-heading',
   'font-body',
   'border-radius',
@@ -578,10 +612,16 @@ export const applyTheme = (themeData: string | ThemeConfig | null) => {
         root.style.setProperty('--theme-primary', hexToHSL(primaryColor));
         root.style.setProperty('--theme-primary-foreground', contrastForegroundHSL(primaryColor));
       }
-      if (secondaryColor) root.style.setProperty('--theme-secondary', hexToHSL(secondaryColor));
+      if (secondaryColor) {
+        root.style.setProperty('--theme-secondary', hexToHSL(secondaryColor));
+        root.style.setProperty('--theme-secondary-button', darkenForWhiteText(secondaryColor));
+      }
       if (bgColor) root.style.setProperty('--theme-background', hexToHSL(bgColor));
       if (textColor) root.style.setProperty('--theme-text', hexToHSL(textColor));
-      if (accentColor) root.style.setProperty('--theme-accent', hexToHSL(accentColor));
+      if (accentColor) {
+        root.style.setProperty('--theme-accent', hexToHSL(accentColor));
+        root.style.setProperty('--theme-accent-button', darkenForWhiteText(accentColor));
+      }
     }
 
     // Apply fonts

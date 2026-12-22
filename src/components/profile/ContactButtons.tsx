@@ -42,13 +42,13 @@ export default function ContactButtons({ profile, onContactClick }: ContactButto
           </button>
         )}
 
-        {/* Email Button */}
+        {/* Email and Text: the theme's colour, dark enough for white text (US-750). */}
         {profile.email_display && (
           <button
             onClick={() => handleClick('email', profile.email_display!)}
             className="flex items-center justify-center gap-2 px-6 py-4 rounded-lg font-semibold transition-all shadow-sm hover:shadow-md"
             style={{
-              backgroundColor: `hsl(var(--theme-secondary, 142 71% 45%))`,
+              backgroundColor: `hsl(var(--theme-secondary-button, 142 71% 31%))`,
               color: 'white',
             }}
           >
@@ -63,7 +63,7 @@ export default function ContactButtons({ profile, onContactClick }: ContactButto
             onClick={() => handleClick('sms', profile.phone!)}
             className="flex items-center justify-center gap-2 px-6 py-4 rounded-lg font-semibold transition-all shadow-sm hover:shadow-md"
             style={{
-              backgroundColor: `hsl(var(--theme-accent, 38 92% 50%))`,
+              backgroundColor: `hsl(var(--theme-accent-button, 38 92% 33%))`,
               color: 'white',
             }}
           >

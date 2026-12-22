@@ -97,6 +97,19 @@ Do not run any migration on production until the rehearsal is clean.
    over instead.
 5. **Repeat Part 1, steps 4 to 6.** You are done when the first four sections
    are gone from the report.
+6. **Look for agents whose username is now reserved** (US-710). Their page cannot
+   be reached. The query changes nothing:
+
+   ```sql
+   SELECT id, username, is_published
+     FROM public.profiles
+    WHERE public.is_reserved_username(username);
+   ```
+
+   Email each one, and let them choose (owner decision, 2026-12-22): "Your
+   AgentBio address, agentbio.net/NAME, is the same as a page on our site, so
+   visitors cannot open yours. Please choose a new username under Profile, then
+   update the link in your social profiles. Reply if you want help."
 
 ## Part 3: switch on the hourly job
 

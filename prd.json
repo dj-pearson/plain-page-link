@@ -11710,6 +11710,20 @@
       "priority": 2,
       "passes": true,
       "notes": "Owner decision, 2026-12-22.\n\nRound 23 (2026-12-22). Route and nav entry removed; page kept in knip.jsonc's allowlist."
+    },
+    {
+      "id": "US-750",
+      "lane": "owner-decisions",
+      "round": 23,
+      "title": "Email and Text buttons on agents' pages can be read",
+      "description": "White text on the older themes' light green and amber buttons was 2.59:1 and 2.13:1.",
+      "acceptanceCriteria": [
+        "Both buttons give white text 4.5:1 on every preset and custom theme, keeping the theme's hue",
+        "A button already dark enough does not change; nothing else on the page changes"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Owner decision, 2026-12-22: an exception to leaving existing pages unchanged.\n\nRound 23 (2026-12-22). darkenForWhiteText in src/lib/themes.ts, used by ContactButtons only."
     }
   ]
 }
