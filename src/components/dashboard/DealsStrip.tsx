@@ -85,7 +85,7 @@ export function DealsStrip() {
 }
 
 const LINK =
-  'inline-flex min-h-[44px] items-center text-sm text-blue-700 underline underline-offset-4';
+  'inline-flex min-h-[44px] items-center text-sm text-brand-700 underline underline-offset-4';
 
 function Figure({
   label,

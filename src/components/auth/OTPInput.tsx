@@ -12,7 +12,7 @@ interface OTPInputProps {
 
 /**
  * OTP Input Component
- * 
+ *
  * Based on best practices from AUTH_SETUP_DOCUMENTATION.md:
  * - 6-digit code input
  * - Auto-focus and auto-advance
@@ -51,10 +51,10 @@ export function OTPInput({
   const handleChange = (index: number, digit: string) => {
     // Only allow single digits
     const sanitized = digit.replace(/[^0-9]/g, '').slice(0, 1);
-    
+
     const newValue = value.split('');
     newValue[index] = sanitized;
-    
+
     const updatedValue = newValue.join('');
     onChange(updatedValue);
 
@@ -68,9 +68,9 @@ export function OTPInput({
     // Handle backspace
     if (e.key === 'Backspace') {
       e.preventDefault();
-      
+
       const newValue = value.split('');
-      
+
       if (newValue[index]) {
         // Clear current digit
         newValue[index] = '';
@@ -97,12 +97,12 @@ export function OTPInput({
 
   const handlePaste = (e: React.ClipboardEvent) => {
     e.preventDefault();
-    
+
     const pastedData = e.clipboardData.getData('text/plain');
     const digits = pastedData.replace(/[^0-9]/g, '').slice(0, length);
-    
+
     onChange(digits);
-    
+
     // Focus last filled input or last input
     const nextIndex = Math.min(digits.length, length - 1);
     setActiveIndex(nextIndex);
@@ -139,10 +139,10 @@ export function OTPInput({
               error
                 ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
                 : isFilled
-                ? 'border-blue-500 bg-blue-50'
-                : isActive
-                ? 'border-blue-500 focus:border-blue-600 focus:ring-blue-500'
-                : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500',
+                  ? 'border-brand-500 bg-brand-50'
+                  : isActive
+                    ? 'border-brand-500 focus:border-brand-600 focus:ring-brand-500'
+                    : 'border-gray-300 focus:border-brand-500 focus:ring-brand-500',
               disabled && 'opacity-50 cursor-not-allowed bg-gray-100',
               'sm:w-14 sm:h-16 sm:text-3xl'
             )}

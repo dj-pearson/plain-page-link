@@ -139,7 +139,7 @@ export function SocialShareDialog({ open, onOpenChange, listing }: SocialShareDi
       <DialogContent className="sm:max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-2xl flex items-center gap-2">
-            <Share2 className="h-6 w-6 text-blue-600" />
+            <Share2 className="h-6 w-6 text-brand-600" />
             Share Your New Listing
           </DialogTitle>
           <DialogDescription>
@@ -183,15 +183,15 @@ export function SocialShareDialog({ open, onOpenChange, listing }: SocialShareDi
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
               <Button onClick={shareToFacebook} variant="outline" className="justify-start">
-                <Facebook className="h-4 w-4 mr-2 text-blue-600" />
+                <Facebook className="h-4 w-4 mr-2 text-brand-600" />
                 Facebook
               </Button>
               <Button onClick={shareToTwitter} variant="outline" className="justify-start">
-                <Twitter className="h-4 w-4 mr-2 text-sky-500" />
+                <Twitter className="h-4 w-4 mr-2 text-brand-500" />
                 Twitter/X
               </Button>
               <Button onClick={shareToLinkedIn} variant="outline" className="justify-start">
-                <Linkedin className="h-4 w-4 mr-2 text-blue-700" />
+                <Linkedin className="h-4 w-4 mr-2 text-brand-700" />
                 LinkedIn
               </Button>
               <Button onClick={shareNative} variant="outline" className="justify-start">
@@ -222,12 +222,12 @@ export function SocialShareDialog({ open, onOpenChange, listing }: SocialShareDi
           </div>
 
           {/* Instagram Note */}
-          <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
+          <div className="bg-brand-50 border border-brand-200 rounded-lg p-4">
             <div className="flex items-start gap-3">
-              <Instagram className="h-5 w-5 text-purple-600 flex-shrink-0 mt-0.5" />
+              <Instagram className="h-5 w-5 text-brand-600 flex-shrink-0 mt-0.5" />
               <div className="text-sm">
-                <p className="font-semibold text-purple-900 mb-1">For Instagram:</p>
-                <p className="text-purple-800">
+                <p className="font-semibold text-brand-900 mb-1">For Instagram:</p>
+                <p className="text-brand-800">
                   Copy the text above and paste it when creating your Instagram post. Don&apos;t
                   forget to upload your listing photo!
                 </p>
@@ -236,11 +236,11 @@ export function SocialShareDialog({ open, onOpenChange, listing }: SocialShareDi
           </div>
 
           {/* Social Media Best Practices */}
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-            <h4 className="font-semibold text-sm mb-2 text-blue-900">
+          <div className="bg-brand-50 border border-brand-200 rounded-lg p-4">
+            <h4 className="font-semibold text-sm mb-2 text-brand-900">
               📱 Social Media Best Practices
             </h4>
-            <ul className="text-sm text-blue-800 space-y-1">
+            <ul className="text-sm text-brand-800 space-y-1">
               <li>• Post during peak hours (7-9 AM or 5-7 PM)</li>
               <li>• Use high-quality photos (first photo is most important)</li>
               <li>• Include local hashtags for better reach</li>

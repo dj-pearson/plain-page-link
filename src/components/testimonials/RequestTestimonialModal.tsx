@@ -1,18 +1,18 @@
-import { useState } from "react";
-import { Copy, Check, Mail, MessageSquare, Share2, ExternalLink } from "lucide-react";
+import { useState } from 'react';
+import { Copy, Check, Mail, MessageSquare, Share2, ExternalLink } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { useToast } from "@/hooks/use-toast";
-import { logger } from "@/lib/logger";
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { useToast } from '@/hooks/use-toast';
+import { logger } from '@/lib/logger';
 
 interface RequestTestimonialModalProps {
   open: boolean;
@@ -59,14 +59,14 @@ ${agentName}`;
         setTimeout(() => setEmailCopied(false), 2000);
       }
       toast({
-        title: "Copied!",
+        title: 'Copied!',
         description: `${type === 'url' ? 'Review link' : 'Email template'} copied to clipboard`,
       });
     } catch (err) {
       toast({
-        title: "Failed to copy",
-        description: "Please copy manually",
-        variant: "destructive",
+        title: 'Failed to copy',
+        description: 'Please copy manually',
+        variant: 'destructive',
       });
     }
   };
@@ -86,13 +86,13 @@ ${agentName}`;
     if (navigator.share) {
       try {
         await navigator.share({
-          title: "Leave a Review",
+          title: 'Leave a Review',
           text: `I'd appreciate if you could leave a review of your experience!`,
           url: reviewURL,
         });
       } catch (err) {
         // User cancelled or error occurred
-        logger.debug("Share cancelled");
+        logger.debug('Share cancelled');
       }
     } else {
       // Fallback to copy
@@ -118,41 +118,19 @@ ${agentName}`;
               Send this link to clients so they can leave a review
             </p>
             <div className="flex gap-2">
-              <Input
-                value={reviewURL}
-                readOnly
-                className="font-mono text-sm"
-              />
-              <Button
-                onClick={() => copyToClipboard(reviewURL)}
-                variant="outline"
-                size="icon"
-              >
+              <Input value={reviewURL} readOnly className="font-mono text-sm" />
+              <Button onClick={() => copyToClipboard(reviewURL)} variant="outline" size="icon">
                 {copied ? (
                   <Check className="h-4 w-4 text-green-600" />
                 ) : (
                   <Copy className="h-4 w-4" />
                 )}
               </Button>
-              <Button
-                onClick={shareNative}
-                variant="outline"
-                size="icon"
-                title="Share via..."
-              >
+              <Button onClick={shareNative} variant="outline" size="icon" title="Share via...">
                 <Share2 className="h-4 w-4" />
               </Button>
-              <Button
-                asChild
-                variant="outline"
-                size="icon"
-                title="Preview review page"
-              >
-                <a
-                  href={reviewURL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+              <Button asChild variant="outline" size="icon" title="Preview review page">
+                <a href={reviewURL} target="_blank" rel="noopener noreferrer">
                   <ExternalLink className="h-4 w-4" />
                 </a>
               </Button>
@@ -163,19 +141,11 @@ ${agentName}`;
           <div>
             <Label className="text-base font-semibold mb-3 block">Quick Send Options</Label>
             <div className="grid grid-cols-2 gap-3">
-              <Button
-                onClick={shareViaEmail}
-                variant="outline"
-                className="justify-start"
-              >
+              <Button onClick={shareViaEmail} variant="outline" className="justify-start">
                 <Mail className="h-4 w-4 mr-2" />
                 Send via Email
               </Button>
-              <Button
-                onClick={shareViaSMS}
-                variant="outline"
-                className="justify-start"
-              >
+              <Button onClick={shareViaSMS} variant="outline" className="justify-start">
                 <MessageSquare className="h-4 w-4 mr-2" />
                 Send via SMS
               </Button>
@@ -227,11 +197,11 @@ ${agentName}`;
           </div>
 
           {/* Best Practices */}
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-            <h4 className="font-semibold text-sm mb-2 text-blue-900">
+          <div className="bg-brand-50 border border-brand-200 rounded-lg p-4">
+            <h4 className="font-semibold text-sm mb-2 text-brand-900">
               📋 Best Practices for Requesting Reviews
             </h4>
-            <ul className="text-sm text-blue-800 space-y-1">
+            <ul className="text-sm text-brand-800 space-y-1">
               <li>• Wait 1-2 weeks after closing for best results</li>
               <li>• Send a personalized message, not just the link</li>
               <li>• Follow up once if no response after 1 week</li>

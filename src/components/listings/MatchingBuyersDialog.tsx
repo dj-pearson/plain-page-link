@@ -112,7 +112,7 @@ function Buyers({ buyers }: { buyers: ListingBuyerMatch[] }) {
           <p className="flex flex-wrap items-center justify-between gap-x-4">
             <Link
               to={`/dashboard/pipeline?side=buy&deal=${m.deal_id}`}
-              className="inline-flex min-h-[44px] min-w-0 items-center break-words font-medium text-blue-700 underline"
+              className="inline-flex min-h-[44px] min-w-0 items-center break-words font-medium text-brand-700 underline"
             >
               {m.client_name}
             </Link>

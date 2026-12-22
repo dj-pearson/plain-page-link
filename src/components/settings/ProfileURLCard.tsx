@@ -63,13 +63,10 @@ export function ProfileURLCard({ username }: ProfileURLCardProps) {
   };
 
   return (
-    <Card
-      id="page-link"
-      className="scroll-mt-24 border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50"
-    >
+    <Card id="page-link" className="scroll-mt-24 border-brand-200 bg-brand-50">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <ExternalLink className="h-5 w-5 text-blue-600" />
+          <ExternalLink className="h-5 w-5 text-brand-600" />
           Your Public Profile
         </CardTitle>
         <CardDescription>
@@ -78,7 +75,7 @@ export function ProfileURLCard({ username }: ProfileURLCardProps) {
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex items-center gap-2 p-3 bg-white rounded-lg border border-gray-200">
-          <code className="flex-1 text-sm text-blue-600 font-mono truncate">{profileURL}</code>
+          <code className="flex-1 text-sm text-brand-600 font-mono truncate">{profileURL}</code>
         </div>
 
         <div className="flex gap-2">

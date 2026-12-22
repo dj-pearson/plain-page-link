@@ -390,7 +390,7 @@ export function AddLinkModal({ open, onOpenChange, onSave }: AddLinkModalProps) 
               {/* Template Categories */}
               {Object.entries(categories).map(([category, templates]) => (
                 <div key={category}>
-                  <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+                  <h4 className="text-xs font-semibold text-muted-foreground mb-2">
                     {category}
                   </h4>
                   <div className="grid grid-cols-2 gap-2">

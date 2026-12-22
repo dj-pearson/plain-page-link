@@ -395,8 +395,8 @@ export default function Testimonials() {
       )}
 
       {/* Help Text */}
-      <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900 rounded-lg p-4">
-        <p className="text-sm text-blue-800 dark:text-blue-200">
+      <div className="bg-brand-50 dark:bg-brand-950/20 border border-brand-200 dark:border-brand-900 rounded-lg p-4">
+        <p className="text-sm text-brand-800 dark:text-brand-200">
           <span role="img" aria-label="Tip">
             💡
           </span>{' '}

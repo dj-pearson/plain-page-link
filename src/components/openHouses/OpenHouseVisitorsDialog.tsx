@@ -126,7 +126,7 @@ export function OpenHouseVisitorsDialog({ openHouse, onOpenChange }: OpenHouseVi
             Each one is also in your{' '}
             <Link
               to="/dashboard/leads"
-              className="font-medium text-blue-700 underline-offset-4 hover:underline"
+              className="font-medium text-brand-700 underline-offset-4 hover:underline"
             >
               Leads
             </Link>
@@ -196,7 +196,7 @@ export function OpenHouseVisitorsDialog({ openHouse, onOpenChange }: OpenHouseVi
                       <a
                         href={`mailto:${v.email}`}
                         onClick={() => void recordContact(v, 'email')}
-                        className="inline-flex min-h-[44px] items-center gap-1.5 text-blue-700 hover:underline"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 text-brand-700 hover:underline"
                       >
                         <Mail className="h-4 w-4" aria-hidden="true" />
                         {v.email}
@@ -206,7 +206,7 @@ export function OpenHouseVisitorsDialog({ openHouse, onOpenChange }: OpenHouseVi
                       <a
                         href={`tel:${v.phone.replace(/[^\d+]/g, '')}`}
                         onClick={() => void recordContact(v, 'call')}
-                        className="inline-flex min-h-[44px] items-center gap-1.5 text-blue-700 hover:underline"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 text-brand-700 hover:underline"
                       >
                         <Phone className="h-4 w-4" aria-hidden="true" />
                         {v.phone}
@@ -216,7 +216,7 @@ export function OpenHouseVisitorsDialog({ openHouse, onOpenChange }: OpenHouseVi
                       <a
                         href={`sms:${v.phone.replace(/[^\d+]/g, '')}`}
                         onClick={() => void recordContact(v, 'sms')}
-                        className="inline-flex min-h-[44px] items-center gap-1.5 text-blue-700 hover:underline"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 text-brand-700 hover:underline"
                       >
                         <MessageSquare className="h-4 w-4" aria-hidden="true" />
                         Text

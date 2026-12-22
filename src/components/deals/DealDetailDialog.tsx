@@ -70,7 +70,7 @@ export function DealDetailDialog({ deal, onClose }: { deal: Deal; onClose(): voi
                   {' · '}
                   <Link
                     to={`/dashboard/clients?client=${deal.contact_id}`}
-                    className="font-medium text-blue-700 underline"
+                    className="font-medium text-brand-700 underline"
                   >
                     View client
                   </Link>

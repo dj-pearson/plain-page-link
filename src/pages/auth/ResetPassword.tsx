@@ -66,14 +66,14 @@ export default function ResetPassword() {
 
   if (success) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-purple-50">
+      <div className="min-h-screen bg-brand-50">
         <header className="bg-white/80 backdrop-blur-sm border-b border-gray-200">
           <div className="container mx-auto px-4 py-3">
             <Link
               to="/"
-              className="flex items-center gap-2 text-xl font-bold text-gray-900 hover:text-blue-600 transition-colors"
+              className="flex items-center gap-2 text-xl font-bold text-gray-900 hover:text-brand-600 transition-colors"
             >
-              <Home className="h-6 w-6 text-blue-600" />
+              <Home className="h-6 w-6 text-brand-600" />
               AgentBio.net
             </Link>
           </div>
@@ -101,14 +101,14 @@ export default function ResetPassword() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-purple-50">
+    <div className="min-h-screen bg-brand-50">
       <header className="bg-white/80 backdrop-blur-sm border-b border-gray-200">
         <div className="container mx-auto px-4 py-3">
           <Link
             to="/"
-            className="flex items-center gap-2 text-xl font-bold text-gray-900 hover:text-blue-600 transition-colors"
+            className="flex items-center gap-2 text-xl font-bold text-gray-900 hover:text-brand-600 transition-colors"
           >
-            <Home className="h-6 w-6 text-blue-600" />
+            <Home className="h-6 w-6 text-brand-600" />
             AgentBio.net
           </Link>
         </div>
@@ -160,7 +160,7 @@ export default function ResetPassword() {
                     onChange={(e) => setPassword(e.target.value)}
                     required
                     minLength={12}
-                    className="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
                     placeholder="••••••••"
                   />
                   <button
@@ -198,7 +198,7 @@ export default function ResetPassword() {
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     required
                     minLength={12}
-                    className="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
                     placeholder="••••••••"
                   />
                   <button
@@ -219,7 +219,7 @@ export default function ResetPassword() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className="w-full bg-brand-600 text-white py-3 rounded-lg font-semibold hover:bg-brand-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 {loading ? (
                   <>

@@ -389,7 +389,7 @@ export default function PageBuilderEditor() {
                   <div key={category}>
                     <button
                       onClick={() => toggleCategory(category)}
-                      className="w-full flex items-center justify-between py-2 px-2 text-xs font-semibold uppercase tracking-wider text-gray-400 hover:text-gray-600"
+                      className="w-full flex items-center justify-between py-2 px-2 text-xs font-semibold text-gray-400 hover:text-gray-600"
                     >
                       {categoryLabels[category] || category}
                       {expandedCategories[category] ? (
@@ -681,7 +681,7 @@ export default function PageBuilderEditor() {
                     {/* Block Type Label */}
                     {!isPreviewMode && (
                       <div className="absolute -top-2.5 left-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
-                        <span className="text-[10px] font-semibold uppercase tracking-wider bg-primary text-white px-1.5 py-0.5 rounded">
+                        <span className="text-[10px] font-semibold bg-primary text-white px-1.5 py-0.5 rounded">
                           {block.type}
                         </span>
                       </div>

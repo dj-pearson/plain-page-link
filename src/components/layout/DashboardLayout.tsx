@@ -110,7 +110,7 @@ export default function DashboardLayout() {
             className="flex items-center gap-2 text-xl font-bold text-gray-900"
             aria-label="AgentBio.net - Go to homepage"
           >
-            <Home className="h-6 w-6 text-blue-600" aria-hidden="true" />
+            <Home className="h-6 w-6 text-brand-600" aria-hidden="true" />
             AgentBio.net
           </Link>
         </div>
@@ -223,18 +223,18 @@ export default function DashboardLayout() {
                 to={`/${profile?.username || ''}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-xs sm:text-sm text-blue-600 hover:text-blue-700 font-medium whitespace-nowrap min-h-[44px] flex items-center hidden sm:flex"
+                className="text-xs sm:text-sm text-brand-600 hover:text-brand-700 font-medium whitespace-nowrap min-h-[44px] flex items-center hidden sm:flex"
                 aria-label={`View your public profile page as ${profile?.username}`}
               >
                 View Profile →
               </Link>
               <div
-                className="w-9 h-9 sm:w-10 sm:h-10 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0"
+                className="w-9 h-9 sm:w-10 sm:h-10 bg-brand-100 rounded-full flex items-center justify-center flex-shrink-0"
                 role="img"
                 aria-label={`Profile avatar for ${profile?.full_name || 'user'}`}
               >
                 <span
-                  className="text-sm sm:text-base text-blue-700 font-semibold"
+                  className="text-sm sm:text-base text-brand-700 font-semibold"
                   aria-hidden="true"
                 >
                   {getInitials(profile?.full_name)}
@@ -303,7 +303,7 @@ function NavLink({
       aria-current={active ? 'page' : undefined}
       className={`flex items-center gap-3 px-3 py-2 rounded-lg transition-colors min-h-[44px] ${
         active
-          ? 'bg-blue-50 text-blue-600 font-medium'
+          ? 'bg-primary font-bold text-primary-foreground'
           : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
       }`}
     >

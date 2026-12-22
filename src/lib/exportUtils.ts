@@ -116,9 +116,9 @@ export async function generatePDFReport(options: PDFReportOptions): Promise<void
   let yPosition = margin;
 
   // Brand colors
-  const primaryColor: [number, number, number] = [37, 99, 235]; // #2563eb
-  const textColor: [number, number, number] = [31, 41, 55]; // #1f2937
-  const mutedColor: [number, number, number] = [107, 114, 128]; // #6b7280
+  const primaryColor: [number, number, number] = [11, 90, 60]; // #0b5a3c
+  const textColor: [number, number, number] = [20, 30, 25]; // #141e19
+  const mutedColor: [number, number, number] = [94, 110, 102]; // #5e6e66
 
   // Add header with logo placeholder
   doc.setFillColor(...primaryColor);
@@ -149,8 +149,8 @@ export async function generatePDFReport(options: PDFReportOptions): Promise<void
       const xPos = margin + index * (cardWidth + 10);
 
       // Card background
-      doc.setFillColor(249, 250, 251); // #f9fafb
-      doc.setDrawColor(229, 231, 235); // #e5e7eb
+      doc.setFillColor(243, 246, 244); // #f3f6f4
+      doc.setDrawColor(211, 220, 215); // #d3dcd7
       doc.roundedRect(xPos, yPosition, cardWidth, cardHeight, 3, 3, 'FD');
 
       // Label
@@ -189,7 +189,7 @@ export async function generatePDFReport(options: PDFReportOptions): Promise<void
       cellPadding: 3,
     },
     alternateRowStyles: {
-      fillColor: [249, 250, 251], // #f9fafb
+      fillColor: [243, 246, 244], // #f3f6f4
     },
     styles: {
       overflow: 'linebreak',

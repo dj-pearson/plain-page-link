@@ -56,8 +56,8 @@ export const EnterpriseLogin = ({ onBack, redirectUri }: EnterpriseLoginProps) =
   return (
     <div className="w-full max-w-md mx-auto space-y-6">
       <div className="text-center">
-        <div className="mx-auto w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center mb-4">
-          <Building2 className="w-8 h-8 text-indigo-600" />
+        <div className="mx-auto w-16 h-16 bg-brand-100 rounded-full flex items-center justify-center mb-4">
+          <Building2 className="w-8 h-8 text-brand-600" />
         </div>
         <h2 className="text-2xl font-bold text-gray-900">Enterprise Sign In</h2>
         <p className="mt-2 text-gray-600">
@@ -73,9 +73,9 @@ export const EnterpriseLogin = ({ onBack, redirectUri }: EnterpriseLoginProps) =
       )}
 
       {initiateSSOLogin.isPending && (
-        <div className="flex items-center justify-center gap-2 p-4 bg-blue-50 rounded-lg">
-          <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
-          <span className="text-blue-600">
+        <div className="flex items-center justify-center gap-2 p-4 bg-brand-50 rounded-lg">
+          <Loader2 className="w-5 h-5 animate-spin text-brand-600" />
+          <span className="text-brand-600">
             {ssoInfo?.organizationName
               ? `Redirecting to ${ssoInfo.organizationName}...`
               : 'Checking your organization...'}

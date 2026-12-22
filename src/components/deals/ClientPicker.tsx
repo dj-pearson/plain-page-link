@@ -44,11 +44,11 @@ export function ClientPicker({
     return (
       <p className="text-sm text-foreground">
         A deal belongs to a client, and you have none yet.{' '}
-        <Link to="/dashboard/clients" className="font-medium text-blue-700 underline">
+        <Link to="/dashboard/clients" className="font-medium text-brand-700 underline">
           Add a client
         </Link>{' '}
         or open a{' '}
-        <Link to="/dashboard/leads" className="font-medium text-blue-700 underline">
+        <Link to="/dashboard/leads" className="font-medium text-brand-700 underline">
           lead
         </Link>{' '}
         and choose Start a deal.

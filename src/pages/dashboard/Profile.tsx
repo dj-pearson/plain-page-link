@@ -790,14 +790,14 @@ export default function Profile() {
                 {formData.specialties.map((specialty, index) => (
                   <span
                     key={index}
-                    className="inline-flex items-center gap-2 px-3 py-1 bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200 rounded-full text-sm"
+                    className="inline-flex items-center gap-2 px-3 py-1 bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-200 rounded-full text-sm"
                   >
                     {specialty}
                     <button
                       type="button"
                       onClick={() => removeSpecialty(index)}
                       aria-label={`Remove ${specialty}`}
-                      className="hover:text-blue-900 dark:hover:text-blue-50"
+                      className="hover:text-brand-900 dark:hover:text-brand-50"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -967,14 +967,14 @@ export default function Profile() {
                 {formData.service_cities.map((city, index) => (
                   <span
                     key={index}
-                    className="inline-flex items-center gap-2 px-3 py-1 bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-200 rounded-full text-sm"
+                    className="inline-flex items-center gap-2 px-3 py-1 bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-200 rounded-full text-sm"
                   >
                     {city}
                     <button
                       type="button"
                       onClick={() => removeCity(index)}
                       aria-label={`Remove ${city}`}
-                      className="hover:text-purple-900 dark:hover:text-purple-50"
+                      className="hover:text-brand-900 dark:hover:text-brand-50"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -1236,7 +1236,7 @@ export default function Profile() {
                     <div className="text-xs text-muted-foreground">
                       {window.location.origin}/{formData.username || 'username'}
                     </div>
-                    <div className="text-lg text-blue-600 hover:underline cursor-pointer font-medium line-clamp-1">
+                    <div className="text-lg text-brand-600 hover:underline cursor-pointer font-medium line-clamp-1">
                       {formData.seo_title ||
                         `${formData.full_name || 'Your Name'} - Real Estate Agent`}
                     </div>
@@ -1249,44 +1249,44 @@ export default function Profile() {
               </div>
 
               {/* SEO Tips */}
-              <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900 rounded-lg p-4 mt-6">
-                <h4 className="font-semibold text-sm mb-3 text-blue-900 dark:text-blue-100">
+              <div className="bg-brand-50 dark:bg-brand-950/20 border border-brand-200 dark:border-brand-900 rounded-lg p-4 mt-6">
+                <h4 className="font-semibold text-sm mb-3 text-brand-900 dark:text-brand-100">
                   <span role="img" aria-label="Tip">
                     💡
                   </span>{' '}
                   SEO Best Practices
                 </h4>
-                <ul className="text-sm text-blue-800 dark:text-blue-200 space-y-2">
+                <ul className="text-sm text-brand-800 dark:text-brand-200 space-y-2">
                   <li className="flex items-start gap-2">
-                    <span className="text-blue-600 dark:text-blue-400 mt-0.5">•</span>
+                    <span className="text-brand-600 dark:text-brand-400 mt-0.5">•</span>
                     <span>
                       <strong>Title:</strong> Keep under 60 characters, include your name and
                       location
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <span className="text-blue-600 dark:text-blue-400 mt-0.5">•</span>
+                    <span className="text-brand-600 dark:text-brand-400 mt-0.5">•</span>
                     <span>
                       <strong>Description:</strong> Keep under 160 characters, mention your services
                       and areas
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <span className="text-blue-600 dark:text-blue-400 mt-0.5">•</span>
+                    <span className="text-brand-600 dark:text-brand-400 mt-0.5">•</span>
                     <span>
                       <strong>Keywords:</strong> Include terms clients search for (e.g., &quot;real
                       estate agent [city]&quot;)
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <span className="text-blue-600 dark:text-blue-400 mt-0.5">•</span>
+                    <span className="text-brand-600 dark:text-brand-400 mt-0.5">•</span>
                     <span>
                       <strong>Be Specific:</strong> Mention specialties, certifications, or unique
                       services
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <span className="text-blue-600 dark:text-blue-400 mt-0.5">•</span>
+                    <span className="text-brand-600 dark:text-brand-400 mt-0.5">•</span>
                     <span>
                       <strong>Call to Action:</strong> Encourage clicks with phrases like
                       &quot;Contact me today&quot;
