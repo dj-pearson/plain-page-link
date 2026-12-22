@@ -15,7 +15,15 @@ import {
 } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { useSubscription, type SubscriptionPlan } from '@/hooks/useSubscription';
-import { checkoutErrorMessage, planUnavailable, stripePriceIdFor } from '@/lib/stripePrice';
+import {
+  CONTACT_SALES_URL,
+  SALES_EMAIL,
+  canBuyMonthly,
+  checkoutErrorMessage,
+  isContactSalesPlan,
+  planUnavailable,
+  stripePriceIdFor,
+} from '@/lib/stripePrice';
 import { supabase } from '@/integrations/supabase/client';
 import { edgeFunctions } from '@/lib/edgeFunctions';
 import { AddOnWaitlist } from '@/components/pricing/AddOnWaitlist';
@@ -95,7 +103,8 @@ export default function Pricing() {
                 priceCurrency: 'USD',
                 unitText: 'MONTH',
               },
-              availability: 'https://schema.org/InStock',
+              // Left out, not guessed at, for a plan nobody can buy yet (US-712).
+              ...(canBuyMonthly(plan) && { availability: 'https://schema.org/InStock' }),
               url: `${baseUrl}/pricing`,
               // The site Organization by @id, not an anonymous one (US-491).
               seller: publisherOrganization(baseUrl),
@@ -251,10 +260,23 @@ export default function Pricing() {
   const interval = isYearly ? 'year' : 'month';
 
   /** Why a paid plan has no working button, in words (US-696). */
-  const unavailableMessage = (plan: SubscriptionPlan) =>
-    plan.name === 'free' || isCurrentPlan(plan.name)
-      ? null
-      : (planUnavailable(plan, interval)?.message ?? null);
+  const unavailableMessage = (plan: SubscriptionPlan) => {
+    if (plan.name === 'free' || isCurrentPlan(plan.name)) return null;
+    // The address in full: a mailto link does nothing on a computer with no
+    // mail app set up (US-712).
+    if (isContactSalesPlan(plan)) return `Email ${SALES_EMAIL} and we'll set it up with you.`;
+    return planUnavailable(plan, interval)?.message ?? null;
+  };
+
+  /** Free and Enterprise go somewhere; the rest open checkout. */
+  const planLink = (plan: SubscriptionPlan) =>
+    plan.name === 'free' ? (
+      <Link to="/auth/register">Get Started</Link>
+    ) : isContactSalesPlan(plan) && !isCurrentPlan(plan.name) ? (
+      <a href={CONTACT_SALES_URL} aria-describedby={`plan-note-${plan.name}`}>
+        Contact Sales
+      </a>
+    ) : null;
 
   return (
     <>
@@ -358,10 +380,8 @@ export default function Pricing() {
                         className="w-full"
                         variant={plan.name === 'professional' ? 'default' : 'outline'}
                         disabled={
-                          plan.name !== 'free' &&
-                          (isCurrentPlan(plan.name) ||
-                            plan.name === 'enterprise' ||
-                            !stripePriceIdFor(plan, interval))
+                          !planLink(plan) &&
+                          (isCurrentPlan(plan.name) || !stripePriceIdFor(plan, interval))
                         }
                         aria-describedby={
                           unavailableMessage(plan) ? `plan-note-${plan.name}` : undefined
@@ -370,19 +390,14 @@ export default function Pricing() {
                           const priceId = stripePriceIdFor(plan, interval);
                           if (priceId) handleSubscribe(priceId, plan.name);
                         }}
-                        asChild={plan.name === 'free'}
+                        asChild={planLink(plan) !== null}
                       >
-                        {plan.name === 'free' ? (
-                          <Link to="/auth/register">Get Started</Link>
-                        ) : isCurrentPlan(plan.name) ? (
-                          'Current Plan'
-                        ) : plan.name === 'enterprise' ? (
-                          'Contact Sales'
-                        ) : !stripePriceIdFor(plan, interval) ? (
-                          'Coming Soon'
-                        ) : (
-                          'Subscribe'
-                        )}
+                        {planLink(plan) ??
+                          (isCurrentPlan(plan.name)
+                            ? 'Current Plan'
+                            : !stripePriceIdFor(plan, interval)
+                              ? 'Coming Soon'
+                              : 'Subscribe')}
                       </Button>
                       {unavailableMessage(plan) && (
                         <p id={`plan-note-${plan.name}`} className="text-sm text-muted-foreground">
