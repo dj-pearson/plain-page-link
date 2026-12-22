@@ -5,7 +5,8 @@
 -- (the email log, opt-outs, runs) is moved by carry_client_email_records(),
 -- the one part with the owner's rights.
 --
--- Numbered after US-717, whose contacts.touch_never it reads.
+-- Numbered after US-717 and US-724, whose contacts.touch_never and
+-- contacts.referred_by_contact_id it reads.
 
 -- ---------------------------------------------------------------------------
 -- carry_client_email_records: consent, opt-outs, sends and follow-up runs.
@@ -94,8 +95,8 @@ $function$;
 --
 -- p_take names what to take from the removed record where both have a value:
 -- name, email, phone, relationship, preferred_contact, address (the four
--- address columns together), occupation, employer, referred_by, source,
--- touch_frequency_days (with touch_never). Everything else keeps the kept record's value, and a
+-- address columns together), occupation, employer, referred_by,
+-- referred_by_contact_id, source, touch_frequency_days (with touch_never). Everything else keeps the kept record's value, and a
 -- value only one record has is always kept. Family, tags, interests and notes
 -- are put together, never chosen between.
 -- ---------------------------------------------------------------------------
@@ -117,9 +118,11 @@ DECLARE
   v_notes text;
   v_address_from_removed boolean;
   v_touch_from_removed boolean;
+  v_kept_referrer uuid;
+  v_removed_referrer uuid;
 BEGIN
   IF NOT v_take <@ ARRAY['name', 'email', 'phone', 'relationship', 'preferred_contact', 'address', 'occupation',
-                         'employer', 'referred_by', 'source', 'touch_frequency_days'] THEN
+                         'employer', 'referred_by', 'referred_by_contact_id', 'source', 'touch_frequency_days'] THEN
     RAISE EXCEPTION 'merge_contacts: unknown field in %', v_take USING ERRCODE = 'invalid_parameter_value';
   END IF;
 
@@ -129,11 +132,11 @@ BEGIN
 
   SELECT id, lead_id, first_name, last_name, encrypted_email, encrypted_phone, relationship, preferred_contact,
          address, city, state, zip_code, occupation, employer, referred_by, source, household, interests, tags,
-         notes, touch_frequency_days, touch_never, last_contacted_at
+         notes, touch_frequency_days, touch_never, referred_by_contact_id, last_contacted_at
     INTO k FROM public.contacts WHERE id = p_keep_id AND user_id = v_uid;
   SELECT id, lead_id, first_name, last_name, encrypted_email, encrypted_phone, relationship, preferred_contact,
          address, city, state, zip_code, occupation, employer, referred_by, source, household, interests, tags,
-         notes, touch_frequency_days, touch_never, last_contacted_at
+         notes, touch_frequency_days, touch_never, referred_by_contact_id, last_contacted_at
     INTO r FROM public.contacts WHERE id = p_remove_id AND user_id = v_uid;
   IF k.id IS NULL OR r.id IS NULL OR k.id = r.id THEN
     RAISE EXCEPTION 'One of these clients no longer exists. Nothing was changed.'
@@ -167,6 +170,13 @@ BEGIN
   UPDATE public.contact_key_dates SET contact_id = k.id WHERE contact_id = r.id AND user_id = v_uid;
   UPDATE public.contact_interactions SET contact_id = k.id WHERE contact_id = r.id AND user_id = v_uid;
 
+  -- Whoever the removed record sent was sent by the kept one. If one of the two
+  -- sent the other, that is nobody now (US-724).
+  UPDATE public.contacts SET referred_by_contact_id = k.id
+   WHERE referred_by_contact_id = r.id AND id <> k.id AND user_id = v_uid;
+  v_kept_referrer := nullif(k.referred_by_contact_id, r.id);
+  v_removed_referrer := nullif(r.referred_by_contact_id, k.id);
+
   -- Before the update: one client per lead (contacts_one_per_lead).
   DELETE FROM public.contacts WHERE id = r.id AND user_id = v_uid;
 
@@ -199,6 +209,8 @@ BEGIN
       ELSE coalesce(k.employer, r.employer) END,
     referred_by = CASE WHEN 'referred_by' = ANY (v_take) THEN coalesce(r.referred_by, k.referred_by)
       ELSE coalesce(k.referred_by, r.referred_by) END,
+    referred_by_contact_id = CASE WHEN 'referred_by_contact_id' = ANY (v_take)
+      THEN coalesce(v_removed_referrer, v_kept_referrer) ELSE coalesce(v_kept_referrer, v_removed_referrer) END,
     source = CASE WHEN 'source' = ANY (v_take) THEN coalesce(r.source, k.source)
       ELSE coalesce(k.source, r.source) END,
     touch_frequency_days = CASE WHEN v_touch_from_removed THEN r.touch_frequency_days ELSE k.touch_frequency_days END,

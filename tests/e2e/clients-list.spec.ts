@@ -4,6 +4,7 @@
  * person on a phone. Supabase is intercepted, and answers like the real one: at
  * most 1,000 rows to a request, with the total in content-range when asked.
  */
+import { readFileSync } from 'node:fs';
 import { test, expect, type Page, type Route } from '@playwright/test';
 
 const USER = { id: '00000000-0000-4000-8000-000000000713', email: 'e2e-clients@example.com' };
@@ -56,6 +57,7 @@ function contactsRoute(route: Route) {
   if (one) {
     return route.fulfill(json(clients.filter((c) => c.id === one)));
   }
+  if (params.has('referred_by_contact_id')) return route.fulfill(json([]));
   const from = Number(params.get('offset') ?? 0);
   const rows = clients.slice(from, from + Math.min(1000, Number(params.get('limit') ?? 1000)));
   const total = /count=exact/.test(request.headers().prefer ?? '') ? String(TOTAL) : '*';
@@ -181,6 +183,31 @@ test('finds the last of 2,500 clients, and scrolls past the first 1,000', async 
   });
   expect(rows.length).toBeGreaterThan(1000);
   expect(rows).toEqual(clients.slice(0, rows.length).map((c) => `${c.first_name} ${c.last_name}`));
+});
+
+test('finds a client by phone number, and exports the list, on a phone (US-722)', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await setUp(page, []);
+  await page.goto('/dashboard/clients');
+  await expect(page.getByText('2,500 clients')).toBeVisible();
+
+  await page.getByLabel('Search').fill('555-01');
+  await expect(page.getByText(/type the whole phone number/)).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('1-part.png'), animations: 'disabled' });
+  await page.getByLabel('Search').fill('(512) 555-0142');
+  await expect(page.getByRole('button', { name: /Client Number2499/ })).toBeVisible();
+  await expect(page.getByText('Showing 1 of 2,500')).toBeVisible();
+
+  await page.getByLabel('Search').fill('');
+  await expect(page.getByText('2,500 clients')).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export' }).click();
+  const file = await (await download).path();
+  const lines = readFileSync(file, 'utf8').trim().split('\r\n');
+  expect(lines).toHaveLength(TOTAL + 1);
+  expect(lines[TOTAL]).toContain('client2499.with.a.long.address@example-brokerage.com');
 });
 
 test('merges two records of one person on a phone', async ({ page }, testInfo) => {

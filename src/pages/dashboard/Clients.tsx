@@ -1,7 +1,17 @@
-import { lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { formatDistanceToNowWords } from '@/lib/relativeTime';
-import { AlertCircle, ChevronRight, Plus, RefreshCw, Search, Upload, Users } from 'lucide-react';
+import {
+  AlertCircle,
+  ChevronRight,
+  Download,
+  Plus,
+  RefreshCw,
+  Search,
+  Upload,
+  Users,
+} from 'lucide-react';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,6 +36,7 @@ import {
   type ContactSummary,
   type HouseholdMember,
 } from '@/hooks/useContacts';
+import { useContactLookup } from '@/hooks/useContactLookup';
 import { daysBetween, isTouchDue } from '@/lib/keyDates';
 
 const ALL = 'all';
@@ -52,6 +63,13 @@ const ImportContactsDialog = lazy(() =>
 const ContactDetail = lazy(() => loadContactDetail().then((m) => ({ default: m.ContactDetail })));
 const UpgradeModal = lazy(() =>
   import('@/components/UpgradeModal').then((m) => ({ default: m.UpgradeModal }))
+);
+
+// If it cannot be fetched, the page still says the main thing.
+const NoClientFound = lazy(() =>
+  import('@/components/clients/NoClientFound').catch(() => ({
+    default: () => <p className="text-foreground">No clients match.</p>,
+  }))
 );
 
 /** A failed prefetch is retried by the click that needs the chunk. */
@@ -146,6 +164,9 @@ export default function Clients() {
   const [importing, setImporting] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const { canAdd, planName } = usePlanUsage();
+  const lookup = useContactLookup(query);
+  /** How far an export has got; null when none is running. */
+  const [exported, setExported] = useState<number | null>(null);
   const addForm = useMountOnFirstOpen(adding);
   const importDialog = useMountOnFirstOpen(importing);
   const upgradeModal = useMountOnFirstOpen(upgradeOpen);
@@ -189,11 +210,11 @@ export default function Clients() {
     () =>
       contacts.filter(
         (c) =>
-          matchesSearch(c, query) &&
+          (matchesSearch(c, query) || lookup.ids.has(c.id)) &&
           (relationship === ALL || c.relationship === relationship) &&
           (!dueOnly || isTouchDue(c.next_touch_at, now))
       ),
-    [contacts, query, relationship, dueOnly, now]
+    [contacts, query, lookup.ids, relationship, dueOnly, now]
   );
 
   // Everyone is loaded and searched, but a list of thousands is drawn in steps,
@@ -228,6 +249,18 @@ export default function Clients() {
     focusRow.current = null;
   }, [drawnCount]);
 
+  /** Downloads who is on the page: everyone, or the ones the filters leave. */
+  const exportCsv = async () => {
+    setExported(0);
+    try {
+      const { exportShown } = await import('@/lib/contactExport');
+      await exportShown(filtered, contacts.length, setExported);
+    } catch {
+      toast.error('Your clients were not exported. Please try again.');
+    }
+    setExported(null);
+  };
+
   // An agent with nobody here is best served by their old spreadsheet (US-700),
   // so the empty page leads with that and the header steps back.
   const isEmpty = !isLoading && !error && contacts.length === 0;
@@ -245,6 +278,18 @@ export default function Clients() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+          {contacts.length > 0 && (
+            <Button
+              variant="outline"
+              onClick={() => void exportCsv()}
+              disabled={exported !== null || filtered.length === 0}
+            >
+              <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+              {exported === null
+                ? 'Export'
+                : `Exporting ${exported.toLocaleString()} of ${filtered.length.toLocaleString()}`}
+            </Button>
+          )}
           {!isEmpty && (
             <Button
               variant="outline"
@@ -328,7 +373,7 @@ export default function Clients() {
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Name, family member, tag or interest"
+                  placeholder="Name, email, phone, family or tag"
                   className="h-11 pl-9"
                 />
               </div>
@@ -368,7 +413,13 @@ export default function Clients() {
 
           {filtered.length === 0 ? (
             <div className="rounded-xl border border-border bg-card px-6 py-10 text-center">
-              <p className="text-foreground">No clients match.</p>
+              {lookup.kind ? (
+                <Suspense fallback={null}>
+                  <NoClientFound lookup={lookup} />
+                </Suspense>
+              ) : (
+                <p className="text-foreground">No clients match.</p>
+              )}
               {hasFilters && (
                 <Button
                   variant="link"

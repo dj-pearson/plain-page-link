@@ -87,6 +87,17 @@ async function compare(other: Partial<Contact>) {
 }
 const mergeButton = () => screen.getByRole('button', { name: 'Merge and delete the other' });
 
+describe('who referred them (US-724)', () => {
+  it('is a choice between two clients, but not when one of the pair sent the other', () => {
+    const by = (id: string, referrer: string | null) =>
+      record({ id, referred_by_contact_id: referrer });
+    const fields = (a: Contact, b: Contact) => mergeChoices(a, b).map((c) => c.field);
+    expect(fields(by('c-1', 'x'), by('c-2', 'y'))).toEqual(['referred_by_contact_id']);
+    expect(fields(by('c-1', 'c-2'), by('c-2', 'y'))).toEqual([]);
+    expect(fields(by('c-1', 'x'), by('c-2', 'c-1'))).toEqual([]);
+  });
+});
+
 describe('MergeClientsDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();

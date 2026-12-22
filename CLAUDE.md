@@ -666,6 +666,7 @@ pii-crypto's `decrypt_contacts` op (`decryptContactDetails` in `src/lib/pii.ts`)
 id, user_id (NOT NULL), lead_id (the lead it came from), first_name (NOT NULL), last_name
 encrypted_email, encrypted_phone, relationship (NOT NULL, checked list), preferred_contact
 address, city, state, zip_code, occupation, employer, referred_by, source
+referred_by_contact_id (another of the agent's own contacts, US-724; referred_by text is kept)
 household (jsonb array of {name, relation, notes}), interests / tags (text[]), notes
 touch_frequency_days (int; NULL = the default for the relationship), touch_never (bool)
 last_contacted_at, next_touch_at / touch_spread_from (trigger-derived; do not write)
@@ -679,6 +680,9 @@ interval for an import, a changed default and everyone who was there before.
 Spreadsheet imports go through the `import-contacts` edge function and
 `import_contacts()` (US-700), which skips people already there and applies the
 plan limit itself: the contacts limit trigger does not meter the service role.
+The export (`src/lib/contactExport.ts`, US-722) starts with the import template's
+columns, so a new import column goes in both. Search by email or phone asks
+pii-crypto for a whole value only (`useContactLookup`).
 Two records of one person are merged only by `merge_contacts(p_keep_id,
 p_remove_id, p_take)` (US-681, `useMergeContacts`), which carries an opt-out to
 the address kept. A new table that references `contacts` must be moved there;

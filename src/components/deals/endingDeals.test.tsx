@@ -20,6 +20,7 @@ const h = vi.hoisted(() => ({
   updated: [{ id: 'd1' }] as { id: string }[],
   closed: [] as unknown[],
   listings: [] as unknown[],
+  onFile: null as unknown,
 }));
 
 vi.mock('@/integrations/supabase/client', () => {
@@ -28,6 +29,7 @@ vi.mock('@/integrations/supabase/client', () => {
     const chain: Record<string, unknown> = {
       update: (patch: unknown) => ((writing = true), h.update(patch), chain),
       select: () => (writing ? Promise.resolve({ data: h.updated, error: null }) : chain),
+      maybeSingle: async () => ({ data: h.onFile, error: null }),
       limit: async () => ({ data: h.closed, error: null }),
     };
     for (const filter of ['eq', 'neq', 'in', 'order']) chain[filter] = () => chain;
@@ -95,6 +97,7 @@ beforeEach(() => {
   h.listings = [{ id: 'l1', address: '1 Oak', city: 'Austin', status: 'active' }];
   h.updated = [{ id: 'd1' }];
   h.closed = [];
+  h.onFile = null;
   h.rpc.mockReset().mockResolvedValue({
     data: {
       outcome: 'closed',
@@ -188,6 +191,74 @@ describe('marking a deal closed', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('This deal is marked lost.');
     await click('Mark closed');
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/Nothing was saved/));
+  });
+});
+
+describe("offering a purchase as the client's address (US-722)", () => {
+  const purchase = { side: 'buy', property_address: '1 Oak St, Austin, TX 78701' } as const;
+  const old = { address: '9 Elm', city: 'Dallas', state: 'TX', zip_code: '75001' };
+  const offer = () => screen.findByRole('checkbox', { name: /Dana Lee's new home/ });
+
+  it('shows the old address, and changes nothing unless ticked', async () => {
+    h.onFile = old;
+    await openClose(purchase);
+    expect(await offer()).not.toBeChecked();
+    expect(screen.getByText('Replaces 9 Elm, Dallas, TX 75001')).toBeInTheDocument();
+    await click('Mark closed');
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(h.update).not.toHaveBeenCalled();
+  });
+
+  it('saves all four parts as shown, corrections included', async () => {
+    h.onFile = old;
+    await openClose(purchase);
+    await userEvent.click(await offer());
+    expect(screen.getByLabelText('City')).toHaveValue('Austin');
+    await userEvent.type(screen.getByLabelText('Street address'), ' #2');
+    await click('Mark closed');
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(h.update.mock.calls).toEqual([
+      [{ address: '1 Oak St #2', city: 'Austin', state: 'TX', zip_code: '78701' }],
+    ]);
+    // The property's own address is what was typed there.
+    expect(h.rpc.mock.lastCall?.[1].p_property_address).toBe('1 Oak St, Austin, TX 78701');
+  });
+
+  it('does not touch the client when the deal did not close, and says when only the address failed', async () => {
+    h.onFile = { address: null, city: null, state: null, zip_code: null };
+    h.rpc.mockResolvedValueOnce({ data: null, error: { message: 'no' } });
+    h.updated = [];
+    await openClose(purchase);
+    await userEvent.click(await offer());
+    expect(screen.getByText('They have no address on file')).toBeInTheDocument();
+    await click('Mark closed');
+    await screen.findByRole('alert');
+    expect(h.update).not.toHaveBeenCalled();
+    await click('Mark closed');
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(toast.error).toHaveBeenCalledWith(
+      "Dana Lee's new address was not saved",
+      expect.anything()
+    );
+    expect(toast.success).toHaveBeenCalledWith('Deal closed', expect.anything());
+  });
+
+  it('is not offered when it is already their address', async () => {
+    h.onFile = { address: '1 Oak St', city: 'Austin', state: 'TX', zip_code: '78701' };
+    await openClose(purchase);
+    // Typing another address brings the offer back, so it had been read.
+    const property = screen.getByLabelText('Property address');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    fireEvent.change(property, { target: { value: '2 Oak St, Austin' } });
+    expect(screen.getByRole('checkbox')).toBeInTheDocument();
+  });
+
+  it('is not offered on a sale', async () => {
+    h.onFile = old;
+    await openClose({ ...purchase, side: 'sell' });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
 });
 

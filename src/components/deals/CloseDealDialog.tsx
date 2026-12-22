@@ -30,6 +30,10 @@ import { formatDate } from '@/lib/dateFormat';
 import { parseAmount } from '@/lib/deals';
 import { calendarDateInDays, parseCalendarDate, todayCalendarDate } from '@/lib/localDate';
 import { planLimitKeyFromError } from '@/lib/planLimits';
+import { errorHandler } from '@/lib/errorHandler';
+import { splitAddress, type AddressParts } from '@/lib/splitAddress';
+import { useSaveContactAddress } from '@/hooks/useContactAddress';
+import { NewHomeAddress } from './NewHomeAddress';
 import { PlanRefusal } from './PlanRefusal';
 
 const NONE = 'none';
@@ -37,7 +41,7 @@ const NONE = 'none';
 const MAX_PRICE = 999_999_999_999;
 const REVIEW_DAYS = 7;
 
-type Errors = Partial<Record<'date' | 'price' | 'address', string>>;
+type Errors = Partial<Record<'date' | 'price' | 'address' | 'home', string>>;
 
 /** The day to ask for a review, in words, or null while there is no date. */
 function reviewDay(closeDate: string): string | null {
@@ -86,6 +90,13 @@ export function CloseDealDialog({
   const [listingId, setListingId] = useState(NONE);
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<unknown>(null);
+  // Off until ticked: a purchase can be a rental or a second home, and only
+  // the agent knows. What is typed there wins over the property address.
+  const [savesHome, setSavesHome] = useState(false);
+  const [homeEdits, setHomeEdits] = useState<Partial<AddressParts>>({});
+  const home = { ...splitAddress(address), ...homeEdits };
+  const saveAddress = useSaveContactAddress();
+  const isPending = closeDeal.isPending || saveAddress.isPending;
 
   const linked = listings.find((l) => l.id === deal.listing_id);
   const candidates = listings.filter((l) => !['sold', 'draft'].includes(l.status ?? ''));
@@ -106,9 +117,10 @@ export function CloseDealDialog({
     else if (closeDate > today) found.date = 'The closing date cannot be in the future';
     if (!amount || amount > MAX_PRICE) found.price = 'Enter the price in full, like 450,000';
     if (!address.trim()) found.address = 'Enter the address of the property';
+    if (savesHome && !home.address.trim()) found.home = 'Enter the street address';
     setErrors(found);
     setFailure(null);
-    const first = (['date', 'price', 'address'] as const).find((k) => found[k]);
+    const first = (['date', 'price', 'address', 'home'] as const).find((k) => found[k]);
     if (first || !amount) {
       document.getElementById(`close-${first}`)?.focus();
       return;
@@ -122,6 +134,20 @@ export function CloseDealDialog({
         listingId: listingId === NONE ? undefined : listingId,
         markListingSold,
       });
+      if (savesHome && deal.contact_id) {
+        try {
+          await saveAddress.mutateAsync({ contactId: deal.contact_id, address: home });
+        } catch (error) {
+          errorHandler.captureException(error as Error, {
+            action: 'save_new_home_address',
+            component: 'CloseDealDialog',
+          });
+          // The deal is closed whatever happens here, so say only what is missing.
+          toast.error(`${dealClientName(deal)}'s new address was not saved`, {
+            description: 'The deal is closed. Edit the client to add the address.',
+          });
+        }
+      }
       if (result.outcome === 'closed') {
         toast.success('Deal closed', { description: describeClose(result, deal, closeDate) });
       } else {
@@ -147,7 +173,7 @@ export function CloseDealDialog({
     );
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !closeDeal.isPending && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && !isPending && onClose()}>
       <DialogContent>
         <DialogHeader className="text-left">
           <DialogTitle>{isCorrection ? 'Correct the closing details' : 'Mark closed'}</DialogTitle>
@@ -219,6 +245,18 @@ export function CloseDealDialog({
             {errorText('address')}
           </div>
 
+          {!isSale && !isCorrection && deal.contact_id && (
+            <NewHomeAddress
+              contactId={deal.contact_id}
+              clientName={dealClientName(deal)}
+              home={home}
+              saves={savesHome}
+              error={errors.home}
+              onSavesChange={setSavesHome}
+              onEdit={(edit) => setHomeEdits((now) => ({ ...now, ...edit }))}
+            />
+          )}
+
           <div className="text-sm text-muted-foreground">
             <p>{isCorrection ? 'Saving also corrects:' : 'Closing the deal also:'}</p>
             <ul className="mt-1 list-disc space-y-1 pl-5">
@@ -257,7 +295,7 @@ export function CloseDealDialog({
               error={failure}
               nothingChanged="The deal was not closed."
               alternative="Close it and leave the listing as it is"
-              isPending={closeDeal.isPending}
+              isPending={isPending}
               onAlternative={() => void submit(false)}
             />
           ) : (
@@ -276,15 +314,13 @@ export function CloseDealDialog({
               type="button"
               variant="outline"
               className="min-h-[44px]"
-              disabled={closeDeal.isPending}
+              disabled={isPending}
               onClick={onClose}
             >
               Cancel
             </Button>
-            <Button type="submit" className="min-h-[44px]" disabled={closeDeal.isPending}>
-              {closeDeal.isPending && (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-              )}
+            <Button type="submit" className="min-h-[44px]" disabled={isPending}>
+              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
               {isCorrection ? 'Save corrections' : 'Mark closed'}
             </Button>
           </DialogFooter>

@@ -1389,6 +1389,7 @@ export type Database = {
           phone_hash: string | null;
           preferred_contact: string | null;
           referred_by: string | null;
+          referred_by_contact_id: string | null;
           relationship: string;
           source: string | null;
           state: string | null;
@@ -1422,6 +1423,7 @@ export type Database = {
           phone_hash?: string | null;
           preferred_contact?: string | null;
           referred_by?: string | null;
+          referred_by_contact_id?: string | null;
           relationship?: string;
           source?: string | null;
           state?: string | null;
@@ -1455,6 +1457,7 @@ export type Database = {
           phone_hash?: string | null;
           preferred_contact?: string | null;
           referred_by?: string | null;
+          referred_by_contact_id?: string | null;
           relationship?: string;
           source?: string | null;
           state?: string | null;
@@ -1472,6 +1475,13 @@ export type Database = {
             columns: ['lead_id'];
             isOneToOne: false;
             referencedRelation: 'leads';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'contacts_referred_by_contact_id_fkey';
+            columns: ['referred_by_contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
             referencedColumns: ['id'];
           },
           {
