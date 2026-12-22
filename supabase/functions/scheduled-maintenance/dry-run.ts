@@ -14,8 +14,9 @@
  *  2. Only named reads are taken from the real stores (pick), so their writes
  *     are not reachable from the store the rules are given.
  *  3. The database client is built with {@link readOnlyFetch}, which refuses
- *     every request that is not a GET or HEAD of a table. That also rules out
- *     database functions, storage and the auth API.
+ *     every request that is not a GET or HEAD of a table, or the one storage
+ *     request that lists a folder. That also rules out database functions,
+ *     reading or changing a stored file, and the auth API.
  *
  * Email addresses are never read, and the report is counts: no name, address
  * or id. It is printed in a workflow log.
@@ -24,6 +25,7 @@
  */
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import { supabaseDeletionStore, type DeletionStore } from '../_shared/account-deletion.ts';
+import { countAccountFiles, supabaseAccountFileStore, type AccountFileStore } from '../_shared/account-files.ts';
 import {
   MAX_EXPORTS_PER_RUN,
   STALE_PROCESSING_MS,
@@ -63,6 +65,7 @@ export interface DryRunReads {
   overdue: Pick<OverdueStore, (typeof OVERDUE_READS)[number]>;
   digests: Pick<DigestStore, (typeof DIGEST_READS)[number]>;
   deletions: Pick<DeletionStore, 'dueDeletions' | 'liveSubscriptionIds'>;
+  files: Pick<AccountFileStore, 'listErasedAccounts' | 'listFiles'>;
   exports: Pick<ExportQueueStore, 'listQueued' | 'listExpired'>;
   nudges: Pick<NudgeStore, (typeof NUDGE_READS)[number]>;
   workflows: DueStepReads;
@@ -105,15 +108,18 @@ function pick<T, K extends keyof T>(source: T, keys: readonly K[]): Pick<T, K> {
 }
 
 /**
- * A fetch that can only read a table through PostgREST. Everything else
- * rejects before a connection is made.
+ * A fetch that can only read a table through PostgREST, or list a storage
+ * folder (a POST, though it only reads). Everything else rejects before a
+ * connection is made.
  */
 export function readOnlyFetch(fetchImpl: typeof fetch = fetch): typeof fetch {
   return async (input, init) => {
     const request = input instanceof Request ? input : null;
     const method = (init?.method ?? request?.method ?? 'GET').toUpperCase();
     const url = new URL(request ? request.url : String(input));
-    if ((method !== 'GET' && method !== 'HEAD') || !/\/rest\/v1\/[a-z0-9_]+$/.test(url.pathname)) {
+    const readsTable = (method === 'GET' || method === 'HEAD') && /\/rest\/v1\/[a-z0-9_]+$/.test(url.pathname);
+    const listsFolder = method === 'POST' && /\/storage\/v1\/object\/list\/[a-z0-9-]+$/.test(url.pathname);
+    if (!readsTable && !listsFolder) {
       throw new Error(`dry run refused ${method} ${url.pathname}`);
     }
     return await fetchImpl(input, init);
@@ -130,6 +136,7 @@ export function dryRunReads(db: SupabaseClient): DryRunReads {
     overdue: pick(supabaseOverdueStore(db, refuseToSend), OVERDUE_READS),
     digests: pick(supabaseDigestStore(db, refuseToSend), DIGEST_READS),
     deletions: pick(supabaseDeletionStore(db), ['dueDeletions', 'liveSubscriptionIds']),
+    files: pick(supabaseAccountFileStore(db), ['listErasedAccounts', 'listFiles']),
     exports: pick(supabaseExportQueueStore(db, { decrypt: refuseToDecrypt, sendEmail: refuseToSend }), [
       'listQueued',
       'listExpired',
@@ -215,9 +222,33 @@ async function overdueLeads(reads: DryRunReads, opts: DryRunOptions): Promise<Ou
 async function accountDeletions(reads: DryRunReads, opts: DryRunOptions): Promise<Outcome> {
   const due = await reads.deletions.dueDeletions();
   let paying = 0;
+  const erasable: string[] = [];
   for (const deletion of due) {
-    if ((await reads.deletions.liveSubscriptionIds(deletion.userId)).length > 0) paying++;
+    const pays = (await reads.deletions.liveSubscriptionIds(deletion.userId)).length > 0;
+    if (pays) paying++;
+    if (!pays || opts.stripeConfigured) erasable.push(deletion.userId);
   }
+  const errors: string[] = [];
+  /** A file count, with what could not be counted reported rather than left out quietly. */
+  const countFiles = async (userIds: string[]) => {
+    let files = 0;
+    for (const userId of userIds) {
+      try {
+        files += await countAccountFiles(reads.files, userId);
+      } catch (error) {
+        errors.push(error instanceof Error ? error.message : String(error));
+      }
+    }
+    return files;
+  };
+  const files = await countFiles(erasable);
+  let left = 0;
+  try {
+    left = await countFiles((await reads.files.listErasedAccounts()).map((account) => account.userId));
+  } catch (error) {
+    errors.push(error instanceof Error ? error.message : String(error));
+  }
+  const leftovers = left ? `; ${plural(left, 'file')} of accounts already erased would also be removed` : '';
   const oldestDays = Math.max(
     0,
     ...due.map((d) => Math.floor((opts.now.getTime() - new Date(d.scheduledFor).getTime()) / 86_400_000))
@@ -230,9 +261,16 @@ async function accountDeletions(reads: DryRunReads, opts: DryRunOptions): Promis
   return {
     detail: due.length
       ? `would permanently erase ${atLeast(due.length)}${plural(due.length - (opts.stripeConfigured ? 0 : paying), 'account')}` +
-        `, the longest overdue by ${plural(oldestDays, 'day')}${billing}`
-      : 'no account deletion is due',
-    counts: { deletions_due: due.length, with_live_subscription: paying, oldest_overdue_days: oldestDays },
+        `, the longest overdue by ${plural(oldestDays, 'day')}, with ${plural(files, 'uploaded file')}${billing}${leftovers}`
+      : `no account deletion is due${leftovers}`,
+    counts: {
+      deletions_due: due.length,
+      with_live_subscription: paying,
+      oldest_overdue_days: oldestDays,
+      files_to_remove: files,
+      files_of_erased_accounts: left,
+    },
+    errors,
   };
 }
 
