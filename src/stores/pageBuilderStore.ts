@@ -90,6 +90,42 @@ const objectFromJson = <T>(value: Json, fallback: T): T =>
 const EMPTY_THEME = {} as PageTheme;
 const EMPTY_SEO = {} as PageSEO;
 
+/**
+ * One write at a time (US-683).
+ *
+ * savePage asks whether the row exists and then inserts or updates. On a page
+ * not yet stored, autosave overlapping Save or Publish had both answered "no",
+ * both insert, and one fail on the primary key: a "Failed to save page" toast
+ * over a page that was saved. Overlapping updates could also land out of order
+ * and leave the older edit stored.
+ *
+ * `runningWrite` is the write on the wire. Everything asked for meanwhile
+ * shares the one `nextWrite`, which starts when it settles and writes the page
+ * as it is then.
+ */
+let runningWrite: Promise<void> | null = null;
+let nextWrite: Promise<void> | null = null;
+
+function writeInTurn(write: () => Promise<void>): Promise<void> {
+  if (!runningWrite) {
+    const running = write().finally(() => {
+      if (runningWrite === running) runningWrite = null;
+    });
+    runningWrite = running;
+    return running;
+  }
+  if (!nextWrite) {
+    // A failed write must not take the one behind it down with it.
+    nextWrite = runningWrite
+      .catch(() => undefined)
+      .then(() => {
+        nextWrite = null;
+        return writeInTurn(write);
+      });
+  }
+  return nextWrite;
+}
+
 export const usePageBuilderStore = create<PageBuilderStore>((set, get) => ({
   // Initial state
   page: null,
@@ -412,72 +448,78 @@ export const usePageBuilderStore = create<PageBuilderStore>((set, get) => ({
   },
 
   // Save page (to Supabase)
-  savePage: async () => {
-    const { page } = get();
-    if (!page) return;
+  savePage: () =>
+    writeInTurn(async () => {
+      const { page } = get();
+      if (!page) return;
 
-    set({ isSaving: true });
+      set({ isSaving: true });
 
-    try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error('Not authenticated');
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user) throw new Error('Not authenticated');
 
-      const pageData = {
-        user_id: user.id,
-        slug: page.slug,
-        title: page.title,
-        description: page.description,
-        blocks: toJson(page.blocks),
-        theme: toJson(page.theme),
-        seo: toJson(page.seo),
-        published: page.published,
-      };
+        const pageData = {
+          user_id: user.id,
+          slug: page.slug,
+          title: page.title,
+          description: page.description,
+          blocks: toJson(page.blocks),
+          theme: toJson(page.theme),
+          seo: toJson(page.seo),
+          published: page.published,
+        };
 
-      // maybeSingle, and scoped to the owner. .single() raises PGRST116 when
-      // there is no row, and the error was destructured away — so "does this
-      // page exist" was answered by a swallowed error. Scoping by user_id also
-      // means an id that belongs to someone else reads as absent rather than as
-      // an update this agent is not allowed to make (US-116).
-      const { data: existing, error: existingError } = await supabase
-        .from('custom_pages')
-        .select('id')
-        .eq('id', page.id)
-        .eq('user_id', user.id)
-        .maybeSingle();
-
-      if (existingError) throw existingError;
-
-      if (existing) {
-        // Update existing page
-        const { error } = await supabase
+        // maybeSingle, and scoped to the owner. .single() raises PGRST116 when
+        // there is no row, and the error was destructured away — so "does this
+        // page exist" was answered by a swallowed error. Scoping by user_id also
+        // means an id that belongs to someone else reads as absent rather than as
+        // an update this agent is not allowed to make (US-116).
+        const { data: existing, error: existingError } = await supabase
           .from('custom_pages')
-          .update(pageData)
-          .eq('id', page.id)
           .select('id')
-          .single();
+          .eq('id', page.id)
+          .eq('user_id', user.id)
+          .maybeSingle();
 
-        if (error) throw error;
-      } else {
-        // Insert new page
-        const { error } = await supabase.from('custom_pages').insert({ ...pageData, id: page.id });
+        if (existingError) throw existingError;
 
-        if (error) throw error;
+        if (existing) {
+          // Update existing page
+          const { error } = await supabase
+            .from('custom_pages')
+            .update(pageData)
+            .eq('id', page.id)
+            .select('id')
+            .single();
+
+          if (error) throw error;
+        } else {
+          // Insert new page
+          const { error } = await supabase
+            .from('custom_pages')
+            .insert({ ...pageData, id: page.id });
+
+          if (error) throw error;
+        }
+
+        // No toast here. This is called by autosave as well as by the Save
+        // button, and it announced every three-second background write as though
+        // the agent had asked for it. Callers that the agent initiated do the
+        // toasting (US-116).
+        //
+        // Only for the page still open: recorded against another one, it would
+        // make that page look unsaved.
+        if (get().page?.id === page.id) set({ lastSavedSnapshot: pageSnapshot(page) });
+      } catch (error) {
+        logger.error('Failed to save page', error as Error);
+        throw error;
+      } finally {
+        set({ isSaving: false });
       }
-
-      // No toast here. This is called by autosave as well as by the Save
-      // button, and it announced every three-second background write as though
-      // the agent had asked for it. Callers that the agent initiated do the
-      // toasting (US-116).
-      set({ lastSavedSnapshot: pageSnapshot(page) });
-    } catch (error) {
-      logger.error('Failed to save page', error as Error);
-      throw error;
-    } finally {
-      set({ isSaving: false });
-    }
-  },
+    }),
 
   // Publish page
   //

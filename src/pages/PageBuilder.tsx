@@ -187,12 +187,7 @@ export default function PageBuilderEditor() {
           setLastSaved(new Date());
           saved = true;
         } catch (error) {
-          // The autosave timer can fire during this save. For a page not yet
-          // stored, the two writes race to insert and the loser fails on the
-          // primary key while the winner wrote exactly these edits.
-          const latest = usePageBuilderStore.getState();
-          saved = pageSnapshot(latest.page) === latest.lastSavedSnapshot;
-          if (!saved) logger.error('Save before leaving the editor failed', error as Error);
+          logger.error('Save before leaving the editor failed', error as Error);
         }
       }
       if (

@@ -7,7 +7,7 @@
  * toasted on every call, which is how the autosave loop announced itself every
  * three seconds.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 interface Call {
   table: string;
@@ -18,7 +18,10 @@ interface Call {
 
 // vi.mock factories are hoisted above the module body, so anything they close
 // over has to be hoisted with them.
-const { calls, toastSuccess, listResult } = vi.hoisted(() => ({
+const { calls, toastSuccess, listResult, db } = vi.hoisted(() => ({
+  // The overlap tests (US-683) park each write until they release it, and
+  // answer from the rows stored so far rather than "the page exists".
+  db: { rows: null as null | Map<string, unknown>, parked: [] as Array<() => void> },
   calls: [] as Call[],
   toastSuccess: vi.fn(),
   // What an awaited (non-single) query resolves to; loadUserPages tests set it.
@@ -41,12 +44,25 @@ vi.mock('@/integrations/supabase/client', () => {
       };
     }
     // Every terminal resolves to the row being addressed.
-    chain.maybeSingle = () => Promise.resolve({ data: { id: 'page-1' }, error: null });
-    chain.single = () => Promise.resolve({ data: { id: 'page-1' }, error: null });
-    chain.then = (resolve: (v: unknown) => unknown) =>
-      Promise.resolve(listResult.current ?? { data: [{ id: 'page-1' }], error: null }).then(
-        resolve
-      );
+    const answer = async () => {
+      if (!db.rows) return { data: { id: 'page-1' }, error: null };
+      if (call.op === 'select') {
+        return { data: db.rows.has('page-1') ? { id: 'page-1' } : null, error: null };
+      }
+      await new Promise<void>((resolve) => db.parked.push(resolve));
+      if (call.op === 'insert' && db.rows.has('page-1')) {
+        return { data: null, error: { code: '23505', message: 'custom_pages_pkey' } };
+      }
+      db.rows.set('page-1', call.payload);
+      return { data: { id: 'page-1' }, error: null };
+    };
+    chain.maybeSingle = answer;
+    chain.single = answer;
+    chain.then = (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) =>
+      (db.rows
+        ? answer()
+        : Promise.resolve(listResult.current ?? { data: [{ id: 'page-1' }], error: null })
+      ).then(resolve, reject);
     return chain;
   };
 
@@ -355,5 +371,67 @@ describe('publishPage (US-671)', () => {
     const state = usePageBuilderStore.getState();
     expect(state.page?.published).toBe(true);
     expect(state.lastSavedSnapshot).toBe(pageSnapshot(state.page));
+  });
+});
+
+describe('saves that overlap (US-683)', () => {
+  beforeEach(() => {
+    calls.length = 0;
+    db.rows = new Map();
+    db.parked = [];
+    usePageBuilderStore.getState().resetBuilder();
+    // Never stored: no `saved: true`.
+    usePageBuilderStore.getState().setPage(basePage());
+  });
+  afterEach(() => {
+    db.rows = null;
+  });
+
+  const writes = () => calls.filter((c) => c.op === 'insert' || c.op === 'update');
+  /** Let every write through as it arrives until `work` settles. */
+  const release = async (work: Promise<unknown>) => {
+    let done = false;
+    const settled = work.finally(() => {
+      done = true;
+    });
+    while (!done) {
+      await flush();
+      db.parked.splice(0).forEach((go) => go());
+    }
+    return settled;
+  };
+
+  it('insert a new page once when autosave and Save run together', async () => {
+    const store = usePageBuilderStore.getState();
+    await release(Promise.all([store.savePage(), store.savePage(), store.savePage()]));
+
+    expect(writes().map((c) => c.op)).toEqual(['insert', 'update']);
+    expect(usePageBuilderStore.getState().isSaving).toBe(false);
+  });
+
+  it('write the newest state of the page last', async () => {
+    const autosave = usePageBuilderStore.getState().savePage();
+    await flush();
+    usePageBuilderStore.getState().updatePageMeta({ title: 'Typed while saving' });
+    const publish = usePageBuilderStore.getState().publishPage();
+    await release(Promise.all([autosave, publish]));
+
+    expect(db.rows!.get('page-1')).toMatchObject({ title: 'Typed while saving', published: true });
+    const { page, lastSavedSnapshot } = usePageBuilderStore.getState();
+    expect(lastSavedSnapshot).toBe(pageSnapshot(page));
+  });
+
+  it('do not fail because the one before them failed', async () => {
+    db.rows!.set = () => {
+      db.rows = new Map();
+      throw new Error('network down');
+    };
+    const first = usePageBuilderStore.getState().savePage();
+    const second = usePageBuilderStore.getState().savePage();
+    const outcome = await release(Promise.allSettled([first, second]));
+    expect((outcome as PromiseSettledResult<void>[]).map((r) => r.status)).toEqual([
+      'rejected',
+      'fulfilled',
+    ]);
   });
 });
