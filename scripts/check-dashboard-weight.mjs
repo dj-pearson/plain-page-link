@@ -72,6 +72,8 @@ const LAYOUT_SRC = 'src/components/layout/DashboardLayout.tsx';
  *   canvas had an empty palette and could not edit a step. The page now holds the
  *   step fields and the rules that check them, both on first paint; the run
  *   history and the switch-on review load separately.
+ * US-566 (2026-12-22): Analytics 38.3 -> 26.4, budget 42 -> 30. The Funnel and
+ *   Reports tabs load when opened, with the lead reads only they use.
  */
 export const DASHBOARD_ROUTES = [
   // What every dashboard route pays first; measured beyond the entry only.
@@ -86,10 +88,9 @@ export const DASHBOARD_ROUTES = [
   { src: 'src/pages/dashboard/Theme.tsx', maxKb: 23 },
   { src: 'src/pages/dashboard/Links.tsx', maxKb: 18 },
   { src: 'src/pages/dashboard/Testimonials.tsx', maxKb: 15 },
-  // The report builder (date-fns, the PDF writer) and the upgrade dialog load
-  // when opened (US-558). useLeadStats (the shared useLeads chunk) is still
-  // on first paint: the funnel numbers and insights are computed from it.
-  { src: 'src/pages/dashboard/Analytics.tsx', maxKb: 42 },
+  // The Funnel and Reports tabs and the upgrade dialog load when opened, and
+  // with them the lead list, its scoring and the lead statistics (US-558, US-566).
+  { src: 'src/pages/dashboard/Analytics.tsx', maxKb: 30 },
   { src: 'src/pages/dashboard/Settings.tsx', maxKb: 18 },
   { src: 'src/pages/dashboard/SubscriptionPage.tsx', maxKb: 10 },
   { src: 'src/pages/dashboard/ApiKeysPage.tsx', maxKb: 7 },

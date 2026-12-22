@@ -173,7 +173,10 @@ describe('date-fns and closed panels stay off first paint (US-558)', () => {
     expect(analytics).not.toMatch(importsDateFns);
     expect(analytics).not.toMatch(/import\s+\{[^}]*\bReportBuilder\b[^}]*\}\s+from/);
     expect(analytics).not.toMatch(/import\s+\{[^}]*\bUpgradeModal\b[^}]*\}\s+from/);
-    expect(analytics).toMatch(/import\('@\/components\/analytics\/ReportBuilder'\)/);
+    expect(analytics).toMatch(/import\('@\/components\/analytics\/ReportsTab'\)/);
+    // US-566: the lead list and the lead statistics belong to closed tabs.
+    expect(analytics).toMatch(/import\('@\/components\/analytics\/FunnelTab'\)/);
+    expect(analytics).not.toMatch(/from '@\/hooks\/(useLeads|useLeadStats|useMLLeadScoring)'/);
     expect(analytics).toMatch(/import\('@\/components\/UpgradeModal'\)/);
   });
 });
