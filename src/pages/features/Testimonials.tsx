@@ -5,7 +5,7 @@ import { Star, Link2, MessageSquare, Check, ShieldCheck } from 'lucide-react';
 import { SEOHead } from '@/components/SEOHead';
 import { PublicHeader } from '@/components/layout/PublicHeader';
 import { PublicFooter } from '@/components/layout/PublicFooter';
-import { HeroSectionLazy } from '@/components/hero';
+import { HeroSection } from '@/components/hero/HeroSection';
 
 export default function Testimonials() {
   // Every capability below is something the testimonials feature does today
@@ -13,9 +13,9 @@ export default function Testimonials() {
   // review text, transaction and property type, date, featured-first ordering,
   // the /:username/review submission link (submit-review, unpublished until the
   // agent approves it) and Review markup on the public page. There is no video
-  // column, no "success story" format, and the testimonial count is a plan
+  // column, no"success story" format, and the testimonial count is a plan
   // limit, so none of those is claimed. The four unsourced statistics and the
-  // two named "Real Testimonial Examples" that stood on this page are gone.
+  // two named"Real Testimonial Examples" that stood on this page are gone.
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
@@ -43,10 +43,10 @@ export default function Testimonials() {
         <PublicHeader />
 
         {/* Direct Answer */}
-        <section className="py-8 bg-background/95 border-b border-glass-border">
+        <section className="py-8 bg-background/95 border-b border-gray-200">
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto">
-              <p className="text-base md:text-lg glass-body leading-relaxed">
+              <p className="text-base md:text-lg leading-relaxed">
                 <strong>
                   AgentBio&apos;s testimonial showcase feature lets real estate agents display
                   client reviews and star ratings
@@ -61,7 +61,7 @@ export default function Testimonials() {
         </section>
 
         {/* Hero */}
-        <HeroSectionLazy
+        <HeroSection
           title="Client Testimonials & Reviews"
           subtitle="Turn Social Proof into Your Most Powerful Sales Tool"
           description="Show star ratings and written reviews from past clients, collected from a link you send them and published only when you approve."
@@ -73,15 +73,10 @@ export default function Testimonials() {
             text: 'How to Collect Reviews',
             href: '#collect-reviews',
           }}
-          badge={{
-            icon: <Star className="h-4 w-4" aria-hidden="true" />,
-            text: 'Client-Submitted Reviews',
-          }}
-          showStats={false}
         />
 
-        {/* A "Why Testimonials Are Your Secret Weapon" section stood here: four
-            statistics (88%, 92%, 72%, 63%) with no source, and "Agents with
+        {/* A"Why Testimonials Are Your Secret Weapon" section stood here: four
+            statistics (88%, 92%, 72%, 63%) with no source, and"Agents with
             displayed testimonials convert Instagram followers into leads 3x
             more", which is a claim about AgentBio that no query produces.
             Removed in US-332; this file was exempt from marketing-claims.test.ts,
@@ -90,9 +85,9 @@ export default function Testimonials() {
         {/* Testimonial Display Options */}
         <section className="py-20 bg-background">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">Multiple Ways to Showcase Social Proof</span>
+            <header className="mx-auto max-w-5xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                Multiple Ways to Showcase Social Proof
               </h2>
             </header>
 
@@ -150,9 +145,9 @@ export default function Testimonials() {
         {/* What Makes Great Testimonials */}
         <section className="py-20 bg-background/50">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">What Makes a Great Real Estate Testimonial</span>
+            <header className="mx-auto max-w-4xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                What Makes a Great Real Estate Testimonial
               </h2>
             </header>
 
@@ -184,19 +179,16 @@ export default function Testimonials() {
                     why: 'Emotion drives decisions',
                   },
                 ].map((item, i) => (
-                  <div
-                    key={i}
-                    className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border"
-                  >
-                    <h3 className="text-lg font-light text-foreground mb-4">{item.title}</h3>
+                  <div key={i} className="p-6 rounded-xl bg-gray-50">
+                    <h3 className="text-lg text-foreground mb-4">{item.title}</h3>
                     <div className="space-y-3 mb-4">
                       <div className="p-3 bg-green-500/5 border border-green-500/20 rounded-lg">
                         <p className="text-xs text-green-700 mb-1">✓ Good:</p>
-                        <p className="text-sm glass-body">&quot;{item.good}&quot;</p>
+                        <p className="text-sm">&quot;{item.good}&quot;</p>
                       </div>
                       <div className="p-3 bg-red-500/5 border border-red-500/20 rounded-lg">
                         <p className="text-xs text-red-700 mb-1">✗ Bad:</p>
-                        <p className="text-sm glass-body">&quot;{item.bad}&quot;</p>
+                        <p className="text-sm">&quot;{item.bad}&quot;</p>
                       </div>
                     </div>
                     <p className="text-xs text-muted-foreground italic">{item.why}</p>
@@ -210,9 +202,9 @@ export default function Testimonials() {
         {/* How to Request Testimonials */}
         <section className="py-20 bg-background" id="collect-reviews">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">How to Get Great Testimonials from Clients</span>
+            <header className="mx-auto max-w-3xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                How to Get Great Testimonials from Clients
               </h2>
             </header>
 
@@ -250,27 +242,27 @@ export default function Testimonials() {
           </div>
         </section>
 
-        {/* A "Real Testimonial Examples" section stood here, quoting "John & Mary
-            Thompson, Closed March 2024, Austin TX" and "Robert Chen, Closed
+        {/* A"Real Testimonial Examples" section stood here, quoting"John & Mary
+            Thompson, Closed March 2024, Austin TX" and"Robert Chen, Closed
             January 2024, San Francisco CA". Neither review was real, and the
             heading said they were. Removed in US-332. */}
 
         {/* CTA */}
         <section className="py-20 bg-background">
           <div className="container mx-auto px-4 text-center">
-            <h2 className="text-4xl md:text-5xl font-light tracking-tight mb-4">
-              <span className="glass-heading">Start Showcasing Your 5-Star Reviews</span>
+            <h2 className="text-4xl md:text-5xl font-black mb-4">
+              Start Showcasing Your 5-Star Reviews
             </h2>
-            <p className="text-xl mb-8 glass-body max-w-2xl mx-auto">
+            <p className="text-xl mb-8 max-w-2xl mx-auto">
               Turn client testimonials into your most powerful marketing tool
             </p>
             <Link
               to="/auth/register"
-              className="inline-flex items-center gap-2 px-8 py-4 bg-glass-background backdrop-blur-md border border-glass-border rounded-xl font-light tracking-tight transition-all hover:border-[#80d0c7] hover:shadow-lg hover:shadow-[#80d0c7]/20"
+              className="inline-flex items-center gap-2 px-8 py-4 bg-brand-600 text-white font-bold rounded-lg hover:bg-brand-700 transition-colors"
             >
-              <span className="glass-accent">Add Your Testimonials Free</span>
+              Add Your Testimonials Free
             </Link>
-            <p className="text-sm text-muted-foreground font-light mt-4">
+            <p className="text-sm text-muted-foreground mt-4">
               No credit card required • Clients submit reviews from your link
             </p>
           </div>
@@ -294,22 +286,22 @@ function TestimonialType({
   features: string[];
 }) {
   return (
-    <div className="p-8 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
+    <div className="p-8 rounded-xl bg-gray-50">
       <div className="flex items-start gap-6 mb-6">
-        <div className="flex-shrink-0 p-4 rounded-lg bg-gradient-to-br from-[#80d0c7]/10 to-[#a1c4fd]/10 text-[#0f766e]">
+        <div className="flex-shrink-0 p-4 rounded-lg bg-brand-50 text-brand-600">
           {React.cloneElement(icon as React.ReactElement, { className: 'h-8 w-8' })}
         </div>
         <div>
-          <h3 className="text-2xl font-light tracking-tight text-foreground mb-2">{title}</h3>
-          <p className="glass-body text-muted-foreground">{description}</p>
+          <h3 className="text-2xl font-bold mb-2">{title}</h3>
+          <p className="text-muted-foreground">{description}</p>
         </div>
       </div>
 
       <ul className="space-y-2">
         {features.map((feature, i) => (
           <li key={i} className="flex items-start gap-2">
-            <Check className="h-4 w-4 text-[#0f766e] flex-shrink-0 mt-0.5" />
-            <span className="text-sm glass-body">{feature}</span>
+            <Check className="h-4 w-4 text-brand-600 flex-shrink-0 mt-0.5" />
+            <span className="text-sm">{feature}</span>
           </li>
         ))}
       </ul>
@@ -327,13 +319,13 @@ function StepCard({
   description: string;
 }) {
   return (
-    <div className="flex items-start gap-6 p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
-      <div className="flex-shrink-0 w-12 h-12 rounded-full bg-gradient-to-br from-[#80d0c7] to-[#a1c4fd] flex items-center justify-center text-white text-xl font-light">
+    <div className="flex items-start gap-6 p-6 rounded-xl bg-gray-50">
+      <div className="flex-shrink-0 w-12 h-12 rounded-full bg-brand-600 flex items-center justify-center text-white text-xl">
         {number}
       </div>
       <div>
-        <h3 className="text-xl font-light tracking-tight text-foreground mb-2">{title}</h3>
-        <p className="glass-body leading-relaxed">{description}</p>
+        <h3 className="text-xl mb-2">{title}</h3>
+        <p className="leading-relaxed">{description}</p>
       </div>
     </div>
   );

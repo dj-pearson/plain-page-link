@@ -40,7 +40,7 @@ const FAQ_ENTRIES: FaqEntry[] = [
   },
   {
     question: 'Which is better for real estate agents: AgentBio or Later?',
-    // Was "with 3-5x higher conversion rates" — a measurement of a product
+    // Was"with 3-5x higher conversion rates" — a measurement of a product
     // nobody has measured, and in a FAQPage answer, which Google renders as a
     // rich result (US-173).
     answer:
@@ -48,7 +48,7 @@ const FAQ_ENTRIES: FaqEntry[] = [
   },
   {
     question: 'Can I migrate from Later to AgentBio?',
-    // Was "migration takes 10-15 minutes": nothing timed it (US-519).
+    // Was"migration takes 10-15 minutes": nothing timed it (US-519).
     answer:
       'Yes. There is no automatic import, so recreate your links in AgentBio, add your listings, then change the URL in your Instagram bio. You can keep Later for scheduling while you do.',
   },
@@ -109,18 +109,14 @@ export default function VsLater() {
         schema={schema}
       />
 
-      <main
-        id="main-content"
-        className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5"
-        tabIndex={-1}
-      >
+      <main id="main-content" className="min-h-screen bg-primary/5" tabIndex={-1}>
         <PublicHeader />
 
         {/* Hero Section */}
         <section className="container mx-auto px-4 pt-24 pb-16">
           <div className="max-w-4xl mx-auto text-center">
             <div className="inline-flex items-center gap-2 bg-primary/10 text-primary px-4 py-2 rounded-full text-sm font-medium mb-6">
-              {/* Was "Trusted by 3,000+ Real Estate Agents", a count nothing
+              {/* Was"Trusted by 3,000+ Real Estate Agents", a count nothing
                   measured (US-501). */}
               <Home className="h-4 w-4" aria-hidden="true" />
               Built for real estate agents
@@ -177,7 +173,7 @@ export default function VsLater() {
 
             <div className="grid md:grid-cols-2 gap-8">
               {/* AgentBio Card */}
-              <div className="glass-panel p-8 border-2 border-primary">
+              <div className="rounded-xl bg-gray-50 p-8 border-2 border-primary">
                 <div className="flex items-center gap-3 mb-6">
                   <div className="h-12 w-12 rounded-full bg-primary flex items-center justify-center text-white font-bold text-xl">
                     A
@@ -225,15 +221,15 @@ export default function VsLater() {
               </div>
 
               {/* Later Card */}
-              <div className="glass-panel p-8">
+              <div className="rounded-xl bg-gray-50 p-8">
                 <div className="flex items-center gap-3 mb-6">
-                  <div className="h-12 w-12 rounded-full bg-purple-500 flex items-center justify-center text-white font-bold text-xl">
+                  <div className="h-12 w-12 rounded-full bg-brand-500 flex items-center justify-center text-white font-bold text-xl">
                     L
                   </div>
                   <h3 className="text-2xl font-bold">Later</h3>
                 </div>
 
-                <p className="text-lg font-semibold text-purple-600 mb-4">
+                <p className="text-lg font-semibold text-brand-600 mb-4">
                   Social Media Scheduling Tool + Link in Bio
                 </p>
 
@@ -254,7 +250,7 @@ export default function VsLater() {
                     <Check className="h-5 w-5 text-green-500 mt-0.5 flex-shrink-0" />
                     <span>Analytics for posts</span>
                   </li>
-                  {/* Was a cross beside "No property listing features" (US-648). */}
+                  {/* Was a cross beside"No property listing features" (US-648). */}
                   <li className="flex items-start gap-2">
                     <Check className="h-5 w-5 text-green-500 mt-0.5 flex-shrink-0" />
                     <span>Media library</span>
@@ -295,10 +291,10 @@ export default function VsLater() {
               vary by region. {COMPETITOR_CELLS_NOTE}
             </p>
 
-            <div className="glass-panel overflow-hidden">
+            <div className="rounded-xl bg-gray-50 overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full">
-                  <thead className="bg-muted/50 border-b-2 border-glass-border">
+                  <thead className="bg-muted/50 border-b-2 border-gray-200">
                     <tr>
                       <th className="py-4 px-4 text-left font-semibold">Feature</th>
                       <th className="py-4 px-4 text-center font-semibold">AgentBio</th>
@@ -345,18 +341,18 @@ export default function VsLater() {
                       later={competitorCell('later', 'calendarBooking')}
                       description="Your Calendly booking page, opened from your profile"
                     />
-                    {/* A "Real Estate Templates: Pre-designed pages for agents" row
+                    {/* A"Real Estate Templates: Pre-designed pages for agents" row
                         stood here. AgentBio has general visual themes (themes.ts),
                         not real estate templates, and whether Later has themes was
                         never checked (US-519). */}
-                    {/* Was "Video Testimonials": testimonials have no video column. */}
+                    {/* Was"Video Testimonials": testimonials have no video column. */}
                     <ComparisonRow
                       feature="Client Reviews"
                       agentbio={true}
                       later={competitorCell('later', 'testimonials')}
                       description="Star-rated reviews clients submit from your review page"
                     />
-                    {/* A "Lead Magnets/Downloads" row stood here; AgentBio has no
+                    {/* A"Lead Magnets/Downloads" row stood here; AgentBio has no
                         downloadable-guide feature (US-501). */}
                     {/* Was agentbio="Advanced" later="Basic": a ranking nobody
                         measured. Say what AgentBio's Analytics page shows instead
@@ -432,7 +428,7 @@ export default function VsLater() {
 
             <div className="space-y-8">
               {/* Scenario 1 */}
-              <div className="glass-panel p-6">
+              <div className="rounded-xl bg-gray-50 p-6">
                 <h3 className="text-xl font-bold mb-3 flex items-center gap-2">
                   <Star className="h-5 w-5 text-primary" />
                   You Need: Lead Generation from Instagram
@@ -451,17 +447,17 @@ export default function VsLater() {
               </div>
 
               {/* Scenario 2 */}
-              <div className="glass-panel p-6">
+              <div className="rounded-xl bg-gray-50 p-6">
                 <h3 className="text-xl font-bold mb-3 flex items-center gap-2">
-                  <Star className="h-5 w-5 text-purple-500" />
+                  <Star className="h-5 w-5 text-brand-500" />
                   You Need: Content Planning & Scheduling
                 </h3>
                 <p className="text-muted-foreground mb-4">
                   You want to batch-create Instagram content, schedule posts weeks in advance, and
                   maintain a consistent posting calendar.
                 </p>
-                <div className="bg-purple-50 border border-purple-200 p-4 rounded-lg">
-                  <p className="font-semibold text-purple-600">✓ Choose Later</p>
+                <div className="bg-brand-50 border border-brand-200 p-4 rounded-lg">
+                  <p className="font-semibold text-brand-600">✓ Choose Later</p>
                   <p className="text-sm mt-1">
                     Scheduling across several networks, a visual content calendar, a media library
                     and post analytics are what Later leads with. It is built for exactly this job.
@@ -470,7 +466,7 @@ export default function VsLater() {
               </div>
 
               {/* Scenario 3 */}
-              <div className="glass-panel p-6">
+              <div className="rounded-xl bg-gray-50 p-6">
                 <h3 className="text-xl font-bold mb-3 flex items-center gap-2">
                   <Star className="h-5 w-5 text-green-500" />
                   You Need: Both Scheduling AND Lead Generation
@@ -489,7 +485,7 @@ export default function VsLater() {
               </div>
 
               {/* Scenario 4 */}
-              <div className="glass-panel p-6">
+              <div className="rounded-xl bg-gray-50 p-6">
                 <h3 className="text-xl font-bold mb-3 flex items-center gap-2">
                   <Star className="h-5 w-5 text-primary" />
                   You Need: Showcase Active Listings
@@ -511,9 +507,9 @@ export default function VsLater() {
         </section>
 
         {/*
-          An "Agent Success Stories" section stood here with four invented
-          testimonials, each carrying manufactured outcome metrics — "8
-          leads/month", "2 closings", "12 leads/month", "15 leads/month" and
+          An"Agent Success Stories" section stood here with four invented
+          testimonials, each carrying manufactured outcome metrics —"8
+          leads/month","2 closings","12 leads/month","15 leads/month" and
           similar — attributed to agents with no record anywhere of who they are
           or whether they consented.
 
@@ -583,7 +579,7 @@ export default function VsLater() {
               ))}
             </div>
 
-            <div className="mt-12 glass-panel p-6 bg-primary/5 border border-primary/20">
+            <div className="mt-12 rounded-xl p-6 bg-brand-50 border border-primary/20">
               <p className="font-semibold mb-2">💡 Pro Tip: Use Both Platforms</p>
               <p className="text-sm text-muted-foreground">
                 Plenty of agents use Later for scheduling Instagram content and AgentBio for the
@@ -599,7 +595,7 @@ export default function VsLater() {
 
         {/* Final CTA */}
         <section className="container mx-auto px-4 py-16">
-          <div className="max-w-4xl mx-auto text-center glass-panel p-12 bg-gradient-to-br from-primary/10 to-accent/10">
+          <div className="max-w-4xl mx-auto text-center rounded-xl p-12 bg-brand-50">
             <h2 className="text-3xl md:text-4xl font-bold mb-6">
               Ready to Convert More Instagram Followers into Real Estate Leads?
             </h2>
@@ -625,7 +621,7 @@ export default function VsLater() {
         </section>
 
         {/* Internal Links */}
-        <section className="container mx-auto px-4 py-8 border-t border-glass-border/30">
+        <section className="container mx-auto px-4 py-8 border-t border-gray-200">
           <div className="max-w-4xl mx-auto">
             <p className="text-sm text-muted-foreground text-center mb-4">
               Explore more comparisons and features:
@@ -680,7 +676,7 @@ function ComparisonRow({
   description?: string;
 }) {
   return (
-    <tr className="border-b border-glass-border/30">
+    <tr className="border-b border-gray-200">
       <td className="py-4 px-4">
         <div className="font-normal">{feature}</div>
         {description && <div className="text-xs text-muted-foreground mt-1">{description}</div>}

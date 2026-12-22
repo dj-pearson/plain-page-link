@@ -43,13 +43,6 @@ export const HOMEPAGE_SEO = {
   /** The H1. Deliberately the same phrase as the title, minus the brand. */
   h1: 'Link in Bio for Real Estate Agents',
 
-  /**
-   * Which words of the H1 take the highlight treatment. Explicit because
-   * HeroSection otherwise highlights the last two words positionally, which
-   * would break this headline as "Link in Bio for Real" / "Estate Agents".
-   */
-  h1Highlight: 'Real Estate Agents',
-
   subtitle: 'Turn Your Instagram Followers Into Qualified Buyer & Seller Leads',
 
   /**

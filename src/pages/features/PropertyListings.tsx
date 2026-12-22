@@ -5,20 +5,16 @@ import { Home, Image, DollarSign, MapPin, Check } from 'lucide-react';
 import { SEOHead } from '@/components/SEOHead';
 import { PublicHeader } from '@/components/layout/PublicHeader';
 import { PublicFooter } from '@/components/layout/PublicFooter';
-import { HeroSectionLazy } from '@/components/hero';
-import {
-  PRICING_PLANS,
-  firstUnlimitedListingsPlan,
-  listingAllowanceSummary,
-} from '@/config/pricing-plans';
+import { HeroSection } from '@/components/hero/HeroSection';
+import { PRICING_PLANS, listingAllowanceSummary } from '@/config/pricing-plans';
 
 /*
  * Every claim here must be something the public page shows (US-355, the last
- * /features slice of US-295). The page used to promise "unlimited" listings
+ * /features slice of US-295). The page used to promise"unlimited" listings
  * (Professional allows 25; the allowance now comes from PRICING_PLANS),
- * "MLS compliance built-in" with "MLS attribution" and a Fair Housing
- * disclaimer on every page, "GDPR standards met", an estimated monthly
- * payment, price-reduction and "Just Listed" badges, year built and HOA fees,
+ *"MLS compliance built-in" with"MLS attribution" and a Fair Housing
+ * disclaimer on every page,"GDPR standards met", an estimated monthly
+ * payment, price-reduction and"Just Listed" badges, year built and HOA fees,
  * neighbourhood information, close dates and before/after photos. What the
  * public page shows: photos, price, price per square foot, beds, baths,
  * square feet, lot size, property type, days on market, the agent's
@@ -28,7 +24,6 @@ import {
  * ProfileHeader, UpcomingOpenHouses).
  */
 const ALLOWANCE = listingAllowanceSummary();
-const UNLIMITED_PLAN = firstUnlimitedListingsPlan();
 const FREE_LISTINGS = PRICING_PLANS.find((plan) => plan.price_monthly === 0)?.limits.listings;
 const DESCRIPTION =
   'Show active and sold listings on your bio page with photo galleries, price, beds/baths, square footage and the MLS number on each one.';
@@ -73,10 +68,10 @@ export default function PropertyListings() {
         <PublicHeader />
 
         {/* Direct Answer */}
-        <section className="py-8 bg-background/95 border-b border-glass-border">
+        <section className="py-8 bg-background/95 border-b border-gray-200">
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto">
-              <p className="text-base md:text-lg glass-body leading-relaxed">
+              <p className="text-base md:text-lg leading-relaxed">
                 <strong>
                   AgentBio&apos;s property listing galleries let real estate agents show their
                   active and sold properties
@@ -92,7 +87,7 @@ export default function PropertyListings() {
         </section>
 
         {/* Hero */}
-        <HeroSectionLazy
+        <HeroSection
           title="Property Listing Galleries"
           subtitle="Showcase Your Real Estate Portfolio Like Never Before"
           description="Display your properties with full photo galleries, pricing, and details. Turn your Instagram bio into a mobile-optimized real estate showroom."
@@ -104,23 +99,16 @@ export default function PropertyListings() {
             text: 'See Example Portfolios',
             href: '/#demo-profiles',
           }}
-          badge={{
-            icon: <Home className="h-4 w-4" aria-hidden="true" />,
-            text: UNLIMITED_PLAN
-              ? `Unlimited listings on ${UNLIMITED_PLAN.name}`
-              : 'Active and sold listings',
-          }}
-          showStats={false}
         />
 
         {/* What You Can Display */}
         <section className="py-20 bg-background/50">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">Everything Buyers Want to See</span>
+            <header className="mx-auto max-w-5xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                Everything Buyers Want to See
               </h2>
-              <p className="text-xl glass-body max-w-3xl mx-auto">
+              <p className="text-xl max-w-3xl">
                 Display all the property information buyers need to make a decision
               </p>
             </header>
@@ -156,69 +144,65 @@ export default function PropertyListings() {
         {/* Active vs Sold Properties */}
         <section className="py-20 bg-background">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">
-                  Active Listings + Sold Properties = Complete Portfolio
-                </span>
+            <header className="mx-auto max-w-4xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                Active Listings + Sold Properties = Complete Portfolio
               </h2>
             </header>
 
             <div className="max-w-4xl mx-auto grid md:grid-cols-2 gap-8">
-              <div className="p-8 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
+              <div className="p-8 rounded-xl bg-gray-50">
                 <div className="mb-4">
-                  <div className="inline-flex items-center gap-2 px-4 py-2 bg-green-500/10 border border-green-500/20 rounded-full text-sm font-light mb-4">
+                  <div className="inline-flex items-center gap-2 px-4 py-2 bg-green-500/10 border border-green-500/20 rounded-full text-sm mb-4">
                     <span className="text-green-700">Active Listings</span>
                   </div>
                 </div>
-                <h3 className="text-2xl font-light text-foreground mb-4">
+                <h3 className="text-2xl font-bold text-foreground mb-4">
                   Showcase What&apos;s Available
                 </h3>
                 <ul className="space-y-3">
                   <li className="flex items-start gap-3">
                     <Check className="h-5 w-5 text-green-700 flex-shrink-0 mt-0.5" />
-                    <span className="glass-body">Highlight your best listings first</span>
+                    Highlight your best listings first
                   </li>
                   <li className="flex items-start gap-3">
                     <Check className="h-5 w-5 text-green-700 flex-shrink-0 mt-0.5" />
-                    <span className="glass-body">Feature a listing so it leads your page</span>
+                    Feature a listing so it leads your page
                   </li>
                   <li className="flex items-start gap-3">
                     <Check className="h-5 w-5 text-green-700 flex-shrink-0 mt-0.5" />
-                    <span className="glass-body">Add virtual tour links</span>
+                    Add virtual tour links
                   </li>
                   <li className="flex items-start gap-3">
                     <Check className="h-5 w-5 text-green-700 flex-shrink-0 mt-0.5" />
-                    <span className="glass-body">Include open house dates</span>
+                    Include open house dates
                   </li>
                 </ul>
               </div>
 
-              <div className="p-8 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
+              <div className="p-8 rounded-xl bg-gray-50">
                 <div className="mb-4">
-                  <div className="inline-flex items-center gap-2 px-4 py-2 bg-blue-500/10 border border-blue-500/20 rounded-full text-sm font-light mb-4">
-                    <span className="text-blue-700">Sold Properties</span>
+                  <div className="inline-flex items-center gap-2 px-4 py-2 bg-brand-500/10 border border-brand-500/20 rounded-full text-sm mb-4">
+                    <span className="text-brand-700">Sold Properties</span>
                   </div>
                 </div>
-                <h3 className="text-2xl font-light text-foreground mb-4">
-                  Prove Your Track Record
-                </h3>
+                <h3 className="text-2xl font-bold text-foreground mb-4">Prove Your Track Record</h3>
                 <ul className="space-y-3">
                   <li className="flex items-start gap-3">
-                    <Check className="h-5 w-5 text-blue-700 flex-shrink-0 mt-0.5" />
-                    <span className="glass-body">Keep the sold price on each sold listing</span>
+                    <Check className="h-5 w-5 text-brand-700 flex-shrink-0 mt-0.5" />
+                    Keep the sold price on each sold listing
                   </li>
                   <li className="flex items-start gap-3">
-                    <Check className="h-5 w-5 text-blue-700 flex-shrink-0 mt-0.5" />
-                    <span className="glass-body">Keep the full photo gallery after the sale</span>
+                    <Check className="h-5 w-5 text-brand-700 flex-shrink-0 mt-0.5" />
+                    Keep the full photo gallery after the sale
                   </li>
                   <li className="flex items-start gap-3">
-                    <Check className="h-5 w-5 text-blue-700 flex-shrink-0 mt-0.5" />
-                    <span className="glass-body">Pair them with reviews from your clients</span>
+                    <Check className="h-5 w-5 text-brand-700 flex-shrink-0 mt-0.5" />
+                    Pair them with reviews from your clients
                   </li>
                   <li className="flex items-start gap-3">
-                    <Check className="h-5 w-5 text-blue-700 flex-shrink-0 mt-0.5" />
-                    <span className="glass-body">Build credibility with volume</span>
+                    <Check className="h-5 w-5 text-brand-700 flex-shrink-0 mt-0.5" />
+                    Build credibility with volume
                   </li>
                 </ul>
               </div>
@@ -229,11 +213,11 @@ export default function PropertyListings() {
         {/* What the public page shows for compliance */}
         <section className="py-20 bg-background/50">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">The Disclosures Your Page Shows</span>
+            <header className="mx-auto max-w-4xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                The Disclosures Your Page Shows
               </h2>
-              <p className="text-xl glass-body max-w-3xl mx-auto">
+              <p className="text-xl max-w-3xl">
                 The basics most MLS and state advertising rules ask for. Your broker and MLS have
                 the final word on what else your advertising needs.
               </p>
@@ -255,12 +239,9 @@ export default function PropertyListings() {
                     description: 'Shown on each listing that has one',
                   },
                 ].map((item, i) => (
-                  <div
-                    key={i}
-                    className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border"
-                  >
-                    <h3 className="text-lg font-light text-foreground mb-2">{item.title}</h3>
-                    <p className="text-sm glass-body text-muted-foreground">{item.description}</p>
+                  <div key={i} className="p-6 rounded-xl bg-gray-50">
+                    <h3 className="text-lg text-foreground mb-2">{item.title}</h3>
+                    <p className="text-sm text-muted-foreground">{item.description}</p>
                   </div>
                 ))}
               </div>
@@ -271,10 +252,8 @@ export default function PropertyListings() {
         {/* How It Works */}
         <section className="py-20 bg-background">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">Add Listings in 3 Easy Steps</span>
-              </h2>
+            <header className="mx-auto max-w-3xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">Add Listings in 3 Easy Steps</h2>
             </header>
 
             <div className="max-w-3xl mx-auto space-y-6">
@@ -302,19 +281,19 @@ export default function PropertyListings() {
         {/* CTA */}
         <section className="py-20 bg-background/50">
           <div className="container mx-auto px-4 text-center">
-            <h2 className="text-4xl md:text-5xl font-light tracking-tight mb-4">
-              <span className="glass-heading">Ready to Showcase Your Listings?</span>
+            <h2 className="text-4xl md:text-5xl font-black mb-4">
+              Ready to Showcase Your Listings?
             </h2>
-            <p className="text-xl mb-8 glass-body max-w-2xl mx-auto">
+            <p className="text-xl mb-8 max-w-2xl mx-auto">
               Create your professional real estate portfolio: {ALLOWANCE}
             </p>
             <Link
               to="/auth/register"
-              className="inline-flex items-center gap-2 px-8 py-4 bg-glass-background backdrop-blur-md border border-glass-border rounded-xl font-light tracking-tight transition-all hover:border-[#80d0c7] hover:shadow-lg hover:shadow-[#80d0c7]/20"
+              className="inline-flex items-center gap-2 px-8 py-4 bg-brand-600 text-white font-bold rounded-lg hover:bg-brand-700 transition-colors"
             >
-              <span className="glass-accent">Start Free</span>
+              Start Free
             </Link>
-            <p className="text-sm text-muted-foreground font-light mt-4">
+            <p className="text-sm text-muted-foreground mt-4">
               No credit card required • {FREE_LISTINGS} free listings • Upgrade anytime
             </p>
           </div>
@@ -336,13 +315,13 @@ function FeatureCard({
   description: string;
 }) {
   return (
-    <div className="flex items-start gap-6 p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border hover:border-[#80d0c7] transition-all">
-      <div className="flex-shrink-0 p-3 rounded-lg bg-gradient-to-br from-[#80d0c7]/10 to-[#a1c4fd]/10 text-[#0f766e]">
+    <div className="flex items-start gap-6 p-6 rounded-xl bg-gray-50 hover:border-brand-600 transition-all">
+      <div className="flex-shrink-0 p-3 rounded-lg bg-brand-50 text-brand-600">
         {React.cloneElement(icon as React.ReactElement, { className: 'h-6 w-6' })}
       </div>
       <div>
-        <h3 className="text-xl font-light tracking-tight text-foreground mb-2">{title}</h3>
-        <p className="glass-body leading-relaxed">{description}</p>
+        <h3 className="text-xl mb-2">{title}</h3>
+        <p className="leading-relaxed">{description}</p>
       </div>
     </div>
   );
@@ -358,13 +337,13 @@ function StepCard({
   description: string;
 }) {
   return (
-    <div className="flex items-start gap-6 p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
-      <div className="flex-shrink-0 w-12 h-12 rounded-full bg-[#0f766e] flex items-center justify-center text-white text-xl font-light">
+    <div className="flex items-start gap-6 p-6 rounded-xl bg-gray-50">
+      <div className="flex-shrink-0 w-12 h-12 rounded-full bg-brand-600 flex items-center justify-center text-white text-xl">
         {number}
       </div>
       <div>
-        <h3 className="text-xl font-light tracking-tight text-foreground mb-2">{title}</h3>
-        <p className="glass-body leading-relaxed">{description}</p>
+        <h3 className="text-xl mb-2">{title}</h3>
+        <p className="leading-relaxed">{description}</p>
       </div>
     </div>
   );

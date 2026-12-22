@@ -16,7 +16,7 @@ import { websiteId } from '@/config/site-entities';
 import { buildStructuredData } from './structured-data-graph';
 
 // The hero pulls in three.js; it has nothing to do with the head.
-vi.mock('@/components/hero', () => ({ HeroSectionLazy: () => null }));
+vi.mock('@/components/hero/HeroSection', () => ({ HeroSection: () => null }));
 vi.mock('@/components/layout/PublicHeader', () => ({ PublicHeader: () => null }));
 vi.mock('@/components/layout/PublicFooter', () => ({ PublicFooter: () => null }));
 

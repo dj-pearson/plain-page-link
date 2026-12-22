@@ -5,7 +5,7 @@ import { Home, Users, Calendar, Star, TrendingUp, Check, X } from 'lucide-react'
 import { SEOHead } from '@/components/SEOHead';
 import { PublicHeader } from '@/components/layout/PublicHeader';
 import { PublicFooter } from '@/components/layout/PublicFooter';
-import { HeroSectionLazy } from '@/components/hero';
+import { HeroSection } from '@/components/hero/HeroSection';
 import { generateEnhancedOrganizationSchema } from '@/lib/seo';
 import { FaqSection, faqPageSchema, type FaqEntry } from '@/components/seo/FaqSection';
 import { PRICING_PLANS } from '@/config/pricing-plans';
@@ -32,7 +32,7 @@ const AGENTBIO_PRICE_CELL = (() => {
 
 /**
  * A table row whose competitor cells come from COMPETITORS (US-507). They were
- * literals here: Linktree and Beacons "Basic" lead forms, "Limited" calendar
+ * literals here: Linktree and Beacons"Basic" lead forms,"Limited" calendar
  * booking and a cross for testimonials, none of it recorded as checked.
  */
 interface TableRow {
@@ -99,10 +99,10 @@ export default function ForRealEstateAgents() {
         <PublicHeader />
 
         {/* Direct Answer Section */}
-        <section className="py-8 bg-background/95 border-b border-glass-border">
+        <section className="py-8 bg-background/95 border-b border-gray-200">
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto">
-              <p className="text-base md:text-lg glass-body leading-relaxed">
+              <p className="text-base md:text-lg leading-relaxed">
                 <strong>
                   AgentBio is a specialized link-in-bio platform for real estate agents
                 </strong>{' '}
@@ -116,7 +116,7 @@ export default function ForRealEstateAgents() {
         </section>
 
         {/* Hero */}
-        <HeroSectionLazy
+        <HeroSection
           title="Link in Bio Built for Real Estate Agents"
           subtitle="A Bio Link That Turns Social Media Traffic Into Enquiries"
           description="AgentBio is a real estate portfolio behind your bio link: listings, lead forms, booking and reviews, designed for agents rather than for every kind of creator."
@@ -128,25 +128,20 @@ export default function ForRealEstateAgents() {
             text: 'See Pricing',
             href: '/pricing',
           }}
-          badge={{
-            icon: <Home className="h-4 w-4" aria-hidden="true" />,
-            text: 'Built for Real Estate Professionals',
-          }}
-          showStats={false}
         />
 
-        {/* Was "Why Generic Link-in-Bio Tools Fail for Realtors", four X-marked
+        {/* Was"Why Generic Link-in-Bio Tools Fail for Realtors", four X-marked
             cards asserting what Linktree and Beacons cannot do. Nothing recorded
             checking those products (US-648, following US-507); the cards now say
             what an agent's page does, and the table below says how to read the
             competitor columns. */}
         <section className="py-20 bg-background/50">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">What a Realtor&rsquo;s Bio Link Should Do</span>
+            <header className="mx-auto max-w-4xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                What a Realtor&rsquo;s Bio Link Should Do
               </h2>
-              <p className="text-xl glass-body max-w-3xl mx-auto">
+              <p className="text-xl max-w-3xl">
                 {COMPETITORS.linktree.name} and {COMPETITORS.beacons.name} are general-purpose link
                 pages, built for anyone with an audience. A page that wins listings and buyers has a
                 narrower job:
@@ -155,34 +150,32 @@ export default function ForRealEstateAgents() {
 
             <div className="max-w-4xl mx-auto">
               <div className="grid md:grid-cols-2 gap-8">
-                <div className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
+                <div className="p-6 rounded-xl bg-gray-50">
                   <div className="flex items-start gap-4 mb-4">
                     <Check
                       className="h-6 w-6 text-green-700 flex-shrink-0 mt-1"
                       aria-hidden="true"
                     />
                     <div>
-                      <h3 className="text-xl font-light text-foreground mb-2">
+                      <h3 className="text-xl text-foreground mb-2">
                         Your Listings, Not Just Links
                       </h3>
-                      <p className="glass-body">
+                      <p>
                         Each listing shows its photos, price, beds and baths, status and MLS number
                         on your page, so a follower sees the property before deciding to enquire.
                       </p>
                     </div>
                   </div>
                 </div>
-                <div className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
+                <div className="p-6 rounded-xl bg-gray-50">
                   <div className="flex items-start gap-4 mb-4">
                     <Check
                       className="h-6 w-6 text-green-700 flex-shrink-0 mt-1"
                       aria-hidden="true"
                     />
                     <div>
-                      <h3 className="text-xl font-light text-foreground mb-2">
-                        Buyer and Seller Forms
-                      </h3>
-                      <p className="glass-body">
+                      <h3 className="text-xl text-foreground mb-2">Buyer and Seller Forms</h3>
+                      <p>
                         Separate buyer and seller forms ask the questions you would ask on the
                         phone: timeline, price range and pre-approval for buyers, the property and
                         reason for sellers.
@@ -190,30 +183,30 @@ export default function ForRealEstateAgents() {
                     </div>
                   </div>
                 </div>
-                <div className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
+                <div className="p-6 rounded-xl bg-gray-50">
                   <div className="flex items-start gap-4 mb-4">
                     <Check
                       className="h-6 w-6 text-green-700 flex-shrink-0 mt-1"
                       aria-hidden="true"
                     />
                     <div>
-                      <h3 className="text-xl font-light text-foreground mb-2">Showing Booking</h3>
-                      <p className="glass-body">
+                      <h3 className="text-xl text-foreground mb-2">Showing Booking</h3>
+                      <p>
                         Connect your Calendly link and buyers pick a showing time from your page
                         instead of trading messages with you.
                       </p>
                     </div>
                   </div>
                 </div>
-                <div className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
+                <div className="p-6 rounded-xl bg-gray-50">
                   <div className="flex items-start gap-4 mb-4">
                     <Check
                       className="h-6 w-6 text-green-700 flex-shrink-0 mt-1"
                       aria-hidden="true"
                     />
                     <div>
-                      <h3 className="text-xl font-light text-foreground mb-2">Social Proof</h3>
-                      <p className="glass-body">
+                      <h3 className="text-xl text-foreground mb-2">Social Proof</h3>
+                      <p>
                         Client testimonials and your sold properties sit on the same page as your
                         active listings, where a follower deciding whether to call you can see them.
                       </p>
@@ -228,11 +221,9 @@ export default function ForRealEstateAgents() {
         {/* AgentBio Features Real Estate Professionals Need */}
         <section className="py-20 bg-background">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">
-                  AgentBio Features Real Estate Professionals Need
-                </span>
+            <header className="mx-auto max-w-5xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                AgentBio Features Real Estate Professionals Need
               </h2>
             </header>
 
@@ -273,20 +264,20 @@ export default function ForRealEstateAgents() {
         {/* Comparison Table */}
         <section className="py-20 bg-background/50">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-12">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">AgentBio vs Generic Link Tools</span>
+            <header className="mx-auto max-w-4xl mb-12">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                AgentBio vs Generic Link Tools
               </h2>
             </header>
 
             <div className="max-w-4xl mx-auto overflow-x-auto">
               <table className="w-full border-collapse">
                 <thead>
-                  <tr className="border-b border-glass-border">
-                    <th className="text-left p-4 glass-body font-light">Feature</th>
-                    <th className="text-center p-4 glass-body font-light">AgentBio</th>
-                    <th className="text-center p-4 glass-body font-light">Linktree</th>
-                    <th className="text-center p-4 glass-body font-light">Beacons</th>
+                  <tr className="border-b border-gray-200">
+                    <th className="text-left p-4">Feature</th>
+                    <th className="text-center p-4">AgentBio</th>
+                    <th className="text-center p-4">Linktree</th>
+                    <th className="text-center p-4">Beacons</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -300,7 +291,7 @@ export default function ForRealEstateAgents() {
                       featureRow('Sold Properties Showcase', 'soldShowcase'),
                       featureRow('MLS # on each listing', 'mlsNumbers'),
                       {
-                        // The competitor cells were "$24" and "$10", unsourced
+                        // The competitor cells were"$24" and"$10", unsourced
                         // and undated (US-319). Their prices change and vary by
                         // region, so we name the tiers and send the reader to
                         // their sites, as /vs/linktree and /vs/beacons do.
@@ -311,8 +302,8 @@ export default function ForRealEstateAgents() {
                       },
                     ] satisfies TableRow[]
                   ).map((row, i) => (
-                    <tr key={i} className="border-b border-glass-border/50">
-                      <td className="p-4 glass-body">{row.feature}</td>
+                    <tr key={i} className="border-b border-gray-200">
+                      <td className="p-4">{row.feature}</td>
                       <td className="text-center p-4">
                         {typeof row.agentbio === 'boolean' ? (
                           row.agentbio ? (
@@ -321,7 +312,7 @@ export default function ForRealEstateAgents() {
                             <X className="h-5 w-5 text-red-700 mx-auto" />
                           )
                         ) : (
-                          <span className="glass-body">{row.agentbio}</span>
+                          row.agentbio
                         )}
                       </td>
                       <td className="text-center p-4">
@@ -332,7 +323,7 @@ export default function ForRealEstateAgents() {
                             <X className="h-5 w-5 text-red-700 mx-auto" />
                           )
                         ) : (
-                          <span className="glass-body text-muted-foreground">{row.linktree}</span>
+                          <span className="text-muted-foreground">{row.linktree}</span>
                         )}
                       </td>
                       <td className="text-center p-4">
@@ -343,7 +334,7 @@ export default function ForRealEstateAgents() {
                             <X className="h-5 w-5 text-red-700 mx-auto" />
                           )
                         ) : (
-                          <span className="glass-body text-muted-foreground">{row.beacons}</span>
+                          <span className="text-muted-foreground">{row.beacons}</span>
                         )}
                       </td>
                     </tr>
@@ -380,20 +371,20 @@ export default function ForRealEstateAgents() {
         {/* CTA Section */}
         <section className="py-20 bg-background">
           <div className="container mx-auto px-4 text-center">
-            <h2 className="text-4xl md:text-5xl font-light tracking-tight mb-4">
-              <span className="glass-heading">Ready to Give Your Bio Link a Job?</span>
+            <h2 className="text-4xl md:text-5xl font-black mb-4">
+              Ready to Give Your Bio Link a Job?
             </h2>
-            <p className="text-xl mb-8 glass-body max-w-2xl mx-auto">
+            <p className="text-xl mb-8 max-w-2xl mx-auto">
               Turn social media traffic into qualified leads, with a page built for how agents
               actually get enquiries
             </p>
             <Link
               to="/auth/register"
-              className="inline-flex items-center gap-2 px-8 py-4 bg-glass-background backdrop-blur-md border border-glass-border rounded-xl font-light tracking-tight transition-all hover:border-[#80d0c7] hover:shadow-lg hover:shadow-[#80d0c7]/20"
+              className="inline-flex items-center gap-2 px-8 py-4 bg-brand-600 text-white font-bold rounded-lg hover:bg-brand-700 transition-colors"
             >
-              <span className="glass-accent">Create Your Agent Bio Page Free</span>
+              Create Your Agent Bio Page Free
             </Link>
-            <p className="text-sm text-muted-foreground font-light mt-4">
+            <p className="text-sm text-muted-foreground mt-4">
               No credit card required • Cancel anytime
             </p>
           </div>
@@ -416,13 +407,13 @@ function FeatureCard({
   description: string;
 }) {
   return (
-    <div className="flex items-start gap-6 p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border hover:border-[#80d0c7] transition-all">
-      <div className="flex-shrink-0 p-3 rounded-lg bg-gradient-to-br from-[#80d0c7]/10 to-[#a1c4fd]/10 text-[#0f766e]">
+    <div className="flex items-start gap-6 p-6 rounded-xl bg-gray-50 hover:border-brand-600 transition-all">
+      <div className="flex-shrink-0 p-3 rounded-lg bg-brand-50 text-brand-600">
         {React.cloneElement(icon as React.ReactElement, { className: 'h-6 w-6' })}
       </div>
       <div>
-        <h3 className="text-xl font-light tracking-tight text-foreground mb-2">{title}</h3>
-        <p className="glass-body leading-relaxed">{description}</p>
+        <h3 className="text-xl mb-2">{title}</h3>
+        <p className="leading-relaxed">{description}</p>
       </div>
     </div>
   );

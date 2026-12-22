@@ -4,7 +4,7 @@ import { Check, X, Home, DollarSign } from 'lucide-react';
 import { SEOHead } from '@/components/SEOHead';
 import { PublicHeader } from '@/components/layout/PublicHeader';
 import { PublicFooter } from '@/components/layout/PublicFooter';
-import { HeroSectionLazy } from '@/components/hero';
+import { HeroSection } from '@/components/hero/HeroSection';
 import { generateEnhancedOrganizationSchema } from '@/lib/seo';
 import { getBaseUrl, getCanonicalUrl } from '@/config/seo.config';
 import { PRICING_PLANS } from '@/config/pricing-plans';
@@ -80,10 +80,10 @@ export default function VsLinktree() {
         <PublicHeader />
 
         {/* Direct Answer Section */}
-        <section className="py-8 bg-background/95 border-b border-glass-border">
+        <section className="py-8 bg-background/95 border-b border-gray-200">
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto">
-              <p className="text-base md:text-lg glass-body leading-relaxed">
+              <p className="text-base md:text-lg leading-relaxed">
                 <strong>AgentBio is better than Linktree for real estate agents</strong> because it
                 includes property listing galleries with photos and pricing, real estate-specific
                 buyer and seller lead forms, a sold properties showcase, and the Equal Housing logo
@@ -96,7 +96,7 @@ export default function VsLinktree() {
         </section>
 
         {/* Hero */}
-        <HeroSectionLazy
+        <HeroSection
           title="AgentBio vs Linktree for Real Estate Agents"
           subtitle="What each tool is built for, and what an agent's page needs"
           description="Linktree is built to be general. AgentBio is built for real estate. Here is what each one is for, and which features an agent's page uses."
@@ -108,26 +108,19 @@ export default function VsLinktree() {
             text: 'View Pricing',
             href: '/pricing',
           }}
-          badge={{
-            icon: <Home className="h-4 w-4" aria-hidden="true" />,
-            text: 'Purpose-Built for Real Estate',
-          }}
-          showStats={false}
         />
 
         {/* Feature Comparison Table */}
         <section className="py-20 bg-background/50">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-12">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">
-                  Feature Comparison: AgentBio vs Linktree for Realtors
-                </span>
+            <header className="mx-auto max-w-5xl mb-12">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                Feature Comparison: AgentBio vs Linktree for Realtors
               </h2>
-              <p className="text-xl glass-body max-w-3xl mx-auto">
+              <p className="text-xl max-w-3xl">
                 Side-by-side comparison of features that matter to real estate professionals
               </p>
-              <p className="mt-4 text-sm text-muted-foreground max-w-3xl mx-auto">
+              <p className="mt-4 text-sm text-muted-foreground max-w-3xl">
                 Linktree&rsquo;s {COMPETITORS.linktree.verifiedScope} checked against{' '}
                 <a
                   href={COMPETITORS.linktree.homepage}
@@ -144,17 +137,17 @@ export default function VsLinktree() {
             </header>
 
             <div className="max-w-5xl mx-auto overflow-x-auto">
-              <table className="w-full border-collapse bg-glass-background backdrop-blur-md rounded-xl overflow-hidden">
+              <table className="w-full border-collapse bg-gray-50 rounded-xl overflow-hidden">
                 <thead>
-                  <tr className="border-b border-glass-border">
-                    <th className="text-left p-6 glass-body font-light text-lg">Feature</th>
-                    <th className="text-center p-6 glass-body font-light text-lg">
+                  <tr className="border-b border-gray-200">
+                    <th className="text-left p-6 text-lg">Feature</th>
+                    <th className="text-center p-6 text-lg">
                       <div className="flex flex-col items-center gap-2">
-                        <span className="text-[#0f766e]">AgentBio</span>
+                        <span className="text-brand-600">AgentBio</span>
                         <span className="text-sm text-muted-foreground">Real Estate Platform</span>
                       </div>
                     </th>
-                    <th className="text-center p-6 glass-body font-light text-lg">
+                    <th className="text-center p-6 text-lg">
                       <div className="flex flex-col items-center gap-2">
                         <span>Linktree</span>
                         <span className="text-sm text-muted-foreground">
@@ -241,7 +234,7 @@ export default function VsLinktree() {
                       description: 'Match your brokerage or personal brand',
                     },
                     {
-                      // Was "$39" against "$24 (Pro)". Neither survived a check:
+                      // Was"$39" against"$24 (Pro)". Neither survived a check:
                       // $39 is not one of our plans (they are 0, 29 and 49 in
                       // pricing-plans.ts), and Linktree publishes no single USD
                       // figure — its pricing is shown in local currency and
@@ -258,11 +251,11 @@ export default function VsLinktree() {
                   ].map((row, i) => (
                     <tr
                       key={i}
-                      className="border-b border-glass-border/50 hover:bg-glass-background/50 transition-colors"
+                      className="border-b border-gray-200 hover:bg-gray-50/50 transition-colors"
                     >
                       <td className="p-6">
                         <div>
-                          <p className="glass-body font-light text-foreground">{row.feature}</p>
+                          <p className="text-foreground">{row.feature}</p>
                           <p className="text-sm text-muted-foreground mt-1">{row.description}</p>
                         </div>
                       </td>
@@ -271,18 +264,16 @@ export default function VsLinktree() {
                           row.agentbio ? (
                             <div className="flex items-center justify-center gap-2">
                               <Check className="h-6 w-6 text-green-700" />
-                              <span className="text-sm glass-body text-green-700">Yes</span>
+                              <span className="text-sm text-green-700">Yes</span>
                             </div>
                           ) : (
                             <div className="flex items-center justify-center gap-2">
                               <X className="h-6 w-6 text-red-700" />
-                              <span className="text-sm glass-body text-red-700">No</span>
+                              <span className="text-sm text-red-700">No</span>
                             </div>
                           )
                         ) : (
-                          <span className="glass-body font-light text-[#0f766e]">
-                            {row.agentbio}
-                          </span>
+                          <span className="text-brand-600">{row.agentbio}</span>
                         )}
                       </td>
                       <td className="text-center p-6">
@@ -290,16 +281,16 @@ export default function VsLinktree() {
                           row.linktree ? (
                             <div className="flex items-center justify-center gap-2">
                               <Check className="h-6 w-6 text-green-700" />
-                              <span className="text-sm glass-body text-green-700">Yes</span>
+                              <span className="text-sm text-green-700">Yes</span>
                             </div>
                           ) : (
                             <div className="flex items-center justify-center gap-2">
                               <X className="h-6 w-6 text-red-700" />
-                              <span className="text-sm glass-body text-red-700">No</span>
+                              <span className="text-sm text-red-700">No</span>
                             </div>
                           )
                         ) : (
-                          <span className="glass-body text-muted-foreground">{row.linktree}</span>
+                          <span className="text-muted-foreground">{row.linktree}</span>
                         )}
                       </td>
                     </tr>
@@ -310,21 +301,19 @@ export default function VsLinktree() {
           </div>
         </section>
 
-        {/* Was "Why Real Estate Agents Switch from Linktree": nothing records
+        {/* Was"Why Real Estate Agents Switch from Linktree": nothing records
             anyone switching (US-519). */}
         <section className="py-20 bg-background">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">
-                  What AgentBio Adds Over Linktree for Real Estate
-                </span>
+            <header className="mx-auto max-w-4xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                What AgentBio Adds Over Linktree for Real Estate
               </h2>
             </header>
 
             <div className="max-w-4xl mx-auto grid md:grid-cols-2 gap-8">
-              {/* These three cards said what Linktree "can't" do and that its forms
-                  "don't" qualify leads. Nothing recorded checking that (US-648,
+              {/* These three cards said what Linktree"can't" do and that its forms
+"don't" qualify leads. Nothing recorded checking that (US-648,
                   following US-507), so they now say what AgentBio does. */}
               <ReasonCard
                 icon={<Home />}
@@ -355,7 +344,7 @@ export default function VsLinktree() {
 
         {/*
           A testimonials section stood here with two quotes attributed to
-          "Sarah M., Luxury Agent, Austin TX" and "Mike R., Team Leader, Miami
+"Sarah M., Luxury Agent, Austin TX" and"Mike R., Team Leader, Miami
           FL", one of them claiming a jump from 1-2 leads a month to 8-10
           qualified inquiries.
 
@@ -373,54 +362,46 @@ export default function VsLinktree() {
           the site.
         */}
 
-        {/* Was "When Linktree Makes Sense (and When It Doesn't)", with a
-            "Linktree Fails If You..." column. The left column now reads
+        {/* Was"When Linktree Makes Sense (and When It Doesn't)", with a
+"Linktree Fails If You..." column. The left column now reads
             COMPETITORS.linktree.betterWhen, written to be fair to them, and the
             right column says when AgentBio fits rather than when they fail
             (US-648). */}
         <section className="py-20 bg-background">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">When to Choose Linktree, and When AgentBio</span>
+            <header className="mx-auto max-w-4xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                When to Choose Linktree, and When AgentBio
               </h2>
-              <p className="text-xl glass-body max-w-3xl mx-auto">
-                {COMPETITORS.linktree.builtFor}
-              </p>
+              <p className="text-xl max-w-3xl">{COMPETITORS.linktree.builtFor}</p>
             </header>
 
             <div className="max-w-4xl mx-auto">
               <div className="grid md:grid-cols-2 gap-8">
-                <div className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
-                  <h3 className="text-xl font-light text-foreground mb-4">
-                    Choose Linktree if&hellip;
-                  </h3>
+                <div className="p-6 rounded-xl bg-gray-50">
+                  <h3 className="text-xl text-foreground mb-4">Choose Linktree if&hellip;</h3>
                   <ul className="space-y-3">
                     {COMPETITORS.linktree.betterWhen.map((reason) => (
-                      <li key={reason} className="glass-body">
+                      <li key={reason} className="">
                         &bull; {reason}
                       </li>
                     ))}
                   </ul>
                 </div>
 
-                <div className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
-                  <h3 className="text-xl font-light text-foreground mb-4">
-                    Choose AgentBio if&hellip;
-                  </h3>
+                <div className="p-6 rounded-xl bg-gray-50">
+                  <h3 className="text-xl text-foreground mb-4">Choose AgentBio if&hellip;</h3>
                   <ul className="space-y-3">
-                    <li className="glass-body">
+                    <li className="">
                       &bull; Your bio link is where buyers and sellers first contact you
                     </li>
-                    <li className="glass-body">
+                    <li className="">
                       &bull; You want your listings on the page, not behind links
                     </li>
-                    <li className="glass-body">
+                    <li className="">
                       &bull; You want buyer and seller enquiries kept apart in one lead inbox
                     </li>
-                    <li className="glass-body">
-                      &bull; You want followers to book showings from your page
-                    </li>
+                    <li className="">&bull; You want followers to book showings from your page</li>
                   </ul>
                 </div>
               </div>
@@ -431,9 +412,9 @@ export default function VsLinktree() {
         {/* How to Migrate */}
         <section className="py-20 bg-background/50">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">How to Migrate from Linktree to AgentBio</span>
+            <header className="mx-auto max-w-3xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                How to Migrate from Linktree to AgentBio
               </h2>
             </header>
 
@@ -470,19 +451,17 @@ export default function VsLinktree() {
         {/* CTA Section */}
         <section className="py-20 bg-background">
           <div className="container mx-auto px-4 text-center">
-            <h2 className="text-4xl md:text-5xl font-light tracking-tight mb-4">
-              <span className="glass-heading">Ready to Try AgentBio?</span>
-            </h2>
-            <p className="text-xl mb-8 glass-body max-w-2xl mx-auto">
+            <h2 className="text-4xl md:text-5xl font-black mb-4">Ready to Try AgentBio?</h2>
+            <p className="text-xl mb-8 max-w-2xl mx-auto">
               Put your listings, lead forms and booking behind your bio link
             </p>
             <Link
               to="/auth/register"
-              className="inline-flex items-center gap-2 px-8 py-4 bg-glass-background backdrop-blur-md border border-glass-border rounded-xl font-light tracking-tight transition-all hover:border-[#80d0c7] hover:shadow-lg hover:shadow-[#80d0c7]/20"
+              className="inline-flex items-center gap-2 px-8 py-4 bg-brand-600 text-white font-bold rounded-lg hover:bg-brand-700 transition-colors"
             >
-              <span className="glass-accent">Try AgentBio Free</span>
+              Try AgentBio Free
             </Link>
-            <p className="text-sm text-muted-foreground font-light mt-4">
+            <p className="text-sm text-muted-foreground mt-4">
               No credit card required • Cancel anytime
             </p>
           </div>
@@ -505,14 +484,14 @@ function ReasonCard({
   description: string;
 }) {
   return (
-    <div className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
+    <div className="p-6 rounded-xl bg-gray-50">
       <div className="flex items-start gap-4 mb-4">
-        <div className="flex-shrink-0 p-3 rounded-lg bg-gradient-to-br from-[#80d0c7]/10 to-[#a1c4fd]/10 text-[#0f766e]">
+        <div className="flex-shrink-0 p-3 rounded-lg bg-brand-50 text-brand-600">
           {React.cloneElement(icon as React.ReactElement, { className: 'h-6 w-6' })}
         </div>
         <div>
-          <h3 className="text-xl font-light text-foreground mb-2">{title}</h3>
-          <p className="glass-body leading-relaxed">{description}</p>
+          <h3 className="text-xl text-foreground mb-2">{title}</h3>
+          <p className="leading-relaxed">{description}</p>
         </div>
       </div>
     </div>
@@ -529,13 +508,13 @@ function MigrationStep({
   description: string;
 }) {
   return (
-    <div className="flex items-center gap-6 p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
-      <div className="flex-shrink-0 w-10 h-10 rounded-full bg-gradient-to-br from-[#80d0c7] to-[#a1c4fd] flex items-center justify-center text-white font-light">
+    <div className="flex items-center gap-6 p-6 rounded-xl bg-gray-50">
+      <div className="flex-shrink-0 w-10 h-10 rounded-full bg-brand-600 flex items-center justify-center text-white">
         {number}
       </div>
       <div>
-        <h3 className="text-lg font-light text-foreground mb-1">{title}</h3>
-        <p className="text-sm glass-body text-muted-foreground">{description}</p>
+        <h3 className="text-lg text-foreground mb-1">{title}</h3>
+        <p className="text-sm text-muted-foreground">{description}</p>
       </div>
     </div>
   );

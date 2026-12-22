@@ -55,10 +55,9 @@ describe('manualChunks (US-244)', () => {
     expect(vendorChunkFor('/app/src/pages/Landing.tsx')).toBeUndefined();
   });
 
-  it('puts framer-motion and GSAP in separate chunks', () => {
+  it('puts framer-motion in a chunk of its own; GSAP is gone (US-161)', () => {
     expect(chunkOf('framer-motion')).toBe('motion-vendor');
-    expect(chunkOf('gsap')).toBe('gsap-vendor');
-    expect(chunkOf('@gsap/react')).toBe('gsap-vendor');
+    expect(chunkOf('gsap')).toBeUndefined();
     expect(VENDOR_CHUNKS.map(([name]) => name)).not.toContain('animation-vendor');
   });
 
