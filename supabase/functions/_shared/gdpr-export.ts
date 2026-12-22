@@ -659,7 +659,8 @@ export async function* exportDocumentChunks(
 
 /**
  * The export document as text, read and written one page at a time, with
- * every chunk held for the caller (the queued job uploads them as one Blob).
+ * every chunk held for the caller (what the queued job falls back to when a
+ * streamed upload does not work).
  * Throws {@link ExportIncompleteError}, naming every section that could not
  * be read, rather than returning a document missing one.
  */
