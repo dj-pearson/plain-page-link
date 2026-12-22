@@ -230,7 +230,10 @@ test.describe('on a wide screen', () => {
 
     await page.getByRole('combobox', { name: 'Stage for Dana Lee' }).focus();
     await page.keyboard.press('Enter');
+    // Keys sent before the list has the focus go to the closed picker.
+    await expect(page.getByRole('option', { selected: true })).toBeFocused();
     await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('option', { name: 'Touring homes' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(
       page.getByRole('region', { name: /Touring homes/ }).getByText('Dana Lee')

@@ -12,7 +12,10 @@ const h = vi.hoisted(() => ({
   listings: [] as unknown[],
 }));
 
-vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: h.rpc } }));
+vi.mock('@/integrations/supabase/client', () => ({
+  supabase: { rpc: h.rpc },
+  supabaseConfig: { functionsUrl: '' },
+}));
 vi.mock('@/stores/useAuthStore', () => ({
   useAuthStore: (pick: (s: unknown) => unknown) => pick({ user: { id: 'agent' } }),
 }));
