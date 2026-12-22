@@ -15,14 +15,11 @@ import {
   Plus,
   Search,
   Workflow,
-  Play,
   MoreVertical,
   Trash2,
   Copy,
   Settings,
   Loader2,
-  CheckCircle,
-  XCircle,
   Clock,
   AlertCircle,
   RefreshCw,
@@ -44,24 +41,23 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import type { Workflow as WorkflowType, WorkflowCategory } from '@/types/workflow';
-
-const CATEGORY_LABELS: Record<WorkflowCategory, string> = {
-  lead_management: 'Lead Management',
-  listing_automation: 'Listing Automation',
-  marketing: 'Marketing',
-  notifications: 'Notifications',
-  integrations: 'Integrations',
-  general: 'General',
-};
+import { describeTrigger } from '@/lib/workflowDraft';
+import type { Workflow as WorkflowType } from '@/types/workflow';
 
 export const WorkflowsListPage = () => {
   const navigate = useNavigate();
-  const { workflows, isLoading, error, refetch, isRefetching, deleteWorkflow, duplicateWorkflow } =
-    useWorkflows();
+  const {
+    workflows,
+    runCounts,
+    isLoading,
+    error,
+    refetch,
+    isRefetching,
+    deleteWorkflow,
+    duplicateWorkflow,
+  } = useWorkflows();
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [pendingDelete, setPendingDelete] = useState<WorkflowType | null>(null);
 
@@ -75,13 +71,8 @@ export const WorkflowsListPage = () => {
       return false;
     }
 
-    if (categoryFilter !== 'all' && workflow.category !== categoryFilter) {
-      return false;
-    }
-
     if (statusFilter === 'active' && !workflow.isActive) return false;
     if (statusFilter === 'inactive' && workflow.isActive) return false;
-    if (statusFilter === 'draft' && workflow.isPublished) return false;
 
     return true;
   });
@@ -144,7 +135,7 @@ export const WorkflowsListPage = () => {
           </h2>
           <p className="mx-auto mb-6 max-w-prose text-muted-foreground">
             {workflows.length === 0
-              ? 'Lay out the follow-up steps you take with a new lead, ready for when automatic sending arrives.'
+              ? 'Set up the emails and reminders you want after a new lead or a closing, and they run on their own.'
               : 'Try adjusting your filters.'}
           </p>
           {workflows.length === 0 && (
@@ -159,122 +150,119 @@ export const WorkflowsListPage = () => {
 
     return (
       <ul className="grid gap-4" aria-label="Workflows">
-        {filteredWorkflows.map((workflow) => (
-          <li
-            key={workflow.id}
-            className="relative rounded-xl border bg-card p-4 transition-colors focus-within:ring-2 focus-within:ring-ring hover:bg-accent/40"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <h2 className="font-semibold text-foreground">
-                    {/* The whole card opens the builder through this link's
+        {filteredWorkflows.map((workflow) => {
+          const counts = runCounts?.[workflow.id];
+          return (
+            <li
+              key={workflow.id}
+              className="relative rounded-xl border bg-card p-4 transition-colors focus-within:ring-2 focus-within:ring-ring hover:bg-accent/40"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <h2 className="font-semibold text-foreground">
+                      {/* The whole card opens the builder through this link's
                         stretched hit area, so it is reachable by keyboard and
                         announced as a link, not a clickable div. */}
-                    <Link
-                      to={`/dashboard/workflows/${workflow.id}`}
-                      className="break-words outline-none after:absolute after:inset-0 after:rounded-xl after:content-['']"
-                    >
-                      {workflow.name}
-                    </Link>
-                  </h2>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {workflow.isActive ? (
-                      <span className="flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900/40 dark:text-green-300">
-                        <span
-                          aria-hidden="true"
-                          className="h-1.5 w-1.5 rounded-full bg-green-600"
-                        />
-                        Active
-                      </span>
-                    ) : workflow.isPublished ? (
-                      <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                        Inactive
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300">
-                        Draft
-                      </span>
-                    )}
-                    <span className="rounded bg-muted px-2 py-0.5 text-xs text-foreground">
-                      {CATEGORY_LABELS[workflow.category] ?? CATEGORY_LABELS.general}
-                    </span>
-                  </div>
-                </div>
-
-                {workflow.description && (
-                  <p className="mb-3 line-clamp-2 text-sm text-muted-foreground">
-                    {workflow.description}
-                  </p>
-                )}
-
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-xs text-muted-foreground">
-                  <div className="flex items-center gap-1">
-                    <Clock aria-hidden="true" className="h-3.5 w-3.5" />
-                    Updated {formatDate(workflow.updatedAt)}
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Play aria-hidden="true" className="h-3.5 w-3.5" />
-                    {workflow.executionCount} {workflow.executionCount === 1 ? 'run' : 'runs'}
-                  </div>
-                  {workflow.executionCount > 0 && (
-                    <>
-                      <div className="flex items-center gap-1 text-green-700 dark:text-green-400">
-                        <CheckCircle aria-hidden="true" className="h-3.5 w-3.5" />
-                        {workflow.successCount} succeeded
-                      </div>
-                      {workflow.failureCount > 0 && (
-                        <div className="flex items-center gap-1 text-destructive">
-                          <XCircle aria-hidden="true" className="h-3.5 w-3.5" />
-                          {workflow.failureCount} failed
-                        </div>
+                      <Link
+                        to={`/dashboard/workflows/${workflow.id}`}
+                        className="break-words outline-none after:absolute after:inset-0 after:rounded-xl after:content-['']"
+                      >
+                        {workflow.name}
+                      </Link>
+                    </h2>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {workflow.isActive ? (
+                        <span className="flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900/40 dark:text-green-300">
+                          <span
+                            aria-hidden="true"
+                            className="h-1.5 w-1.5 rounded-full bg-green-600"
+                          />
+                          On
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
+                          Off
+                        </span>
                       )}
-                    </>
-                  )}
-                </div>
-              </div>
+                    </div>
+                  </div>
 
-              {/* Sits above the stretched link so it keeps its own clicks. */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="relative z-10 h-11 w-11 shrink-0"
-                    aria-label={`Actions for ${workflow.name}`}
-                  >
-                    <MoreVertical aria-hidden="true" className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    className="min-h-[44px]"
-                    onSelect={() => navigate(`/dashboard/workflows/${workflow.id}`)}
-                  >
-                    <Settings aria-hidden="true" className="mr-2 h-4 w-4" />
-                    Edit
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="min-h-[44px]"
-                    disabled={duplicateWorkflow.isPending}
-                    onSelect={() => duplicateWorkflow.mutate(workflow.id)}
-                  >
-                    <Copy aria-hidden="true" className="mr-2 h-4 w-4" />
-                    Duplicate
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    className="min-h-[44px] text-destructive focus:text-destructive"
-                    onSelect={() => setPendingDelete(workflow)}
-                  >
-                    <Trash2 aria-hidden="true" className="mr-2 h-4 w-4" />
-                    Delete
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </li>
-        ))}
+                  <p className="mb-3 text-sm text-muted-foreground">
+                    {describeTrigger(
+                      workflow.nodes.find((n) => n.type === 'trigger') ?? {
+                        id: '',
+                        type: 'trigger',
+                        subtype: '',
+                        label: '',
+                        config: {},
+                      }
+                    )}
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-xs text-muted-foreground">
+                    <div className="flex items-center gap-1">
+                      <Clock aria-hidden="true" className="h-3.5 w-3.5" />
+                      Updated {formatDate(workflow.updatedAt)}
+                    </div>
+                    {counts && (
+                      <>
+                        <span>{counts.in_progress} in progress</span>
+                        <span>{counts.finished} finished</span>
+                        {counts.stopped > 0 && <span>{counts.stopped} stopped</span>}
+                        {counts.needs_attention > 0 && (
+                          <span className="font-medium text-destructive">
+                            {counts.needs_attention}{' '}
+                            {counts.needs_attention === 1 ? 'needs' : 'need'} attention
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Sits above the stretched link so it keeps its own clicks. */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="relative z-10 h-11 w-11 shrink-0"
+                      aria-label={`Actions for ${workflow.name}`}
+                    >
+                      <MoreVertical aria-hidden="true" className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      className="min-h-[44px]"
+                      onSelect={() => navigate(`/dashboard/workflows/${workflow.id}`)}
+                    >
+                      <Settings aria-hidden="true" className="mr-2 h-4 w-4" />
+                      Edit
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="min-h-[44px]"
+                      disabled={duplicateWorkflow.isPending}
+                      onSelect={() => duplicateWorkflow.mutate(workflow.id)}
+                    >
+                      <Copy aria-hidden="true" className="mr-2 h-4 w-4" />
+                      Duplicate
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="min-h-[44px] text-destructive focus:text-destructive"
+                      onSelect={() => setPendingDelete(workflow)}
+                    >
+                      <Trash2 aria-hidden="true" className="mr-2 h-4 w-4" />
+                      Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </li>
+          );
+        })}
       </ul>
     );
   };
@@ -284,24 +272,15 @@ export const WorkflowsListPage = () => {
       {/* Header */}
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">
-            Workflows{' '}
-            <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 align-middle text-xs font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
-              Beta
-            </span>
-          </h1>
-          {/* US-224: this said "Automate your real estate operations". Nothing
-              starts a workflow when a lead arrives yet, and email steps do not
-              send (US-136) — say so rather than let agents believe leads are
-              being nurtured. */}
-          <p className="mt-1 text-muted-foreground">
-            Design follow-up steps. Workflows run only when you start them, and email steps
-            don&apos;t send yet.
+          <h1 className="text-2xl font-bold text-foreground">Workflows</h1>
+          <p className="mt-1 max-w-prose text-muted-foreground">
+            Follow-up that starts when a lead arrives or a deal moves. Due steps run about once an
+            hour, and only people who agreed to your emails are emailed.
           </p>
         </div>
         <Button onClick={handleCreateNew} className="w-full sm:w-auto">
           <Plus aria-hidden="true" className="mr-2 h-4 w-4" />
-          Create Workflow
+          New workflow
         </Button>
       </div>
 
@@ -327,33 +306,16 @@ export const WorkflowsListPage = () => {
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:flex sm:gap-4">
-          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="w-full sm:w-48" aria-label="Filter by category">
-              <SelectValue placeholder="All Categories" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Categories</SelectItem>
-              {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-full sm:w-40" aria-label="Filter by status">
-              <SelectValue placeholder="All Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Status</SelectItem>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="inactive">Inactive</SelectItem>
-              <SelectItem value="draft">Draft</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-full sm:w-40" aria-label="Filter by status">
+            <SelectValue placeholder="On and off" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">On and off</SelectItem>
+            <SelectItem value="active">On</SelectItem>
+            <SelectItem value="inactive">Off</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {renderList()}
@@ -369,8 +331,8 @@ export const WorkflowsListPage = () => {
             <AlertDialogTitle>Delete &ldquo;{pendingDelete?.name}&rdquo;?</AlertDialogTitle>
             <AlertDialogDescription>
               {pendingDelete?.isActive
-                ? 'This workflow is active. Deleting it stops it and removes its run history. '
-                : 'Its steps and run history are removed. '}
+                ? 'This workflow is active. Deleting it stops it for everybody in it and removes its history. '
+                : 'Its steps and history are removed. '}
               This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>

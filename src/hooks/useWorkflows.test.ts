@@ -27,7 +27,10 @@ const calledWith = (method: string) =>
   builders.filter((b) => (b[method] as ReturnType<typeof vi.fn>).mock.calls.length > 0);
 
 vi.mock('@/integrations/supabase/client', () => ({
-  supabase: { from: (table: string) => fromMock(table) },
+  supabase: {
+    from: (table: string) => fromMock(table),
+    rpc: () => Promise.resolve({ data: [], error: null }),
+  },
 }));
 
 vi.mock('@/stores/useAuthStore', () => ({
@@ -157,6 +160,6 @@ describe('useWorkflows', () => {
         is_published: false,
       })
     );
-    expect(toastMock.success).toHaveBeenCalledWith('Copy created as a draft');
+    expect(toastMock.success).toHaveBeenCalledWith('Copy created, switched off');
   });
 });

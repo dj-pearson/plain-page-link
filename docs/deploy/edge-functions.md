@@ -54,6 +54,26 @@ Environment variables on that application are marked build-time, so a
 how the 2026-09-10 key rotation left the app holding a retired `service_role`
 key while the Supabase stack had already moved to the new JWT secret.
 
+## Follow-up workflows (US-705)
+
+`scheduled-maintenance` runs the due steps of agents' workflows every hour. It
+needs migration `20261222000705`, `PII_ENCRYPTION_KEY` and `RESEND_API_KEY` in
+the application's environment, and client email working (US-703); without either
+key it runs no step and reports the task failed.
+
+- Apply the migration before or with the functions. Before it, the task reports
+  a missing migration and the rest of the job is unaffected.
+- The migration switches every workflow off once. The dashboard said until then
+  that email steps do not send, so nobody chose to email a client. Agents switch
+  theirs back on.
+- A dry run (`{"dry_run": true}`) reports `workflow_steps`: how many are due, how
+  many client emails that could be, and how many runs are too late.
+- **After an outage nothing is sent in a burst.** A run has one waiting step, a
+  wait is counted from when the step before it ran, and a step more than 72
+  hours late ends its run with "The next step was more than three days late, so
+  it was not sent".
+- To stop every sequence at once: `UPDATE workflows SET is_active = false;`
+
 ## What US-122 identified, and what US-199 did about it
 
 US-122 was right that the router served far fewer functions than the app calls.

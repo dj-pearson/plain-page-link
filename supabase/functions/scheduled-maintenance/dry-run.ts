@@ -37,6 +37,8 @@ import { chaseOverdueLeads, type OverdueStore } from './overdue.ts';
 import { supabaseOverdueStore } from './overdue-store.ts';
 import { sendNudges, type NudgeReadiness, type NudgeStore } from './nudges.ts';
 import { supabaseNudgeStore } from './nudge-store.ts';
+import { supabaseDueStepReads } from './workflow-store.ts';
+import { previewDueSteps, type DueStepReads } from './workflow-preview.ts';
 import { CLEANUP_FUNCTIONS, type TaskResult } from './request.ts';
 
 const OVERDUE_READS = ['listCandidates', 'listChasedLeadIds', 'listHeldChases', 'listStillWaiting'] as const;
@@ -63,6 +65,7 @@ export interface DryRunReads {
   deletions: Pick<DeletionStore, 'dueDeletions' | 'liveSubscriptionIds'>;
   exports: Pick<ExportQueueStore, 'listQueued' | 'listExpired'>;
   nudges: Pick<NudgeStore, (typeof NUDGE_READS)[number]>;
+  workflows: DueStepReads;
   /** Notification settings and zone, without the address. */
   agentSettings(userIds: string[]): Promise<Map<string, AgentSettings>>;
   countUnhashedContacts(): Promise<number>;
@@ -75,6 +78,8 @@ export interface DryRunOptions {
   stripeConfigured: boolean;
   hashKeyConfigured: boolean;
   nudges: NudgeReadiness;
+  /** RESEND_API_KEY and PII_ENCRYPTION_KEY are both set. */
+  clientEmailConfigured: boolean;
 }
 
 export interface DryRunTask extends TaskResult {
@@ -134,6 +139,7 @@ export function dryRunReads(db: SupabaseClient): DryRunReads {
       supabaseNudgeStore(db, { siteUrl: '', functionsUrl: '', secret: '', address: '' }, refuseToSend),
       NUDGE_READS
     ),
+    workflows: supabaseDueStepReads(db),
     async agentSettings(userIds) {
       const read = (columns: string) => db.from('profiles').select(columns).in('id', userIds);
       let result = hasTimezone ? await read('id, notification_preferences, timezone') : null;
@@ -319,6 +325,29 @@ async function activationNudges(reads: DryRunReads, opts: DryRunOptions): Promis
   };
 }
 
+async function workflowSteps(reads: DryRunReads, opts: DryRunOptions): Promise<Outcome> {
+  const rows = await reads.workflows.listDueSteps(opts.now.toISOString(), COUNT_LIMIT);
+  const p = previewDueSteps(rows, opts.now);
+  const start = opts.clientEmailConfigured
+    ? 'would send'
+    : 'would run nothing, because RESEND_API_KEY or PII_ENCRYPTION_KEY is not set. Otherwise it would send';
+  return {
+    detail: p.due
+      ? `${atLeast(p.due)}${plural(p.due, 'workflow')} with a step due; ${start} up to ${plural(p.emails, 'client email')}, ` +
+        `add or change ${plural(p.tasksAndUpdates, 'task or lead', 'tasks and leads')}, and stop ${p.tooLate} whose step is more ` +
+        "than 3 days late. A real run also holds emails until the agent's daytime, and stops for anyone who unsubscribed, " +
+        'never agreed to email, or whose lead is closed'
+      : 'no workflow step is due',
+    counts: {
+      workflow_steps_due: p.due,
+      client_emails: p.emails,
+      tasks_and_lead_changes: p.tasksAndUpdates,
+      too_late: p.tooLate,
+    },
+    errors: p.due && !opts.clientEmailConfigured ? ['RESEND_API_KEY or PII_ENCRYPTION_KEY is not set'] : [],
+  };
+}
+
 async function dryTask(task: string, fn: () => Promise<Outcome>): Promise<DryRunTask> {
   try {
     const { detail, counts, errors = [] } = await fn();
@@ -346,6 +375,7 @@ export async function runDryRun(reads: DryRunReads, opts: DryRunOptions): Promis
     })),
     await dryTask('digests', () => digests(reads, opts)),
     await dryTask('activation_nudges', () => activationNudges(reads, opts)),
+    await dryTask('workflow_steps', () => workflowSteps(reads, opts)),
   ];
   return { dry_run: true, results, failed: results.filter((r) => !r.ok).length };
 }

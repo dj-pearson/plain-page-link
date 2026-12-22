@@ -1,11 +1,12 @@
 /**
- * US-218: workflow steps may only touch the workflow owner's leads, and the
- * webhook step may not reach the internal network.
+ * US-218: workflow steps may only touch the workflow owner's leads, and may
+ * make no request of their own. The webhook step and the function that ran it
+ * went in US-705; one that comes back must go through safeFetch.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { assertLeadOwnedBy, taskAssignee, type LeadReader } from './ownership.ts';
+import { assertLeadOwnedBy, taskAssignee, type LeadReader } from './workflow-ownership.ts';
 
 const reader = (row: { user_id: string; assigned_to: string | null } | null): LeadReader => ({
   from: () => ({
@@ -40,14 +41,20 @@ describe('taskAssignee', () => {
   });
 });
 
-describe('execute-workflow source', () => {
-  const src = readFileSync(join(__dirname, 'index.ts'), 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\/\/[^\n]*/g, '');
+describe('the workflow source', () => {
+  const code = (file: string) =>
+    readFileSync(join(__dirname, file), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/[^\n]*/g, '');
   it('never calls bare fetch() — every outbound request goes through safeFetch', () => {
-    expect(src).not.toMatch(/(?<![A-Za-z_.])fetch\(/);
+    const files = readdirSync(__dirname).filter((f) => f.startsWith('workflow') && !f.endsWith('.test.ts'));
+    expect(files.length).toBeGreaterThanOrEqual(5);
+    for (const file of files) expect(code(file), file).not.toMatch(/(?<![A-Za-z_.])fetch\(/);
   });
   it('update_lead and create_task check lead ownership', () => {
-    expect(src.match(/assertLeadOwnedBy\(/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(code('workflow-store.ts').match(/assertLeadOwnedBy\(/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+  });
+  it('a browser cannot run a workflow: the function that did is gone', () => {
+    expect(existsSync(join(__dirname, '../execute-workflow'))).toBe(false);
   });
 });

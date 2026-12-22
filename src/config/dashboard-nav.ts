@@ -97,8 +97,7 @@ export const SETTINGS_TOOLS: NavDestination[] = [
     label: 'Workflows',
     href: '/dashboard/workflows',
     icon: Workflow,
-    // US-224: workflows do not run on their own yet (US-136).
-    description: 'Design follow-up steps (beta — manual runs only)',
+    description: 'Follow-up emails and reminders that run on their own',
   },
   {
     label: 'Subscription',

@@ -400,21 +400,8 @@ function App() {
                 <Route path="settings" element={<Settings />} />
                 <Route path="settings/delete-account" element={<DeleteAccount />} />
                 <Route path="workflows" element={<WorkflowsListPage />} />
+                <Route path="workflows/:workflowId" element={<WorkflowBuilderPage />} />
               </Route>
-
-              {/* Workflow Builder (full screen, outside dashboard layout) */}
-              <Route
-                path="/dashboard/workflows/:workflowId"
-                element={
-                  <RouteErrorBoundary
-                    section="Workflow Builder"
-                    backPath="/dashboard/workflows"
-                    backLabel="Back to Workflows"
-                  >
-                    <WorkflowBuilderPage />
-                  </RouteErrorBoundary>
-                }
-              />
             </Route>
 
             {/* Admin — the platform's own tooling, not the agent's. */}

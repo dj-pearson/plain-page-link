@@ -71,7 +71,7 @@ function getPageTitle(pathname: string): string {
     return 'Page';
   }
   if (pathname.startsWith('/dashboard/workflows/')) {
-    return 'Workflow Builder';
+    return 'Workflow';
   }
 
   // Fall back to document title

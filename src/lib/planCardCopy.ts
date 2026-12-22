@@ -17,9 +17,9 @@
  *                         it on paid cards would imply Free lacks it
  *   customDomain          nothing routes or verifies an agent's domain yet
  *                         (US-699); the flag and column wait for the feature
- *   workflows,            follow-up sequences do not send email yet (US-136,
- *   emails_per_month      US-224); the quota exists so they cannot ship
- *                         unmetered, not because they are sold
+ *   workflows,            follow-up sequences run (US-705), but from an hourly
+ *   emails_per_month      job that has not yet run in production. Put them on
+ *                         the card, and `ships` in planLimits.ts, once it has
  *   sms_per_month         there is no SMS provider (US-103)
  *   market_reports_*, cma_reports_*, virtual_staging_*, video_tours_*
  *                         metered in the database, features not built

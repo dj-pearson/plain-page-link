@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { workflowNoteRow, WORKFLOW_NOTE_MAX } from './workflowNote';
+import { workflowNoteRow, WORKFLOW_NOTE_MAX } from './workflow-note';
 import { AGENT_AUTHORED_ACTIVITY_TYPES } from '../../../src/lib/leadActivityTypes';
 
 const base = { leadId: 'lead-1', ownerId: 'agent-1', workflowId: 'wf-1', nodeId: 'node-1' };
@@ -45,7 +45,7 @@ describe('leads.notes is gone (US-452)', () => {
   const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
 
   it('update_lead puts its note on the timeline, not in leads.notes', () => {
-    const src = strip(readFileSync(join(__dirname, 'index.ts'), 'utf8'));
+    const src = strip(readFileSync(join(__dirname, 'workflow-store.ts'), 'utf8'));
     expect(src).not.toMatch(/updates\.notes/);
     expect(src).toMatch(/workflowNoteRow\(/);
   });

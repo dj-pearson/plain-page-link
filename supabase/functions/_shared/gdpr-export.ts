@@ -97,6 +97,7 @@ export const SECTIONS: readonly SectionSpec[] = [
   { key: 'customPages', table: 'custom_pages', columns: '*', ownerColumn: 'user_id' },
   { key: 'blogPosts', table: 'articles', columns: '*', ownerColumn: 'author_id' },
   { key: 'workflows', table: 'workflows', columns: '*', ownerColumn: 'user_id' },
+  { key: 'workflowRuns', table: 'workflow_executions', columns: '*', ownerColumn: 'user_id' },
   { key: 'notifications', table: 'notifications', columns: '*', ownerColumn: 'user_id' },
   { key: 'subscriptions', table: 'user_subscriptions', columns: '*', ownerColumn: 'user_id' },
   { key: 'invoices', table: 'invoices', columns: '*', ownerColumn: 'user_id' },
@@ -345,6 +346,7 @@ export async function buildExportDocument(
     customPages: rows.customPages ?? [],
     blogPosts: rows.blogPosts ?? [],
     workflows: rows.workflows ?? [],
+    workflowRuns: rows.workflowRuns ?? [],
     notifications: rows.notifications ?? [],
     billing: {
       subscriptions: rows.subscriptions ?? [],
@@ -437,6 +439,7 @@ const DOCUMENT_LAYOUT: LayoutNode = {
     ['customPages', section('customPages')],
     ['blogPosts', section('blogPosts')],
     ['workflows', section('workflows')],
+    ['workflowRuns', section('workflowRuns')],
     ['notifications', section('notifications')],
     ['billing', { group: [['subscriptions', section('subscriptions')], ['invoices', section('invoices')]] }],
     ['teams', { group: [['memberships', section('teamMemberships')], ['roles', section('roles')]] }],

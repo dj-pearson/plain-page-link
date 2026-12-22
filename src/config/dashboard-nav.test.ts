@@ -61,7 +61,8 @@ describe('dashboard navigation', () => {
 
   it('every dashboard route is reachable from a nav', () => {
     const linked = new Set(ALL_NAV_DESTINATIONS.map((item) => item.href));
-    const orphans = dashboardRoutes().filter((route) => !linked.has(route));
+    // One item's page (/dashboard/workflows/:id) is reached from its list.
+    const orphans = dashboardRoutes().filter((route) => !linked.has(route.replace(/\/:\w+$/, '')));
     expect(orphans, 'these routes exist but nothing links to them').toEqual([]);
   });
 

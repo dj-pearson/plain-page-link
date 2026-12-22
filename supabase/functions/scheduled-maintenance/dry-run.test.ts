@@ -26,6 +26,7 @@ const OPTIONS: DryRunOptions = {
   stripeConfigured: true,
   hashKeyConfigured: true,
   nudges: { ready: true, switchedOff: false, reason: '' },
+  clientEmailConfigured: true,
 };
 
 type Row = Record<string, unknown>;
@@ -34,6 +35,18 @@ const signup = (n: number, days: number): Row => ({ id: uuid(500 + n), user_id: 
 const lead = (n: number, agent: number, hours: number): Row => ({
   id: uuid(n), user_id: uuid(agent), name: `Jane Secret ${n}`, created_at: ago(hours), lead_type: 'buyer',
 });
+
+/** A run waiting at the trigger of a workflow that emails, waits, and emails again. */
+const workflowStep = (hours: number): Row => {
+  const nodes = [
+    { id: 't', type: 'trigger', subtype: 'lead_created', config: {} },
+    { id: 'a', type: 'action', subtype: 'send_email', config: { subject: 'Secret', body: 'Secret' } },
+    { id: 'w', type: 'delay', subtype: 'wait', config: { duration: 1, unit: 'days' } },
+    { id: 'b', type: 'action', subtype: 'send_email', config: { subject: 'Secret', body: 'Secret' } },
+  ];
+  const edges = nodes.slice(1).map((n, i) => ({ source: nodes[i].id, target: n.id }));
+  return { node_id: 't', scheduled_for: ago(hours), workflow_executions: { status: 'pending', workflows: { nodes, edges } } };
+};
 
 /** The tables a first run in production would find, months behind. */
 const TABLES: Record<string, Row[]> = {
@@ -68,6 +81,8 @@ const TABLES: Record<string, Row[]> = {
   listings: [],
   testimonials: [],
   links: [],
+  // One run about to email, one whose email is four days late (US-705).
+  workflow_execution_queue: [workflowStep(1), workflowStep(96)],
 };
 
 /**
@@ -137,6 +152,8 @@ describe('a dry run over the real stores', () => {
     expect(tasks.activation_nudges.counts).toEqual({
       nudges_due_now: 0, first_nudges: 0, second_nudges: 0, waiting_for_daytime: 3, left_for_next_run: 0, recent_signups: 3,
     });
+    expect(tasks.workflow_steps.counts).toEqual({ workflow_steps_due: 2, client_emails: 1, tasks_and_lead_changes: 0, too_late: 1 });
+    expect(tasks.workflow_steps.detail).toMatch(/would send up to 1 client email.*stop 1 whose step is more than 3 days late/);
     for (const fn of CLEANUP_FUNCTIONS) expect(tasks[fn]).toMatchObject({ ok: true, detail: expect.stringMatching(/^would run/) });
 
     expect(db.requests.length).toBeGreaterThan(10);
@@ -149,7 +166,7 @@ describe('a dry run over the real stores', () => {
 
   it('names nobody', async () => {
     const report = JSON.stringify(await runDryRun(readsOver(fakePostgrest().fetchImpl), OPTIONS));
-    expect(report).not.toMatch(/Jane|Alice|Bob|Cy|@|sub_1/);
+    expect(report).not.toMatch(/Jane|Alice|Bob|Cy|Secret|@|sub_1/);
     expect(report).not.toMatch(/00000000-0000/);
   });
 
@@ -229,6 +246,20 @@ describe('setup emails in a dry run (US-702)', () => {
   });
 });
 
+describe('workflow steps in a dry run (US-705)', () => {
+  it('is marked for checking when an email is due and could not be sent', async () => {
+    const report = await runDryRun(readsOver(fakePostgrest().fetchImpl), { ...OPTIONS, clientEmailConfigured: false });
+    expect(byTask(report).workflow_steps).toMatchObject({ ok: false, detail: expect.stringContaining('RESEND_API_KEY') });
+  });
+
+  it('reports a missing migration', async () => {
+    const db = fakePostgrest(TABLES, { workflow_execution_queue: 'relation "public.workflow_execution_queue" does not exist' });
+    expect(byTask(await runDryRun(readsOver(db.fetchImpl), OPTIONS)).workflow_steps).toMatchObject({
+      ok: false, detail: expect.stringContaining('is a migration missing'),
+    });
+  });
+});
+
 describe('a dry run handed stores that can write', () => {
   /** A full store: the reads work, everything else throws and is recorded. */
   function armed<T extends object>(reads: T, touched: string[]): T {
@@ -251,6 +282,7 @@ describe('a dry run handed stores that can write', () => {
         deletions: armed(real.deletions, touched),
         exports: armed(real.exports, touched),
         nudges: armed(real.nudges, touched),
+        workflows: armed(real.workflows, touched),
       },
       { ...OPTIONS, digestTimes: { ...OPTIONS.digestTimes, force: true } }
     );
@@ -262,8 +294,8 @@ describe('a dry run handed stores that can write', () => {
 
   it('exposes no writing method on the real reads', () => {
     const reads = readsOver(fakePostgrest().fetchImpl);
-    const methods = [reads, reads.overdue, reads.digests, reads.deletions, reads.exports, reads.nudges].flatMap((o) => Object.keys(o));
-    expect(methods.filter((m) => !/^(list|has|count|weeklyStats|due|live|agentSettings|overdue|digests|deletions|exports|nudges$)/.test(m))).toEqual([]);
+    const methods = [reads, reads.overdue, reads.digests, reads.deletions, reads.exports, reads.nudges, reads.workflows].flatMap((o) => Object.keys(o));
+    expect(methods.filter((m) => !/^(list|has|count|weeklyStats|due|live|agentSettings|overdue|digests|deletions|exports|nudges$|workflows$)/.test(m))).toEqual([]);
   });
 });
 

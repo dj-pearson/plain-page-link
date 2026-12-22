@@ -8827,17 +8827,23 @@ export type Database = {
         Row: {
           completed_at: string | null;
           completed_nodes: string[] | null;
+          contact_id: string | null;
           context: Json | null;
           created_at: string | null;
           current_node_id: string | null;
+          deal_id: string | null;
           error_message: string | null;
           error_node_id: string | null;
           id: string;
+          lead_id: string | null;
+          next_step_at: string | null;
           result: Json | null;
           started_at: string | null;
           status: string;
+          stop_reason: string | null;
           timeout_at: string | null;
           trigger_data: Json | null;
+          trigger_key: string | null;
           trigger_type: string;
           user_id: string;
           variables: Json | null;
@@ -8847,17 +8853,23 @@ export type Database = {
         Insert: {
           completed_at?: string | null;
           completed_nodes?: string[] | null;
+          contact_id?: string | null;
           context?: Json | null;
           created_at?: string | null;
           current_node_id?: string | null;
+          deal_id?: string | null;
           error_message?: string | null;
           error_node_id?: string | null;
           id?: string;
+          lead_id?: string | null;
+          next_step_at?: string | null;
           result?: Json | null;
           started_at?: string | null;
           status?: string;
+          stop_reason?: string | null;
           timeout_at?: string | null;
           trigger_data?: Json | null;
+          trigger_key?: string | null;
           trigger_type: string;
           user_id: string;
           variables?: Json | null;
@@ -8867,17 +8879,23 @@ export type Database = {
         Update: {
           completed_at?: string | null;
           completed_nodes?: string[] | null;
+          contact_id?: string | null;
           context?: Json | null;
           created_at?: string | null;
           current_node_id?: string | null;
+          deal_id?: string | null;
           error_message?: string | null;
           error_node_id?: string | null;
           id?: string;
+          lead_id?: string | null;
+          next_step_at?: string | null;
           result?: Json | null;
           started_at?: string | null;
           status?: string;
+          stop_reason?: string | null;
           timeout_at?: string | null;
           trigger_data?: Json | null;
+          trigger_key?: string | null;
           trigger_type?: string;
           user_id?: string;
           variables?: Json | null;
@@ -8885,6 +8903,27 @@ export type Database = {
           workflow_version?: number;
         };
         Relationships: [
+          {
+            foreignKeyName: 'workflow_executions_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'workflow_executions_deal_id_fkey';
+            columns: ['deal_id'];
+            isOneToOne: false;
+            referencedRelation: 'deals';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'workflow_executions_lead_id_fkey';
+            columns: ['lead_id'];
+            isOneToOne: false;
+            referencedRelation: 'leads';
+            referencedColumns: ['id'];
+          },
           {
             foreignKeyName: 'workflow_executions_user_id_fkey';
             columns: ['user_id'];
@@ -9684,6 +9723,7 @@ export type Database = {
         Args: { _current_user_id?: string; _username: string };
         Returns: boolean;
       };
+      claim_workflow_step: { Args: Record<PropertyKey, never>; Returns: Json };
       cleanup_expired_mfa_codes: {
         Args: Record<PropertyKey, never>;
         Returns: number;
@@ -9707,16 +9747,6 @@ export type Database = {
       client_email_standing: {
         Args: { _agent_email_hash: string; _email_hash: string; _user_id: string };
         Returns: Json;
-      };
-      complete_workflow_execution: {
-        Args: {
-          p_error_message?: string;
-          p_error_node_id?: string;
-          p_execution_id: string;
-          p_result?: Json;
-          p_status: string;
-        };
-        Returns: undefined;
       };
       consume_plan_quota: {
         Args: { _count?: number; _key: string; _user_id: string };
@@ -9757,6 +9787,22 @@ export type Database = {
           _outcome: string;
           _provider_id?: string;
           _send_id: string;
+        };
+        Returns: string;
+      };
+      finish_workflow_step: {
+        Args: {
+          _attention?: boolean;
+          _delay_seconds?: number;
+          _lease: string;
+          _message?: string;
+          _next_node?: string;
+          _node_name: string;
+          _node_type: string;
+          _output?: Json;
+          _queue_id: string;
+          _reason?: string;
+          _result: string;
         };
         Returns: string;
       };
@@ -9876,10 +9922,6 @@ export type Database = {
         Returns: Record<string, unknown>[];
       };
       get_public_profile_page: { Args: { _username: string }; Returns: Json };
-      get_scheduled_workflows: {
-        Args: { p_limit?: number };
-        Returns: Record<string, unknown>[];
-      };
       get_stripe_price_id: {
         Args: { _interval?: string; _plan_name: string };
         Returns: string;
@@ -10122,6 +10164,18 @@ export type Database = {
         };
         Returns: string;
       };
+      queue_workflow_runs: {
+        Args: {
+          _contact_id: string;
+          _deal_id: string;
+          _facts: Json;
+          _key: string;
+          _lead_id: string;
+          _trigger: string;
+          _user_id: string;
+        };
+        Returns: undefined;
+      };
       record_feature_usage: {
         Args: { _count?: number; _feature_key: string; _metadata?: Json; _user_id: string };
         Returns: boolean;
@@ -10184,10 +10238,11 @@ export type Database = {
         Args: { p_reason?: string; p_session_id: string; p_user_id: string };
         Returns: boolean;
       };
-      start_workflow_execution: {
-        Args: { p_trigger_data?: Json; p_trigger_type: string; p_workflow_id: string };
-        Returns: string;
+      stop_ended_workflow_runs: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
       };
+      stop_workflow_run: { Args: { p_run_id: string }; Returns: boolean };
       top_listings: {
         Args: { p_limit?: number; p_since: string };
         Returns: Record<string, unknown>[];
@@ -10201,6 +10256,11 @@ export type Database = {
         Args: { p_rule_id: string; p_success: boolean };
         Returns: undefined;
       };
+      workflow_run_counts: {
+        Args: Record<PropertyKey, never>;
+        Returns: Record<string, unknown>[];
+      };
+      workflow_run_stop_reason: { Args: { _run: unknown }; Returns: string };
     };
     Enums: {
       app_role: 'admin' | 'user';
