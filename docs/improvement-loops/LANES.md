@@ -39,6 +39,9 @@ Each lane is one agent per round. A lane only looks inside its own scope.
 - 2026-11-07: **Silent updates stay.** The service worker keeps calling
   skipWaiting, so a deploy takes over open tabs without a Refresh prompt.
 
+- 2026-12-22, after seeing the mock-ups: the look is **A, Street Sign**
+  (`docs/design/look-options/`). Agents on today's default theme keep it; only
+  new agents start with the new look. PR #165 closed, its fix is in #166.
 - 2026-12-22, all in one sitting:
   - The "may email me" box on public forms and the kiosk is **hidden until a
     lawyer approves the words** (`src/config/email-consent.ts`).
