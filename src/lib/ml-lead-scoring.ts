@@ -605,8 +605,7 @@ export class MLLeadScoringSystem {
     // A model saved before a feature existed says nothing about it, which is not
     // the same as finding it worthless: use the default weight.
     const weights = featureNames.map(
-      (name) =>
-        modelWeights.weights[name] ?? MLLeadScoringSystem.DEFAULT_WEIGHTS.weights[name] ?? 0
+      (name) => modelWeights.weights[name] ?? MLLeadScoringSystem.DEFAULT_WEIGHTS.weights[name] ?? 0
     );
 
     this.model.importWeights({

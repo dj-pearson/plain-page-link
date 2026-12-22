@@ -3,7 +3,7 @@
  * Full lead information with status management, notes, and quick actions
  */
 
-import { useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Dialog,
@@ -82,16 +82,23 @@ import { buildLeadStatusPatch, LEAD_STATUSES, type LeadStatus } from '@/lib/lead
 import { logger } from '@/lib/logger';
 import { agentDateInDays, agentDueDateToIso, agentTaskDueAt } from '@/lib/agentDate';
 import { useAgentTimeZone } from '@/hooks/useAgentTimeZone';
-import { needsZoneLabel } from '@/lib/openHouseSchedule';
+import { needsZoneLabel } from '@/lib/zonedTime';
 import { timeZoneLabel } from '@/lib/timeZone';
 import { describeLeadOrigin } from '@/lib/leadAttribution';
 import { AddLeadToClientsButton } from '@/components/leads/AddLeadToClientsButton';
 import { LockedLeadDetails } from '@/components/leads/LockedLeadDetails';
 import { LeadListingCard } from '@/components/leads/LeadListingCard';
-import { LeadViewedListings } from '@/components/leads/LeadViewedListings';
 import { LeadAssigneeControl } from '@/components/leads/LeadAssigneeControl';
 import { describeLeadAnswers } from '@/lib/leadFormSchema';
 import { isAgentAuthoredActivityType } from '@/lib/leadActivityTypes';
+
+// Loaded after the dialog opens, and only extra: like a failed read, a failed
+// download shows nothing rather than taking the lead's details down with it.
+const LeadViewedListings = lazy(() =>
+  import('@/components/leads/LeadViewedListings')
+    .then((m) => ({ default: m.LeadViewedListings }))
+    .catch(() => ({ default: () => null }))
+);
 
 interface LeadDetailModalProps {
   lead: Lead | null;
@@ -639,7 +646,9 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
           )}
 
           {/* The listings this visitor opened first (US-531). */}
-          <LeadViewedListings lead={lead} />
+          <Suspense fallback={null}>
+            <LeadViewedListings lead={lead} />
+          </Suspense>
 
           {/* What they told you (US-264). Every answer the form collected,
               columns and form_data alike; this used to show source, address

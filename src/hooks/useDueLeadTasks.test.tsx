@@ -33,7 +33,7 @@ vi.mock('@/stores/useAuthStore', () => ({
 
 vi.mock('@/hooks/useAgentTimeZone', () => ({ useAgentTimeZone: () => h.zone }));
 
-import { useDueLeadTasks } from './useLeadActivities';
+import { useDueLeadTasks } from './useDueLeadTasks';
 
 const run = () =>
   renderHook(() => useDueLeadTasks(), {
