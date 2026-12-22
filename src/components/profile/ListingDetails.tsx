@@ -39,6 +39,7 @@ import {
   imageVariantUrl,
   LISTING_DETAIL_IMAGE_SIZES,
   responsiveImage,
+  warmImage,
 } from '@/lib/images';
 import { formatNumber } from '@/lib/format';
 import { exactListingPrice, listingPriceText } from '@/lib/listingPrice';
@@ -138,6 +139,11 @@ export default function ListingDetails({
   }, [listing.id]);
 
   const showPrevious = () => setCurrentImageIndex((i) => (i - 1 + photos.length) % photos.length);
+  const warmNextPhoto = () => {
+    if (photos.length < 2) return;
+    const next = responsiveImage(photos[(currentImageIndex + 1) % photos.length]);
+    warmImage(next, LISTING_DETAIL_IMAGE_SIZES);
+  };
   const showNext = () => setCurrentImageIndex((i) => (i + 1) % photos.length);
 
   const toggleSave = () => {
@@ -260,6 +266,8 @@ export default function ListingDetails({
             // The first photo is the largest thing above the fold; later ones
             // only load once the visitor pages to them.
             {...(currentImageIndex === 0 ? HIGH_FETCH_PRIORITY : {})}
+            // Only once this one is in, so the next never competes with it.
+            onLoad={warmNextPhoto}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

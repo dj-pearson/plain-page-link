@@ -136,6 +136,21 @@ export function responsiveImage(path: string | null | undefined): ResponsiveImag
   return { src: largest, srcSet, original };
 }
 
+/**
+ * Put a photo in the browser's cache before it is shown (US-625). `sizes` must
+ * be the value the <img> will use, so both pick the same candidate; it is set
+ * before srcset, or the browser starts on the wrong one.
+ */
+export function warmImage(image: ResponsiveImage, sizes: string): void {
+  const img = new Image();
+  img.decoding = 'async';
+  if (image.srcSet) {
+    img.sizes = sizes;
+    img.srcset = image.srcSet;
+  }
+  img.src = image.src;
+}
+
 /** A single-size listing photo: the variant to show, and the original to fall back to. */
 export interface SizedImage {
   src: string;
