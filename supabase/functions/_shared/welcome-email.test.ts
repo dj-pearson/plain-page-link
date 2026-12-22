@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildWelcomeEmail, welcomeSteps } from './welcome-email';
@@ -12,6 +12,31 @@ function dashboardRoutes(): Set<string> {
   for (const m of app.matchAll(/path="([a-z][a-z0-9/-]*)"/g)) routes.add(`/dashboard/${m[1]}`);
   return routes;
 }
+
+describe('postal address in the welcome email footer (US-689)', () => {
+  const stubEnv = (env: Record<string, string>) => {
+    (globalThis as Record<string, unknown>).Deno = { env: { get: (k: string) => env[k] } };
+  };
+  afterEach(() => {
+    delete (globalThis as Record<string, unknown>).Deno;
+  });
+
+  it('prints COMPANY_POSTAL_ADDRESS in both parts when it is set', () => {
+    stubEnv({ COMPANY_POSTAL_ADDRESS: '123 Main St <b>\nAmes, IA 50010' });
+    const { text, html } = buildWelcomeEmail({ ...base, isPublished: true });
+    expect(text.endsWith('AgentBio account.\nAgentBio, 123 Main St <b>, Ames, IA 50010')).toBe(true);
+    expect(html).toContain('<br>AgentBio, 123 Main St &lt;b&gt;, Ames, IA 50010</p>');
+  });
+
+  it('prints no address line when it is unset or blank', () => {
+    for (const env of [{}, { COMPANY_POSTAL_ADDRESS: ' \n' }]) {
+      stubEnv(env as Record<string, string>);
+      const { text, html } = buildWelcomeEmail({ ...base, isPublished: true });
+      expect(text.endsWith('because you created an AgentBio account.')).toBe(true);
+      expect(html).toContain('because you created an AgentBio account.</p>');
+    }
+  });
+});
 
 describe('welcome email (US-616)', () => {
   it('links every step to a real dashboard route, or to the page itself', () => {
