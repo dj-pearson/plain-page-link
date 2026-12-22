@@ -190,7 +190,8 @@ app and the frontend depend on each other in both directions:
      which is why this order is used.
 2. **Rebuild the functions.agentbio.net Coolify app.** It serves every
    directory under `supabase/functions/`, so new functions (`email-unsubscribe`,
-   `resend-webhook`) come up with it.
+   `resend-webhook`, `import-contacts`, `client-consent`, `send-listing`) come up
+   with it, and `execute-workflow` goes.
 3. **Deploy Cloudflare Pages.** The new routes (`/:username/listing/:id`,
    `/:username/manifest.json`, `/sitemap-profiles.xml`) and the `_headers`
    changes ship with this step.
@@ -259,6 +260,17 @@ drift report (Part 1), not from here.
 20261108000651_open_house_start_not_in_past.sql
 20261108000669_open_house_agent_time_zone.sql
 20261108000674_unpublished_page_builder_and_plan_private.sql
+20261222000696_clear_placeholder_stripe_prices.sql
+20261222000700_import_contacts.sql
+20261222000701_activation_events.sql
+20261222000702_activation_nudges.sql
+20261222000703_client_email.sql
+20261222000704_deals.sql
+20261222000705_workflow_step_queue.sql
+20261222000706_workflow_templates.sql
+20261222000707_close_deal.sql
+20261222000708_listing_buyer_matches.sql
+20261222000709_listing_once_per_address.sql
 ```
 
 ## What changes for users the moment it ships
@@ -267,6 +279,15 @@ drift report (Part 1), not from here.
   existing workflow off once, because it was switched on while the app said its
   emails do not send. From then on, one an agent switches on emails real clients
   when the hourly job runs. See `docs/deploy/edge-functions.md`.
+- Agents can email their own clients (US-703, US-709), once they have entered a
+  postal address and the client has agreed. Have a lawyer read the words a client
+  agrees to (`supabase/functions/_shared/email-consent.ts`) before this ships. A
+  published version is never edited, so changing them later means a new version.
+- Marking a seller's deal closed (US-707) shows its final price on the agent's
+  public page, on the sold listing. The form says so first.
+- Setup emails to new agents (US-702) stay off until `ACTIVATION_NUDGES_ENABLED`
+  is `true` on the functions app. The privacy policy (section 3.3) promises tips
+  only to people who opted in, so settle that first.
 - Free-tool drip emails that used to go to an empty address, while being
   logged as sent, will really send once a cron schedules them.
 - Installed apps update without asking (silent updates are the owner's
