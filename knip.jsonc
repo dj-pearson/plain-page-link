@@ -39,8 +39,6 @@
     // Holds the envelope that _shared/encryption.ts must stay compatible with
     // (US-066); the reason is in the file.
     "src/lib/encryption.ts!",
-    // For the monthly-payment line on a listing page (US-141, open).
-    "src/lib/mortgageCalculator.ts!",
     // Edge-function helpers. webhook-auth.ts is how a function would accept an
     // agent's API key; none does yet (docs/setup/MAKE_COM_INTEGRATION.md).
     "supabase/functions/_shared/db-monitor.ts!",
