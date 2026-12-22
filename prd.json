@@ -2056,8 +2056,8 @@
         "Component tests cover the drawer save, the import mapping and the dedupe; tsc, lint and test:run pass"
       ],
       "priority": 129,
-      "passes": false,
-      "notes": "Found by the 2026-09-03 product deep-dive (docs/reviews/PRODUCT_REVIEW_2026-09-03.md). Depends on US-128. Leads stays as the inbox for new inquiries; a lead card gains a link to its contact. No plan limit on contacts in this story — the relationship features are the reason to pay, and an empty People page is the reason to leave. Reuse the encrypt/decrypt boundary from src/lib/pii.ts (decryptLeadContacts) rather than adding a second one."
+      "passes": true,
+      "notes": "Found by the 2026-09-03 product deep-dive (docs/reviews/PRODUCT_REVIEW_2026-09-03.md). Depends on US-128. Leads stays as the inbox for new inquiries; a lead card gains a link to its contact. No plan limit on contacts in this story — the relationship features are the reason to pay, and an empty People page is the reason to leave. Reuse the encrypt/decrypt boundary from src/lib/pii.ts (decryptLeadContacts) rather than adding a second one.\n\nSlices done: US-700, US-715, US-716, US-722."
     },
     {
       "id": "US-130",
@@ -2206,8 +2206,8 @@
         "Playwright covers the kiosk loop at a 768×1024 viewport and the offline queue; unit tests cover code validity and the consent gate; tsc, lint and test:run pass"
       ],
       "priority": 138,
-      "passes": false,
-      "notes": "Found by the 2026-09-03 product deep-dive (docs/reviews/PRODUCT_REVIEW_2026-09-03.md). Depends on US-128, US-135, US-137; the follow-up sequence needs US-136. The thank-you is sent synchronously by submit-lead, not by a workflow, because the hourly clock is too slow for it. Keep the kiosk a separate lazy route so its bundle is small and it loads fast on a tablet."
+      "passes": true,
+      "notes": "Found by the 2026-09-03 product deep-dive (docs/reviews/PRODUCT_REVIEW_2026-09-03.md). Depends on US-128, US-135, US-137; the follow-up sequence needs US-136. The thank-you is sent synchronously by submit-lead, not by a workflow, because the hourly clock is too slow for it. Keep the kiosk a separate lazy route so its bundle is small and it loads fast on a tablet.\n\nSlices done: US-661, US-716, US-719."
     },
     {
       "id": "US-139",
@@ -11361,8 +11361,8 @@
         "Private to the agent, with verify:schema checks"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "From the round 22 audit of older stories.",
+      "passes": true,
+      "notes": "From the round 22 audit of older stories.\n\nPrivate to the agent; from a client, lead, deal or Overview; Done logs one meeting. Follows any enquiry of a client. OWNER ACTION: apply 20261223000725.",
       "wave": 2,
       "dependsOn": ["US-715"]
     },
@@ -11377,8 +11377,8 @@
         "Moving one keeps the same calendar entry"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "From the round 22 audit of older stories.",
+      "passes": true,
+      "notes": "From the round 22 audit of older stories.\n\nAn .ics whose entry moves with the appointment, a Google link, and today's in the morning email without the place or notes.",
       "wave": 2,
       "dependsOn": ["US-725"]
     },
@@ -11393,8 +11393,8 @@
         "The email carries the calendar entry"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "From the round 22 audit of older stories.",
+      "passes": true,
+      "notes": "From the round 22 audit of older stories.\n\nOff by default, fixed wording, never the private notes; each version once per person. OWNER ACTION: apply 20261223000727 and deploy the functions; send yourself one to see how your mail app shows it.",
       "wave": 2,
       "dependsOn": ["US-726"]
     },
@@ -11607,6 +11607,25 @@
       "priority": 1,
       "passes": true,
       "notes": "Found in round 22.\n\n21.1 KB of 25: the listing score card and Add to clients load after the lead opens. The client's Activity tab loads when opened."
+    },
+    {
+      "id": "US-743",
+      "lane": "clients",
+      "round": 22,
+      "title": "Loose ends on clients, leads and appointments",
+      "description": "Small gaps the round 22 agents noticed outside their stories.",
+      "acceptanceCriteria": [
+        "An enquiry linked to the wrong client can be unlinked",
+        "A client's Activity shows the calls and messages the agent logged on their enquiries",
+        "The lead detail window does not scroll sideways at 1280 px",
+        "Adding or deleting a review shows one message, not two",
+        "Coming up and the open house visitor list use the agent's saved time zone",
+        "The stay-in-touch figure for a deal ignores the new-lead email sent to the agent",
+        "The features page describes Calendly and appointments as they are"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Found in round 22."
     }
   ]
 }
