@@ -20,12 +20,12 @@ vi.mock('@/stores/useAuthStore', () => ({
     select({ user: { id: 'agent-1' } }),
 }));
 
-const indexOwnContacts = vi.fn(async () => true);
+const indexOwnContacts = vi.fn(async (_contactId?: string) => true);
 
 vi.mock('@/lib/pii', () => ({
   encryptPIIBatch: vi.fn(async (values: (string | null)[]) => values),
   decryptContactDetails: vi.fn(async () => new Map()),
-  indexOwnContacts: () => indexOwnContacts(),
+  indexOwnContacts: (contactId?: string) => indexOwnContacts(contactId),
 }));
 
 import { useContactInteractions, useContacts, useKeyDates } from './useContacts';
@@ -53,7 +53,7 @@ describe('useContacts fingerprints contacts as they are written (US-640)', () =>
         email: 'dana@example.com',
       });
     });
-    expect(indexOwnContacts).toHaveBeenCalledTimes(1);
+    expect(indexOwnContacts.mock.calls).toEqual([['contact-1']]);
   });
 
   it('indexes after an edit that rewrites email or phone (the trigger cleared the hashes)', async () => {
@@ -64,7 +64,7 @@ describe('useContacts fingerprints contacts as they are written (US-640)', () =>
         input: { phone: '(512) 555-0142' },
       });
     });
-    expect(indexOwnContacts).toHaveBeenCalledTimes(1);
+    expect(indexOwnContacts.mock.calls).toEqual([['contact-1']]);
   });
 
   it('does not index after an edit that leaves email and phone alone', async () => {

@@ -258,11 +258,11 @@ export function useContacts() {
       if (error) throw error;
       return data.id as string;
     },
-    onSuccess: () => {
+    onSuccess: (id) => {
       invalidate();
       // US-640: fingerprint the new contact now, so converting a lead with
       // the same email or phone finds it. Best-effort; never awaited.
-      void indexOwnContacts();
+      void indexOwnContacts(id);
     },
     onError: (error) =>
       errorHandler.captureException(error as Error, {
@@ -282,12 +282,12 @@ export function useContacts() {
         .eq('user_id', user.id);
       if (error) throw error;
     },
-    onSuccess: (_data, { input }) => {
+    onSuccess: (_data, { id, input }) => {
       invalidate();
       // US-640: a changed email or phone clears the contact's fingerprints
       // (trigger, 20261108000629); recompute them now rather than leaving the
       // contact invisible to the duplicate check until the next sweep.
-      if (input.email !== undefined || input.phone !== undefined) void indexOwnContacts();
+      if (input.email !== undefined || input.phone !== undefined) void indexOwnContacts(id);
     },
     onError: (error) =>
       errorHandler.captureException(error as Error, {

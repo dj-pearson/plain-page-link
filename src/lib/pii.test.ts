@@ -331,6 +331,11 @@ describe('indexOwnContacts (US-640)', () => {
     expect(invocations).toEqual([{ op: 'index_contacts', body: { op: 'index_contacts' } }]);
   });
 
+  it('names the contact to hash first when given one (US-662)', async () => {
+    await indexOwnContacts('contact-1');
+    expect(invocations[0].body).toEqual({ op: 'index_contacts', contactId: 'contact-1' });
+  });
+
   it('never throws when pii-crypto is unreachable', async () => {
     failNextCall = true;
     await expect(indexOwnContacts()).resolves.toBe(false);
