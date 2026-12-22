@@ -26,6 +26,7 @@ import { useDeals, type Deal, type NewDealInput } from '@/hooks/useDeals';
 import { MATCHED_ON_LABEL, matchName, useLeadClient } from '@/hooks/useLeadClient';
 import { fetchOwnLead } from '@/hooks/useLeads';
 import { usePlanUsage } from '@/hooks/usePlanUsage';
+import { criteriaFromLead } from '@/lib/buyerCriteria';
 import { dealStageLabel, sideForLead, type DealSide } from '@/lib/deals';
 import { findContactsMatchingLead, type ContactMatchForLead } from '@/lib/pii';
 import { UPGRADE_PATH } from '@/lib/planLimits';
@@ -235,7 +236,8 @@ function FromLoadedLead(props: NewDealDialogProps & { lead: Lead }) {
       defaults={blankValues(
         sideForLead(lead.lead_type),
         existing.data ?? (found.length === 0 ? NEW_CLIENT : ''),
-        sideForLead(lead.lead_type) === 'sell' ? (lead.property_address ?? '') : ''
+        sideForLead(lead.lead_type) === 'sell' ? (lead.property_address ?? '') : '',
+        criteriaFromLead(lead)
       )}
       isEditing={false}
       renderClient={(field) => (

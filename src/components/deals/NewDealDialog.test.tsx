@@ -108,6 +108,26 @@ describe('starting a deal from a lead', () => {
     });
   });
 
+  it('fills in what the buyer said they want, and saves it with the deal (US-708)', async () => {
+    h.fetchOwnLead.mockResolvedValue({
+      ...mockLead,
+      lead_type: 'buyer',
+      price_range: '500k-750k',
+      form_data: { bedrooms: '3', propertyType: 'condo' },
+    } as Lead);
+    open({ leadId: mockLead.id });
+    expect(await screen.findByLabelText('Highest price ($)')).toHaveValue('750,000');
+    await start();
+    await waitFor(() => expect(h.createDeal).toHaveBeenCalled());
+    expect(h.createDeal.mock.calls[0][0]).toMatchObject({
+      criteria_min_price: 500000,
+      criteria_max_price: 750000,
+      criteria_min_beds: 3,
+      criteria_property_types: ['condo', 'townhouse'],
+      criteria_areas: null,
+    });
+  });
+
   it('uses the client the lead already is', async () => {
     h.linked = 'c-sam';
     open({ leadId: mockLead.id });

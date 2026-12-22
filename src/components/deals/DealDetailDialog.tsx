@@ -26,6 +26,7 @@ import { dealClientName, useDealHistory, useDeals, type Deal } from '@/hooks/use
 import { formatDate } from '@/lib/dateFormat';
 import { dealStageLabel, describeDealChange } from '@/lib/deals';
 import { DealForm, toDealInput, valuesFromDeal, type DealFormValues } from './DealForm';
+import { MatchingListings } from './MatchingListings';
 
 export function DealDetailDialog({ deal, onClose }: { deal: Deal; onClose(): void }) {
   const { updateDeal, deleteDeal } = useDeals();
@@ -33,7 +34,7 @@ export function DealDetailDialog({ deal, onClose }: { deal: Deal; onClose(): voi
 
   const save = async (values: DealFormValues) => {
     try {
-      await updateDeal.mutateAsync({ id: deal.id, input: toDealInput(values) });
+      await updateDeal.mutateAsync({ id: deal.id, input: toDealInput(values, deal) });
     } catch {
       toast.error('Could not save the deal. Please try again.');
       return;
@@ -75,6 +76,7 @@ export function DealDetailDialog({ deal, onClose }: { deal: Deal; onClose(): voi
             </DialogDescription>
           </DialogHeader>
           <DealForm defaults={valuesFromDeal(deal)} isEditing onSubmit={save} onCancel={onClose} />
+          {deal.side === 'buy' && deal.contact_id && <MatchingListings dealId={deal.id} />}
           <History deal={deal} />
           <div className="border-t border-border pt-3">
             <Button

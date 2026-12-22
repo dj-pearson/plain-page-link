@@ -42,6 +42,12 @@ import { useMountOnFirstOpen } from '@/hooks/useMountOnFirstOpen';
 import { useToast } from '@/hooks/use-toast';
 import { useListings, type Listing, type NewListing } from '@/hooks/useListings';
 import { useListingViewStats } from '@/hooks/useListingViewStats';
+import {
+  fetchListingMatchCount,
+  matchCountText,
+  useListingMatchCounts,
+} from '@/hooks/useListingMatches';
+import { ListingMatchCount } from '@/components/listings/ListingMatchCount';
 import { describeListingViews, formatListingViews } from '@/lib/listingViews';
 import type { ImportedListingData } from '@/components/listings/URLImportDialog';
 import type { SharedListing } from '@/components/listings/SocialShareDialog';
@@ -85,6 +91,11 @@ const EditListingModal = lazy(() =>
 const loadSocialShareDialog = () => import('@/components/listings/SocialShareDialog');
 const SocialShareDialog = lazy(() =>
   loadSocialShareDialog().then((m) => ({ default: m.SocialShareDialog }))
+);
+const MatchingBuyersDialog = lazy(() =>
+  import('@/components/listings/MatchingBuyersDialog').then((m) => ({
+    default: m.MatchingBuyersDialog,
+  }))
 );
 const UpgradeModal = lazy(() =>
   import('@/components/UpgradeModal').then((m) => ({ default: m.UpgradeModal }))
@@ -138,6 +149,9 @@ export default function Listings() {
   // Views per listing from the public profile (US-263). Absent until loaded,
   // and after a failure, so a card never claims "No views" it did not count.
   const { stats: viewStats, isReady: viewStatsReady } = useListingViewStats();
+  // How many of the agent's open buyers each active listing suits (US-708).
+  const { counts: matchCounts, refetch: refetchMatchCounts } = useListingMatchCounts();
+  const [buyersFor, setBuyersFor] = useState<Listing | null>(null);
   const { uploadListingImages } = useListingImageUpload();
   const { subscription, canAdd } = useSubscriptionLimits();
   const { profile } = useProfile();
@@ -186,6 +200,22 @@ export default function Listings() {
     sold: listings.filter((l) => l.status === 'sold').length,
     underContract: listings.filter((l) => l.status === 'under_contract').length,
     totalValue: listings.reduce((sum, l) => sum + parsePrice(l.price), 0),
+  };
+
+  /**
+   * Say a listing was saved, and then, once it is known, how many open buyers
+   * it suits (US-708). The save does not wait for the count or fail with it.
+   */
+  const toastSaved = (title: string, description: string, saved: { id: string } | undefined) => {
+    const shown = toast({ title, description });
+    if (!saved) return;
+    void fetchListingMatchCount(saved.id).then((count) => {
+      if (!count || count.buyers + count.to_check === 0) return;
+      shown.update({
+        title,
+        description: `${matchCountText(count)}. The list is on the listing's card.`,
+      });
+    });
   };
 
   const handleAddClick = () => {
@@ -260,7 +290,7 @@ export default function Listings() {
           : null,
       };
 
-      await addListing.mutateAsync(listingData);
+      const saved = await addListing.mutateAsync(listingData);
 
       setNewlyCreatedListing({
         address: data.address,
@@ -273,10 +303,7 @@ export default function Listings() {
         image: imageUrls[0] || undefined,
       });
 
-      toast({
-        title: 'Listing added!',
-        description: 'Your property listing has been created successfully.',
-      });
+      toastSaved('Listing added!', 'Your property listing has been created successfully.', saved);
       setIsAddModalOpen(false);
       setShowSocialShareDialog(true);
     } catch (error) {
@@ -333,16 +360,16 @@ export default function Listings() {
    * buildImportedListing, which writes no generated column.
    */
   const handleURLImport = async (importedListing: ImportedListingData) => {
+    let saved: { id: string };
     try {
-      await addListing.mutateAsync(buildImportedListing(importedListing, todayCalendarDate()));
+      saved = await addListing.mutateAsync(
+        buildImportedListing(importedListing, todayCalendarDate())
+      );
     } catch (error) {
       logger.error('Failed to import listing', error as Error);
       throw error;
     }
-    toast({
-      title: 'Listing imported!',
-      description: 'Property has been added to your listings.',
-    });
+    toastSaved('Listing imported!', 'Property has been added to your listings.', saved);
   };
 
   const handleDeleteListing = async () => {
@@ -414,7 +441,7 @@ export default function Listings() {
   ): Promise<boolean> => {
     if (!editingListing) return false;
     try {
-      await updateListing.mutateAsync({
+      const updated = await updateListing.mutateAsync({
         id: editingListing.id,
         address: data.address,
         city: data.city,
@@ -451,10 +478,11 @@ export default function Listings() {
           : null,
         updated_at: new Date().toISOString(),
       });
-      toast({
-        title: 'Listing updated!',
-        description: 'Your property listing has been updated successfully.',
-      });
+      toastSaved(
+        'Listing updated!',
+        'Your property listing has been updated successfully.',
+        updated
+      );
       // Photos uploaded in the dialog and removed again before saving never
       // reached the row, and updateListing only diffs the row's own photos
       // (US-461).
@@ -785,7 +813,8 @@ export default function Listings() {
                     listingId={listing.id}
                     currentStatus={listing.status}
                     onStatusChange={() => {
-                      refetch();
+                      void refetch();
+                      void refetchMatchCounts();
                     }}
                   />
                 </div>
@@ -845,6 +874,11 @@ export default function Listings() {
                     </>
                   )}
                 </div>
+                <ListingMatchCount
+                  address={listing.address}
+                  count={matchCounts[listing.id]}
+                  onOpen={() => setBuyersFor(listing)}
+                />
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-border">
                   <div className="min-w-0 text-xs text-muted-foreground">
                     <div>
@@ -966,6 +1000,11 @@ export default function Listings() {
                           {listing.city}
                           {listing.state ? `, ${listing.state}` : ''}
                         </div>
+                        <ListingMatchCount
+                          address={listing.address}
+                          count={matchCounts[listing.id]}
+                          onOpen={() => setBuyersFor(listing)}
+                        />
                       </div>
                     </div>
                   </td>
@@ -974,7 +1013,8 @@ export default function Listings() {
                       listingId={listing.id}
                       currentStatus={listing.status}
                       onStatusChange={() => {
-                        refetch();
+                        void refetch();
+                        void refetchMatchCounts();
                       }}
                     />
                   </td>
@@ -1162,6 +1202,12 @@ export default function Listings() {
               property_type: editingListing.property_type ?? undefined,
             }}
           />
+        </LazyModal>
+      )}
+
+      {buyersFor && (
+        <LazyModal onClose={() => setBuyersFor(null)}>
+          <MatchingBuyersDialog listing={buyersFor} onClose={() => setBuyersFor(null)} />
         </LazyModal>
       )}
 
