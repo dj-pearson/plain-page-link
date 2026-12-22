@@ -839,6 +839,11 @@ the listing must be active on a published page. With purpose `listing_match` the
 key must be `listing:<listing id>:<contact id>`, and one address gets one listing
 once whichever client record it is on (`same_address`, 20261222000709).
 
+**teams / team_members** — an agent is on one team (US-420), and an owner is on
+the team they own. A trigger on both tables settles it (`assert_no_other_team`); a
+pending invitation (`accepted_at` NULL) does not count, and agents on two from
+before the rule keep both.
+
 **articles** — the blog. This is the table; `blog_posts` does not exist.
 ```
 id, title (NOT NULL), slug (NOT NULL), content (NOT NULL), excerpt

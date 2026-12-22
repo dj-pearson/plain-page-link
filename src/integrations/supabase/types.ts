@@ -9905,6 +9905,10 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: undefined;
       };
+      assert_no_other_team: {
+        Args: { p_team_id: string; p_user_id: string };
+        Returns: undefined;
+      };
       assert_within_plan: {
         Args: { _at?: string; _key: string; _user_id: string };
         Returns: undefined;

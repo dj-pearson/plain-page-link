@@ -3952,6 +3952,80 @@ check('leads.status holds only the one vocabulary (US-428)', () => {
   return out;
 });
 
+// US-420: an agent is on one team. An owner is on the team they own, a pending
+// invitation is nothing, and whoever was on two before keeps both.
+check('US-420: an agent joins one team, whichever way they try', () => {
+  const out = [];
+  const id = (n) => `00000000-dead-beef-0000-00000420a00${n}`;
+  const [ann, bob, cat, dan] = [1, 2, 3, 4].map(id);
+  const [annTeam, bobTeam] = [6, 7].map(id);
+  const refused = (what, sql) => {
+    try {
+      q(sql);
+      out.push(`${what} was allowed`);
+    } catch (e) {
+      if (!String(e.stderr || e.message).includes('already_on_a_team')) {
+        out.push(`${what} failed for another reason: ${String(e.stderr || e.message).split('\n')[0]}`);
+      }
+    }
+  };
+  const allowed = (what, sql) => {
+    try {
+      q(sql);
+    } catch (e) {
+      out.push(`${what} was refused: ${String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR'))}`);
+    }
+  };
+  const row = (team, user, accepted = 'now()') =>
+    `INSERT INTO public.team_members (team_id, user_id, email, role, accepted_at)
+       VALUES ('${team}', ${user ? `'${user}'` : 'NULL'}, 'x@example.test', 'member', ${accepted});`;
+  try {
+    q(`INSERT INTO auth.users (id, email) VALUES ${[ann, bob, cat, dan]
+      .map((u) => `('${u}', '${u.slice(-3)}@example.test')`)
+      .join(', ')} ON CONFLICT (id) DO NOTHING;`);
+    for (const [team, owner] of [[annTeam, ann], [bobTeam, bob]]) {
+      allowed('creating a first team', `INSERT INTO public.teams (id, owner_id, name) VALUES ('${team}', '${owner}', 'T');`);
+      allowed("the owner's own row", row(team, owner));
+    }
+    allowed('joining a first team', row(annTeam, cat));
+    allowed('an invitation nobody has accepted', row(bobTeam, null, 'NULL'));
+    refused('accepting a second invitation',
+      `UPDATE public.team_members SET user_id = '${cat}', accepted_at = now() WHERE team_id = '${bobTeam}' AND user_id IS NULL;`);
+    refused('an owner joining another team', row(bobTeam, ann));
+    refused('a member creating a team', `INSERT INTO public.teams (owner_id, name) VALUES ('${cat}', 'T');`);
+    refused('making a member of one team the owner of another',
+      `UPDATE public.teams SET owner_id = '${cat}' WHERE id = '${bobTeam}';`);
+
+    // On two since before the rule: both stay, and stay editable.
+    q(`SET session_replication_role = replica;
+       ${row(annTeam, dan)} ${row(bobTeam, dan)}
+       SET session_replication_role = origin;`);
+    allowed('changing the role of someone already on two teams',
+      `UPDATE public.team_members SET role = 'admin', accepted_at = accepted_at WHERE user_id = '${dan}';`);
+    allowed('leaving one of two', `DELETE FROM public.team_members WHERE user_id = '${dan}' AND team_id = '${bobTeam}';`);
+
+    // Leaving makes room for the next.
+    q(`DELETE FROM public.team_members WHERE user_id = '${cat}';`);
+    allowed('joining after leaving',
+      `UPDATE public.team_members SET user_id = '${cat}', accepted_at = now() WHERE team_id = '${bobTeam}' AND user_id IS NULL;`);
+    const [locks] = q(`SELECT count(*)::text FROM pg_proc WHERE proname = 'assert_no_other_team'
+      AND prosrc LIKE '%pg_advisory_xact_lock%';`);
+    if (locks !== '1') out.push('two invitations accepted at the same moment are not serialised');
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+  } finally {
+    try {
+      q(`DELETE FROM public.team_members WHERE team_id IN ('${annTeam}', '${bobTeam}');
+         DELETE FROM public.teams WHERE id IN ('${annTeam}', '${bobTeam}') OR owner_id = '${cat}';
+         DELETE FROM public.profiles WHERE id IN ('${ann}', '${bob}', '${cat}', '${dan}');
+         DELETE FROM auth.users WHERE id IN ('${ann}', '${bob}', '${cat}', '${dan}');`);
+    } catch {
+      /* best effort */
+    }
+  }
+  return out;
+});
+
 check('a routed lead reaches the accepted teammate, who can read it and is notified', () => {
   const out = [];
   const owner = '00000000-dead-beef-0000-00000007ea01';
