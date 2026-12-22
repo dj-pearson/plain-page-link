@@ -10992,9 +10992,9 @@
         "Public forms and the kiosk record consent with an unticked checkbox; settings let the agent enter a postal address"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "parent": "US-135",
-      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nsendClientEmail() in _shared/client-email.ts is the only way to email a client. begin_client_email_send() decides lock, suppression, opt-out, consent, postal address and plan in one transaction, charges and records it; one key sends at most once. Consent: unticked box on the public forms and kiosk, exact wording stored; the agent can record consent or a stop, never undo an opt-out. An unsubscribe covers one agent and survives deleting the client or the account. MERGE NOTE: in email-unsubscribe the preview check runs before the setup-tips opt-out, so opening a page never unsubscribes. VERIFIED on the integrated branch: vitest 3,939, e2e 30, a11y 45, security 162 (3 existing skips), verify:schema, types, build and every build check. The provider was faked: no real email was sent. LIMITS: no double opt-in, so anyone can tick the box with another person's address; no way to resubscribe. OWNER ACTIONS: apply 20261222000703_client_email.sql; rebuild the functions app; confirm RESEND_API_KEY, RESEND_WEBHOOK_SECRET, FROM_EMAIL, PII_ENCRYPTION_KEY (replacing the last stops stored opt-outs matching); have a lawyer read the consent wording."
     },
     {
       "id": "US-704",
