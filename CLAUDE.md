@@ -665,6 +665,12 @@ created_at, updated_at
 Spreadsheet imports go through the `import-contacts` edge function and
 `import_contacts()` (US-700), which skips people already there and applies the
 plan limit itself: the contacts limit trigger does not meter the service role.
+Two records of one person are merged only by `merge_contacts(p_keep_id,
+p_remove_id, p_take)` (US-681, `useMergeContacts`), which carries an opt-out to
+the address kept. A new table that references `contacts` must be moved there;
+`verify:schema` fails until it is.
+Read a whole list with `readAllRows()` (`src/lib/readAllRows.ts`, US-713): the
+API returns at most 1,000 rows per request and does not say there were more.
 **contact_key_dates** — birthdays, anniversaries, closing/move-in dates, parties.
 `event_date` is a `date`; when `year_known` is false its year is a placeholder
 (2000). Upcoming dates are computed client-side by `src/lib/keyDates.ts`.

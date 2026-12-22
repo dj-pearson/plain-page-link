@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { MarketingEmailConsent } from '@/components/clients/MarketingEmailConsent';
 import { formatDate } from '@/lib/dateFormat';
@@ -6,6 +6,7 @@ import { formatDistanceToNowWithSuffix, formatDistanceToNowWords } from '@/lib/r
 import {
   Calendar,
   Mail,
+  Merge,
   MessageSquare,
   Pencil,
   Phone,
@@ -73,6 +74,12 @@ import {
 import { cn } from '@/lib/utils';
 import { ContactFormDialog, HOUSEHOLD_RELATIONS } from './ContactFormDialog';
 import { KeyDateForm } from './KeyDateForm';
+import { LazyModal } from '@/components/profile/LazyModal';
+import { useMountOnFirstOpen } from '@/hooks/useMountOnFirstOpen';
+
+const MergeClientsDialog = lazy(() =>
+  import('./MergeClientsDialog').then((m) => ({ default: m.MergeClientsDialog }))
+);
 
 export interface ContactDetailProps {
   contactId: string;
@@ -118,6 +125,8 @@ export function ContactDetail({ contactId, open, onOpenChange }: ContactDetailPr
   const { deleteContact } = useContacts();
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [merging, setMerging] = useState(false);
+  const mergeDialog = useMountOnFirstOpen(merging);
 
   const handleDelete = async () => {
     if (!contact) return;
@@ -154,12 +163,24 @@ export function ContactDetail({ contactId, open, onOpenChange }: ContactDetailPr
               contact={contact}
               onEdit={() => setEditing(true)}
               onDelete={() => setConfirmDelete(true)}
+              onMerge={() => setMerging(true)}
             />
           )}
         </DialogContent>
       </Dialog>
 
       {contact && <ContactFormDialog open={editing} onOpenChange={setEditing} contact={contact} />}
+
+      {contact && mergeDialog.mounted && (
+        <LazyModal
+          onClose={() => {
+            setMerging(false);
+            mergeDialog.unmount();
+          }}
+        >
+          <MergeClientsDialog open={merging} onOpenChange={setMerging} contact={contact} />
+        </LazyModal>
+      )}
 
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
@@ -205,10 +226,12 @@ function ContactBody({
   contact,
   onEdit,
   onDelete,
+  onMerge,
 }: {
   contact: Contact;
   onEdit(): void;
   onDelete(): void;
+  onMerge(): void;
 }) {
   const name = contactName(contact);
   const due = isTouchDue(contact.next_touch_at);
@@ -258,10 +281,14 @@ function ContactBody({
           <SquareKanban className="h-4 w-4" aria-hidden="true" />
           Start a deal
         </Link>
-        <div className="flex gap-2 sm:ml-auto">
+        <div className="flex flex-wrap gap-2 sm:ml-auto">
           <Button variant="outline" onClick={onEdit}>
             <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
             Edit
+          </Button>
+          <Button variant="outline" onClick={onMerge}>
+            <Merge className="mr-2 h-4 w-4" aria-hidden="true" />
+            Merge
           </Button>
           <Button
             variant="ghost"

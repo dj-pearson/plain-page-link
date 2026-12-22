@@ -116,6 +116,8 @@ export type Contact = Omit<
   email: string | null;
   phone: string | null;
   household: HouseholdMember[];
+  /** There is an email or phone on record that could not be opened, and why. */
+  detailsUnread?: 'locked' | 'failed';
 };
 
 /** What the contact form writes. `next_touch_at` is derived by a trigger. */
@@ -342,12 +344,18 @@ export function useContact(contactId: string | null | undefined) {
       if (!data) return null;
 
       const details = await decryptContactDetails([data.id]);
-      const { encrypted_email: _e, encrypted_phone: _p, household, ...rest } = data;
+      const { encrypted_email, encrypted_phone, household, ...rest } = data;
+      const opened = details.get(data.id);
+      const email = opened?.email ?? null;
+      const phone = opened?.phone ?? null;
       return {
         ...rest,
         household: toHousehold(household),
-        email: details.get(data.id)?.email ?? null,
-        phone: details.get(data.id)?.phone ?? null,
+        email,
+        phone,
+        ...((encrypted_email && !email) || (encrypted_phone && !phone)
+          ? { detailsUnread: opened?.locked ? ('locked' as const) : ('failed' as const) }
+          : {}),
       };
     },
     enabled: !!user?.id && !!contactId,

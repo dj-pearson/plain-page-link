@@ -2082,6 +2082,144 @@ check('closing a deal is all or nothing, once, and can be corrected and reopened
 });
 
 // ---------------------------------------------------------------------------
+// 7c-2b. Merging two client records (US-681, 20261223000681).
+//
+//     Everything on the removed record moves; the agent's choices and the
+//     defaults are applied; an opt-out at either address covers the one kept;
+//     a record not fingerprinted yet is refused rather than guessed at; and
+//     another agent's record can be neither side of a merge.
+// ---------------------------------------------------------------------------
+check('merging two client records loses nothing and never an opt-out', () => {
+  const out = [];
+  const id = (n) => `00000000-dead-beef-0000-0000000681${n}`;
+  const [a, b] = [id('a1'), id('b1')];
+  const as = (who, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${who}'; ${sql}`);
+  const error = (fn) => {
+    try {
+      fn();
+      return '';
+    } catch (e) {
+      return String(e.stderr || e.message);
+    }
+  };
+  const expect = (what, got, want) => {
+    if (got !== want) out.push(`${what}: got "${got}", expected "${want}"`);
+  };
+  const merge = (keep, remove, take = '') => `SELECT public.merge_contacts('${keep}', '${remove}', '{${take}}');`;
+  const cleanUp = `RESET ROLE; DELETE FROM auth.users WHERE id IN ('${a}', '${b}');
+    DELETE FROM public.client_email_optouts WHERE email_hash LIKE 'm681-%';`;
+  const [keep, gone, theirs] = [id('c1'), id('c2'), id('c3')];
+  const [leadA, leadB, listing, deal] = [id('d1'), id('d2'), id('e1'), id('e2')];
+  try {
+    q(cleanUp);
+    q(`
+      INSERT INTO auth.users (id, email) VALUES ('${a}', 'merge-a@example.test'), ('${b}', 'merge-b@example.test');
+      INSERT INTO public.profiles (id, username) VALUES ('${a}', 'verifymerge-a'), ('${b}', 'verifymerge-b')
+        ON CONFLICT (id) DO UPDATE SET username = excluded.username;
+      INSERT INTO public.leads (id, user_id, name, lead_type) VALUES ('${leadA}', '${a}', 'Dana', 'buyer'), ('${leadB}', '${a}', 'Dana', 'buyer');
+      INSERT INTO public.contacts (id, user_id, lead_id, first_name, last_name, relationship, encrypted_email, email_hash,
+          encrypted_phone, lookup_hashed_at, address, city, employer, household, tags, notes, last_contacted_at)
+        VALUES
+        ('${keep}', '${a}', NULL, 'Dana', 'Reyes', 'sphere', 'cipher-keep', 'm681-keep', NULL, now(), NULL, 'Austin', 'Acme',
+         '[{"name":"Sam","relation":"spouse"}]', '{vip}', 'Met at the fair', '2026-01-01'),
+        ('${gone}', '${a}', '${leadA}', 'D.', 'Reyes', 'active_buyer', 'cipher-gone', 'm681-gone', 'phone-gone', now(), '1 Main St', 'Dallas', 'Globex',
+         '[{"name":"sam","relation":"spouse"},{"name":"Leo","relation":"child"}]', '{VIP,golf}', 'Likes tulips', '2026-02-01'),
+        ('${theirs}', '${b}', NULL, 'Not', 'Yours', 'sphere', NULL, NULL, NULL, NULL, NULL, NULL, NULL, '[]', '{}', NULL, NULL);
+      INSERT INTO public.contact_key_dates (user_id, contact_id, kind, label, event_date) VALUES
+        ('${a}', '${keep}', 'birthday', 'Birthday', '1980-05-01'), ('${a}', '${gone}', 'birthday', 'birthday', '1980-05-01'),
+        ('${a}', '${gone}', 'anniversary', 'Wedding', '2005-06-01');
+      INSERT INTO public.contact_interactions (user_id, contact_id, kind, occurred_at) VALUES
+        ('${a}', '${gone}', 'call', '2026-02-01'), ('${a}', '${gone}', 'note', '2026-02-02');
+      INSERT INTO public.deals (id, user_id, contact_id, side, stage) VALUES ('${deal}', '${a}', '${gone}', 'buy', 'touring');
+      INSERT INTO public.client_email_optouts (user_id, email_hash, agent_email_hash, method, contact_id)
+        VALUES ('${a}', 'm681-gone', 'agent', 'link', '${gone}');
+      INSERT INTO public.client_email_consents (user_id, email_hash, source, origin, wording_version, wording, agreed_at, contact_id)
+        VALUES ('${a}', 'm681-gone', 'agent', 'in_person', '1', 'yes', now(), '${gone}');
+      INSERT INTO public.client_email_sends (user_id, idempotency_key, contact_id, email_hash, agent_email_hash, category, purpose, subject, status)
+        VALUES ('${a}', 'listing:${listing}:${gone}', '${gone}', 'm681-gone', 'agent', 'marketing', 'listing_match', 's', 'sent');`);
+
+    const count = (table, contact) => q(`SELECT count(*) FROM public.${table} WHERE contact_id = '${contact}';`)[0];
+    const row = (contact) =>
+      q(`SELECT concat_ws('|', first_name, relationship, encrypted_email, encrypted_phone, address, city, employer, lead_id, household, tags, notes, last_contacted_at::date)
+           FROM public.contacts WHERE id = '${contact}';`)[0];
+    const before = row(keep);
+
+    // Another agent, one id twice, an unknown field: refused, nothing moved.
+    for (const [who, k, r] of [[b, keep, gone], [a, keep, theirs], [b, theirs, gone], [a, keep, keep]]) {
+      if (!/no longer exists/.test(error(() => as(who, merge(k, r))))) out.push(`${who} could merge ${r} into ${k}`);
+      if (!/no longer exists/.test(error(() => as(who, `SELECT public.carry_client_email_records('${k}', '${r}', false);`)))) {
+        out.push(`${who} could move the email records of ${r} to ${k}`);
+      }
+    }
+    if (!/unknown field/.test(error(() => as(a, merge(keep, gone, 'user_id'))))) out.push('an unknown field was accepted');
+    // Not fingerprinted yet, and the agent has an opt-out on record somewhere.
+    q(`UPDATE public.contacts SET email_hash = NULL, lookup_hashed_at = NULL WHERE id = '${keep}';`);
+    if (!/still being checked/.test(error(() => as(a, merge(keep, gone))))) out.push('a record with no fingerprint was merged');
+    q(`UPDATE public.contacts SET email_hash = 'm681-keep', lookup_hashed_at = now() WHERE id = '${keep}';`);
+    expect('after the refusals', row(keep), before);
+    expect('dates after the refusals', count('contact_key_dates', gone), '2');
+
+    expect('the answer', as(a, merge(keep, gone, 'relationship,employer'))[0], '{"opted_out": true}');
+    expect(
+      'the merged record',
+      row(keep).replace(/\n+/g, '/'),
+      `Dana|active_buyer|cipher-keep|phone-gone|Austin|Globex|${leadA}|` +
+        '[{"name": "Sam", "relation": "spouse"}, {"name": "Leo", "relation": "child"}]|{vip,golf}|Met at the fair'
+    );
+    expect('its notes and last touch', q(`SELECT replace(notes, chr(10), '/') || '|' || last_contacted_at::date FROM public.contacts WHERE id = '${keep}';`)[0], 'Met at the fair//Likes tulips|2026-02-01');
+    expect('the removed record', q(`SELECT count(*) FROM public.contacts WHERE id = '${gone}';`)[0], '0');
+    for (const [table, want] of [
+      ['contact_key_dates', '2'], // the birthday on both is one
+      ['contact_interactions', '2'],
+      ['deals', '1'],
+      ['client_email_consents', '1'],
+      ['client_email_sends', '1'],
+      ['client_email_optouts', '2'],
+    ]) {
+      expect(`${table} on the merged record`, count(table, keep), want);
+    }
+    expect('the address kept is opted out', q(`SELECT method FROM public.client_email_optouts WHERE user_id = '${a}' AND email_hash = 'm681-keep';`)[0], 'link');
+    expect('the listing already sent', q(`SELECT idempotency_key FROM public.client_email_sends WHERE user_id = '${a}';`)[0], `listing:${listing}:${keep}`);
+    // A table that comes to point at contacts must be moved by a merge too, or
+    // its rows go with the removed record.
+    for (const table of q(`
+      SELECT conrelid::regclass::text FROM pg_constraint
+       WHERE contype = 'f' AND confrelid = 'public.contacts'::regclass
+         AND NOT EXISTS (
+           SELECT 1 FROM pg_proc
+            WHERE proname IN ('merge_contacts', 'carry_client_email_records')
+              AND prosrc ~ ('UPDATE public\\.' || conrelid::regclass::text || '\\M'));`)) {
+      out.push(`${table} references contacts, and merge_contacts() does not move its rows`);
+    }
+    if (!/no longer exists/.test(error(() => as(a, merge(keep, gone))))) out.push('a second merge of the same two did not say one is gone');
+
+    // Two leads: the kept record's link wins. Its address can come from the other.
+    const other = id('c4');
+    q(`INSERT INTO public.contacts (id, user_id, lead_id, first_name, encrypted_email, email_hash, lookup_hashed_at, address, city)
+         VALUES ('${other}', '${a}', '${leadB}', 'Dee', 'cipher-new', 'm681-new', now(), '9 New Rd', 'Waco');
+       -- The phone it took cleared its fingerprints; pii-crypto writes them back.
+       UPDATE public.contacts SET email_hash = 'm681-keep', lookup_hashed_at = now() WHERE id = '${keep}';`);
+    as(a, merge(keep, other, 'name,email,address'));
+    expect(
+      'after taking name, email and address',
+      q(`SELECT concat_ws('|', first_name, last_name, encrypted_email, coalesce(email_hash, 'none'), address, city, lead_id) FROM public.contacts WHERE id = '${keep}';`)[0],
+      `Dee|cipher-new|none|9 New Rd|Waco|${leadA}`
+    );
+    expect('the new address is opted out too', q(`SELECT count(*) FROM public.client_email_optouts WHERE user_id = '${a}' AND email_hash = 'm681-new';`)[0], '1');
+    for (const fn of ['merge_contacts(uuid,uuid,text[])', 'carry_client_email_records(uuid,uuid,boolean)']) {
+      expect(`anon may run ${fn}`, q(`SELECT has_function_privilege('anon', 'public.${fn}', 'EXECUTE')::text;`)[0], 'false');
+    }
+  } finally {
+    try {
+      q(cleanUp);
+    } catch {
+      /* cleanup is best effort */
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // 7d. Matching buyers to listings (US-708, 20261222000708).
 //
 //     One matcher read both ways. Asserted: the price reader; each criterion at
@@ -2922,6 +3060,7 @@ const DEFINER_CALLABLE = new Map([
   ['get_system_health_summary', { why: 'assert_caller_is_admin' }],
   ['activation_funnel', { why: 'assert_caller_is_admin; counts only (US-701)' }],
   ['add_deal_review_task', { why: 'own won deal only (auth.uid()); one task per deal, all values from the deal (US-707)' }],
+  ['carry_client_email_records', { why: 'both contacts must be the caller\'s (auth.uid()); moves their email records and can only add an opt-out (US-681)' }],
   ['complete_deal_task', { why: 'own deal task only (auth.uid()); sets the completion time (US-707)' }],
   ['record_first_link_copied', { why: 'no argument; one fixed step for auth.uid() (US-701)' }],
 ]);
