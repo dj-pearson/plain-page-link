@@ -2686,6 +2686,18 @@ check('plan limits are enforced for every metered table', () => {
       DELETE FROM public.user_subscriptions WHERE user_id = '${uid}';
     `);
 
+    // US-619: the CSV import saves many rows in one INSERT. The trigger counts
+    // the rows before each one, so the statement is refused whole.
+    const [allowed] = q(`SELECT public.plan_limit('${uid}', 'listings');`);
+    const batch = attempt(
+      `INSERT INTO public.listings (user_id, address, city, price, status)
+         SELECT '${uid}', g || ' Batch St', 'Testville', '1', 'active' FROM generate_series(1, ${Number(allowed) + 2}) g;`
+    );
+    if (batch !== 'blocked:listings') out.push(`free plan: one INSERT of ${Number(allowed) + 2} active listings was "${batch}", not blocked`);
+    const [kept] = q(`SELECT count(*) FROM public.listings WHERE user_id = '${uid}';`);
+    if (kept !== '0') out.push(`free plan: a refused multi-row INSERT left ${kept} listings; expected none`);
+    if (allowed !== '3') out.push(`free plan: plan_limit says ${allowed} active listings; the next checks expect 3`);
+
     // Free: 3 active listings.
     for (let n = 1; n <= 3; n++) {
       const r = attempt(listing(n));
