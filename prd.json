@@ -11169,6 +11169,21 @@
       "priority": 2,
       "passes": false,
       "notes": "Follow-up found in round 21."
+    },
+    {
+      "id": "US-714",
+      "lane": "listings",
+      "round": 21,
+      "title": "A price typed as $1.2M shows as $1",
+      "description": "listings.price is free text and the add form accepts anything. parsePrice in src/lib/format.ts strips every letter, so '$1.2M' becomes 1.2 and shows as $1 on the dashboard and on the agent's public page, and 'Call for price' shows as $0. Sorting and totals use the same number.",
+      "acceptanceCriteria": [
+        "$1.2M, 450k, 1,250,000 and ranges show the right amount on public pages and the dashboard, agreeing with parse_listing_price() in the database",
+        "A price that is not a number shows as the agent typed it, never as $0",
+        "Sorting puts unreadable prices last and totals leave them out"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "Follow-up found in round 21 by US-708."
     }
   ]
 }
