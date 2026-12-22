@@ -18,8 +18,17 @@ import {
 } from '@/components/ui/select';
 import { useListings } from '@/hooks/useListings';
 import type { Deal, DealInput } from '@/hooks/useDeals';
+import {
+  BLANK_CRITERIA,
+  criteriaErrors,
+  criteriaFromDeal,
+  hasCriteria,
+  toBuyerCriteria,
+  type CriteriaText,
+} from '@/lib/buyerCriteria';
 import { DEAL_STAGES, estimatedCommission, parseAmount, type DealSide } from '@/lib/deals';
 import { formatPrice } from '@/lib/format';
+import { DealCriteriaFields } from './DealCriteriaFields';
 
 const NONE = 'none';
 /** The largest amount numeric(14, 2) holds. */
@@ -30,6 +39,14 @@ const schema = z
     client: z.string().min(1, 'Choose a client'),
     side: z.enum(['buy', 'sell']),
     stage: z.string(),
+    criteria: z.object({
+      min_price: z.string(),
+      max_price: z.string(),
+      min_beds: z.string(),
+      min_baths: z.string(),
+      types: z.array(z.string()),
+      areas: z.string(),
+    }),
     listing_id: z.string(),
     property_address: z.string().max(300, 'Keep this under 300 characters'),
     expected_price: z.string(),
@@ -46,6 +63,11 @@ const schema = z
         path: ['expected_price'],
         message: 'Enter the price in full, like 450,000',
       });
+    }
+    if (v.side === 'buy') {
+      for (const [field, message] of Object.entries(criteriaErrors(v.criteria))) {
+        ctx.addIssue({ code: 'custom', path: ['criteria', field], message });
+      }
     }
     if (v.commission_type === 'none') return;
     const percent = v.commission_type === 'percent';
@@ -71,6 +93,7 @@ export function valuesFromDeal(deal: Deal): DealFormValues {
     client: deal.contact_id ?? 'removed',
     side: deal.side as DealSide,
     stage: deal.stage,
+    criteria: criteriaFromDeal(deal),
     listing_id: deal.listing_id ?? NONE,
     property_address: deal.property_address ?? '',
     expected_price: numberText(deal.expected_price),
@@ -81,11 +104,17 @@ export function valuesFromDeal(deal: Deal): DealFormValues {
   };
 }
 
-export function blankValues(side: DealSide, client = '', property_address = ''): DealFormValues {
+export function blankValues(
+  side: DealSide,
+  client = '',
+  property_address = '',
+  criteria: CriteriaText = BLANK_CRITERIA
+): DealFormValues {
   return {
     client,
     side,
     stage: DEAL_STAGES[side][0].value,
+    criteria,
     listing_id: NONE,
     property_address,
     expected_price: '',
@@ -96,8 +125,13 @@ export function blankValues(side: DealSide, client = '', property_address = ''):
   };
 }
 
-/** The columns the form writes. The values have passed the schema. */
-export function toDealInput(v: DealFormValues): DealInput {
+/**
+ * The columns the form writes. The values have passed the schema. Buyer
+ * criteria are sent only when there are some to store or to clear, so a deal
+ * without any still saves on a database that has no columns for them yet.
+ */
+export function toDealInput(v: DealFormValues, saved?: Deal): DealInput {
+  const criteria = v.side === 'buy' ? toBuyerCriteria(v.criteria) : {};
   const hasCommission = v.commission_type !== NONE;
   return {
     property_address: v.property_address.trim() || null,
@@ -107,6 +141,7 @@ export function toDealInput(v: DealFormValues): DealInput {
     commission_value: hasCommission ? (parseAmount(v.commission_value, 4) ?? null) : null,
     expected_close_date: v.expected_close_date || null,
     notes: v.notes.trim() || null,
+    ...(hasCriteria(criteria) || hasCriteria(saved ?? {}) ? criteria : {}),
   };
 }
 
@@ -233,6 +268,10 @@ export function DealForm({ defaults, isEditing, renderClient, onSubmit, onCancel
             />
           </div>
         </div>
+      )}
+
+      {side === 'buy' && (
+        <DealCriteriaFields control={control} register={register} errors={errors.criteria} />
       )}
 
       {(options.length > 0 || listingsLoading) && (

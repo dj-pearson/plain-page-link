@@ -1597,6 +1597,12 @@ export type Database = {
           commission_value: number | null;
           contact_id: string | null;
           created_at: string;
+          criteria_areas: string[] | null;
+          criteria_max_price: number | null;
+          criteria_min_baths: number | null;
+          criteria_min_beds: number | null;
+          criteria_min_price: number | null;
+          criteria_property_types: string[] | null;
           expected_close_date: string | null;
           expected_price: number | null;
           final_price: number | null;
@@ -1619,6 +1625,12 @@ export type Database = {
           commission_value?: number | null;
           contact_id?: string | null;
           created_at?: string;
+          criteria_areas?: string[] | null;
+          criteria_max_price?: number | null;
+          criteria_min_baths?: number | null;
+          criteria_min_beds?: number | null;
+          criteria_min_price?: number | null;
+          criteria_property_types?: string[] | null;
           expected_close_date?: string | null;
           expected_price?: number | null;
           final_price?: number | null;
@@ -1641,6 +1653,12 @@ export type Database = {
           commission_value?: number | null;
           contact_id?: string | null;
           created_at?: string;
+          criteria_areas?: string[] | null;
+          criteria_max_price?: number | null;
+          criteria_min_baths?: number | null;
+          criteria_min_beds?: number | null;
+          criteria_min_price?: number | null;
+          criteria_property_types?: string[] | null;
           expected_close_date?: string | null;
           expected_price?: number | null;
           final_price?: number | null;
@@ -9966,6 +9984,14 @@ export type Database = {
         Args: { _user_id: string };
         Returns: Record<string, unknown>[];
       };
+      listing_buyer_match_counts: {
+        Args: Record<PropertyKey, never>;
+        Returns: Record<string, unknown>[];
+      };
+      listing_buyer_matches: {
+        Args: { p_deal_id?: string; p_listing_id?: string };
+        Returns: Record<string, unknown>[];
+      };
       listing_view_stats: {
         Args: Record<PropertyKey, never>;
         Returns: Record<string, unknown>[];
@@ -10093,7 +10119,9 @@ export type Database = {
         };
         Returns: string;
       };
+      match_city_key: { Args: { _city: string }; Returns: string[] };
       normalize_agent_url: { Args: { p_url: string }; Returns: string };
+      parse_listing_price: { Args: { _price: string }; Returns: number[] };
       plan_limit: { Args: { _key: string; _user_id: string }; Returns: number };
       plan_limit_label: { Args: { _key: string }; Returns: string };
       plan_usage: {

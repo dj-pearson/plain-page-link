@@ -1885,6 +1885,190 @@ check('deals are owner-only, keep their history and outlive what they point at',
 });
 
 // ---------------------------------------------------------------------------
+// 7d. Matching buyers to listings (US-708, 20261222000708).
+//
+//     One matcher read both ways. Asserted: the price reader; each criterion at
+//     and past its edge; blank criteria; a fact the listing lacks comes back as
+//     "could not be compared" and is never a match; both directions and the
+//     counts give one answer; two deals of one client are one buyer; and
+//     another agent's buyers and listings, sample data, closed deals and
+//     listings that are not active never appear.
+// ---------------------------------------------------------------------------
+check('US-708: listing prices are read as numbers or not at all', () => {
+  const cases = {
+    '$450,000': '450000-450000', '1,250,000': '1250000-1250000', '1250000.00': '1250000-1250000',
+    '450k': '450000-450000', '$1.2M': '1200000-1200000', '1.2 million': '1200000-1200000',
+    '$450k - $475k': '450000-475000', '1.2-1.4M': '1200000-1400000', '450,000 to 475,000': '450000-475000',
+    'Call for price': '-', 'from 450k': '-', '450,000+': '-', '2,500/mo': '-', '450': '-', '0': '-', '': '-',
+    '1,2M': '-', '475k-450k': '-', '99999999999999999999': '-',
+  };
+  const keys = Object.keys(cases);
+  const got = q(`
+    SELECT concat(trim_scale(p[1]), '-', trim_scale(p[2]))
+      FROM unnest(ARRAY[${keys.map((k) => `'${k}'`).join(', ')}]) WITH ORDINALITY t(price, n),
+           LATERAL public.parse_listing_price(price) p ORDER BY n;`);
+  return keys.flatMap((k, i) => (got[i] === cases[k] ? [] : [`"${k}" was read as ${got[i]}; expected ${cases[k]}`]));
+});
+
+check("US-708: buyers and listings match by one rule, and never across agents", () => {
+  const out = [];
+  const id = (n) => `00000000-dead-beef-0000-0000000708${n}`;
+  const [a, b] = [id('a1'), id('b1')];
+  const as = (who, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${who}'; ${sql}`);
+  const cleanUp = `RESET ROLE; DELETE FROM auth.users WHERE id IN ('${a}', '${b}');`;
+  const refused = (fn) => {
+    try {
+      fn();
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  const sqlValue = (v) => (v === null ? 'NULL' : Array.isArray(v) ? `ARRAY[${v.map((x) => `'${x}'`).join(', ')}]::text[]` : `'${v}'`);
+  const insert = (table, row) =>
+    `INSERT INTO public.${table} (${Object.keys(row).join(', ')}) VALUES (${Object.values(row).map(sqlValue).join(', ')});`;
+  const listing = id('a2');
+  const client = id('a3');
+  const deal = id('a4');
+  const home = {
+    price: '$500,000', bedrooms: 3, bathrooms: 2.5, property_type: 'condo', city: 'Austin', state: 'TX',
+    zip_code: '78704-1234', status: 'active', is_sample: false,
+  };
+  const blank = {
+    criteria_min_price: null, criteria_max_price: null, criteria_min_beds: null, criteria_min_baths: null,
+    criteria_property_types: null, criteria_areas: null, status: 'open', lost_reason: null,
+  };
+  const set = (table, row, rowId) =>
+    `UPDATE public.${table} SET ${Object.entries(row).map(([k, v]) => `${k} = ${sqlValue(v)}`).join(', ')} WHERE id = '${rowId}';`;
+  // 'yes', 'check' (something could not be compared) or 'no', asked both ways and of the counts.
+  const verdict = (criteria, facts = {}) => {
+    q(set('listings', { ...home, ...facts }, listing) + set('deals', { ...blank, ...criteria }, deal));
+    const word = `coalesce((SELECT CASE WHEN is_match THEN 'yes' ELSE 'check' END`;
+    const [row] = as(a, `
+      SELECT concat_ws('|',
+        ${word} FROM public.listing_buyer_matches(p_listing_id => '${listing}')), 'no'),
+        ${word} FROM public.listing_buyer_matches(p_deal_id => '${deal}')), 'no'),
+        coalesce((SELECT CASE WHEN buyers = 1 AND to_check = 0 THEN 'yes' WHEN buyers = 0 AND to_check = 1 THEN 'check' WHEN buyers + to_check > 1 THEN 'many' END
+                    FROM public.listing_buyer_match_counts() WHERE listing_id = '${listing}'), 'no'),
+        coalesce((SELECT reason FROM public.listing_buyer_matches(p_deal_id => '${deal}')), '-'));`);
+    const [forListing, forDeal, counted, reason] = row.split('|');
+    if (forListing !== forDeal || forListing !== counted) {
+      out.push(`${JSON.stringify({ ...criteria, ...facts })}: listing says ${forListing}, deal says ${forDeal}, count says ${counted}`);
+    }
+    return { verdict: forListing, reason };
+  };
+  try {
+    q(cleanUp);
+    q(`
+      INSERT INTO auth.users (id, email) VALUES ('${a}', 'match-a@example.test'), ('${b}', 'match-b@example.test');
+      INSERT INTO public.profiles (id, username) VALUES ('${a}', 'verifymatch-a'), ('${b}', 'verifymatch-b') ON CONFLICT (id) DO NOTHING;
+      UPDATE public.profiles SET is_published = true WHERE id IN ('${a}', '${b}');
+      ${insert('contacts', { id: client, user_id: a, first_name: 'Pat', last_name: 'Lee' })}
+      ${insert('listings', { id: listing, user_id: a, address: '1 Verify Way', ...home })}
+      ${insert('deals', { id: deal, user_id: a, contact_id: client, side: 'buy', stage: 'touring' })}
+      ${insert('contacts', { id: id('b3'), user_id: b, first_name: 'Sam' })}
+      ${insert('listings', { id: id('b2'), user_id: b, address: '2 Verify Way', ...home })}
+      ${insert('deals', { id: id('b4'), user_id: b, contact_id: id('b3'), side: 'buy', stage: 'touring' })}
+    `);
+
+    const max = (n) => ({ criteria_max_price: n });
+    const min = (n) => ({ criteria_min_price: n });
+    const areas = (...list) => ({ criteria_areas: list });
+    const expected = [
+      ['yes', {}],
+      ['yes', {}, { price: 'Call for price' }],
+      ['yes', max(500000)], ['no', max(499999.99)], ['yes', min(500000)], ['no', min(500000.01)],
+      ['yes', max(500000), { price: '500k' }], ['no', max(500000), { price: '$1.2M' }],
+      ['yes', max(500000), { price: '$490k - $520k' }], ['yes', min(520000), { price: '$490k - $520k' }],
+      ['no', max(480000), { price: '$490k - $520k' }],
+      ['check', max(500000), { price: 'Call for price' }], ['check', min(1), { price: '450' }],
+      ['no', { ...max(500000), ...areas('Dallas') }, { price: 'Call for price' }],
+      ['yes', { criteria_min_beds: 3 }], ['no', { criteria_min_beds: 4 }],
+      ['check', { criteria_min_beds: 3 }, { bedrooms: 0 }],
+      ['no', { criteria_min_beds: 3 }, { bedrooms: 0, property_type: 'land' }],
+      ['yes', { criteria_min_baths: 2.5 }], ['no', { criteria_min_baths: 3 }],
+      ['yes', { criteria_property_types: ['townhouse', 'condo'] }], ['no', { criteria_property_types: ['land'] }],
+      ['check', { criteria_property_types: ['condo'] }, { property_type: null }],
+      ['yes', areas('austin')], ['yes', areas('Austin, TX')], ['no', areas('Austin, MN')], ['no', areas('Dallas', '75201')],
+      ['yes', areas('St Louis')], ['yes', areas('78704')], ['yes', areas('Dallas', '78704')],
+      ['check', areas('78704'), { zip_code: null }], ['no', areas('Dallas'), { zip_code: null }],
+      ['no', { status: 'lost', lost_reason: 'x' }],
+      ...['pending', 'under_contract', 'sold', 'draft', 'off_market'].map((status) => ['no', {}, { status }]),
+      ['no', {}, { is_sample: true }],
+    ];
+    for (const [want, criteria, facts = {}] of expected) {
+      const where = criteria.criteria_areas?.[0] === 'St Louis' ? { city: 'St. Louis' } : facts;
+      const got = verdict(criteria, where).verdict;
+      if (got !== want) out.push(`${JSON.stringify({ ...criteria, ...where })} gave ${got}; expected ${want}`);
+    }
+
+    const everything = { ...min(400000), ...max(500000), criteria_min_beds: 2, criteria_min_baths: 2, criteria_property_types: ['condo'], ...areas('78704') };
+    for (const [criteria, facts, want] of [
+      [everything, {}, 'Price fits $400,000 to $500,000; 3 beds; 2.5 baths; Condo; In 78704'],
+      [max(500000), { price: 'Call for price' }, 'Price could not be compared'],
+      [{}, {}, 'No search details yet, so any listing fits'],
+    ]) {
+      const { reason } = verdict(criteria, facts);
+      if (reason !== want) out.push(`the reason reads "${reason}"; expected "${want}"`);
+    }
+
+    // The same client twice is one buyer, and the better fit is the one kept.
+    q(set('listings', { ...home, price: 'Call for price' }, listing) + set('deals', { ...blank, ...max(500000) }, deal)
+      + insert('deals', { id: id('a5'), user_id: a, contact_id: client, side: 'buy', stage: 'offer' })
+      + insert('deals', { id: id('a6'), user_id: a, contact_id: client, side: 'sell', stage: 'on_market' }));
+    const [twice] = as(a, `SELECT string_agg(deal_id || ':' || is_match, ',') || '|' || (SELECT buyers || '+' || to_check FROM public.listing_buyer_match_counts())
+      FROM public.listing_buyer_matches('${listing}');`);
+    if (twice !== `${id('a5')}:true|1+0`) out.push(`a client with two buying deals came back as ${twice}`);
+
+    // Both agents are published, so each can read the other's listing row. Neither may match with it.
+    q(set('listings', home, listing));
+    const [foreign] = as(b, `
+      SELECT concat_ws('|', (SELECT count(*) FROM public.listing_buyer_matches('${listing}')),
+        (SELECT count(*) FROM public.listing_buyer_matches(NULL, '${deal}')),
+        (SELECT string_agg(client_name || '@' || address, ',') FROM public.listing_buyer_matches()),
+        (SELECT string_agg(listing_id::text, ',') FROM public.listing_buyer_match_counts()));`);
+    if (foreign !== `0|0|Sam@2 Verify Way, Austin|${id('b2')}`) out.push(`another agent sees ${foreign}`);
+    const [team] = as(a, `SELECT string_agg(DISTINCT client_name, ',') FROM public.listing_buyer_matches();`);
+    if (team !== 'Pat Lee') out.push(`the owner sees buyers ${team}; expected only their own`);
+
+    // A sample lead is not a buyer, whether the deal or the client holds it.
+    q(`DELETE FROM public.deals WHERE user_id = '${a}' AND id <> '${deal}';
+       ${insert('leads', { id: id('a7'), user_id: a, lead_type: 'buyer', name: 'Sample', is_sample: true })}
+       UPDATE public.contacts SET lead_id = '${id('a7')}' WHERE id = '${client}';`);
+    if (verdict({}).verdict !== 'no') out.push('a client made from a sample lead matched');
+    // Nor is a deal whose client has been deleted.
+    q(`UPDATE public.contacts SET lead_id = NULL WHERE id = '${client}';`);
+    if (verdict({}).verdict !== 'yes') out.push('unlinking the sample lead did not bring the buyer back');
+    q(`DELETE FROM public.contacts WHERE id = '${client}';`);
+    if (verdict({}).verdict !== 'no') out.push('a deal with no client left still counted as a buyer');
+
+    for (const [what, row] of Object.entries({
+      'a lowest price above the highest': { ...min(2), ...max(1) },
+      'an unknown property type': { criteria_property_types: ['castle'] },
+      'an empty area list': { criteria_areas: [] },
+      'zero bedrooms': { criteria_min_beds: 0 },
+    })) {
+      if (!refused(() => q(set('deals', row, deal)))) out.push(`criteria were accepted with ${what}`);
+    }
+    q(insert('deals', { id: id('b5'), user_id: b, contact_id: id('b3'), side: 'sell', stage: 'on_market' }));
+    if (!refused(() => q(set('deals', max(1), id('b5'))))) out.push('a seller deal accepted buyer criteria');
+    for (const fn of ['listing_buyer_matches(uuid, uuid)', 'listing_buyer_match_counts()', 'parse_listing_price(text)', 'match_city_key(text)']) {
+      const [can] = q(`SELECT has_function_privilege('anon', 'public.${fn}', 'EXECUTE')::text;`);
+      if (can !== 'false') out.push(`anon can call ${fn}`);
+    }
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').filter((l) => l.includes('ERROR')).join('; ') || String(e.message));
+  } finally {
+    try {
+      q(cleanUp);
+    } catch {
+      /* cleanup is best effort */
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // 7b2. Unpublishing a page hides everything on it (US-308).
 //
 //      The profile row has been gated on is_published since 20260808000002,

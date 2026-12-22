@@ -9,7 +9,9 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Database } from '@/integrations/supabase/types';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { errorHandler } from '@/lib/errorHandler';
+import type { BuyerCriteria } from '@/lib/buyerCriteria';
 import type { CommissionType, DealRow, DealSide } from '@/lib/deals';
+import { listingMatchesKey } from './useListingMatches';
 
 export type Deal = DealRow & {
   /** Null once the client has been deleted; the deal stays. */
@@ -18,7 +20,7 @@ export type Deal = DealRow & {
 export type DealHistoryRow = Database['public']['Tables']['deal_stage_history']['Row'];
 
 /** What the form writes. Stage history, dates of moves and ownership are not the browser's. */
-export interface DealInput {
+export interface DealInput extends Partial<BuyerCriteria> {
   property_address: string | null;
   listing_id: string | null;
   expected_price: number | null;
@@ -80,6 +82,7 @@ export function useDeals() {
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['deals'] });
     void queryClient.invalidateQueries({ queryKey: ['deal-history'] });
+    void queryClient.invalidateQueries({ queryKey: listingMatchesKey(userId) });
   };
 
   const createDeal = useMutation({

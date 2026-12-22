@@ -684,6 +684,14 @@ created_at, updated_at
 The stage lists are the `deals_stage_for_side` CHECK and `DEAL_STAGES` in
 `src/lib/deals.ts`; a test holds the two together. The trigger
 `deals_before_write` refuses a contact, lead or listing of another agent.
+What a buyer wants is `criteria_*` on the buy-side deal (price limits, minimum
+beds and baths, `criteria_property_types`, `criteria_areas` as cities or zips;
+NULL means any). Whether a listing suits a buyer is decided only by
+`listing_buyer_matches(p_listing_id, p_deal_id)` (US-708): the caller's own open
+buyers with a client, `active` non-sample listings, one row per client.
+`is_match = false` means something could not be compared (`listings.price` that
+`parse_listing_price` cannot read, or a fact never filled in); `reason` says
+what. Never count or email those rows as matches.
 **deal_stage_history** is written only by trigger and is read-only to its owner.
 A lead has at most one contact per agent (`contacts_one_per_lead`); make a
 client from a lead through `useLeadClient`, which handles that collision.
