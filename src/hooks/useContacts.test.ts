@@ -28,7 +28,7 @@ vi.mock('@/lib/pii', () => ({
   indexOwnContacts: () => indexOwnContacts(),
 }));
 
-import { useContactInteractions, useContacts } from './useContacts';
+import { useContactInteractions, useContacts, useKeyDates } from './useContacts';
 
 describe('useContacts fingerprints contacts as they are written (US-640)', () => {
   beforeEach(() => {
@@ -90,9 +90,40 @@ describe('useContacts fingerprints contacts as they are written (US-640)', () =>
   });
 });
 
+describe('useContacts and useKeyDates load every row (US-713)', () => {
+  /** 2,500 rows behind a server that gives 1,000 at a time. */
+  function pagedBuilder() {
+    const all = Array.from({ length: 2500 }, (_, i) => ({ id: `row-${i}`, household: [] }));
+    const builder = createQueryBuilder({ data: null, error: null });
+    builder.range = vi.fn((from: number, to: number) =>
+      Promise.resolve({
+        data: all.slice(from, Math.min(to + 1, from + 1000)),
+        error: null,
+        count: from === 0 ? all.length : null,
+      })
+    );
+    return builder;
+  }
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client: createTestQueryClient() }, children);
+
+  it('gives the page all 2,500 clients', async () => {
+    fromMock.mockImplementation(pagedBuilder);
+    const { result } = renderHook(() => useContacts(), { wrapper });
+    await waitFor(() => expect(result.current.contacts).toHaveLength(2500));
+  });
+
+  it('gives "coming up" every key date', async () => {
+    fromMock.mockImplementation(pagedBuilder);
+    const { result } = renderHook(() => useKeyDates(), { wrapper });
+    await waitFor(() => expect(result.current.keyDates).toHaveLength(2500));
+  });
+});
+
 describe('useContactInteractions.deleteInteraction (US-610)', () => {
   beforeEach(() => {
-    fromMock.mockClear();
+    fromMock.mockReset();
+    fromMock.mockImplementation(() => createQueryBuilder(queryResult));
     queryResult = { data: [], error: null };
   });
 

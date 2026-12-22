@@ -1,4 +1,4 @@
-import { lazy, useMemo, useState } from 'react';
+import { lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { formatDistanceToNowWords } from '@/lib/relativeTime';
 import { AlertCircle, ChevronRight, Plus, RefreshCw, Search, Upload, Users } from 'lucide-react';
@@ -29,6 +29,9 @@ import {
 import { daysBetween, isTouchDue } from '@/lib/keyDates';
 
 const ALL = 'all';
+
+/** Rows drawn at first, and added each time the agent nears the end (US-713). */
+export const ROWS_AT_A_TIME = 100;
 
 /*
  * The add form, the import, the contact detail and the upgrade prompt load when they are
@@ -148,6 +151,38 @@ export default function Clients() {
       ),
     [contacts, query, relationship, dueOnly, now]
   );
+
+  // Everyone is loaded and searched, but a list of thousands is drawn in steps,
+  // so typing in the search box stays quick. A new search starts from the top.
+  const listKey = JSON.stringify([query, relationship, dueOnly]);
+  const [drawn, setDrawn] = useState({ listKey, count: ROWS_AT_A_TIME });
+  const drawnCount = drawn.listKey === listKey ? drawn.count : ROWS_AT_A_TIME;
+  const notDrawn = Math.max(0, filtered.length - drawnCount);
+
+  const listRef = useRef<HTMLUListElement>(null);
+  const [moreButton, setMoreButton] = useState<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!moreButton || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setDrawn({ listKey, count: drawnCount + ROWS_AT_A_TIME });
+        }
+      },
+      { rootMargin: '800px' }
+    );
+    observer.observe(moreButton);
+    return () => observer.disconnect();
+  }, [moreButton, listKey, drawnCount]);
+
+  // Pressing the button moves focus to the first of the new rows, which would
+  // otherwise all have been added behind the reader.
+  const focusRow = useRef<number | null>(null);
+  useEffect(() => {
+    if (focusRow.current === null) return;
+    listRef.current?.children[focusRow.current]?.querySelector('button')?.focus();
+    focusRow.current = null;
+  }, [drawnCount]);
 
   // An agent with nobody here is best served by their old spreadsheet (US-700),
   // so the empty page leads with that and the header steps back.
@@ -283,8 +318,8 @@ export default function Clients() {
 
           <p className="text-sm text-muted-foreground" aria-live="polite">
             {filtered.length === contacts.length
-              ? `${contacts.length} ${contacts.length === 1 ? 'client' : 'clients'}`
-              : `Showing ${filtered.length} of ${contacts.length}`}
+              ? `${contacts.length.toLocaleString()} ${contacts.length === 1 ? 'client' : 'clients'}`
+              : `Showing ${filtered.length.toLocaleString()} of ${contacts.length.toLocaleString()}`}
           </p>
 
           {filtered.length === 0 ? (
@@ -305,10 +340,11 @@ export default function Clients() {
             </div>
           ) : (
             <ul
+              ref={listRef}
               className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card"
               aria-label="Clients"
             >
-              {filtered.map((c) => {
+              {filtered.slice(0, drawnCount).map((c) => {
                 const household = householdSummary(c.household);
                 return (
                   <li key={c.id}>
@@ -345,6 +381,20 @@ export default function Clients() {
                 );
               })}
             </ul>
+          )}
+          {notDrawn > 0 && (
+            <div className="flex justify-center">
+              <Button
+                ref={setMoreButton}
+                variant="outline"
+                onClick={() => {
+                  focusRow.current = drawnCount;
+                  setDrawn({ listKey, count: drawnCount + ROWS_AT_A_TIME });
+                }}
+              >
+                Show more clients ({notDrawn.toLocaleString()} more)
+              </Button>
+            </div>
           )}
         </>
       )}

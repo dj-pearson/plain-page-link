@@ -5,7 +5,7 @@
  * whose next_touch_at has arrived.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderWithProviders, screen, userEvent, within } from '@/test/test-utils';
+import { act, renderWithProviders, screen, userEvent, within } from '@/test/test-utils';
 import type { ContactSummary } from '@/hooks/useContacts';
 
 const { contactsRef } = vi.hoisted(() => ({ contactsRef: { current: [] as unknown[] } }));
@@ -41,7 +41,7 @@ vi.mock('@/hooks/useContacts', async () => {
   };
 });
 
-import Clients, { householdSummary } from './Clients';
+import Clients, { ROWS_AT_A_TIME, householdSummary } from './Clients';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -159,6 +159,54 @@ describe('Clients page', () => {
     // useContact is mocked to resolve nothing, so the dialog reports that.
     expect(await screen.findByRole('dialog')).toHaveTextContent('Client not found');
     window.history.pushState({}, '', '/');
+  });
+
+  describe('with more people than one screen of rows (US-713)', () => {
+    beforeEach(() => {
+      contactsRef.current = Array.from({ length: 2500 }, (_, i) =>
+        contact({ id: `c-${i}`, first_name: 'Client', last_name: `Number${i}` })
+      );
+    });
+
+    it('counts everyone, and finds the last of them by search', async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<Clients />);
+      expect(screen.getByText('2,500 clients')).toBeInTheDocument();
+      expect(rows()).toHaveLength(ROWS_AT_A_TIME);
+
+      await user.type(screen.getByLabelText('Search'), 'Number2499');
+      expect(rows()).toHaveLength(1);
+      expect(screen.getByText('Showing 1 of 2,500')).toBeInTheDocument();
+    });
+
+    it('draws the next rows from the keyboard and lands on the first new one', async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<Clients />);
+      screen.getByRole('button', { name: 'Show more clients (2,400 more)' }).focus();
+      await user.keyboard('{Enter}');
+      expect(rows()).toHaveLength(2 * ROWS_AT_A_TIME);
+      expect(within(rows()[ROWS_AT_A_TIME]).getByRole('button')).toHaveFocus();
+    });
+
+    it('draws the next rows as the end of the list comes near', () => {
+      let near: (() => void) | undefined;
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+            near = () => callback([{ isIntersecting: true }]);
+          }
+          observe() {}
+          disconnect() {}
+        }
+      );
+      renderWithProviders(<Clients />);
+      act(() => near?.());
+      expect(rows()).toHaveLength(2 * ROWS_AT_A_TIME);
+      act(() => near?.());
+      expect(rows()).toHaveLength(3 * ROWS_AT_A_TIME);
+      vi.unstubAllGlobals();
+    });
   });
 
   it('explains the page, import first, when there are no contacts yet', () => {
