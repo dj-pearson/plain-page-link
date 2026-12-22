@@ -1179,6 +1179,9 @@ useQuery({
   (`supabase/functions/**/*.test.ts`) and Pages Functions (`functions/**`)
 - **verify:schema** against a real Postgres, **Playwright** e2e, security and
   a11y suites, a route-weight budget — all run in CI
+- **knip** (`npm run knip`) fails CI on a file nothing reaches or an unused
+  package. Wire it up or delete it; `knip.jsonc` lists what is kept unused on
+  purpose, and why
 
 ### Recommended Testing Approach
 

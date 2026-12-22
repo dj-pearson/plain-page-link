@@ -256,6 +256,11 @@ jobs:
       - name: Run ESLint
         run: npx eslint src/ --max-warnings=527
 
+      # US-124: fails on a file nothing reaches and on an unused or undeclared
+      # package. What is unused on purpose is listed, with reasons, in knip.jsonc.
+      - name: Check for dead files and dependencies
+        run: npm run knip
+
   security:
     name: Security Audit
     runs-on: ubuntu-24.04

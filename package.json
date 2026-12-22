@@ -36,7 +36,8 @@
     "verify:seo": "node scripts/verify-seo.mjs",
     "verify:routing": "node scripts/verify-routing.mjs",
     "smoke:functions": "node scripts/smoke-edge-functions.mjs",
-    "route-weight": "node scripts/check-route-weight.mjs"
+    "route-weight": "node scripts/check-route-weight.mjs",
+    "knip": "knip --include files,dependencies,unlisted,unresolved && knip --production --include files,dependencies,unlisted,unresolved"
   },
   "lint-staged": {
     "*.{ts,tsx}": [
@@ -114,6 +115,7 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "husky": "^9.1.7",
     "jsdom": "^27.2.0",
+    "knip": "5.88.1",
     "lint-staged": "^17.0.5",
     "playwright": "^1.57.0",
     "postcss": "^8.4.35",
