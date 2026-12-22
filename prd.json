@@ -10883,9 +10883,9 @@
         "No test or check is skipped, disabled or weakened"
       ],
       "priority": 1,
-      "passes": false,
+      "passes": true,
       "parent": "US-090",
-      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nRunner pinned to ubuntu-24.04; deno check 29 errors to 0; npm audit 0 advisories, which took react-router-dom 7, zod 4 and @hookform/resolvers 5. e2e and a11y mocks brought up to the profile RPCs. verify:seo accepts an author's profile URL only when the page links it as the byline. Overview back under its weight budget. VERIFIED on the integrated branch: vitest 3,766, e2e 28, a11y 44, security 162 with 3 existing skips, lint, deno check, build and every build check. NOT VERIFIED: a run on GitHub's own runners."
     },
     {
       "id": "US-698",
