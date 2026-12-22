@@ -491,16 +491,16 @@ function getCompetitiveComparison(score: number): string {
  */
 export function getScoreGrade(score: number): { grade: string; color: string; label: string } {
   if (score >= 90) {
-    return { grade: 'A+', color: '#10b981', label: 'Excellent' };
+    return { grade: 'A+', color: '#0b5a3c', label: 'Excellent' };
   } else if (score >= 80) {
-    return { grade: 'A', color: '#22c55e', label: 'Very Good' };
+    return { grade: 'A', color: '#0b5a3c', label: 'Very Good' };
   } else if (score >= 70) {
-    return { grade: 'B', color: '#84cc16', label: 'Good' };
+    return { grade: 'B', color: '#126b48', label: 'Good' };
   } else if (score >= 60) {
-    return { grade: 'C', color: '#eab308', label: 'Average' };
+    return { grade: 'C', color: '#a97a0c', label: 'Average' };
   } else if (score >= 50) {
-    return { grade: 'D', color: '#f59e0b', label: 'Below Average' };
+    return { grade: 'D', color: '#a97a0c', label: 'Below Average' };
   } else {
-    return { grade: 'F', color: '#ef4444', label: 'Poor' };
+    return { grade: 'F', color: '#ae2323', label: 'Poor' };
   }
 }

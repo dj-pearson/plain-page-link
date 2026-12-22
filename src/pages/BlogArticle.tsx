@@ -347,7 +347,7 @@ export default function BlogArticle() {
                   blockquote: ({ children, ...props }) => (
                     <blockquote
                       {...props}
-                      className="border-l-4 border-primary pl-6 py-2 my-6 italic bg-muted/50 rounded-r"
+                      className="my-6 rounded-lg bg-muted px-6 py-4 text-lg"
                     >
                       {children}
                     </blockquote>

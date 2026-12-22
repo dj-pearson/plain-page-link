@@ -196,9 +196,9 @@ export default function ListingDescriptionGenerator() {
     <div className="max-w-4xl mx-auto">
       {/* Hero Section */}
       <div className="text-center mb-12">
-        <div className="inline-flex items-center gap-2 bg-gradient-to-r from-teal-100 to-teal-100 px-4 py-2 rounded-full mb-6">
-          <Sparkles className="h-4 w-4 text-teal-700" />
-          <span className="text-sm font-medium text-teal-900">Free AI Tool for Real Estate Agents</span>
+        <div className="inline-flex items-center gap-2 bg-brand-50 px-4 py-2 rounded-full mb-6">
+          <Sparkles className="h-4 w-4 text-brand-700" />
+          <span className="text-sm font-medium text-brand-900">Free AI Tool for Real Estate Agents</span>
         </div>
 
         <h1 className="text-4xl md:text-5xl font-bold mb-4 text-foreground">
@@ -211,7 +211,7 @@ export default function ListingDescriptionGenerator() {
 
         <p className="text-base text-gray-600 mb-8 max-w-2xl mx-auto">
           Want to showcase your listings effectively?{' '}
-          <a href="/features/property-listings" className="text-teal-700 underline hover:text-teal-700 font-semibold">
+          <a href="/features/property-listings" className="text-brand-700 underline hover:text-brand-700 font-semibold">
             Learn about AgentBio&apos;s property listing galleries →
           </a>
         </p>
@@ -222,7 +222,7 @@ export default function ListingDescriptionGenerator() {
             trackEvent('intro_cta_clicked');
           }}
           size="lg"
-          className="bg-gradient-to-r from-teal-600 to-teal-600 hover:from-teal-700 hover:to-teal-700 text-white px-8 py-6 text-lg"
+          className="bg-brand-600 hover:bg-brand-700 text-white px-8 py-6 text-lg"
         >
           Generate My Listing Descriptions
           <Sparkles className="ml-2 h-5 w-5" />
@@ -236,8 +236,8 @@ export default function ListingDescriptionGenerator() {
       {/* Features Grid */}
       <div className="grid md:grid-cols-3 gap-6 mb-12">
         <Card className="p-6 text-center">
-          <div className="inline-flex items-center justify-center w-12 h-12 bg-teal-100 rounded-lg mb-4">
-            <FileText className="h-6 w-6 text-teal-700" />
+          <div className="inline-flex items-center justify-center w-12 h-12 bg-brand-100 rounded-lg mb-4">
+            <FileText className="h-6 w-6 text-brand-700" />
           </div>
           <h3 className="font-semibold mb-2">3 Professional Styles</h3>
           <p className="text-sm text-gray-600">
@@ -246,8 +246,8 @@ export default function ListingDescriptionGenerator() {
         </Card>
 
         <Card className="p-6 text-center">
-          <div className="inline-flex items-center justify-center w-12 h-12 bg-teal-100 rounded-lg mb-4">
-            <TrendingUp className="h-6 w-6 text-teal-700" />
+          <div className="inline-flex items-center justify-center w-12 h-12 bg-brand-100 rounded-lg mb-4">
+            <TrendingUp className="h-6 w-6 text-brand-700" />
           </div>
           <h3 className="font-semibold mb-2">15 Ready-to-Use Formats</h3>
           <p className="text-sm text-gray-600">
@@ -256,8 +256,8 @@ export default function ListingDescriptionGenerator() {
         </Card>
 
         <Card className="p-6 text-center">
-          <div className="inline-flex items-center justify-center w-12 h-12 bg-teal-100 rounded-lg mb-4">
-            <Users className="h-6 w-6 text-teal-700" />
+          <div className="inline-flex items-center justify-center w-12 h-12 bg-brand-100 rounded-lg mb-4">
+            <Users className="h-6 w-6 text-brand-700" />
           </div>
           <h3 className="font-semibold mb-2">Buyer Psychology</h3>
           <p className="text-sm text-gray-600">
@@ -267,7 +267,7 @@ export default function ListingDescriptionGenerator() {
       </div>
 
       {/* Social Proof */}
-      <Card className="p-8 bg-gradient-to-br from-gray-50 to-gray-100 border-gray-200">
+      <Card className="p-8 bg-gray-50 border-gray-200">
         <div className="text-center">
           {/* Was "4,200+ agents" over "are already using AI..." — one of five
               different invented agent counts on this site (US-159). */}
@@ -320,30 +320,30 @@ export default function ListingDescriptionGenerator() {
   const renderGenerating = () => (
     <div className="max-w-2xl mx-auto text-center py-16">
       <div className="animate-pulse mb-8">
-        <Sparkles className="h-16 w-16 text-teal-700 mx-auto mb-4" />
+        <Sparkles className="h-16 w-16 text-brand-700 mx-auto mb-4" />
       </div>
 
       <h2 className="text-2xl font-bold mb-4">Generating Your Descriptions...</h2>
 
       <div className="space-y-3 text-left max-w-md mx-auto">
         <div className="flex items-center gap-3 text-gray-600">
-          <div className="w-2 h-2 bg-teal-700 rounded-full animate-pulse"></div>
+          <div className="w-2 h-2 bg-brand-700 rounded-full animate-pulse"></div>
           <span>Analyzing property details...</span>
         </div>
         <div className="flex items-center gap-3 text-gray-600">
-          <div className="w-2 h-2 bg-teal-700 rounded-full animate-pulse" style={{ animationDelay: '0.2s' }}></div>
+          <div className="w-2 h-2 bg-brand-700 rounded-full animate-pulse" style={{ animationDelay: '0.2s' }}></div>
           <span>Crafting luxury style description...</span>
         </div>
         <div className="flex items-center gap-3 text-gray-600">
-          <div className="w-2 h-2 bg-teal-700 rounded-full animate-pulse" style={{ animationDelay: '0.4s' }}></div>
+          <div className="w-2 h-2 bg-brand-700 rounded-full animate-pulse" style={{ animationDelay: '0.4s' }}></div>
           <span>Creating family-friendly version...</span>
         </div>
         <div className="flex items-center gap-3 text-gray-600">
-          <div className="w-2 h-2 bg-teal-700 rounded-full animate-pulse" style={{ animationDelay: '0.6s' }}></div>
+          <div className="w-2 h-2 bg-brand-700 rounded-full animate-pulse" style={{ animationDelay: '0.6s' }}></div>
           <span>Optimizing investment style...</span>
         </div>
         <div className="flex items-center gap-3 text-gray-600">
-          <div className="w-2 h-2 bg-teal-700 rounded-full animate-pulse" style={{ animationDelay: '0.8s' }}></div>
+          <div className="w-2 h-2 bg-brand-700 rounded-full animate-pulse" style={{ animationDelay: '0.8s' }}></div>
           <span>Generating social media posts...</span>
         </div>
       </div>
@@ -379,7 +379,7 @@ export default function ListingDescriptionGenerator() {
       </div>
 
       {/* Success message */}
-      <Card className="p-6 mb-6 bg-gradient-to-r from-green-50 to-emerald-50 border-green-200">
+      <Card className="p-6 mb-6 bg-green-50 border-green-200">
         <div className="flex items-start gap-4">
           <div className="flex-shrink-0">
             <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
@@ -427,11 +427,11 @@ export default function ListingDescriptionGenerator() {
       )}
 
       {/* CTA for AgentBio trial */}
-      <Card className="p-8 mt-8 bg-gradient-to-br from-teal-50 to-teal-50 border-teal-200">
+      <Card className="p-8 mt-8 bg-brand-50 border-brand-200">
         <div className="text-center">
           <h3 className="text-2xl font-bold mb-2">Want AI-Powered Marketing for Every Listing?</h3>
           <p className="text-gray-700 mb-6">
-            <a href="/for-real-estate-agents" className="text-teal-700 underline hover:text-teal-700 font-semibold">
+            <a href="/for-real-estate-agents" className="text-brand-700 underline hover:text-brand-700 font-semibold">
               AgentBio
             </a>{' '}
             creates your entire marketing presence - Instagram bios, link-in-bio pages,
@@ -439,7 +439,7 @@ export default function ListingDescriptionGenerator() {
           </p>
           <Button
             size="lg"
-            className="bg-gradient-to-r from-teal-600 to-teal-600 hover:from-teal-700 hover:to-teal-700"
+            className="bg-brand-600 hover:bg-brand-700"
             onClick={() => {
               window.location.href = '/register?utm_source=listing-generator&utm_medium=cta';
               trackEvent('trial_clicked');
@@ -536,7 +536,7 @@ export default function ListingDescriptionGenerator() {
 
       <PublicHeader />
 
-      <main id="main-content" className="min-h-screen bg-gradient-to-b from-white to-gray-50 py-12 px-4" tabIndex={-1}>
+      <main id="main-content" className="min-h-screen bg-white py-12 px-4" tabIndex={-1}>
         {/* Render current step */}
         {currentStep === 'intro' && renderIntro()}
         {currentStep === 'form' && (

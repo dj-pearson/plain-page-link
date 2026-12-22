@@ -291,7 +291,7 @@ export default function Pricing() {
         {/* Header */}
         <PublicHeader />
         <main id="main-content" tabIndex={-1}>
-          <div className="bg-gradient-to-br from-background via-background to-primary/5 py-20 px-4">
+          <div className="bg-background py-20 px-4">
             <div className="max-w-7xl mx-auto">
               {/* Breadcrumbs */}
               <div className="mb-8">
