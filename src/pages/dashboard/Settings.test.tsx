@@ -209,6 +209,22 @@ describe('Settings username change', () => {
     expect(updateMock).not.toHaveBeenCalled();
   });
 
+  // US-710: the list of reserved words grew after some agents had chosen one.
+  it('lets an agent whose username is now reserved save the rest of the card', async () => {
+    profileMock.mockReturnValue({ profile: { ...PROFILE, username: 'press' }, isLoading: false });
+    renderWithProviders(<Settings />);
+
+    const fullName = await screen.findByDisplayValue('Jane Doe');
+    await userEvent.type(fullName, ' Smith');
+    await userEvent.click(screen.getByRole('button', { name: /save profile changes/i }));
+
+    await waitFor(() =>
+      expect(updateMock).toHaveBeenCalledWith(
+        expect.objectContaining({ username: 'press', full_name: 'Jane Doe Smith' })
+      )
+    );
+  });
+
   it('saves without asking when the username has not changed', async () => {
     renderWithProviders(<Settings />);
 

@@ -7,10 +7,14 @@
  * schema they replaced, message for message, and keep zod out of the module.
  */
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
+import { allPrerenderRoutes } from '@/config/prerender-routes';
+import { RESERVED_SEGMENT_NAMES } from '../../functions/_lib/social-meta';
+import { usernameSchema } from '@/utils/validation';
 import {
+  RESERVED_USERNAMES,
   containsProfanity,
   isReservedUsername,
   usernameError,
@@ -103,5 +107,77 @@ describe('usernameValidation.ts imports', () => {
     expect(source).not.toMatch(/from\s+['"]zod['"]/);
     expect(source).not.toMatch(/from\s+['"]react-hook-form['"]/);
     expect(source).not.toMatch(/from\s+['"]@hookform\//);
+  });
+});
+
+/**
+ * US-710: a page wins over an agent at the same address, so an agent must not be
+ * able to take a page's address. The list is read from what the site serves.
+ */
+describe('usernames that are pages on the site', () => {
+  const root = resolve(__dirname, '../..');
+  const read = (...parts: string[]) => readFileSync(resolve(root, ...parts), 'utf8');
+  const firstSegment = (path: string) => path.replace(/^\//, '').split('/')[0];
+
+  const appPaths = [...read('src/App.tsx').matchAll(/\bpath=\s*["'](\/[^"']*)["']/g)].map(
+    (m) => m[1]
+  );
+  const redirectPaths = read('public/_redirects')
+    .split('\n')
+    .filter((line) => line.startsWith('/'))
+    .map((line) => line.split(/\s+/)[0]);
+  // Pages serves offline.html at /offline, so an .html file takes its bare name.
+  const publicNames = readdirSync(resolve(root, 'public')).map((name) =>
+    name.replace(/\.html$/, '')
+  );
+
+  const taken = [
+    ...new Set(
+      [
+        ...allPrerenderRoutes().map((route) => route.path),
+        ...appPaths,
+        ...redirectPaths,
+        ...publicNames,
+        ...RESERVED_SEGMENT_NAMES.map((name) => name.replace(/\.html$/, '')),
+      ]
+        .map(firstSegment)
+        // Only what the other rules would let an agent type.
+        .filter((segment) => segment.length >= 3 && /^[a-z0-9_-]+$/i.test(segment))
+    ),
+  ];
+
+  it('finds the pages at all', () => {
+    expect(taken).toEqual(
+      expect.arrayContaining(['press', 'cookies', 'team', 'offline', '404', 'icons'])
+    );
+  });
+
+  it('refuses every one of them', () => {
+    expect(
+      taken.filter((segment) => validateUsername(segment).valid),
+      'a page an agent could take as a username: add it to RESERVED_USERNAMES and to is_reserved_username() in a new migration'
+    ).toEqual([]);
+  });
+
+  it('refuses them on the signup form too', () => {
+    expect(usernameSchema.safeParse('press').success).toBe(false);
+    expect(usernameSchema.safeParse('Privacy-Choices').success).toBe(false);
+    expect(usernameSchema.safeParse('jane-doe').success).toBe(true);
+  });
+
+  it('matches the list the database enforces', () => {
+    const dir = resolve(root, 'supabase/migrations');
+    const bodies = readdirSync(dir)
+      .filter((file) => file.endsWith('.sql'))
+      .sort()
+      .map((file) => readFileSync(resolve(dir, file), 'utf8'))
+      .flatMap((sql) => [
+        ...sql.matchAll(
+          /CREATE OR REPLACE FUNCTION public\.is_reserved_username\b[\s\S]*?ARRAY\[([\s\S]*?)\]/g
+        ),
+      ])
+      .map((match) => match[1]);
+    const latest = [...(bodies.at(-1) ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    expect(latest.sort()).toEqual([...RESERVED_USERNAMES].sort());
   });
 });

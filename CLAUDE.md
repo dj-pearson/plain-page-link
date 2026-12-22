@@ -609,6 +609,10 @@ the counters are private. Column grants are not row-aware, so the owner reads
 their full row through `get_own_profile()` (`fetchOwnProfile` in
 `src/lib/ownProfile.ts`) — `.select('*')` on profiles, or a bare `.select()`
 after an update, is refused for every browser caller.
+A username that is also a page on the site is refused (US-710): the words are
+`RESERVED_USERNAMES` in `src/lib/usernameValidation.ts` and
+`is_reserved_username()` in the database, and a test holds both to the routes. A
+new one-segment page needs both.
 
 **listings** — properties. Note `price` is **text**, not numeric, and there is
 no `title` or `images` column.
