@@ -18,7 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { SectionLoadError } from '@/components/dashboard/SectionLoadError';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { contactName, useContacts } from '@/hooks/useContacts';

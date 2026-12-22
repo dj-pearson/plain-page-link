@@ -16,7 +16,7 @@ import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { StepFields, TriggerFields } from '@/components/workflows/StepFields';
 import { useUnsavedChangesWarning } from '@/hooks/useUnsavedChangesWarning';
 import { useWorkflow } from '@/hooks/useWorkflow';

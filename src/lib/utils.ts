@@ -50,7 +50,7 @@ export function throttle<T extends (...args: any[]) => any>(
  *
  * This module is the ONLY place either of these two values is written. There
  * used to be four independent copies of `VITE_APP_URL || 'https://agentbio.net'`
- * — here, lib/constants.ts, lib/structured-data.ts and lib/url-validation.ts —
+ * — here, in two deleted modules and lib/url-validation.ts —
  * plus a fifth hard-coded literal in config/seo.config.ts and nine
  * `process.env.NEXT_PUBLIC_APP_URL` references (a Next.js name, always
  * undefined in a Vite build). Setting VITE_APP_URL for a staging deploy fixed

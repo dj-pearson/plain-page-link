@@ -25,7 +25,7 @@ import { ComingUp } from '@/components/dashboard/ComingUp';
 import { PlanUsageCard } from '@/components/dashboard/PlanUsageCard';
 import { LazyLoadErrorBoundary } from '@/components/LazyLoadErrorBoundary';
 import { SectionLoadError } from '@/components/dashboard/SectionLoadError';
-import LoadingSpinner from '@/components/ui/LoadingSpinner';
+import LoadingSpinner from '@/components/LoadingSpinner';
 import { LeadStatusPill } from '@/components/leads/LeadStatusPill';
 import { recordFirstLinkCopied } from '@/lib/activation';
 import { topByClicks } from '@/lib/linkOrder';
