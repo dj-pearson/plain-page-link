@@ -136,8 +136,8 @@ await browser.close();
 
 // A page that went takes its picture with it.
 const wanted = new Set(record.map((e) => e.image));
-for (const name of readdirSync(join(ROOT, 'public/social')))
-  if (!wanted.has(`/social/${name}`)) rmSync(join(ROOT, 'public/social', name));
+for (const name of readdirSync(join(ROOT, 'public/icons/share')))
+  if (!wanted.has(`/icons/share/${name}`)) rmSync(join(ROOT, 'public/icons/share', name));
 
 writeFileSync(RECORD, `${JSON.stringify(record, null, 2)}\n`);
 console.log(`Social images: ${drawn} drawn, ${record.length - drawn} unchanged.`);

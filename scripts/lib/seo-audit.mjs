@@ -168,7 +168,7 @@ const DELIBERATE_NON_PATH_PARENTS = [
 /**
  * Images whose intrinsic size this repo actually knows, and what it is.
  *
- * Mirrors DEFAULT_SOCIAL_IMAGE and the /social/ images in src/config/og-image.ts, which is itself
+ * Mirrors DEFAULT_SOCIAL_IMAGE and the /icons/share/ images in src/config/og-image.ts, which is itself
  * checked against the bytes on disk by src/config/og-image.test.ts. Two
  * declarations rather than an import because this module is plain node with no
  * bundler, and the test on the other side is what keeps them honest.
@@ -205,7 +205,7 @@ function pathOfAsset(url) {
 function knownSizeFor(url) {
   if (!url || typeof url !== 'string') return null;
   // US-175: a page's own share image. og-image.test.ts measures each file.
-  if (/^\/social\/[a-z-]+\.png$/.test(pathOfAsset(url))) return { width: 1200, height: 630 };
+  if (/^\/icons\/share\/[a-z-]+\.png$/.test(pathOfAsset(url))) return { width: 1200, height: 630 };
   try {
     return KNOWN_IMAGE_SIZES.get(new URL(url, 'https://agentbio.net').pathname) ?? null;
   } catch {
@@ -325,7 +325,7 @@ export function auditStructuredData(route, html) {
         const logoUrl = typeof node.logo === 'string' ? node.logo : node.logo && node.logo.url;
         if (
           typeof logoUrl === 'string' &&
-          (SOCIAL_BANNERS.has(pathOfAsset(logoUrl)) || pathOfAsset(logoUrl).startsWith('/social/'))
+          (SOCIAL_BANNERS.has(pathOfAsset(logoUrl)) || pathOfAsset(logoUrl).startsWith('/icons/share/'))
         ) {
           problems.push(
             `${type} gives the social banner ${logoUrl} as its logo; use the organisation logo`

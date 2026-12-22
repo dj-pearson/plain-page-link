@@ -6,237 +6,237 @@
   },
   {
     "path": "/pricing",
-    "image": "/social/pricing.png",
+    "image": "/icons/share/pricing.png",
     "title": "Pricing"
   },
   {
     "path": "/press",
-    "image": "/social/press.png",
+    "image": "/icons/share/press.png",
     "title": "Press and Product Facts"
   },
   {
     "path": "/for-real-estate-agents",
-    "image": "/social/for-real-estate-agents.png",
+    "image": "/icons/share/for-real-estate-agents.png",
     "title": "Link in Bio Built for Real Estate Agents"
   },
   {
     "path": "/instagram-bio-for-realtors",
-    "image": "/social/instagram-bio-for-realtors.png",
+    "image": "/icons/share/instagram-bio-for-realtors.png",
     "title": "Instagram Bio for Realtors That Actually Converts Followers into Leads"
   },
   {
     "path": "/features/property-listings",
-    "image": "/social/features-property-listings.png",
+    "image": "/icons/share/features-property-listings.png",
     "title": "Property Listing Galleries"
   },
   {
     "path": "/features/lead-capture",
-    "image": "/social/features-lead-capture.png",
+    "image": "/icons/share/features-lead-capture.png",
     "title": "Lead Capture Forms for Real Estate Agents"
   },
   {
     "path": "/features/calendar-booking",
-    "image": "/social/features-calendar-booking.png",
+    "image": "/icons/share/features-calendar-booking.png",
     "title": "Showing Booking for Real Estate Agents"
   },
   {
     "path": "/features/testimonials",
-    "image": "/social/features-testimonials.png",
+    "image": "/icons/share/features-testimonials.png",
     "title": "Client Testimonials & Reviews"
   },
   {
     "path": "/features/analytics",
-    "image": "/social/features-analytics.png",
+    "image": "/icons/share/features-analytics.png",
     "title": "Real Estate Analytics & Insights"
   },
   {
     "path": "/vs/linktree",
-    "image": "/social/vs-linktree.png",
+    "image": "/icons/share/vs-linktree.png",
     "title": "AgentBio vs Linktree for Real Estate Agents"
   },
   {
     "path": "/vs/beacons",
-    "image": "/social/vs-beacons.png",
+    "image": "/icons/share/vs-beacons.png",
     "title": "AgentBio vs Beacons for Real Estate Agents: Which to Choose?"
   },
   {
     "path": "/vs/later",
-    "image": "/social/vs-later.png",
+    "image": "/icons/share/vs-later.png",
     "title": "AgentBio vs Later: Real Estate Link in Bio Comparison"
   },
   {
     "path": "/tools",
-    "image": "/social/tools.png",
+    "image": "/icons/share/tools.png",
     "title": "Free Tools for Real Estate Agents"
   },
   {
     "path": "/tools/instagram-bio-analyzer",
-    "image": "/social/tools-instagram-bio-analyzer.png",
+    "image": "/icons/share/tools-instagram-bio-analyzer.png",
     "title": "Free Instagram Bio Analyzer for Real Estate Agents"
   },
   {
     "path": "/tools/listing-description-generator",
-    "image": "/social/tools-listing-description-generator.png",
+    "image": "/icons/share/tools-listing-description-generator.png",
     "title": "Free AI Listing Description Generator for Real Estate"
   },
   {
     "path": "/tools/real-estate-agent-bio-generator",
-    "image": "/social/tools-real-estate-agent-bio-generator.png",
+    "image": "/icons/share/tools-real-estate-agent-bio-generator.png",
     "title": "Real Estate Agent Bio Generator (Free) + 5 Examples"
   },
   {
     "path": "/privacy",
-    "image": "/social/privacy.png",
+    "image": "/icons/share/privacy.png",
     "title": "Privacy Policy"
   },
   {
     "path": "/terms",
-    "image": "/social/terms.png",
+    "image": "/icons/share/terms.png",
     "title": "Terms of Service"
   },
   {
     "path": "/dmca",
-    "image": "/social/dmca.png",
+    "image": "/icons/share/dmca.png",
     "title": "DMCA Copyright Policy"
   },
   {
     "path": "/acceptable-use",
-    "image": "/social/acceptable-use.png",
+    "image": "/icons/share/acceptable-use.png",
     "title": "Acceptable Use Policy"
   },
   {
     "path": "/cookies",
-    "image": "/social/cookies.png",
+    "image": "/icons/share/cookies.png",
     "title": "Cookie Policy"
   },
   {
     "path": "/privacy-choices",
-    "image": "/social/privacy-choices.png",
+    "image": "/icons/share/privacy-choices.png",
     "title": "Your Privacy Choices"
   },
   {
     "path": "/accessibility",
-    "image": "/social/accessibility.png",
+    "image": "/icons/share/accessibility.png",
     "title": "Accessibility Statement"
   },
   {
     "path": "/blog",
-    "image": "/social/blog.png",
+    "image": "/icons/share/blog.png",
     "title": "Real Estate Blog: Tips, Guides & Market Insights"
   },
   {
     "path": "/for/miami-real-estate-agents",
-    "image": "/social/for-miami-real-estate-agents.png",
+    "image": "/icons/share/for-miami-real-estate-agents.png",
     "title": "AgentBio for Miami Real Estate Agents"
   },
   {
     "path": "/for/austin-real-estate-agents",
-    "image": "/social/for-austin-real-estate-agents.png",
+    "image": "/icons/share/for-austin-real-estate-agents.png",
     "title": "AgentBio for Austin Real Estate Agents"
   },
   {
     "path": "/for/phoenix-real-estate-agents",
-    "image": "/social/for-phoenix-real-estate-agents.png",
+    "image": "/icons/share/for-phoenix-real-estate-agents.png",
     "title": "AgentBio for Phoenix Real Estate Agents"
   },
   {
     "path": "/for/denver-real-estate-agents",
-    "image": "/social/for-denver-real-estate-agents.png",
+    "image": "/icons/share/for-denver-real-estate-agents.png",
     "title": "AgentBio for Denver Real Estate Agents"
   },
   {
     "path": "/for/los-angeles-real-estate-agents",
-    "image": "/social/for-los-angeles-real-estate-agents.png",
+    "image": "/icons/share/for-los-angeles-real-estate-agents.png",
     "title": "AgentBio for Los Angeles Real Estate Agents"
   },
   {
     "path": "/for/new-york-real-estate-agents",
-    "image": "/social/for-new-york-real-estate-agents.png",
+    "image": "/icons/share/for-new-york-real-estate-agents.png",
     "title": "AgentBio for New York Real Estate Agents"
   },
   {
     "path": "/for/san-francisco-real-estate-agents",
-    "image": "/social/for-san-francisco-real-estate-agents.png",
+    "image": "/icons/share/for-san-francisco-real-estate-agents.png",
     "title": "AgentBio for San Francisco Real Estate Agents"
   },
   {
     "path": "/for/seattle-real-estate-agents",
-    "image": "/social/for-seattle-real-estate-agents.png",
+    "image": "/icons/share/for-seattle-real-estate-agents.png",
     "title": "AgentBio for Seattle Real Estate Agents"
   },
   {
     "path": "/for/chicago-real-estate-agents",
-    "image": "/social/for-chicago-real-estate-agents.png",
+    "image": "/icons/share/for-chicago-real-estate-agents.png",
     "title": "AgentBio for Chicago Real Estate Agents"
   },
   {
     "path": "/for/dallas-real-estate-agents",
-    "image": "/social/for-dallas-real-estate-agents.png",
+    "image": "/icons/share/for-dallas-real-estate-agents.png",
     "title": "AgentBio for Dallas Real Estate Agents"
   },
   {
     "path": "/for/houston-real-estate-agents",
-    "image": "/social/for-houston-real-estate-agents.png",
+    "image": "/icons/share/for-houston-real-estate-agents.png",
     "title": "AgentBio for Houston Real Estate Agents"
   },
   {
     "path": "/for/san-diego-real-estate-agents",
-    "image": "/social/for-san-diego-real-estate-agents.png",
+    "image": "/icons/share/for-san-diego-real-estate-agents.png",
     "title": "AgentBio for San Diego Real Estate Agents"
   },
   {
     "path": "/for/atlanta-real-estate-agents",
-    "image": "/social/for-atlanta-real-estate-agents.png",
+    "image": "/icons/share/for-atlanta-real-estate-agents.png",
     "title": "AgentBio for Atlanta Real Estate Agents"
   },
   {
     "path": "/for/nashville-real-estate-agents",
-    "image": "/social/for-nashville-real-estate-agents.png",
+    "image": "/icons/share/for-nashville-real-estate-agents.png",
     "title": "AgentBio for Nashville Real Estate Agents"
   },
   {
     "path": "/for/charlotte-real-estate-agents",
-    "image": "/social/for-charlotte-real-estate-agents.png",
+    "image": "/icons/share/for-charlotte-real-estate-agents.png",
     "title": "AgentBio for Charlotte Real Estate Agents"
   },
   {
     "path": "/for/las-vegas-real-estate-agents",
-    "image": "/social/for-las-vegas-real-estate-agents.png",
+    "image": "/icons/share/for-las-vegas-real-estate-agents.png",
     "title": "AgentBio for Las Vegas Real Estate Agents"
   },
   {
     "path": "/for/boston-real-estate-agents",
-    "image": "/social/for-boston-real-estate-agents.png",
+    "image": "/icons/share/for-boston-real-estate-agents.png",
     "title": "AgentBio for Boston Real Estate Agents"
   },
   {
     "path": "/for/portland-real-estate-agents",
-    "image": "/social/for-portland-real-estate-agents.png",
+    "image": "/icons/share/for-portland-real-estate-agents.png",
     "title": "AgentBio for Portland Real Estate Agents"
   },
   {
     "path": "/for/tampa-real-estate-agents",
-    "image": "/social/for-tampa-real-estate-agents.png",
+    "image": "/icons/share/for-tampa-real-estate-agents.png",
     "title": "AgentBio for Tampa Real Estate Agents"
   },
   {
     "path": "/for/orlando-real-estate-agents",
-    "image": "/social/for-orlando-real-estate-agents.png",
+    "image": "/icons/share/for-orlando-real-estate-agents.png",
     "title": "AgentBio for Orlando Real Estate Agents"
   },
   {
     "path": "/for/san-antonio-real-estate-agents",
-    "image": "/social/for-san-antonio-real-estate-agents.png",
+    "image": "/icons/share/for-san-antonio-real-estate-agents.png",
     "title": "AgentBio for San Antonio Real Estate Agents"
   },
   {
     "path": "/for/raleigh-real-estate-agents",
-    "image": "/social/for-raleigh-real-estate-agents.png",
+    "image": "/icons/share/for-raleigh-real-estate-agents.png",
     "title": "AgentBio for Raleigh Real Estate Agents"
   },
   {
     "path": "/for/salt-lake-city-real-estate-agents",
-    "image": "/social/for-salt-lake-city-real-estate-agents.png",
+    "image": "/icons/share/for-salt-lake-city-real-estate-agents.png",
     "title": "AgentBio for Salt Lake City Real Estate Agents"
   }
 ]

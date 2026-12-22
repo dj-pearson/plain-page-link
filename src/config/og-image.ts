@@ -55,7 +55,8 @@ export const DEFAULT_SOCIAL_IMAGE: SocialImage = {
  * drawn by scripts/generate-social-images.mjs. City pages (/for/...) all do.
  * To add one, put it here and in social-images.json, build, and run
  * `npm run social-images`. The tests and verify:seo say when one is missing or
- * its title has moved on.
+ * its title has moved on. They live under /icons/ because a new folder in public/
+ * would be a web address an agent could already have as a username.
  */
 export const SOCIAL_IMAGE_PAGES: readonly string[] = [
   '/pricing',
@@ -101,7 +102,7 @@ export function socialImageFor(page: string | null | undefined, title?: string):
   const { width, height } = DEFAULT_SOCIAL_IMAGE;
   const says = (title ?? '').replace(/\s*[|–—-]\s*AgentBio.*$/, '');
   return {
-    path: `/social/${path.slice(1).replace(/\//g, '-')}.png`,
+    path: `/icons/share/${path.slice(1).replace(/\//g, '-')}.png`,
     width,
     height,
     alt: says
@@ -117,7 +118,7 @@ export function socialImageFor(page: string | null | undefined, title?: string):
 export function isOwnSocialImage(url: string | null | undefined): boolean {
   if (!url) return false;
   const path = pathOf(url);
-  return path === DEFAULT_SOCIAL_IMAGE.path || /^\/social\/[a-z-]+\.png$/.test(path);
+  return path === DEFAULT_SOCIAL_IMAGE.path || /^\/icons\/share\/[a-z-]+\.png$/.test(path);
 }
 
 /**

@@ -26,7 +26,7 @@ Use the class name, never the hex.
 
 ## Type
 
-Overpass for everything (SIL Open Font License 1.1, `public/licenses/overpass-OFL.txt`). It descends from the lettering on US road signs. One variable file covers every weight: 39 KB for English, and a second file that downloads only for names with letters outside it.
+Overpass for everything (SIL Open Font License 1.1, `public/overpass-OFL.txt`). It descends from the lettering on US road signs. One variable file covers every weight: 39 KB for English, and a second file that downloads only for names with letters outside it.
 
 | Use | Size | Weight |
 | --- | --- | --- |
