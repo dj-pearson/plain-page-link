@@ -4475,8 +4475,8 @@
         "ProfileCompletionWidget counts is_published, logo and service areas"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up slice from US-265)"
+      "passes": true,
+      "notes": "(follow-up slice from US-265)\n\nAlready done; theme-color.test.ts and profile-completion.ts."
     },
     {
       "id": "US-284",
@@ -5522,8 +5522,8 @@
         "The axe baseline for 'public profile listing page' stays at 0"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-348)"
+      "passes": true,
+      "notes": "(follow-up from US-348)\n\nThe specs run in CI since US-697 and pass here."
     },
     {
       "id": "US-361",
@@ -6721,8 +6721,8 @@
         "axe baseline for the listing page stays at 0 on the mobile viewport"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Pairs with US-360 (listing-page specs never run in CI). (follow-up from US-427)"
+      "passes": true,
+      "notes": "Pairs with US-360 (listing-page specs never run in CI). (follow-up from US-427)\n\n390x844 case added; axe covers the phone width with 0 violations."
     },
     {
       "id": "US-428",
@@ -7537,8 +7537,8 @@
       "description": "Remove profiles.custom_css from src/types/theme.ts and the UI, or build a sanitised path, and record the decision. This needs an owner decision if it means building a sanitised path.",
       "acceptanceCriteria": ["Decision recorded and implemented"],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-474) OWNER DECISION 2026-11-08: agents CAN add custom CSS. Keep the feature: make it work on the public page, scoped to the profile and sanitised (no url()/@import to other origins, no breaking out of the profile container), within plan limits. First slice (sanitised, scoped custom CSS on the public page) done in round 12 as US-514."
+      "passes": true,
+      "notes": "(follow-up from US-474) OWNER DECISION 2026-11-08: agents CAN add custom CSS. Keep the feature: make it work on the public page, scoped to the profile and sanitised (no url()/@import to other origins, no breaking out of the profile container), within plan limits. First slice (sanitised, scoped custom CSS on the public page) done in round 12 as US-514.\n\nAlready done by US-514."
     },
     {
       "id": "US-475",
@@ -8111,8 +8111,8 @@
       "description": "src/types/theme.ts:39,64 declares custom_css on the theme settings types, but the real home is profiles.custom_css. Remove those fields or point them at the profile column, so nobody builds a second path.",
       "acceptanceCriteria": ["No theme-settings type declares custom_css", "tsc passes"],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-514)"
+      "passes": true,
+      "notes": "(follow-up from US-514)\n\nBoth fields are gone."
     },
     {
       "id": "US-515",
@@ -8399,8 +8399,8 @@
         "It still renders inside ProfileCustomCssScope with sanitised CSS only"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-533)"
+      "passes": true,
+      "notes": "(follow-up from US-533)\n\nThe Theme preview draws the real listing, review and link components."
     },
     {
       "id": "US-534",
@@ -9201,8 +9201,8 @@
         "Non-http(s) URLs are flagged on the row in preview"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-587)"
+      "passes": true,
+      "notes": "(follow-up from US-587)\n\nA photos column, separated by | or ;. Links that are not http(s) are named in the preview and left out."
     },
     {
       "id": "US-588",
@@ -9339,8 +9339,8 @@
         "No-op for avatars already small or not in our avatars bucket"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-591)"
+      "passes": true,
+      "notes": "(follow-up from US-591)\n\nHeadshots over 300 KB are replaced from the owner's own browser; the old one goes only after everything succeeded and nothing else uses it. Logos are left (2 MB cap)."
     },
     {
       "id": "US-604",
@@ -9528,8 +9528,8 @@
         "It passes against the current migrations"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "This was reasoned from Postgres trigger visibility rules but not tested empirically in this sandbox (su to postgres is blocked). (follow-up from US-609)"
+      "passes": true,
+      "notes": "This was reasoned from Postgres trigger visibility rules but not tested empirically in this sandbox (su to postgres is blocked). (follow-up from US-609)\n\nverify:schema inserts N+2 in one statement and expects plan_limit:listings."
     },
     {
       "id": "US-610",
@@ -9686,8 +9686,8 @@
         "Nothing is preloaded for a listing with a single photo"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-613)"
+      "passes": true,
+      "notes": "(follow-up from US-613)\n\nThe next photo is fetched after the current one loads."
     },
     {
       "id": "US-614",
@@ -10187,8 +10187,8 @@
         "The kiosk page shows 'This open house has ended' instead of the form"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "N needs a small product choice (e.g. 12h). Touches the leads lane (submit-lead). (follow-up from US-651)"
+      "passes": true,
+      "notes": "N needs a small product choice (e.g. 12h). Touches the leads lane (submit-lead). (follow-up from US-651)\n\n12 hours after the end, in submit-lead and on the kiosk. OWNER ACTION: apply 20261223000661."
     },
     {
       "id": "US-652",
@@ -10466,8 +10466,8 @@
         "Tests for each surface changed"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "grep for starts_at in functions/ and supabase/functions/ to find the remaining formatters. (follow-up from US-669)"
+      "passes": true,
+      "notes": "grep for starts_at in functions/ and supabase/functions/ to find the remaining formatters. (follow-up from US-669)\n\nAlready done by US-669. No structured data prints an open house time yet; US-720 decides that."
     },
     {
       "id": "US-670",
@@ -10540,8 +10540,8 @@
         "Browser back from the editor with unsaved edits does not silently lose them"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-671)"
+      "passes": true,
+      "notes": "(follow-up from US-671)\n\nClosing, hiding or leaving the editor saves at once and never replaces a newer save from another tab. Edits made while an ordinary save is on the wire can still be lost if the tab closes then."
     },
     {
       "id": "US-683",
@@ -10554,8 +10554,8 @@
         "A save requested while another is running writes the newest page state"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-671)"
+      "passes": true,
+      "notes": "(follow-up from US-671)\n\nSaves run one at a time; overlapping ones share the next."
     },
     {
       "id": "US-672",
@@ -10611,8 +10611,8 @@
         "If they are uploaded, store a small companion and draw it at 40px with fallback to the original"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-673)"
+      "passes": true,
+      "notes": "(follow-up from US-673)\n\nDECISION: none needed for now; testimonial photos were never stored. US-721 stores them."
     },
     {
       "id": "US-686",
@@ -10625,8 +10625,8 @@
         "ProfileHeader draws it, falling back to the original"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-673)"
+      "passes": true,
+      "notes": "(follow-up from US-673)\n\nLogo uploads keep a small copy and the public header draws it. Older logos are unchanged."
     },
     {
       "id": "US-674",
@@ -10777,8 +10777,8 @@
         "dynamicViewportHeight guard test still passes"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "This was carried over from round 19 findings. It is the same class of bug as US-650, and the guard test's vh/dvh pair convention applies. (follow-up from US-678)"
+      "passes": true,
+      "notes": "This was carried over from round 19 findings. It is the same class of bug as US-650, and the guard test's vh/dvh pair convention applies. (follow-up from US-678)\n\nCapped and scrolls inside; Playwright at 667x375."
     },
     {
       "id": "US-692",
@@ -11138,8 +11138,8 @@
         "If real, the service worker stores / instead and an unvisited dashboard route opens offline"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Follow-up found in round 21."
+      "passes": true,
+      "notes": "Follow-up found in round 21.\n\nReproduced in Chromium against wrangler pages dev, then fixed: the worker stores / and drops the redirect mark, and repairs copies left by the old worker. A dashboard page never opened before says You are offline."
     },
     {
       "id": "US-712",
@@ -11182,8 +11182,8 @@
         "Sorting puts unreadable prices last and totals leave them out"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Follow-up found in round 21 by US-708."
+      "passes": true,
+      "notes": "Follow-up found in round 21 by US-708.\n\nlistingPrice.ts reads what parse_listing_price() reads; one table of cases runs against both. A bulk change leaves Call for price alone."
     },
     {
       "id": "US-715",
@@ -11467,8 +11467,8 @@
         "The dry run reports how many files would go"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Found in round 22."
+      "passes": true,
+      "notes": "Found in round 22.\n\nThe account goes first, then its files, only after auth confirms the user is gone and only from that user's own folder; a storage fault is retried. OWNER: the first live hourly run also removes files of accounts erased earlier, so read the dry run's file counts first. OWNER ACTION: apply 20261223000732."
     },
     {
       "id": "US-733",
@@ -11480,8 +11480,8 @@
         "A reply goes to the published support address, or the email does not invite one"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Found in round 22."
+      "passes": true,
+      "notes": "Found in round 22.\n\nReplies go to support@agentbio.net (SUPPORT_EMAIL in _shared/email.ts). OWNER: confirm someone reads it."
     },
     {
       "id": "US-734",
@@ -11491,6 +11491,48 @@
       "description": "send-seo-notification's email channel only writes a log line, then reports the alert as sent and acknowledged.",
       "acceptanceCriteria": ["The email is really sent, or the alert is not marked as sent"],
       "priority": 3,
+      "passes": true,
+      "notes": "Found in round 22.\n\nThe email is sent, and an alert is acknowledged only after an email or Slack message went."
+    },
+    {
+      "id": "US-735",
+      "lane": "profile",
+      "round": 22,
+      "title": "One review is shown three times on the public page",
+      "description": "TestimonialSection.tsx repeats reviews to fill the desktop carousel, so an agent with one review shows it three times and with two shows the first twice.",
+      "acceptanceCriteria": [
+        "Each review shows once, at every width",
+        "One or two reviews still look deliberate"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "Found in round 22."
+    },
+    {
+      "id": "US-736",
+      "lane": "leads",
+      "round": 22,
+      "title": "Lead routing by price reads the price wrong",
+      "description": "The routing trigger strips everything but digits from leads.price_range, so '500k-750k' becomes 500750 and '0-250k' becomes 250, and a price rule sends the lead to the wrong agent. Read in the code, not yet reproduced.",
+      "acceptanceCriteria": [
+        "Reproduced in verify:schema, then fixed for every range the forms offer and for typed prices",
+        "A range nobody can read matches no price rule and falls through to the next",
+        "An enquiry is never lost because routing failed"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "Found in round 22."
+    },
+    {
+      "id": "US-737",
+      "lane": "profile",
+      "round": 22,
+      "title": "Changing a headshot does not break a page that uses the old one",
+      "description": "Uploading a new headshot deletes the old file even when a page-builder block or the share image still shows it. US-603 already checks this for its own replacement.",
+      "acceptanceCriteria": [
+        "The old file stays while the agent's own pages or share image use it"
+      ],
+      "priority": 2,
       "passes": false,
       "notes": "Found in round 22."
     }
