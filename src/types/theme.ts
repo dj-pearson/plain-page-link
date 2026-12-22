@@ -36,7 +36,6 @@ export interface ThemeSettings {
     spacing_density: SpacingDensity;
 
     // Advanced
-    custom_css: string | null;
     show_branding: boolean;
 
     // Banner/Hero
@@ -61,7 +60,6 @@ export interface ThemeUpdateData {
     button_shape?: ButtonShape;
     card_style?: CardStyle;
     spacing_density?: SpacingDensity;
-    custom_css?: string;
     show_branding?: boolean;
     hero_image?: string;
     hero_overlay_opacity?: number;
