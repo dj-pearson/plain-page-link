@@ -40,7 +40,7 @@ const LANDING_FAQS = [
   {
     question: "What's the difference between AgentBio and Linktree?",
     answer:
-      'Linktree is a generic link organization tool, while AgentBio is purpose-built for real estate agents. AgentBio includes property listing galleries, lead capture forms with pre-qualification questions, sold property showcase, client testimonials, the Equal Housing Opportunity logo, your license number and the MLS number on each listing, and appointment booking integration. You also get lead tracking, analytics on which listings get the most interest, and mobile optimization specifically designed for real estate marketing.',
+      'Linktree is a generic link organization tool, while AgentBio is purpose-built for real estate agents. AgentBio includes property listing galleries, lead capture forms with pre-qualification questions, a sold property showcase, the Equal Housing Opportunity logo, your license number and the MLS number on each listing. You also get lead tracking, analytics on which listings get the most interest, and mobile optimization specifically designed for real estate marketing.',
   },
   {
     question: 'How much does a real estate agent website cost?',
@@ -265,8 +265,8 @@ export default function Landing() {
                 </span>
               </h2>
               <p className="text-xl glass-body max-w-2xl mx-auto">
-                Linktree wasn't built for real estate. AgentBio was. Here's why agents are
-                switching...
+                Linktree is made for everyone. AgentBio is made for real estate agents. Here's what
+                that changes.
               </p>
             </header>
             <BeforeAfterComparison />

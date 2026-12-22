@@ -582,7 +582,7 @@ export default function VsBeacons() {
               />
               <FAQItem
                 question="Does AgentBio have email marketing like Beacons?"
-                answer="AgentBio doesn't include email marketing because most agents already use a CRM or email platform (Mailchimp, ActiveCampaign, etc.). AgentBio focuses on what real estate agents need most: showcasing properties and capturing leads. You can integrate AgentBio with your existing email platform."
+                answer="AgentBio doesn't include email marketing because most agents already use a CRM or email platform (Mailchimp, ActiveCampaign, etc.). AgentBio focuses on what real estate agents need most: showcasing properties and capturing leads. You can send your leads to your email platform through Zapier, or download them as a spreadsheet."
               />
             </div>
           </div>

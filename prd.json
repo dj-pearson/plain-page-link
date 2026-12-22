@@ -2727,8 +2727,8 @@
         "If not built: the footer's Product column stays the shared parent in practice, and this is stated in prerender-routes.ts next to the existing note about /features having no route"
       ],
       "priority": "low",
-      "passes": false,
-      "notes": "Opened 2026-09-10 (iteration 3). Only /features/lead-capture has a breadcrumb at all; the other four have none, so this is not urgent. Do not build it just to have a hub — /tools earned one because three tools with distinct jobs benefit from a page that says which to open when. Five feature pages that are already linked from the footer may not."
+      "passes": true,
+      "notes": "Opened 2026-09-10 (iteration 3). Only /features/lead-capture has a breadcrumb at all; the other four have none, so this is not urgent. Do not build it just to have a hub — /tools earned one because three tools with distinct jobs benefit from a page that says which to open when. Five feature pages that are already linked from the footer may not.\n\nDECISION: no hub page. The reason is in prerender-routes.ts and a test keeps the five pages in the footer."
     },
     {
       "id": "US-172",
@@ -2874,8 +2874,8 @@
         "The prerender intercept in scripts/prerender.mts answers the joined shape"
       ],
       "priority": "medium",
-      "passes": false,
-      "notes": "Opened 2026-09-10 (iteration 11). Needs a schema read to confirm the profiles join is available under RLS to the anon role — the prerender uses the anon key deliberately, so an author name that anon cannot select is one the build cannot render either. Do NOT invent a display name when the join returns nothing; that is what US-180 removed."
+      "passes": true,
+      "notes": "Opened 2026-09-10 (iteration 11). Needs a schema read to confirm the profiles join is available under RLS to the anon role — the prerender uses the anon key deliberately, so an author name that anon cannot select is one the build cannot render either. Do NOT invent a display name when the join returns nothing; that is what US-180 removed.\n\nAlready done: articleAuthor.ts, BlogArticle.tsx and the prerender."
     },
     {
       "id": "US-182",
@@ -5288,8 +5288,8 @@
         "Output HTML is unchanged (snapshot test)"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Not audited in this session. Check functions/ for the profile handler first. (follow-up from US-329)"
+      "passes": true,
+      "notes": "Not audited in this session. Check functions/ for the profile handler first. (follow-up from US-329)\n\nOne request through get_public_profile_page, with the table reads kept for a database without it. The function returns every public listing, so nothing is cut."
     },
     {
       "id": "US-330",
@@ -5412,8 +5412,8 @@
         "tsc and vitest pass"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Overlaps the marketing lane's US-295 (/features/* overclaims). Coordinate so it is done once. (follow-up from US-333)"
+      "passes": true,
+      "notes": "Overlaps the marketing lane's US-295 (/features/* overclaims). Coordinate so it is done once. (follow-up from US-333)\n\nAlready done: LeadCapture.tsx and VsLater.tsx name Zapier and CSV; guarded in marketing-claims.test.ts."
     },
     {
       "id": "US-346",
@@ -5796,8 +5796,8 @@
         "tsc and vitest pass"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "The seo-origin-sources test lists src/components/seo as part of the SEO layer; update it if the files go. (follow-up from US-356)"
+      "passes": true,
+      "notes": "The seo-origin-sources test lists src/components/seo as part of the SEO layer; update it if the files go. (follow-up from US-356)\n\nAlready done: both components were removed in US-502."
     },
     {
       "id": "US-371",
@@ -5810,8 +5810,8 @@
         "No page builds an entity id from window.location"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-356) Slice done in round 5 as US-380."
+      "passes": true,
+      "notes": "(follow-up from US-356) Slice done in round 5 as US-380.\n\nAlready done by US-380, US-502 and US-595."
     },
     {
       "id": "US-357",
@@ -6083,8 +6083,8 @@
         "Profile canonical and node ids come from getBaseUrl() (or the custom domain), not window.location"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Profile lane overlap. (follow-up from US-380)"
+      "passes": true,
+      "notes": "Profile lane overlap. (follow-up from US-380)\n\nAlready done: FullProfilePage uses getBaseUrl(). Nothing serves custom domains, so the site address is right."
     },
     {
       "id": "US-381",
@@ -6372,8 +6372,8 @@
         "Prerender intercept already covers the in.() shape"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Not in US-299's acceptance criteria; low priority. (follow-up from US-399)"
+      "passes": true,
+      "notes": "Not in US-299's acceptance criteria; low priority. (follow-up from US-399)\n\nOne batched author lookup for the homepage cards."
     },
     {
       "id": "US-400",
@@ -7679,8 +7679,8 @@
         "No inline Organization node named AgentBio without an @id in src/pages"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-480)"
+      "passes": true,
+      "notes": "(follow-up from US-480)\n\nAlready done; guarded in site-entities.test.tsx. The last copy, in ArticleSEO, went with US-510."
     },
     {
       "id": "US-481",
@@ -7972,8 +7972,8 @@
         "Test asserts it"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Needs a small content decision on the site name. (follow-up from US-502)"
+      "passes": true,
+      "notes": "Needs a small content decision on the site name. (follow-up from US-502)\n\nOne name, AgentBio, on every page that declares the site; pinned by site-entities.test.tsx."
     },
     {
       "id": "US-503",
@@ -8279,8 +8279,8 @@
         "functions/_tests/crawl-directives.test.ts and the new US-520 guard still pass"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-520)"
+      "passes": true,
+      "notes": "(follow-up from US-520)\n\npublic/robots.txt; pinned by functions/_tests/crawl-directives.test.ts."
     },
     {
       "id": "US-521",
@@ -9106,8 +9106,8 @@
         "pricing-plans.ts and seo.ts are in CLAIM_MODULES and the guard passes"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-577)"
+      "passes": true,
+      "notes": "(follow-up from US-577)\n\nBoth files are guarded and 13 unused helpers are gone."
     },
     {
       "id": "US-578",
@@ -10079,7 +10079,7 @@
       ],
       "priority": 2,
       "passes": false,
-      "notes": "Needs web access to the vendor sites; this session did not verify them. (follow-up from US-635)"
+      "notes": "Needs web access to the vendor sites; this session did not verify them. (follow-up from US-635)\n\nPARTIAL 2026-12-22: Linktree and Later re-read and dated. beacons.ai refuses automated reading, so it keeps its September date for plans only. OWNER ACTION: open beacons.ai/i/pricing in a browser and send the plan names, prices and whether booking and testimonials are offered."
     },
     {
       "id": "US-648",
@@ -11124,8 +11124,8 @@
         "Any existing agent holding such a name is reported, not renamed"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Follow-up found in round 21."
+      "passes": true,
+      "notes": "Follow-up found in round 21.\n\nRefused at signup, in Settings and in the database (trigger plus derive_available_username and check_username_available). Lists are derived from the routes in a test. Present holders are reported, not renamed. OWNER ACTION: apply 20261223000710."
     },
     {
       "id": "US-711",
@@ -11152,8 +11152,8 @@
         "Structured data marks a plan in stock only when it has a real price"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Follow-up found in round 21."
+      "passes": true,
+      "notes": "Follow-up found in round 21.\n\nOpens an email to support@agentbio.net with the address shown; structured data says InStock only for a plan that can be bought."
     },
     {
       "id": "US-713",
