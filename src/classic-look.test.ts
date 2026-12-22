@@ -119,7 +119,7 @@ describe('styles/classic-look.css', () => {
   it('covers every token :root sets', () => {
     const index = readFileSync(join(SRC, 'index.css'), 'utf8');
     const root = index.slice(index.indexOf('  :root {'), index.indexOf('  .dark {'));
-    const tokens = [...root.matchAll(/\n    (--[a-z-]+): /g)].map((m) => m[1]);
+    const tokens = [...root.matchAll(/\n {4}(--[a-z-]+): /g)].map((m) => m[1]);
     expect(tokens.length).toBeGreaterThan(20);
     expect(tokens.filter((t) => value(t) === undefined)).toEqual([]);
   });

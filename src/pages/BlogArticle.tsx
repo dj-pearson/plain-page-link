@@ -345,10 +345,7 @@ export default function BlogArticle() {
                   ),
                   // Enhanced blockquote
                   blockquote: ({ children, ...props }) => (
-                    <blockquote
-                      {...props}
-                      className="my-6 rounded-lg bg-muted px-6 py-4 text-lg"
-                    >
+                    <blockquote {...props} className="my-6 rounded-lg bg-muted px-6 py-4 text-lg">
                       {children}
                     </blockquote>
                   ),

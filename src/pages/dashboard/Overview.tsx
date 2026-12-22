@@ -1,11 +1,4 @@
-import {
-  Users,
-  MousePointerClick,
-  Copy,
-  ExternalLink,
-  AlertCircle,
-  RefreshCw,
-} from 'lucide-react';
+import { Users, MousePointerClick, Copy, ExternalLink, AlertCircle, RefreshCw } from 'lucide-react';
 import { lazy, Suspense, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { useAnalytics } from '@/hooks/useAnalytics';
@@ -337,15 +330,7 @@ export default function Overview() {
 
 // US-602: the card looked tappable (pointer cursor, press animation) but did
 // nothing. Each one now opens the page behind its number.
-function StatCard({
-  label,
-  value,
-  to,
-}: {
-  label: string;
-  value: string;
-  to: string;
-}) {
+function StatCard({ label, value, to }: { label: string; value: string; to: string }) {
   return (
     <Link
       to={to}

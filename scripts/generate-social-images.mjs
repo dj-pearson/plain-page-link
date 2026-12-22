@@ -15,6 +15,7 @@
  * and not WebP. JPEG blurs lettering on a flat color. With this few colors a
  * PNG with a palette is about 15 KB anyway (Cover.png was 577 KB).
  */
+/* global document, Image, btoa */
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

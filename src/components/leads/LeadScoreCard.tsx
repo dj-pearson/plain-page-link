@@ -28,9 +28,7 @@ export function LeadScoreCard({ score: lead }: LeadScoreCardProps): ReactElement
   const reasons = leadScoreReasons(lead.featureImportance);
   return (
     <div className="space-y-3">
-      <h3 className="font-semibold text-sm text-muted-foreground">
-        Lead score
-      </h3>
+      <h3 className="font-semibold text-sm text-muted-foreground">Lead score</h3>
       <div className="p-4 rounded-lg border bg-background">
         <div className="flex items-center justify-between mb-3">
           <span className={`text-lg font-bold ${level.text}`}>{level.label}</span>
