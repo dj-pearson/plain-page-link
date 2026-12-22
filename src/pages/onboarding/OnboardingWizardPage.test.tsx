@@ -181,6 +181,8 @@ describe('OnboardingWizardPage', () => {
       { data: null, error: new Error('The welcome email could not be sent') },
       /Your dashboard shows/,
     ],
+    // US-468: the address bounced or reported us, so nothing was sent.
+    [{ data: { success: true, data: { sent: false } }, error: null }, /Your dashboard shows/],
   ])(
     'tells the agent about the welcome email only when it was sent (%#)',
     async (result, description) => {

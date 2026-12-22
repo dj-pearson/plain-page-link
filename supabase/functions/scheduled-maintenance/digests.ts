@@ -194,6 +194,8 @@ export interface DigestStore {
    * absent from the map could not be read. Throws when the read fails.
    */
   getAgents(userIds: string[]): Promise<Map<string, DigestAgent>>;
+  /** Whether the address bounced or reported our email as spam (US-468). */
+  isRefused(email: string): Promise<boolean>;
   /** Insert into digest_log. 'duplicate' when this edition was already claimed. */
   claim(userId: string, day: string, kind: DigestKind): Promise<'claimed' | 'duplicate'>;
   /** Undo a claim after a failed send, so the next run can retry. */
@@ -214,6 +216,8 @@ export interface DigestReport {
   off: number;
   nothingToSend: number;
   noEmail: number;
+  /** Left out because the address bounced or reported our email as spam (US-468). */
+  refused: number;
   failed: number;
   profiles: number;
   /** Agents whose edition is not due at this hour (US-433). */
@@ -351,6 +355,7 @@ export async function runDigests(
     off: 0,
     nothingToSend: 0,
     noEmail: 0,
+    refused: 0,
     failed: 0,
     profiles: 0,
     notDue: 0,
@@ -564,6 +569,10 @@ async function sendPage(
         report.noEmail++;
         continue;
       }
+      if (await store.isRefused(agent.email)) {
+        report.refused++;
+        continue;
+      }
       const mail = buildDigest({ ...content, to: agent.email, agentName: agent.fullName || profile.full_name || 'there' });
       if (!mail) {
         report.nothingToSend++;
@@ -598,7 +607,7 @@ export function summarizeDigestReport(report: DigestReport): string {
   if (report.skipped) return 'already completed today';
   return (
     `sent ${report.sent}, already sent ${report.alreadySent}, nothing to send ${report.nothingToSend}, ` +
-    `off ${report.off}, no email ${report.noEmail}, not due ${report.notDue}, settled ${report.settled}, ` +
+    `off ${report.off}, no email ${report.noEmail}, bounced or spam ${report.refused}, not due ${report.notDue}, settled ${report.settled}, ` +
     `failed ${report.failed} (of ${report.profiles} profiles)`
   );
 }

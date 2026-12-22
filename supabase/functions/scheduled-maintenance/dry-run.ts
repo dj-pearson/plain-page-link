@@ -305,6 +305,8 @@ async function digests(reads: DryRunReads, opts: DryRunOptions): Promise<Outcome
         ...pick(reads.digests, DIGEST_READS),
         getAgents: (userIds) =>
           Promise.resolve(new Map(userIds.map((id) => [id, { email: PLACEHOLDER, fullName: null }]))),
+        // Asking needs the addresses, so it is not checked.
+        isRefused: () => Promise.resolve(false),
         claim: () => Promise.resolve('claimed'),
         release: () => Promise.resolve(),
         markRunCompleted: () => Promise.resolve(),
@@ -325,7 +327,7 @@ async function digests(reads: DryRunReads, opts: DryRunOptions): Promise<Outcome
   return {
     detail:
       `would send ${plural(now.sent, 'morning email')} if run now, and ${today.sent} over the whole day ` +
-      `(${plural(today.profiles, 'agent')} in total)`,
+      `(${plural(today.profiles, 'agent')} in total). A real run also leaves out bounced addresses and spam complaints`,
     counts: { digests_due_now: now.sent, digests_due_today: today.sent, agents: today.profiles },
     errors: [...new Set([...now.errors, ...today.errors])],
   };

@@ -5,6 +5,7 @@ import { getCorsHeaders } from '../_shared/cors.ts';
 import { sendEmail, createLeadNotificationEmail, createLeadUpdateEmail } from '../_shared/email.ts';
 import { successResponse, errorResponse, handleUnexpectedError } from '../_shared/response.ts';
 import { getAgentContact } from '../_shared/agent-contact.ts';
+import { hasBouncedOrComplained, unsubscribeSecret } from '../_shared/marketing-unsubscribe.ts';
 import { decryptSecret } from '../_shared/encryption.ts';
 import { getSiteUrl } from '../_shared/env.ts';
 import { maskEmail } from '../_shared/log-redaction.ts';
@@ -33,7 +34,8 @@ import {
  *   - 'instant'      → send the email now
  *   - 'daily_digest' → no instant email; the lead arrives in the next morning
  *                      email (US-230) — provided that email is on daily. With
- *                      it off or weekly the lead is sent now, so no setting
+ *                      it off or weekly, or stopped because the address
+ *                      bounced (US-468), the lead is sent now, so no setting
  *                      combination can lose a lead.
  *   - 'off'          → send nothing
  *
@@ -165,7 +167,17 @@ serve(async (req) => {
     // used not to, and this used to send instantly for digest subscribers so
     // no lead was lost; it still does unless the morning email is on daily.
     const digestPref = (contact?.notificationPreferences?.digest as string | undefined) ?? 'daily';
-    if (leadPref === 'daily_digest' && digestPref === 'daily') {
+    // US-468: nor is it when that email has stopped for this address. Lead
+    // alerts have not, so the lead is sent now. When it cannot be told, too.
+    const digestStopped = async () => {
+      try {
+        return await hasBouncedOrComplained(supabase, agentEmail, unsubscribeSecret());
+      } catch (e) {
+        reportDegraded(e instanceof Error ? e : new Error(String(e)));
+        return true;
+      }
+    };
+    if (leadPref === 'daily_digest' && digestPref === 'daily' && !(await digestStopped())) {
       return successResponse({ notified: false, reason: 'daily_digest' }, req);
     }
 

@@ -7,6 +7,7 @@ import { requireAuth } from '../_shared/auth.ts'
 import { isServiceRoleRequest } from '../_shared/service-auth.ts'
 import { getSiteUrl } from '../_shared/env.ts';
 import { buildWelcomeEmail } from '../_shared/welcome-email.ts';
+import { hasBouncedOrComplained, unsubscribeSecret } from '../_shared/marketing-unsubscribe.ts';
 
 /**
  * The welcome email, sent to the agent who just finished onboarding.
@@ -70,6 +71,11 @@ serve(async (req) => {
       )
     }
 
+    // US-468. `sent: false` keeps onboarding from sending them to their inbox.
+    if (await hasBouncedOrComplained(supabase, recipient, unsubscribeSecret())) {
+      return successResponse({ sent: false, reason: 'address_suppressed' }, req)
+    }
+
     // The name and the profile URL: from the agent's own profile row.
     const { data: profile } = await supabase
       .from('profiles')
@@ -105,7 +111,7 @@ serve(async (req) => {
       return errorResponse('The welcome email could not be sent', 'EMAIL_SEND_FAILED', req, 502)
     }
 
-    return successResponse({ message: 'Welcome email sent' }, req)
+    return successResponse({ sent: true, message: 'Welcome email sent' }, req)
 
   } catch (error) {
     return handleUnexpectedError(error, req)

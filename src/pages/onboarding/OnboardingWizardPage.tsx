@@ -252,11 +252,14 @@ export default function OnboardingWizardPage() {
       // still sent the agent to their inbox (US-616).
       let welcomeEmailSent = false;
       try {
-        const { error: emailError } = await edgeFunctions.invoke('send-welcome-email', {});
+        const { data: welcome, error: emailError } = await edgeFunctions.invoke<{
+          data?: { sent?: boolean };
+        }>('send-welcome-email', {});
         if (emailError) {
           logger.error('Welcome email failed (non-critical)', emailError);
         } else {
-          welcomeEmailSent = true;
+          // false when their address refuses our email (US-468).
+          welcomeEmailSent = welcome?.data?.sent !== false;
         }
       } catch (emailError) {
         logger.error('Welcome email failed (non-critical)', emailError as Error);

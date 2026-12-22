@@ -200,7 +200,10 @@ Resend webhook endpoint (US-448): in Resend → Webhooks add
 `<functions-url>/resend-webhook` for the `email.bounced` and
 `email.complained` events and copy its signing secret (`whsec_...`) into
 `RESEND_WEBHOOK_SECRET`. Hard bounces and spam complaints then go into
-`email_suppressions`, and the drips stop mailing those addresses.
+`email_suppressions`, and the drips stop mailing those addresses. When the
+address is an agent's own, their welcome email and morning email stop too
+(US-468). Their lead alerts do not: the new-lead email, its update and the
+overdue reminder are sent whatever this table says.
 
 `PII_ENCRYPTION_KEY` also keys the hashes that opt-outs and suppressions are
 matched on (US-425, US-703). Replacing it makes every stored opt-out stop
