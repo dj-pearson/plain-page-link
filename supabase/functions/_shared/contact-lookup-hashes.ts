@@ -13,8 +13,7 @@
  * module:
  *
  *   - pii-crypto `index_contacts`, which the dashboard calls right after it
- *     creates or edits a contact (newest edits first, so the row it just wrote
- *     is in the first batch);
+ *     creates or edits a contact, naming that contact so it goes first (US-662);
  *   - pii-crypto `match_contacts_for_lead`, as before;
  *   - scheduled-maintenance, which works through every agent's unhashed
  *     contacts each run, so the whole sphere is covered without anyone
@@ -51,6 +50,8 @@ export interface ContactHashDeps {
    * first; one agent's when `userId` is given, anyone's when it is null.
    */
   loadUnhashedContacts(userId: string | null, limit: number): Promise<UnhashedContactRow[]>;
+  /** One of this agent's contacts, or null if it is not theirs or has its fingerprints. */
+  loadUnhashedContact?(userId: string, id: string): Promise<UnhashedContactRow | null>;
   /** Stores the fingerprints, unless the row changed since it was read. */
   saveContactHashes(row: UnhashedContactRow, hashes: ContactHashes): Promise<void>;
 }
@@ -85,39 +86,42 @@ export async function lookupHashes(
  * Hashes up to `batch` unhashed contacts (one agent's, or anyone's when
  * `userId` is null). A row that fails is counted and reported rather than
  * failing the rest; it stays unhashed and is picked up again next time.
+ *
+ * `firstId` is hashed before any other (US-662), so a contact just saved is
+ * covered however many others are waiting.
  */
 export async function hashUnhashedContacts(
   deps: ContactHashDeps,
   userId: string | null,
   batch: number,
-  concurrency = HASH_CONCURRENCY
+  concurrency = HASH_CONCURRENCY,
+  firstId: string | null = null
 ): Promise<HashBatchResult> {
-  // One more than the batch tells us whether any remain after this call.
-  const unhashed = await deps.loadUnhashedContacts(userId, batch + 1);
-  const toHash = unhashed.slice(0, batch);
-  const result: HashBatchResult = {
-    hashed: 0,
-    failed: 0,
-    complete: unhashed.length <= batch,
-    errors: [],
+  const result: HashBatchResult = { hashed: 0, failed: 0, complete: false, errors: [] };
+  const hashRow = async (row: UnhashedContactRow) => {
+    try {
+      const [email, phone] = await Promise.all([
+        deps.decrypt(row.encrypted_email),
+        deps.decrypt(row.encrypted_phone),
+      ]);
+      await deps.saveContactHashes(row, await lookupHashes(email, phone, deps.hashSecret));
+      result.hashed += 1;
+    } catch (error) {
+      result.failed += 1;
+      result.errors.push(`${row.id}: ${error instanceof Error ? error.message : String(error)}`);
+    }
   };
 
+  const first = userId && firstId ? ((await deps.loadUnhashedContact?.(userId, firstId)) ?? null) : null;
+  if (first) await hashRow(first);
+
+  // One more than the batch tells us whether any remain after this call.
+  const unhashed = (await deps.loadUnhashedContacts(userId, batch + 1)).filter((r) => r.id !== first?.id);
+  const toHash = unhashed.slice(0, batch);
+  result.complete = unhashed.length <= batch;
+
   for (let i = 0; i < toHash.length; i += concurrency) {
-    await Promise.all(
-      toHash.slice(i, i + concurrency).map(async (row) => {
-        try {
-          const [email, phone] = await Promise.all([
-            deps.decrypt(row.encrypted_email),
-            deps.decrypt(row.encrypted_phone),
-          ]);
-          await deps.saveContactHashes(row, await lookupHashes(email, phone, deps.hashSecret));
-          result.hashed += 1;
-        } catch (error) {
-          result.failed += 1;
-          result.errors.push(`${row.id}: ${error instanceof Error ? error.message : String(error)}`);
-        }
-      })
-    );
+    await Promise.all(toHash.slice(i, i + concurrency).map(hashRow));
   }
   return result;
 }
@@ -162,8 +166,19 @@ export function summarizeContactHashReport(report: HashBatchResult): string {
 /** The reads and writes above, against the real contacts table (service role). */
 export function supabaseContactHashStore(
   db: SupabaseClient
-): Pick<ContactHashDeps, 'loadUnhashedContacts' | 'saveContactHashes'> {
+): Required<Pick<ContactHashDeps, 'loadUnhashedContacts' | 'loadUnhashedContact' | 'saveContactHashes'>> {
   return {
+    loadUnhashedContact: async (userId, id) => {
+      const { data, error } = await db
+        .from('contacts')
+        .select('id, encrypted_email, encrypted_phone, updated_at')
+        .eq('id', id)
+        .eq('user_id', userId)
+        .is('lookup_hashed_at', null)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return data as UnhashedContactRow | null;
+    },
     loadUnhashedContacts: async (userId, limit) => {
       let query = db
         .from('contacts')

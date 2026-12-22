@@ -9739,6 +9739,10 @@ export type Database = {
         Args: { p_cancel_reason?: string; p_user_id: string };
         Returns: boolean;
       };
+      carry_client_email_records: {
+        Args: { p_email_from_removed: boolean; p_keep_id: string; p_remove_id: string };
+        Returns: boolean;
+      };
       check_feature_limit: {
         Args: { _feature_key: string; _user_id: string };
         Returns: Record<string, unknown>[];
@@ -10218,6 +10222,10 @@ export type Database = {
         Returns: string;
       };
       match_city_key: { Args: { _city: string }; Returns: string[] };
+      merge_contacts: {
+        Args: { p_keep_id: string; p_remove_id: string; p_take?: string[] };
+        Returns: Json;
+      };
       normalize_agent_url: { Args: { p_url: string }; Returns: string };
       open_house_sign_in_ended: {
         Args: { _open_house_id: string };

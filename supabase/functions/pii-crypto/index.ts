@@ -58,6 +58,7 @@ import {
   HASH_BATCH,
 } from './contactMatch.ts';
 import {
+  HASH_CONCURRENCY,
   hashUnhashedContacts,
   supabaseContactHashStore,
 } from '../_shared/contact-lookup-hashes.ts';
@@ -128,6 +129,7 @@ export default async (req: Request) => {
       leadIds?: unknown;
       contactIds?: unknown;
       leadId?: unknown;
+      contactId?: unknown;
       email?: unknown;
       phone?: unknown;
       excludeContactId?: unknown;
@@ -195,19 +197,25 @@ export default async (req: Request) => {
 
     // ---------------------------------------------------------------------
     // index_contacts — fingerprint the caller's contacts that have none yet
-    // (US-640), newest edits first, so the contact the dashboard just
-    // created or edited is hashed within that one request.
+    // (US-640). An optional contactId, the one the dashboard just saved, goes
+    // before any other (US-662); the rest follow, newest edits first.
     // scheduled-maintenance covers the rest of the sphere in the background.
     // `complete: false` means more remain; the client need not wait for them.
     // ---------------------------------------------------------------------
     if (op === 'index_contacts') {
+      const contactId = typeof body.contactId === 'string' ? body.contactId : null;
+      if (body.contactId != null && !UUID_RE.test(contactId ?? '')) {
+        return errorResponse('contactId must be a uuid', 'REQUEST_VALIDATION_FAILED', req, 400);
+      }
       if (!hashSecret) {
         return errorResponse('Indexing is not configured', 'MATCH_UNAVAILABLE', req, 503);
       }
       const result = await hashUnhashedContacts(
         { hashSecret, decrypt: decryptForHash, ...hashStore },
         user.id,
-        HASH_BATCH
+        HASH_BATCH,
+        HASH_CONCURRENCY,
+        contactId
       );
       if (result.failed > 0) {
         console.error(

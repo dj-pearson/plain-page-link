@@ -72,6 +72,10 @@ const LAYOUT_SRC = 'src/components/layout/DashboardLayout.tsx';
  *   canvas had an empty palette and could not edit a step. The page now holds the
  *   step fields and the rules that check them, both on first paint; the run
  *   history and the switch-on review load separately.
+ * US-566 (2026-12-22): Analytics 38.3 -> 26.4, budget 42 -> 30. The Funnel and
+ *   Reports tabs load when opened, with the lead reads only they use.
+ * US-665 (2026-12-22): ContactDetail 54.2 -> 13.8 beyond Clients (the edit form
+ *   loads on Edit), measured and budgeted from here on.
  */
 export const DASHBOARD_ROUTES = [
   // What every dashboard route pays first; measured beyond the entry only.
@@ -86,10 +90,9 @@ export const DASHBOARD_ROUTES = [
   { src: 'src/pages/dashboard/Theme.tsx', maxKb: 23 },
   { src: 'src/pages/dashboard/Links.tsx', maxKb: 18 },
   { src: 'src/pages/dashboard/Testimonials.tsx', maxKb: 15 },
-  // The report builder (date-fns, the PDF writer) and the upgrade dialog load
-  // when opened (US-558). useLeadStats (the shared useLeads chunk) is still
-  // on first paint: the funnel numbers and insights are computed from it.
-  { src: 'src/pages/dashboard/Analytics.tsx', maxKb: 42 },
+  // The Funnel and Reports tabs and the upgrade dialog load when opened, and
+  // with them the lead list, its scoring and the lead statistics (US-558, US-566).
+  { src: 'src/pages/dashboard/Analytics.tsx', maxKb: 30 },
   { src: 'src/pages/dashboard/Settings.tsx', maxKb: 18 },
   { src: 'src/pages/dashboard/SubscriptionPage.tsx', maxKb: 10 },
   { src: 'src/pages/dashboard/ApiKeysPage.tsx', maxKb: 7 },
@@ -102,7 +105,20 @@ export const DASHBOARD_ROUTES = [
     beyond: ['src/pages/dashboard/Leads.tsx'],
     maxKb: 25,
   },
+  {
+    src: 'src/components/clients/ContactDetail.tsx',
+    beyond: ['src/pages/dashboard/Clients.tsx'],
+    maxKb: 16,
+  },
 ];
+
+/**
+ * KB of gzipped CSS one of the chunks above may add beyond what is loaded
+ * (US-548). Tailwind puts every utility in the entry stylesheet, so today the
+ * answer is none, and a library's own stylesheet imported from a route is what
+ * this would catch. A route that needs one sets `maxCssKb` and says why.
+ */
+export const MAX_ROUTE_CSS_KB = 0;
 
 /**
  * Vendor chunks no dashboard route may reach statically. form-vendor is
@@ -195,6 +211,16 @@ export function weighBeyond(manifest, key, baseKeys, sizeOf) {
     .sort((a, b) => b.bytes - a.bytes);
 }
 
+/** Stylesheets `key` adds on top of the closures of `baseKeys`, like weighBeyond. */
+export function cssBeyond(manifest, key, baseKeys, sizeOf) {
+  const sheets = (k) => [...staticClosure(manifest, k)].flatMap((c) => manifest[c].css ?? []);
+  const loaded = new Set(baseKeys.flatMap(sheets));
+  return [...new Set(sheets(key))]
+    .filter((file) => !loaded.has(file))
+    .map((file) => ({ file, bytes: sizeOf(file) }))
+    .sort((a, b) => b.bytes - a.bytes);
+}
+
 /** Vendor prefixes from `banned` that appear in `files`, with the offending file. */
 export function bannedIn(files, banned, src) {
   const hits = [];
@@ -234,7 +260,11 @@ function main() {
     const files = weighBeyond(manifest, key, base, sizeOf).filter((f) => f.file.endsWith('.js'));
     const bytes = files.reduce((total, f) => total + f.bytes, 0);
     const label = basename(route.src, extname(route.src));
-    measured.push({ label, bytes });
+    const css = cssBeyond(manifest, key, base, sizeOf);
+    const cssBytes = css.reduce((total, f) => total + f.bytes, 0);
+    const maxCssKb = route.maxCssKb ?? MAX_ROUTE_CSS_KB;
+    const cssOver = cssBytes > maxCssKb * 1024;
+    measured.push({ label, bytes, cssBytes });
 
     const over = bytes > route.maxKb * 1024;
     const banned = bannedIn(
@@ -243,8 +273,8 @@ function main() {
       route.src
     );
     console.log(
-      `[dashboard-weight] ${over || banned.length ? 'FAIL' : ' ok '} ${label.padEnd(22)} ` +
-        `${kb(bytes).padStart(6)} KB gzip   (budget ${route.maxKb} KB)`
+      `[dashboard-weight] ${over || cssOver || banned.length ? 'FAIL' : ' ok '} ${label.padEnd(22)} ` +
+        `${kb(bytes).padStart(6)} KB gzip   (budget ${route.maxKb} KB)   css ${kb(cssBytes)} KB (budget ${maxCssKb} KB)`
     );
     if (over) {
       const top = files
@@ -253,6 +283,12 @@ function main() {
         .join(', ');
       failures.push(`${label}: ${kb(bytes)} KB, over its ${route.maxKb} KB budget. Heaviest: ${top}`);
     }
+    if (cssOver) {
+      const names = css.map((f) => `${basename(f.file)} ${kb(f.bytes)}`).join(', ');
+      failures.push(
+        `${label}: ${kb(cssBytes)} KB of its own CSS, over its ${maxCssKb} KB budget: ${names}`
+      );
+    }
     for (const hit of banned) {
       failures.push(`${label} statically reaches ${basename(hit.file)}: ${hit.why}`);
     }
@@ -260,7 +296,9 @@ function main() {
 
   if (process.argv.includes('--update')) {
     console.log('\nMeasured (KB gzip beyond entry + layout):');
-    for (const { label, bytes } of measured) console.log(`  ${label.padEnd(22)} ${kb(bytes)}`);
+    for (const { label, bytes, cssBytes } of measured) {
+      console.log(`  ${label.padEnd(22)} ${kb(bytes)}   css ${kb(cssBytes)}`);
+    }
   }
 
   if (failures.length) {

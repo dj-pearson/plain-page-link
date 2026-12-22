@@ -1,4 +1,4 @@
-import { useState, useMemo, lazy, Suspense } from 'react';
+import { useState, useMemo, lazy, Suspense, type ReactNode } from 'react';
 import { StatsCard } from '@/components/dashboard/StatsCard';
 import { AnalyticsChart } from '@/components/dashboard/AnalyticsChart';
 import { LeadsTable } from '@/components/dashboard/LeadsTable';
@@ -30,50 +30,49 @@ import {
   FileText,
 } from 'lucide-react';
 import { useAnalytics, type TimeRange } from '@/hooks/useAnalytics';
-import { useLeads } from '@/hooks/useLeads';
-import { useLeadStats } from '@/hooks/useLeadStats';
 import { useCampaignConversion } from '@/hooks/useCampaignConversion';
-import { useMLLeadScoring } from '@/hooks/useMLLeadScoring';
-import { ConversionFunnel } from '@/components/analytics/ConversionFunnel';
-import { LeadSourceBreakdown } from '@/components/analytics/LeadSourceBreakdown';
+import { TabLoading } from '@/components/analytics/TabLoading';
 import { TopListingsCard } from '@/components/analytics/TopListingsCard';
 import { useTopListings } from '@/hooks/useTopListings';
-import { InsightsPanel } from '@/components/analytics/InsightsPanel';
-import type { ReportConfig } from '@/components/analytics/ReportBuilder';
-import {
-  calculateFunnel,
-  analyzeLeadSources,
-  generateInsights,
-  type AnalyticsData,
-} from '@/lib/analytics';
+import { daysBefore } from '@/lib/daysBefore';
 import { logger } from '@/lib/logger';
-import { summarizeLeadStatuses } from '@/lib/leadStatus';
 import { usePlanUsage } from '@/hooks/usePlanUsage';
 import { LazyModal } from '@/components/profile/LazyModal';
 import { LazyLoadErrorBoundary } from '@/components/LazyLoadErrorBoundary';
 import { useMountOnFirstOpen } from '@/hooks/useMountOnFirstOpen';
 
 /**
- * The Reports tab and the upgrade dialog load when they are first opened, not
- * with the route (US-558, the US-412 pattern). The report builder brought
- * date-fns, the PDF writer and two form controls to every agent who came to
- * read their numbers; Radix renders a tab's content only while it is active,
- * so the lazy builder is fetched on the first click of Reports. Hovering or
- * focusing the tab warms it.
+ * The Funnel and Reports tabs and the upgrade dialog load when they are first
+ * opened, not with the route (US-558, US-566, the US-412 pattern). Radix
+ * renders a tab's content only while it is active, so each is fetched, and
+ * reads its leads, on the first click. Hovering or focusing the tab warms it.
  */
-const loadReportBuilder = () => import('@/components/analytics/ReportBuilder');
-const ReportBuilder = lazy(() => loadReportBuilder().then((m) => ({ default: m.ReportBuilder })));
+const loadFunnelTab = () => import('@/components/analytics/FunnelTab');
+const loadReportsTab = () => import('@/components/analytics/ReportsTab');
+const FunnelTab = lazy(() => loadFunnelTab().then((m) => ({ default: m.FunnelTab })));
+const ReportsTab = lazy(() => loadReportsTab().then((m) => ({ default: m.ReportsTab })));
 const UpgradeModal = lazy(() =>
   import('@/components/UpgradeModal').then((m) => ({ default: m.UpgradeModal }))
 );
 /** A failed prefetch is retried by the click that needs the chunk. */
-const preloadReportBuilder = () => void loadReportBuilder().catch(() => undefined);
+const preloadFunnel = () => void loadFunnelTab().catch(() => undefined);
+const preloadReports = () => void loadReportsTab().catch(() => undefined);
 
-/** `days` calendar days before `date`, local time (date-fns subDays). */
-function daysBefore(date: Date, days: number): Date {
-  const result = new Date(date.getTime());
-  result.setDate(result.getDate() - days);
-  return result;
+/** A tab that loads when it is opened, and says so if it cannot. */
+function LazyTab({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <LazyLoadErrorBoundary
+      fallback={
+        <Card>
+          <CardContent className="p-6 text-center text-sm text-muted-foreground" role="alert">
+            The {name} could not be loaded. Check your connection and reload the page.
+          </CardContent>
+        </Card>
+      }
+    >
+      <Suspense fallback={<TabLoading name={name} />}>{children}</Suspense>
+    </LazyLoadErrorBoundary>
+  );
 }
 
 export default function Analytics() {
@@ -100,133 +99,11 @@ export default function Analytics() {
   } = useAnalytics(dateRange);
   // US-325: the most-opened listings in the range, counted by top_listings().
   const topListings = useTopListings(dateRange);
-  const { leads } = useLeads();
-  const { scoreLeadObject } = useMLLeadScoring();
-  // US-225: range-bound totals over ALL of the agent's leads. The funnel and
-  // source table used to count the first page of the paged lead list (the
-  // latest 50 leads of all time) beside visitor numbers bound to the range.
   const rangeStart = useMemo(
     () => daysBefore(new Date(), { '7d': 7, '30d': 30, '90d': 90 }[dateRange]),
     [dateRange]
   );
-  const { stats: leadStats } = useLeadStats({ since: rangeStart });
   const { rows: campaignRows } = useCampaignConversion(rangeStart);
-  // US-439: a closed deal is a win too. Counting byStatus.converted alone left
-  // every lead the agent moved on to 'closed' out of conversions, and dropped
-  // nurturing leads out of the qualified stage.
-  const convertedInRange = leadStats ? summarizeLeadStatuses(leadStats.byStatus).won : 0;
-  const qualifiedInRange =
-    (leadStats?.byStatus.qualified ?? 0) + (leadStats?.byStatus.nurturing ?? 0) + convertedInRange;
-
-  /**
-   * The funnel, the source breakdown and the insights, moved here from
-   * src/pages/AnalyticsDashboard.tsx — a 417-line page reachable only by typing
-   * its URL, since nothing in the app linked to it (US-120).
-   *
-   * The second funnel stage is real now. It was `Math.round(uniqueVisitors *
-   * 0.7)` labelled "Viewed Listing" — a number nothing measured, shown to the
-   * agent as measurement. analytics_events records taps and link clicks since
-   * US-115, so "Engaged" is counted rather than assumed.
-   */
-  const funnel = useMemo(
-    () =>
-      calculateFunnel({
-        visitors: stats.uniqueVisitors,
-        engaged: totalContactTaps + totalLinkClicks,
-        contacted: stats.totalLeads,
-        qualified: qualifiedInRange,
-        converted: convertedInRange,
-      }),
-    [stats, qualifiedInRange, convertedInRange, totalContactTaps, totalLinkClicks]
-  );
-
-  const leadSources = useMemo(() => {
-    const rows = (leadStats?.bySource ?? []).map(({ source, leads: count, converted }) => ({
-      source,
-      leads: count,
-      conversions: converted,
-      // Neither is tracked anywhere in the product; they stay zero rather than
-      // being invented.
-      revenue: 0,
-      cost: 0,
-    }));
-
-    return analyzeLeadSources(
-      rows.length > 0
-        ? rows
-        : [{ source: 'website', leads: 0, conversions: 0, revenue: 0, cost: 0 }]
-    );
-  }, [leadStats]);
-
-  const insights = useMemo(() => {
-    const period: AnalyticsData['period'] =
-      dateRange === '7d' ? 'week' : dateRange === '30d' ? 'month' : 'quarter';
-    const days = { '7d': 7, '30d': 30, '90d': 90 }[dateRange];
-    const now = new Date();
-    const startDate = daysBefore(now, days);
-
-    const current: AnalyticsData = {
-      pageViews: stats.totalViews,
-      uniqueVisitors: stats.uniqueVisitors,
-      leads: stats.totalLeads,
-      conversions: convertedInRange,
-      revenue: 0,
-      avgResponseTime: stats.avgResponseMinutes ?? 0,
-      period,
-      startDate,
-      endDate: now,
-    };
-
-    const previous: AnalyticsData = {
-      pageViews: previousStats.views,
-      uniqueVisitors: previousStats.visitors,
-      leads: previousStats.leads,
-      conversions: previousStats.conversions,
-      revenue: 0,
-      avgResponseTime: 0,
-      period,
-      startDate: daysBefore(startDate, days),
-      endDate: startDate,
-    };
-
-    return generateInsights(current, previous, leadSources);
-  }, [stats, previousStats, convertedInRange, leadSources, dateRange]);
-
-  /** Rows for the report the agent builds. Real lead data, not a sample. */
-  const handleGenerateReport = async (config: ReportConfig): Promise<Record<string, unknown>[]> => {
-    if (config.reportType !== 'leads') {
-      return [
-        {
-          metric: 'Total views',
-          value: stats.totalViews,
-        },
-        { metric: 'Unique visitors', value: stats.uniqueVisitors },
-        { metric: 'Leads', value: stats.totalLeads },
-        { metric: 'Contact taps', value: totalContactTaps },
-        { metric: 'Link clicks', value: totalLinkClicks },
-        { metric: 'Conversion rate', value: `${stats.conversionRate.toFixed(2)}%` },
-      ];
-    }
-
-    return leads.map((lead) => {
-      // There is no `score` column on `leads`; the ML score is computed.
-      let score = 0;
-      try {
-        score = scoreLeadObject(lead).score;
-      } catch {
-        // Scoring is best-effort here; an unscoreable lead exports as 0.
-      }
-      return {
-        id: lead.id,
-        name: lead.name || 'Unknown',
-        email: lead.email || '',
-        source: lead.source || 'website',
-        status: lead.status || 'new',
-        score,
-        created_at: lead.created_at,
-      };
-    });
-  };
   const { toast } = useToast();
 
   const handleExportAnalytics = () => {
@@ -429,15 +306,20 @@ export default function Analytics() {
             <span className="hidden sm:inline">Profile Analytics</span>
             <span className="sm:hidden">Overview</span>
           </TabsTrigger>
-          <TabsTrigger value="funnel" className="gap-2">
+          <TabsTrigger
+            value="funnel"
+            className="gap-2"
+            onPointerEnter={preloadFunnel}
+            onFocus={preloadFunnel}
+          >
             <Filter className="h-4 w-4" />
             <span>Funnel</span>
           </TabsTrigger>
           <TabsTrigger
             value="reports"
             className="gap-2"
-            onPointerEnter={preloadReportBuilder}
-            onFocus={preloadReportBuilder}
+            onPointerEnter={preloadReports}
+            onFocus={preloadReports}
           >
             <FileText className="h-4 w-4" />
             <span>Reports</span>
@@ -731,36 +613,28 @@ export default function Analytics() {
         </TabsContent>
 
         <TabsContent value="funnel" className="space-y-4 sm:space-y-6">
-          <ConversionFunnel stages={funnel} />
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-            <LeadSourceBreakdown sources={leadSources} />
-            <InsightsPanel insights={insights} />
-          </div>
+          <LazyTab name="funnel">
+            <FunnelTab
+              dateRange={dateRange}
+              rangeStart={rangeStart}
+              stats={stats}
+              previousStats={previousStats}
+              engaged={totalContactTaps + totalLinkClicks}
+            />
+          </LazyTab>
         </TabsContent>
 
         <TabsContent value="reports" className="space-y-4 sm:space-y-6">
           {/* The orphan page also had a grid of four "Available Reports" cards
               with cursor-pointer and no onClick at all. They are not carried
               over; the builder below is the part that produces anything. */}
-          <LazyLoadErrorBoundary
-            fallback={
-              <Card>
-                <CardContent className="p-6 text-center text-sm text-muted-foreground" role="alert">
-                  The report builder could not be loaded. Check your connection and reload the page.
-                </CardContent>
-              </Card>
-            }
-          >
-            <Suspense
-              fallback={
-                <div className="h-64 animate-pulse rounded-xl bg-muted" role="status">
-                  <span className="sr-only">Loading the report builder…</span>
-                </div>
-              }
-            >
-              <ReportBuilder onGenerateReport={handleGenerateReport} />
-            </Suspense>
-          </LazyLoadErrorBoundary>
+          <LazyTab name="report builder">
+            <ReportsTab
+              stats={stats}
+              totalContactTaps={totalContactTaps}
+              totalLinkClicks={totalLinkClicks}
+            />
+          </LazyTab>
         </TabsContent>
       </Tabs>
       {upgradeModal.mounted && (

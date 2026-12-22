@@ -18,16 +18,26 @@ interface ClientPickerProps {
   value: string;
   onChange(id: string): void;
   error?: string;
+  label?: string;
+  /** Somebody not to offer, such as the client being merged into. */
+  exclude?: string;
 }
 
-export function ClientPicker({ value, onChange, error }: ClientPickerProps) {
-  const { contacts, isLoading, error: loadError, refetch } = useContacts();
+export function ClientPicker({
+  value,
+  onChange,
+  error,
+  label = 'Client',
+  exclude,
+}: ClientPickerProps) {
+  const { contacts: all, isLoading, error: loadError, refetch } = useContacts();
+  const contacts = exclude ? all.filter((c) => c.id !== exclude) : all;
   const [query, setQuery] = useState('');
 
   if (loadError) {
     return <SectionLoadError message="Your clients did not load." onRetry={() => void refetch()} />;
   }
-  if (!isLoading && contacts.length === 0) {
+  if (!isLoading && all.length === 0) {
     return (
       <p className="text-sm text-foreground">
         A deal belongs to a client, and you have none yet.{' '}
@@ -47,7 +57,7 @@ export function ClientPicker({ value, onChange, error }: ClientPickerProps) {
   if (chosen) {
     return (
       <div className="space-y-1.5">
-        <p className="text-sm font-medium text-foreground">Client</p>
+        <p className="text-sm font-medium text-foreground">{label}</p>
         <div className="flex min-h-[44px] items-center justify-between gap-3">
           <p className="min-w-0 break-words text-foreground">{contactName(chosen)}</p>
           <Button type="button" variant="outline" onClick={() => onChange('')}>
@@ -63,7 +73,7 @@ export function ClientPicker({ value, onChange, error }: ClientPickerProps) {
 
   return (
     <div className="space-y-1.5">
-      <Label htmlFor="deal-client">Client</Label>
+      <Label htmlFor="deal-client">{label}</Label>
       <Input
         id="deal-client"
         type="search"
