@@ -226,17 +226,26 @@ export function usePublicOpenHouses(agentId: string | null | undefined) {
   return useQuery(publicOpenHousesQueryOptions(agentId));
 }
 
-/** One open house for the sign-in kiosk, or null if it is not taking sign-ins. */
+/**
+ * One open house for the sign-in kiosk: 'ended' once it is over (US-661), or
+ * null if it is not taking sign-ins for any other reason.
+ */
 export function usePublicOpenHouse(openHouseId: string | null | undefined) {
   return useQuery({
     queryKey: ['public-open-house', openHouseId],
-    queryFn: async (): Promise<PublicOpenHouseDetail | null> => {
+    queryFn: async (): Promise<PublicOpenHouseDetail | 'ended' | null> => {
       if (!openHouseId) return null;
       const { data, error } = await supabase.rpc('get_public_open_house', {
         _open_house_id: openHouseId,
       });
       if (error) throw error;
-      return data?.[0] ?? null;
+      if (data?.[0]) return data[0];
+      // Any failure, a database without this function included, leaves the page
+      // saying the open house is not taking sign-ins, which is also true.
+      const { data: ended } = await supabase.rpc('open_house_sign_in_ended', {
+        _open_house_id: openHouseId,
+      });
+      return ended === true ? 'ended' : null;
     },
     enabled: !!openHouseId,
     retry: 1,

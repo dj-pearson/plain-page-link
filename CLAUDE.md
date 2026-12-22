@@ -625,6 +625,10 @@ status ('active' | 'sold' | 'pending'), property_type, description, mls_number
 listed_date, sold_date (date), days_on_market (int), is_featured (bool), sort_order (int)
 created_at, updated_at
 ```
+Turn `price` into a number, a sort order, a total or display text only through
+`src/lib/listingPrice.ts` (US-714), never by stripping characters. It reads what
+`parse_listing_price()` reads; `src/lib/listingPrice.cases.json` holds the two
+together. Structured data takes `exactListingPrice()`: no price for a range.
 
 **leads** — captured leads. The type column is `lead_type`, **not** `type`; a
 trigger referencing `NEW.type` once aborted every insert.
@@ -713,7 +717,8 @@ corrects it and adds nothing. `before_close` is what reopening restores.
 `private_notes` holds lockbox codes. Visitors read through
 `list_public_open_houses(_user_id)` and `get_public_open_house(_open_house_id)`.
 Kiosk sign-ins are leads (`lead_type = 'open_house'`, `leads.open_house_id`)
-submitted through `submit-lead`. `listings.open_house_date` /
+submitted through `submit-lead`, which refuses them from 12 hours after `ends_at`
+(US-661, `_shared/open-house-sign-in.ts`). `listings.open_house_date` /
 `open_house_end_date` are superseded and no longer written.
 
 **workflows** — follow-up sequences (US-705). `nodes` / `edges` (jsonb) hold one

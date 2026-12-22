@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Trophy, TrendingUp } from 'lucide-react';
-import { parsePrice } from '@/lib/format';
+import { totalListingPrices } from '@/lib/listingPrice';
 import ListingCard from './ListingCard';
 import type { PublicProfileListing } from '@/types';
 
@@ -38,9 +38,8 @@ export default function SoldProperties({
   // sold listing counted before, so a missing price pulled the average down and
   // rendered "$0K+" for an agent whose listings simply had no price recorded
   // (US-112).
-  const pricedSales = soldListings.map((l) => parsePrice(l.price)).filter((price) => price > 0);
-  const totalValue = pricedSales.reduce((sum, price) => sum + price, 0);
-  const avgSalePrice = pricedSales.length > 0 ? totalValue / pricedSales.length : 0;
+  const { total: totalValue, priced } = totalListingPrices(soldListings);
+  const avgSalePrice = priced > 0 ? totalValue / priced : 0;
   const hasVolume = totalValue > 0;
 
   return (

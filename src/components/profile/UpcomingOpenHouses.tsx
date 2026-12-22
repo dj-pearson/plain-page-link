@@ -22,7 +22,7 @@ import {
   visitorOpenHouseTimeZone,
 } from '@/lib/openHouseSchedule';
 import { fallBackToOriginal, sizedImage, type SizedImage } from '@/lib/images';
-import { formatPrice, parsePrice } from '@/lib/format';
+import { listingPriceText } from '@/lib/listingPrice';
 import { toStringList } from '@/types/profile';
 
 interface UpcomingOpenHousesProps {
@@ -61,8 +61,6 @@ function toUpcoming(row: Record<string, unknown>): UpcomingOpenHouse | null {
   const ends = str(row.ends_at);
   const address = str(row.address);
   if (!id || !starts || !ends || !address) return null;
-  const rawPrice = str(row.price);
-  const numericPrice = parsePrice(rawPrice);
   return {
     id,
     listingId: str(row.listing_id),
@@ -77,7 +75,7 @@ function toUpcoming(row: Record<string, unknown>): UpcomingOpenHouse | null {
       state: str(row.state),
       zip_code: str(row.zip_code),
     }),
-    price: numericPrice > 0 ? formatPrice(numericPrice) : rawPrice,
+    price: listingPriceText(row.price) || null,
     // 400px: the card is full width on a phone (h-44) and 224px wide from sm.
     // The original is often a multi-megabyte phone photo (US-260).
     photo: sizedImage(toStringList(row.photos)[0] ?? str(row.image), 400),

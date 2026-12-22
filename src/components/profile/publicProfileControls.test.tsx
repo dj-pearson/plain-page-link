@@ -6,7 +6,7 @@
  * a placeholder for a label.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ListingGallery from './ListingGallery';
 import { TestimonialSection } from './TestimonialSection';
@@ -213,5 +213,44 @@ describe('ListingDetails photo weight (US-613)', () => {
       'src',
       PLACEHOLDER_PROPERTY_IMAGE
     );
+  });
+
+  // US-625: paging used to start the next download at the tap.
+  it('fetches the next photo once the shown one has loaded, and nothing for a single photo', async () => {
+    const warmed: Record<string, string>[] = [];
+    vi.stubGlobal(
+      'Image',
+      class {
+        constructor() {
+          warmed.push(this as unknown as Record<string, string>);
+        }
+      }
+    );
+    try {
+      const user = userEvent.setup();
+      const { unmount } = render(
+        <ListingDetails listing={listing('1', { photos: [stored(1), stored(2), stored(3)] })} />
+      );
+      expect(warmed).toHaveLength(0);
+      fireEvent.load(screen.getByRole('img', { name: '1 Maple Avenue - Photo 1' }));
+      await user.click(screen.getByRole('button', { name: 'Next photo' }));
+      const second = await screen.findByRole('img', { name: '1 Maple Avenue - Photo 2' });
+      // The same candidates and sizes the <img> then asks for.
+      expect(warmed).toHaveLength(1);
+      expect(warmed[0]).toMatchObject({
+        src: second.getAttribute('src'),
+        srcset: second.getAttribute('srcset'),
+        sizes: second.getAttribute('sizes'),
+      });
+      fireEvent.load(second);
+      expect(warmed[1].src).toBe(`${STORE}/p3-800.webp`);
+      unmount();
+
+      render(<ListingDetails listing={listing('2', { photos: [stored(1)] })} />);
+      fireEvent.load(screen.getByRole('img', { name: '2 Maple Avenue - Photo 1' }));
+      expect(warmed).toHaveLength(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

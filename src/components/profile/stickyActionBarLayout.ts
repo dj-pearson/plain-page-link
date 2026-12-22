@@ -29,10 +29,19 @@ export const QUICK_ACTIONS_PANEL_BOTTOM = `calc(${
 }rem + ${INSET})`;
 
 /**
+ * Height cap of the quick-actions panel (US-691): the viewport less the panel's
+ * own `bottom` and a 1rem gap at the top, so on a landscape phone it scrolls
+ * inside instead of running off the top with its close button. Written out
+ * literally for Tailwind, as the vh/dvh pair src/test/dynamicViewportHeight.test.ts
+ * describes; the layout test holds it to the numbers above.
+ */
+export const QUICK_ACTIONS_PANEL_MAX_HEIGHT =
+  'max-h-[calc(100vh-7rem-env(safe-area-inset-bottom))] supports-[height:100dvh]:max-h-[calc(100dvh-7rem-env(safe-area-inset-bottom))]';
+
+/**
  * Bottom padding for the page content column: the button's top edge plus
  * CONTENT_GAP_REM at every width the button is shown, and the ordinary 2rem
  * from xl, where the side panel replaces it. Written out literally so Tailwind
  * generates it; stickyActionBarLayout.test.ts holds it to the numbers above.
  */
-export const STICKY_BAR_CONTENT_CLEARANCE =
-  'pb-[calc(6.5rem+env(safe-area-inset-bottom))] xl:pb-8';
+export const STICKY_BAR_CONTENT_CLEARANCE = 'pb-[calc(6.5rem+env(safe-area-inset-bottom))] xl:pb-8';

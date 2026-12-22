@@ -10219,6 +10219,10 @@ export type Database = {
       };
       match_city_key: { Args: { _city: string }; Returns: string[] };
       normalize_agent_url: { Args: { p_url: string }; Returns: string };
+      open_house_sign_in_ended: {
+        Args: { _open_house_id: string };
+        Returns: boolean;
+      };
       parse_listing_price: { Args: { _price: string }; Returns: number[] };
       plan_limit: { Args: { _key: string; _user_id: string }; Returns: number };
       plan_limit_label: { Args: { _key: string }; Returns: string };

@@ -16,6 +16,7 @@ import {
   CONTENT_GAP_REM,
   QUICK_ACTIONS_GAP_REM,
   QUICK_ACTIONS_PANEL_BOTTOM,
+  QUICK_ACTIONS_PANEL_MAX_HEIGHT,
   STICKY_BAR_CONTENT_CLEARANCE,
 } from './stickyActionBarLayout';
 
@@ -36,6 +37,19 @@ describe('mobile Contact button geometry (US-660)', () => {
     // Both include the inset, so the gap between them is the same on every device.
     expect(remPlusInset(QUICK_ACTIONS_PANEL_BOTTOM)).toBe(buttonTopRem + QUICK_ACTIONS_GAP_REM);
     expect(QUICK_ACTIONS_GAP_REM).toBeGreaterThan(0);
+  });
+
+  // US-691: on a 375px-tall landscape phone it ran off the top of the screen.
+  it('caps the panel to the visible viewport above its own bottom', () => {
+    const cap = (unit: string) =>
+      `max-h-[calc(100${unit}-${buttonTopRem + QUICK_ACTIONS_GAP_REM + 1}rem-env(safe-area-inset-bottom))]`;
+    expect(QUICK_ACTIONS_PANEL_MAX_HEIGHT.split(' ')).toEqual([
+      cap('vh'),
+      `supports-[height:100dvh]:${cap('dvh')}`,
+    ]);
+    expect(read('components/profile/StickyActionBar.tsx')).toContain(
+      'QUICK_ACTIONS_PANEL_MAX_HEIGHT\n'
+    );
   });
 
   it('reserves the button top plus a gap, with the inset, at every width below xl', () => {

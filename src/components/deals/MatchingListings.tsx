@@ -1,14 +1,7 @@
 /** The agent's active listings that suit a buyer (US-708), from the saved deal. */
 import { SectionLoadError } from '@/components/dashboard/SectionLoadError';
 import { useListingsForDeal, type ListingBuyerMatch } from '@/hooks/useListingMatches';
-import { parseAmount } from '@/lib/deals';
-import { formatPrice } from '@/lib/format';
-
-/** listings.price is text; one that is not a plain number is shown as it was typed. */
-const priceLabel = (price: string) => {
-  const amount = parseAmount(price);
-  return amount ? formatPrice(amount) : price;
-};
+import { listingPriceText } from '@/lib/listingPrice';
 
 export function MatchingListings({ dealId }: { dealId: string }) {
   const { matches, isError, isUnavailable, refetch } = useListingsForDeal(dealId);
@@ -61,7 +54,7 @@ function Homes({ homes }: { homes: ListingBuyerMatch[] }) {
         <li key={m.listing_id} className="text-sm">
           <p className="flex flex-wrap justify-between gap-x-4 font-medium text-foreground">
             <span className="min-w-0 break-words">{m.address}</span>
-            <span>{priceLabel(m.price)}</span>
+            <span>{listingPriceText(m.price)}</span>
           </p>
           <p className="text-muted-foreground">{m.reason}</p>
         </li>

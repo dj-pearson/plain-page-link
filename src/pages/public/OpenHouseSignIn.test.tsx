@@ -16,7 +16,11 @@ const OPEN_HOUSE_ID = '22222222-2222-2222-2222-222222222222';
 const AGENT_ID = '11111111-1111-1111-1111-111111111111';
 
 const submitMock = vi.fn();
-let hookResult: { data: Record<string, unknown> | null; isLoading: boolean; isError: boolean };
+let hookResult: {
+  data: Record<string, unknown> | 'ended' | null;
+  isLoading: boolean;
+  isError: boolean;
+};
 
 vi.mock('@/hooks/useOpenHouses', () => ({
   usePublicOpenHouse: () => hookResult,
@@ -38,6 +42,7 @@ vi.mock('@/lib/timeZone', async (importOriginal) => ({
 }));
 
 import OpenHouseSignIn from './OpenHouseSignIn';
+import { OPEN_HOUSE_ENDED_MESSAGE } from '../../../supabase/functions/_shared/open-house-sign-in';
 
 const openHouseRow = {
   id: OPEN_HOUSE_ID,
@@ -81,6 +86,8 @@ const fillRequired = (name = 'Dana Rivers', email = 'dana@example.com') => {
 
 describe('OpenHouseSignIn', () => {
   beforeEach(() => {
+    // An hour into the open house: the page stops taking names 12h after it.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-03T19:00:00Z') });
     submitMock.mockReset();
     submitMock.mockResolvedValue(undefined);
     hookResult = { data: openHouseRow, isLoading: false, isError: false };
@@ -259,5 +266,34 @@ describe('OpenHouseSignIn', () => {
       screen.getByRole('heading', { name: /this open house isn.t taking sign-ins/i })
     ).toBeInTheDocument();
     expect(screen.queryByLabelText(/^email/i)).toBeNull();
+  });
+
+  // US-661
+  it('says the open house has ended when the link is old', () => {
+    hookResult = { data: 'ended', isLoading: false, isError: false };
+    renderPage();
+    expect(screen.getByRole('heading', { name: 'This open house has ended' })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^email/i)).toBeNull();
+  });
+
+  it('stops taking names on a tablet left open twelve hours past the end', () => {
+    vi.useFakeTimers({ now: new Date('2026-10-04T07:59:00Z') });
+    renderPage();
+    expect(screen.getByLabelText(/^email/i)).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(screen.getByRole('heading', { name: 'This open house has ended' })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^email/i)).toBeNull();
+  });
+
+  it('believes submit-lead when it says the open house has ended', async () => {
+    submitMock.mockRejectedValue(new Error(OPEN_HOUSE_ENDED_MESSAGE));
+    renderPage();
+    fillRequired();
+    fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
+    expect(
+      await screen.findByRole('heading', { name: 'This open house has ended' })
+    ).toBeInTheDocument();
   });
 });

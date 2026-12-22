@@ -1785,6 +1785,25 @@ check('client sphere is per-agent and open houses hide private notes', () => {
       out.push(`open-house time_zone for visitors (list|kiosk|page) was "${zones}"; expected the agent's America/Chicago in all three`);
     }
 
+    // US-661: the kiosk is told an open house has ended from the moment
+    // get_public_open_house stops serving it, and never for a cancelled one or
+    // an unpublished agent's.
+    const kiosk = () =>
+      q(`SET ROLE anon; SELECT (SELECT count(*) FROM public.get_public_open_house('${oh}')) || '|' || public.open_house_sign_in_ended('${oh}');`)[0];
+    for (const [set, want] of [
+      [`starts_at = now() - interval '14 hours', ends_at = now() - interval '11 hours'`, '1|false'],
+      [`ends_at = now() - interval '13 hours'`, '0|true'],
+      [`status = 'cancelled'`, '0|false'],
+      [`status = 'completed'`, '0|true'],
+    ]) {
+      q(`UPDATE public.open_houses SET ${set} WHERE id = '${oh}';`);
+      const got = kiosk();
+      if (got !== want) out.push(`open house with ${set}: kiosk row | has ended was ${got}; expected ${want}`);
+    }
+    q(`UPDATE public.profiles SET is_published = false WHERE id = '${a}';`);
+    if (kiosk() !== '0|false') out.push("open_house_sign_in_ended answers for an unpublished agent's open house");
+    q(`UPDATE public.profiles SET is_published = true WHERE id = '${a}';`);
+
     q(`UPDATE public.open_houses SET status = 'cancelled' WHERE id = '${oh}';`);
     const [cancelled] = q(`SET ROLE anon; SELECT count(*) FROM public.get_public_open_house('${oh}');`);
     if (cancelled !== '0') out.push('get_public_open_house still serves a cancelled open house');
@@ -2159,19 +2178,18 @@ check('closing a deal is all or nothing, once, and can be corrected and reopened
 //     listings that are not active never appear.
 // ---------------------------------------------------------------------------
 check('US-708: listing prices are read as numbers or not at all', () => {
-  const cases = {
-    '$450,000': '450000-450000', '1,250,000': '1250000-1250000', '1250000.00': '1250000-1250000',
-    '450k': '450000-450000', '$1.2M': '1200000-1200000', '1.2 million': '1200000-1200000',
-    '$450k - $475k': '450000-475000', '1.2-1.4M': '1200000-1400000', '450,000 to 475,000': '450000-475000',
-    'Call for price': '-', 'from 450k': '-', '450,000+': '-', '2,500/mo': '-', '450': '-', '0': '-', '': '-',
-    '1,2M': '-', '475k-450k': '-', '99999999999999999999': '-',
-  };
+  // The same table src/lib/listingPrice.test.ts holds the TypeScript reader to
+  // (US-714), so what a page shows is what buyers are matched on.
+  const cases = JSON.parse(readFileSync(new URL('../src/lib/listingPrice.cases.json', import.meta.url), 'utf8'));
   const keys = Object.keys(cases);
   const got = q(`
     SELECT concat(trim_scale(p[1]), '-', trim_scale(p[2]))
       FROM unnest(ARRAY[${keys.map((k) => `'${k}'`).join(', ')}]) WITH ORDINALITY t(price, n),
            LATERAL public.parse_listing_price(price) p ORDER BY n;`);
-  return keys.flatMap((k, i) => (got[i] === cases[k] ? [] : [`"${k}" was read as ${got[i]}; expected ${cases[k]}`]));
+  return keys.flatMap((k, i) => {
+    const want = cases[k]?.join('-') ?? '-';
+    return got[i] === want ? [] : [`"${k}" was read as ${got[i]}; expected ${want}`];
+  });
 });
 
 check("US-708: buyers and listings match by one rule, and never across agents", () => {
@@ -2735,6 +2753,18 @@ check('plan limits are enforced for every metered table', () => {
       DELETE FROM public.user_subscriptions WHERE user_id = '${uid}';
     `);
 
+    // US-619: the CSV import saves many rows in one INSERT. The trigger counts
+    // the rows before each one, so the statement is refused whole.
+    const [allowed] = q(`SELECT public.plan_limit('${uid}', 'listings');`);
+    const batch = attempt(
+      `INSERT INTO public.listings (user_id, address, city, price, status)
+         SELECT '${uid}', g || ' Batch St', 'Testville', '1', 'active' FROM generate_series(1, ${Number(allowed) + 2}) g;`
+    );
+    if (batch !== 'blocked:listings') out.push(`free plan: one INSERT of ${Number(allowed) + 2} active listings was "${batch}", not blocked`);
+    const [kept] = q(`SELECT count(*) FROM public.listings WHERE user_id = '${uid}';`);
+    if (kept !== '0') out.push(`free plan: a refused multi-row INSERT left ${kept} listings; expected none`);
+    if (allowed !== '3') out.push(`free plan: plan_limit says ${allowed} active listings; the next checks expect 3`);
+
     // Free: 3 active listings.
     for (let n = 1; n <= 3; n++) {
       const r = attempt(listing(n));
@@ -2966,6 +2996,7 @@ const DEFINER_CALLABLE = new Map([
   ['check_username_available', { anon: true, why: 'signup form; returns a boolean' }],
   ['list_public_open_houses', { anon: true, why: 'public profile; omits private_notes' }],
   ['get_public_open_house', { anon: true, why: 'open house kiosk; omits private_notes' }],
+  ['open_house_sign_in_ended', { anon: true, why: 'open house kiosk; returns a boolean, published-or-owner (US-661)' }],
   ['increment_link_clicks', { anon: true, why: 'the only writer of links.click_count; throttled' }],
   ['increment_article_view', { anon: true, why: 'blog view counter; published rows only, throttled (US-262)' }],
   ['profile_shows_branding',{ anon: true, why: 'public profile; returns a boolean' }],

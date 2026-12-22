@@ -14,11 +14,11 @@ const CSV = [
   '"3 Ash St",Springfield,IL,300000,Active,',
 ].join('\r\n');
 
-function upload(onImport: (rows: CsvImportListing[]) => Promise<CsvImportResult>) {
+function upload(onImport: (rows: CsvImportListing[]) => Promise<CsvImportResult>, csv = CSV) {
   render(<CSVUploadDialog open onOpenChange={vi.fn()} onImport={onImport} />);
   // The dialog renders in a portal, so the input is found on the document.
   const input = document.getElementById('csv-upload') as HTMLInputElement;
-  const file = new File([CSV], 'listings.csv', { type: 'text/csv' });
+  const file = new File([csv], 'listings.csv', { type: 'text/csv' });
   fireEvent.change(input, { target: { files: [file] } });
 }
 
@@ -57,5 +57,21 @@ describe('CSVUploadDialog (US-587)', () => {
     expect(screen.getByText(/Your plan allows 1 sold listing\./)).toBeInTheDocument();
     expect(screen.getByText(/Your plan allows 1 active listing\./)).toBeInTheDocument();
     expect(screen.queryByText(/successfully imported 3/i)).toBeNull();
+  });
+
+  it('says in the preview which photos will be left out, and still imports the row (US-598)', async () => {
+    const onImport = vi.fn(async () => ({ imported: 1, failures: [] }));
+    upload(
+      onImport,
+      'address,city,state,price,photos\n1 Oak St,Austin,TX,$1.2M,https://cdn.example.com/a.jpg|front.jpg'
+    );
+    expect(await screen.findByText(/Row 2: "front\.jpg" is not a photo web address/)).toBeVisible();
+    expect(screen.getByText('$1,200,000')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /import 1 listing/i }));
+    await waitFor(() =>
+      expect(onImport).toHaveBeenCalledWith([
+        expect.objectContaining({ price: '1200000', photos: ['https://cdn.example.com/a.jpg'] }),
+      ])
+    );
   });
 });

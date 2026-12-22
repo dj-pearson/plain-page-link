@@ -1,7 +1,7 @@
 import { useState, useMemo, useId } from 'react';
 import { Search, SlidersHorizontal, ArrowUpDown, Home, X } from 'lucide-react';
 import ListingCard from './ListingCard';
-import { parsePrice } from '@/lib/format';
+import { compareListingPrices } from '@/lib/listingPrice';
 import { cn } from '@/lib/utils';
 import type { PublicProfileListing } from '@/types';
 
@@ -89,9 +89,9 @@ export default function ListingGallery({ listings, title, listingHref }: Listing
     result.sort((a, b) => {
       switch (sortBy) {
         case 'price-low':
-          return parsePrice(a.price) - parsePrice(b.price);
+          return compareListingPrices(a.price, b.price, 'low');
         case 'price-high':
-          return parsePrice(b.price) - parsePrice(a.price);
+          return compareListingPrices(a.price, b.price, 'high');
         case 'beds-high':
           return (b.bedrooms ?? 0) - (a.bedrooms ?? 0);
         default:
