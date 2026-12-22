@@ -22,6 +22,7 @@ let hookResult: {
   isError: boolean;
 };
 
+vi.mock('@/config/email-consent', () => ({ ASK_VISITORS_FOR_EMAIL_CONSENT: true }));
 vi.mock('@/hooks/useOpenHouses', () => ({
   usePublicOpenHouse: () => hookResult,
   submitOpenHouseSignIn: (...args: unknown[]) => submitMock(...args),

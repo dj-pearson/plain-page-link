@@ -1977,7 +1977,7 @@
       ],
       "priority": 124,
       "passes": false,
-      "notes": "Found by the 2026-09 review (architecture and content slices). Do after US-102 and US-116 so those decisions are not undone here. REFINED 2026-09-03 by the product deep-dive: more dead code found, and several items are now CLAIMED by new stories, so the sweep must not delete them — exportUtils.formatLeadsForExport (zero callers; delete), src/lib/mortgageCalculator.ts (claimed by US-141), src/pages/Sitemap.tsx (unrouted; generate-sitemap is the live one; delete), the LegacyLead/LeadFormType/LeadStatus/LeadPriority/ContactMethod types in src/types/lead.ts (claimed by US-130), MLLeadScoringDashboard and useMLLeadScoring.recordLeadConversion (no route, no caller), useLeadActivities.logMeeting and deleteActivity (claimed by US-130 and US-140), _shared/email.ts createAutoResponseEmail (claimed by US-138 or delete), run-scheduled-audit and schedule-seo-audit (no caller anywhere; US-126), workflow_templates/workflow_node_templates with zero rows (claimed by US-136), check_feature_limit/feature_catalog/feature_usage/monthly_usage_summary (claimed by US-143), and profiles.custom_css (claimed by US-142). Run knip after those land and treat their claims as the allowlist. Round 22: 48 files and 14 dependencies removed; knip gates CI. Left for the owner: feature flags that nothing reads, and the unmounted SSO screens."
+      "notes": "Found by the 2026-09 review (architecture and content slices). Do after US-102 and US-116 so those decisions are not undone here. REFINED 2026-09-03 by the product deep-dive: more dead code found, and several items are now CLAIMED by new stories, so the sweep must not delete them — exportUtils.formatLeadsForExport (zero callers; delete), src/lib/mortgageCalculator.ts (claimed by US-141), src/pages/Sitemap.tsx (unrouted; generate-sitemap is the live one; delete), the LegacyLead/LeadFormType/LeadStatus/LeadPriority/ContactMethod types in src/types/lead.ts (claimed by US-130), MLLeadScoringDashboard and useMLLeadScoring.recordLeadConversion (no route, no caller), useLeadActivities.logMeeting and deleteActivity (claimed by US-130 and US-140), _shared/email.ts createAutoResponseEmail (claimed by US-138 or delete), run-scheduled-audit and schedule-seo-audit (no caller anywhere; US-126), workflow_templates/workflow_node_templates with zero rows (claimed by US-136), check_feature_limit/feature_catalog/feature_usage/monthly_usage_summary (claimed by US-143), and profiles.custom_css (claimed by US-142). Run knip after those land and treat their claims as the allowlist. Round 22: 48 files and 14 dependencies removed; knip gates CI. Left for the owner: feature flags that nothing reads, and the unmounted SSO screens. OWNER DECISION 2026-12-22: remove feature flags (panel, hook, table); leave SSO parked."
     },
     {
       "id": "US-125",
@@ -2008,7 +2008,7 @@
       ],
       "priority": 126,
       "passes": false,
-      "notes": "Found by the 2026-09 architecture review. A decision story like US-057; the work that follows is a separate batch. The free-tool drips are platform marketing, not an agent feature, so they belong to this decision rather than to US-136."
+      "notes": "Found by the 2026-09 architecture review. A decision story like US-057; the work that follows is a separate batch. The free-tool drips are platform marketing, not an agent feature, so they belong to this decision rather than to US-136. OWNER DECISION 2026-12-22: delete functions and screens nothing calls; keep all tables and data; schedule the free-tool drips once an address is set."
     },
     {
       "id": "US-127",
@@ -2237,8 +2237,8 @@
         "Tests cover the .ics output (timezone, DTSTAMP, UID stability on reschedule) and the reminder dedupe; tsc, lint, test:run and verify:schema pass"
       ],
       "priority": 140,
-      "passes": false,
-      "notes": "Found by the 2026-09-03 product deep-dive (docs/reviews/PRODUCT_REVIEW_2026-09-03.md). Depends on US-128 and US-135. Self-serve availability booking (windows, buffers) is deliberately out of scope; Calendly covers it today and the copy should say so. Round 22: all done but a reminder before the appointment, an owner decision."
+      "passes": true,
+      "notes": "Found by the 2026-09-03 product deep-dive (docs/reviews/PRODUCT_REVIEW_2026-09-03.md). Depends on US-128 and US-135. Self-serve availability booking (windows, buffers) is deliberately out of scope; Calendly covers it today and the copy should say so. Round 22: all done but a reminder before the appointment, an owner decision. OWNER DECISION 2026-12-22: no reminder."
     },
     {
       "id": "US-141",
@@ -2252,7 +2252,7 @@
         "Playwright a11y run covers the new page; tests cover the redirect and the throttle; tsc, lint and test:run pass"
       ],
       "priority": 141,
-      "passes": false,
+      "passes": true,
       "notes": "Found by the 2026-09-03 product deep-dive (docs/reviews/PRODUCT_REVIEW_2026-09-03.md). Independent. The listing page is what makes the profile a website substitute: it is the URL an agent puts on a sign, in a story, in a text. Round 22: all done but US-728 (monthly payment), an owner decision."
     },
     {
@@ -2468,7 +2468,7 @@
       ],
       "priority": 154,
       "passes": false,
-      "notes": "Depends on US-148 and US-149. Pruning feels destructive and is the single most reliable site-wide quality move available here. Get the redirect map right in one pass - a chain of 301s or a redirect into a 404 is worse than leaving the post up. Write the full old-slug -> new-slug map into progress.txt before making any change. BLOCKED 2026-09-08, passes stays false. The map is written up in docs/seo/BLOG_CONSOLIDATION.md (one kept pillar plus four proposed guides, all 26 retired slugs assigned, no chains) and the safety check is built and proven: verifyServedLayout() in scripts/prerender.mts now fails the build on a 301 whose target is not a page the build produced, and on a 301 into another 301 - both demonstrated against the real build, with a legitimate redirect still passing. Criteria 4 and 5 are therefore done. Criteria 1, 2, 6 and 7 need production: merging 27 posts requires reading them, and their bodies exist only in the articles table (no seed migration, no fixture, no copy in the repo). Redirects were deliberately NOT added - shipping them before the guides exist would 301 26 currently-working URLs into 404s. Execute in the documented order: write and publish the guides, then redirect, then unpublish the old rows, then rebuild. Also found: two dead internal links in src/lib/geo.ts (/blog/instagram-marketing-for-real-estate and /compare), unrelated to this consolidation - for US-124 or US-156."
+      "notes": "Depends on US-148 and US-149. Pruning feels destructive and is the single most reliable site-wide quality move available here. Get the redirect map right in one pass - a chain of 301s or a redirect into a 404 is worse than leaving the post up. Write the full old-slug -> new-slug map into progress.txt before making any change. BLOCKED 2026-09-08, passes stays false. The map is written up in docs/seo/BLOG_CONSOLIDATION.md (one kept pillar plus four proposed guides, all 26 retired slugs assigned, no chains) and the safety check is built and proven: verifyServedLayout() in scripts/prerender.mts now fails the build on a 301 whose target is not a page the build produced, and on a 301 into another 301 - both demonstrated against the real build, with a legitimate redirect still passing. Criteria 4 and 5 are therefore done. Criteria 1, 2, 6 and 7 need production: merging 27 posts requires reading them, and their bodies exist only in the articles table (no seed migration, no fixture, no copy in the repo). Redirects were deliberately NOT added - shipping them before the guides exist would 301 26 currently-working URLs into 404s. Execute in the documented order: write and publish the guides, then redirect, then unpublish the old rows, then rebuild. Also found: two dead internal links in src/lib/geo.ts (/blog/instagram-marketing-for-real-estate and /compare), unrelated to this consolidation - for US-124 or US-156. OWNER DECISION 2026-12-22: draft the guides and redirects for review; publish nothing."
     },
     {
       "id": "US-155",
@@ -2585,7 +2585,7 @@
       ],
       "priority": "medium",
       "passes": false,
-      "notes": "Opened 2026-09-09 during the platform-improvement loop. Take the palette/type decision first in one iteration, then the two tools pages (16 of the 49 palette findings sit in those two files), then the rest."
+      "notes": "Opened 2026-09-09 during the platform-improvement loop. Take the palette/type decision first in one iteration, then the two tools pages (16 of the 49 palette findings sit in those two files), then the rest. OWNER DECISION 2026-12-22: mock up three directions for the owner to choose from."
     },
     {
       "id": "US-162",
@@ -2787,7 +2787,7 @@
       ],
       "priority": "low",
       "passes": false,
-      "notes": "Opened 2026-09-10 (iteration 6). Deliberately not done there: US-174 was a correctness bug with a right answer, this is a design decision with several. Do not crop the current Cover.png blindly — it was looked at, and the composition uses the full height."
+      "notes": "Opened 2026-09-10 (iteration 6). Deliberately not done there: US-174 was a correctness bug with a right answer, this is a design decision with several. Do not crop the current Cover.png blindly — it was looked at, and the composition uses the full height. OWNER DECISION 2026-12-22: simple branded images with each page title, after the look is chosen."
     },
     {
       "id": "US-176",
@@ -6441,7 +6441,7 @@
       ],
       "priority": 2,
       "passes": false,
-      "notes": "Needs an owner decision on whether a second email per lead is acceptable. (follow-up from US-409)"
+      "notes": "Needs an owner decision on whether a second email per lead is acceptable. (follow-up from US-409) OWNER DECISION 2026-12-22: yes, one short update."
     },
     {
       "id": "US-410",
@@ -6503,7 +6503,7 @@
       ],
       "priority": 2,
       "passes": false,
-      "notes": " (follow-up from US-411)"
+      "notes": " (follow-up from US-411) OWNER DECISION 2026-12-22: one team each; leave existing doubles."
     },
     {
       "id": "US-412",
@@ -6903,7 +6903,7 @@
       ],
       "priority": 2,
       "passes": false,
-      "notes": "Needs an owner decision on which endpoints should be programmable. (follow-up from US-432)"
+      "notes": "Needs an owner decision on which endpoints should be programmable. (follow-up from US-432) OWNER DECISION 2026-12-22: correct the doc."
     },
     {
       "id": "US-433",
@@ -7285,8 +7285,8 @@
         "Settings validates the hours and the chaser ignores values Settings could not have written"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Needs a product call on whether this is worth a control. US-445 adds digest_hour to the same preferences object, so the two could share a UI row. (follow-up from US-457)"
+      "passes": true,
+      "notes": "Needs a product call on whether this is worth a control. US-445 adds digest_hour to the same preferences object, so the two could share a UI row. (follow-up from US-457) Closed by owner decision 2026-12-22: not now; add it if agents ask."
     },
     {
       "id": "US-458",
@@ -7319,7 +7319,7 @@
       ],
       "priority": 2,
       "passes": false,
-      "notes": "Needs an owner decision on which agent emails count as marketing. (follow-up from US-458)"
+      "notes": "Needs an owner decision on which agent emails count as marketing. (follow-up from US-458) OWNER DECISION 2026-12-22: welcome and digest only; lead alerts keep going."
     },
     {
       "id": "US-469",
@@ -8812,8 +8812,8 @@
         "No new browser-readable column; it goes through the existing private profile read path"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Only worth doing if agents complain; the prompt disappears for good once a zone is saved. (follow-up from US-560)"
+      "passes": true,
+      "notes": "Only worth doing if agents complain; the prompt disappears for good once a zone is saved. (follow-up from US-560) Closed by owner decision 2026-12-22: not now."
     },
     {
       "id": "US-561",
@@ -10386,7 +10386,7 @@
       ],
       "priority": 2,
       "passes": false,
-      "notes": "Needs an owner call; audit rows should not be rewritten lightly. (follow-up from US-657)"
+      "notes": "Needs an owner call; audit rows should not be rewritten lightly. (follow-up from US-657) OWNER DECISION 2026-12-22: leave the rows; add a note to the admin page."
     },
     {
       "id": "US-658",
@@ -10656,8 +10656,8 @@
         "the owner still gets it on the kiosk"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Needs a product check on how the kiosk link is used for private open houses. (follow-up from US-674)"
+      "passes": true,
+      "notes": "Needs a product check on how the kiosk link is used for private open houses. (follow-up from US-674) Closed by owner decision 2026-12-22: the link keeps working for a private open house. No change needed."
     },
     {
       "id": "US-675",
@@ -11408,8 +11408,8 @@
         "It is left out for a listing whose price cannot be read"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "From the round 22 audit of older stories.",
+      "passes": true,
+      "notes": "From the round 22 audit of older stories. Closed by owner decision 2026-12-22: skip it.",
       "wave": 2,
       "dependsOn": ["US-714"]
     },
@@ -11451,7 +11451,7 @@
       ],
       "priority": 3,
       "passes": false,
-      "notes": "From the round 22 audit of older stories.",
+      "notes": "From the round 22 audit of older stories. OWNER DECISION 2026-12-22: optional, step two.",
       "wave": 2,
       "dependsOn": []
     },
@@ -11626,6 +11626,61 @@
       "priority": 2,
       "passes": true,
       "notes": "Found in round 22.\n\nAn enquiry can be unlinked, with its appointments and last contact; Activity shows what was logged on enquiries; plus five display fixes. OWNER ACTION: apply 20261223000743."
+    },
+    {
+      "id": "US-744",
+      "lane": "owner-decisions",
+      "round": 23,
+      "title": "Hide the marketing email box until the words are approved; two-step rule covers notifications and the audit log",
+      "description": "Two decisions that ship with round 22.",
+      "acceptanceCriteria": [
+        "No public form or kiosk shows the box while the switch is off",
+        "The pending two-step migration covers notifications and audit_logs, checked by verify:schema"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Owner decision, 2026-12-22."
+    },
+    {
+      "id": "US-745",
+      "lane": "owner-decisions",
+      "round": 23,
+      "title": "Ask new agents at signup whether they want setup emails",
+      "description": "The privacy policy promises tips only to people who opted in.",
+      "acceptanceCriteria": [
+        "An unticked, optional box at signup",
+        "The setup emails go only to agents who ticked it; nobody is assumed",
+        "It can be changed in Settings"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Owner decision, 2026-12-22."
+    },
+    {
+      "id": "US-746",
+      "lane": "owner-decisions",
+      "round": 23,
+      "title": "Use the official HUD Equal Housing artwork",
+      "description": "The mark on public pages and flyers is a simplified drawing.",
+      "acceptanceCriteria": ["The official file from HUD replaces it everywhere, screen and print"],
+      "priority": 2,
+      "passes": false,
+      "notes": "Owner decision, 2026-12-22."
+    },
+    {
+      "id": "US-747",
+      "lane": "owner-decisions",
+      "round": 23,
+      "title": "Let an agent keep a final sale price private",
+      "description": "Closing a sell-side deal publishes its price; some states keep it private.",
+      "acceptanceCriteria": [
+        "Closing a sell-side deal offers 'Show the price publicly', ticked",
+        "Unticked: no visitor, crawler, structured data or public function can read the price",
+        "Correcting or reopening the deal respects the choice"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Owner decision, 2026-12-22."
     }
   ]
 }

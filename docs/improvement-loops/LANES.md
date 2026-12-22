@@ -39,6 +39,35 @@ Each lane is one agent per round. A lane only looks inside its own scope.
 - 2026-11-07: **Silent updates stay.** The service worker keeps calling
   skipWaiting, so a deploy takes over open tabs without a Refresh prompt.
 
+- 2026-12-22, all in one sitting:
+  - The "may email me" box on public forms and the kiosk is **hidden until a
+    lawyer approves the words** (`src/config/email-consent.ts`).
+  - Setup emails go only to agents who tick an **unticked box at signup**.
+  - Two-step sign-in, once switched on, also covers `notifications` and
+    `audit_logs`.
+  - SEO suite: delete functions and screens nothing calls; **keep every table and
+    its data**.
+  - Free-tool emails 2 to 7 are scheduled by the hourly job, only once a postal
+    address is set.
+  - No appointment reminder; the morning email and the agent's calendar do it.
+  - Feature flags: remove the panel, the hook and the table.
+  - "How did you hear about me?" is optional, on step two.
+  - No monthly payment on listings.
+  - A second short email when a visitor adds details on step two.
+  - A bounced or complaining agent address stops welcome and digest emails, not
+    lead alerts.
+  - One team per agent; joining a second is refused. Existing doubles are left.
+  - The Make.com guide is corrected; no API-key access to article creation.
+  - A private open house still opens by its link when signed out.
+  - SSO stays parked.
+  - Look: mock up three directions on real pages, the owner picks before anything
+    changes. Social share images come after that.
+  - Official HUD Equal Housing artwork replaces the drawing.
+  - Closing a sell-side deal offers "Show the price publicly", ticked.
+  - Old audit rows are not rewritten; the admin page notes they are less reliable.
+  - Blog consolidation: draft the four guides for review, publish nothing.
+  - Not now: agent-chosen quiet hours, remembering "Not now" across devices.
+
 ## One improvement per lane per round
 
 1. Read `prd.json` for stories tagged with your `lane` that are not passing.

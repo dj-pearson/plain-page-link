@@ -75,6 +75,9 @@ BEGIN
     -- Email to clients, and the sequences that send it.
     'client_email_consents', 'client_email_optouts', 'client_email_sends',
     'workflow_executions', 'workflow_execution_steps',
+    -- What tells the agent about a lead or records what was done with one: both
+    -- hold names and messages in free text (owner decision, 2026-12-22).
+    'notifications', 'audit_logs',
     -- Billing.
     'subscriptions', 'user_subscriptions'
   ] LOOP

@@ -6244,8 +6244,10 @@ check('US-729: with the pending rules, an enrolled agent sees clients only after
     INSERT INTO public.lead_activities (user_id, deal_id, activity_type, title) VALUES ('${who}', '${id(`d${n}`)}', 'task', 'x');
     INSERT INTO public.appointments (user_id, kind, starts_at, ends_at) VALUES ('${who}', 'showing', now(), now() + interval '1 hour');
     INSERT INTO public.mortgage_calculations (user_id, visitor_name, home_price, down_payment, loan_amount, interest_rate, loan_term_years, monthly_payment)
-      VALUES ('${who}', 'Pat', 1, 1, 1, 1, 30, 1);`;
-  const read = ['leads', 'contacts', 'contact_key_dates', 'contact_interactions', 'deals', 'deal_stage_history', 'appointments', 'lead_activities', 'mortgage_calculations'];
+      VALUES ('${who}', 'Pat', 1, 1, 1, 1, 30, 1);
+    INSERT INTO public.notifications (user_id, type, title) VALUES ('${who}', 'new_lead', 'Pat');
+    INSERT INTO public.audit_logs (user_id, action, status) VALUES ('${who}', 'lead_view', 'success');`;
+  const read = ['leads', 'contacts', 'contact_key_dates', 'contact_interactions', 'deals', 'deal_stage_history', 'appointments', 'lead_activities', 'mortgage_calculations', 'notifications', 'audit_logs'];
   const seen = (what, who, aal) => `
     SET LOCAL ROLE authenticated;
     SET LOCAL request.jwt.claim.sub = '${who}';
