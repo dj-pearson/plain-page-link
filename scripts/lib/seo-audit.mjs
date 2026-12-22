@@ -325,7 +325,8 @@ export function auditStructuredData(route, html) {
         const logoUrl = typeof node.logo === 'string' ? node.logo : node.logo && node.logo.url;
         if (
           typeof logoUrl === 'string' &&
-          (SOCIAL_BANNERS.has(pathOfAsset(logoUrl)) || pathOfAsset(logoUrl).startsWith('/icons/share/'))
+          (SOCIAL_BANNERS.has(pathOfAsset(logoUrl)) ||
+            pathOfAsset(logoUrl).startsWith('/icons/share/'))
         ) {
           problems.push(
             `${type} gives the social banner ${logoUrl} as its logo; use the organisation logo`

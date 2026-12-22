@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -7,7 +7,9 @@
     <!-- Security Headers - CSP Refined -->
     <!-- Note: 'unsafe-inline' removed from script-src, kept for style-src due to React/Tailwind inline styles -->
     <!-- TODO: Implement nonce-based CSP for style-src when inline styles are fully refactored -->
-    <meta http-equiv="Content-Security-Policy" content="
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="
       default-src 'self';
       script-src 'self' https://www.googletagmanager.com https://static.cloudflareinsights.com https://assets.calendly.com;
       style-src 'self' 'unsafe-inline' https://assets.calendly.com;
@@ -21,20 +23,21 @@
       form-action 'self';
       base-uri 'self';
       upgrade-insecure-requests;
-    ">
-    <meta http-equiv="X-Content-Type-Options" content="nosniff">
-    <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin">
+    "
+    />
+    <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+    <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin" />
 
     <!-- Preconnect to critical origins for faster resource loading -->
-    <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
-    <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
-    <link rel="preconnect" href="https://www.google-analytics.com" crossorigin>
+    <link rel="preconnect" href="https://images.unsplash.com" crossorigin />
+    <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin />
+    <link rel="preconnect" href="https://www.google-analytics.com" crossorigin />
 
     <!-- DNS prefetch for third-party domains (Core Web Vitals optimization) -->
-    <link rel="dns-prefetch" href="https://images.unsplash.com">
-    <link rel="dns-prefetch" href="https://www.googletagmanager.com">
-    <link rel="dns-prefetch" href="https://www.google-analytics.com">
-    <link rel="dns-prefetch" href="https://static.cloudflareinsights.com">
+    <link rel="dns-prefetch" href="https://images.unsplash.com" />
+    <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
+    <link rel="dns-prefetch" href="https://www.google-analytics.com" />
+    <link rel="dns-prefetch" href="https://static.cloudflareinsights.com" />
 
     <!--
       US-211: a preconnect to https://supabase.co stood here, described as
@@ -70,18 +73,30 @@
     <!-- Overpass, the one font every page of ours sets its first words in (US-161).
          functions/_lib/profile-route.ts takes this line out of an agent's page,
          which may be on a theme that does not use it. -->
-    <link rel="preload" href="/src/assets/fonts/overpass-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link
+      rel="preload"
+      href="/src/assets/fonts/overpass-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
 
     <link rel="icon" type="image/png" href="/Icon.png" />
     <link rel="apple-touch-icon" href="/Icon.png" />
     <link rel="manifest" href="/manifest.json" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover"
+    />
     <!-- Title and the description/og/twitter pairs below are REWRITTEN AT BUILD
          TIME by the `homepage-seo` plugin in vite.config.ts, from
          src/config/homepage-seo.ts. They are kept accurate here so the file
          reads truthfully and dev serves the right thing, but that file is the
          source — editing them here alone will be silently overwritten. -->
-    <meta name="description" content="The link in bio built for real estate agents and realtors. Show your listings, capture buyer and seller leads, and take bookings straight from Instagram." />
+    <meta
+      name="description"
+      content="The link in bio built for real estate agents and realtors. Show your listings, capture buyer and seller leads, and take bookings straight from Instagram."
+    />
     <meta name="theme-color" content="#0b5a3c" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -93,15 +108,22 @@
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://agentbio.net/" />
     <meta property="og:title" content="Link in Bio for Real Estate Agents | AgentBio" />
-    <meta property="og:description" content="The link in bio built for real estate agents and realtors. Show your listings, capture buyer and seller leads, and take bookings straight from Instagram." />
+    <meta
+      property="og:description"
+      content="The link in bio built for real estate agents and realtors. Show your listings, capture buyer and seller leads, and take bookings straight from Instagram."
+    />
     <meta property="og:image" content="https://agentbio.net/Cover.png" />
 
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image" />
     <meta property="twitter:url" content="https://agentbio.net/" />
     <meta property="twitter:title" content="Link in Bio for Real Estate Agents | AgentBio" />
-    <meta property="twitter:description" content="The link in bio built for real estate agents and realtors. Show your listings, capture buyer and seller leads, and take bookings straight from Instagram." />
-    <meta property="twitter:image" content="https://agentbio.net/Cover.png" />
+    <meta
+      property="twitter:description"
+      content="The link in bio built for real estate agents and realtors. Show your listings, capture buyer and seller leads, and take bookings straight from Instagram."
+    />
+    <!-- No twitter:image: this block stays in every prerendered page, ahead of the
+         page's own tags, and X reads og:image when there is none (US-175). -->
 
     <title>Link in Bio for Real Estate Agents | AgentBio</title>
   </head>

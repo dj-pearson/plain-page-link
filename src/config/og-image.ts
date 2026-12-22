@@ -100,7 +100,7 @@ export function socialImageFor(page: string | null | undefined, title?: string):
     return DEFAULT_SOCIAL_IMAGE;
   }
   const { width, height } = DEFAULT_SOCIAL_IMAGE;
-  const says = (title ?? '').replace(/\s*[|–—-]\s*AgentBio.*$/, '');
+  const says = (title ?? '').split(' | ')[0].replace(/\s*[–—-]\s*AgentBio.*$/, '');
   return {
     path: `/icons/share/${path.slice(1).replace(/\//g, '-')}.png`,
     width,
