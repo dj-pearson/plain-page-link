@@ -741,6 +741,30 @@ reopen) and is NULL on a task the agent added with `add_deal_task()` (US-718),
 which closing and reopening never touch. Finish either with
 `complete_deal_task()`.
 
+**appointments** — showings, consultations, closings (US-725). Private to the
+agent, like deals: `notes` holds lockbox and door codes and must never go in an
+email or a calendar entry. Can point at the agent's own contact, lead, deal and
+listing (`appointments_before_write` refuses anyone else's; all SET NULL).
+```
+id, user_id, contact_id, lead_id, deal_id, listing_id
+kind (checked: APPOINTMENT_KINDS in _shared/appointments.ts), starts_at, ends_at
+location, notes, status ('scheduled' | 'completed' | 'cancelled' | 'no_show')
+sequence (the calendar entry's version, trigger-maintained; do not write)
+```
+Setting `status = 'completed'` logs one `meeting` on the client (or on the lead,
+if they are not a client) by trigger, and moving it back removes it: never log
+that meeting from the app. Shown in the agent's zone through
+`useAppointmentZone`; `useAppointments` answers null on a database without it.
+The calendar entry is `appointmentEvent()` + `buildIcs()` (`_shared/calendar.ts`,
+which open houses use too): UID = the row id, SEQUENCE = `sequence`. The morning
+email lists the day's (US-726) without the place, which can hold a door code.
+The client is emailed only when the agent ticks it (US-727), by the
+`appointment-email` function: it takes an id, writes every word itself, never
+reads `notes`, and sends as `transactional` / `appointment` under the key
+`appointment:<id>:<sequence>:<contact or lead id>`, which
+`begin_client_email_send()` checks against the appointment. Its .ics is the only
+attachment `sendClientEmail()` can carry.
+
 **open_houses** — per listing: `starts_at`, `ends_at`, `status`
 ('scheduled' | 'completed' | 'cancelled'), `is_public`, `public_notes`,
 `private_notes`. There is deliberately **no public SELECT policy**:

@@ -531,6 +531,96 @@ export type Database = {
           },
         ];
       };
+      appointments: {
+        Row: {
+          contact_id: string | null;
+          created_at: string;
+          deal_id: string | null;
+          ends_at: string;
+          id: string;
+          kind: string;
+          lead_id: string | null;
+          listing_id: string | null;
+          location: string | null;
+          notes: string | null;
+          sequence: number;
+          starts_at: string;
+          status: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          contact_id?: string | null;
+          created_at?: string;
+          deal_id?: string | null;
+          ends_at: string;
+          id?: string;
+          kind: string;
+          lead_id?: string | null;
+          listing_id?: string | null;
+          location?: string | null;
+          notes?: string | null;
+          sequence?: number;
+          starts_at: string;
+          status?: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          contact_id?: string | null;
+          created_at?: string;
+          deal_id?: string | null;
+          ends_at?: string;
+          id?: string;
+          kind?: string;
+          lead_id?: string | null;
+          listing_id?: string | null;
+          location?: string | null;
+          notes?: string | null;
+          sequence?: number;
+          starts_at?: string;
+          status?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'appointments_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'appointments_deal_id_fkey';
+            columns: ['deal_id'];
+            isOneToOne: false;
+            referencedRelation: 'deals';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'appointments_lead_id_fkey';
+            columns: ['lead_id'];
+            isOneToOne: false;
+            referencedRelation: 'leads';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'appointments_listing_id_fkey';
+            columns: ['listing_id'];
+            isOneToOne: false;
+            referencedRelation: 'listings';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'appointments_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       article_comments: {
         Row: {
           article_id: string;
@@ -1218,6 +1308,7 @@ export type Database = {
       };
       contact_interactions: {
         Row: {
+          appointment_id: string | null;
           contact_id: string;
           created_at: string;
           id: string;
@@ -1227,6 +1318,7 @@ export type Database = {
           user_id: string;
         };
         Insert: {
+          appointment_id?: string | null;
           contact_id: string;
           created_at?: string;
           id?: string;
@@ -1236,6 +1328,7 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          appointment_id?: string | null;
           contact_id?: string;
           created_at?: string;
           id?: string;
@@ -1245,6 +1338,13 @@ export type Database = {
           user_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: 'contact_interactions_appointment_id_fkey';
+            columns: ['appointment_id'];
+            isOneToOne: false;
+            referencedRelation: 'appointments';
+            referencedColumns: ['id'];
+          },
           {
             foreignKeyName: 'contact_interactions_contact_id_fkey';
             columns: ['contact_id'];

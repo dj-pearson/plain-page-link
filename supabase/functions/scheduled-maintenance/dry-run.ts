@@ -51,6 +51,7 @@ const DIGEST_READS = [
   'listDueTasks',
   'listKeyDates',
   'listDueClients',
+  'listAppointments',
   'weeklyStats',
   'hasCompletedRun',
 ] as const;

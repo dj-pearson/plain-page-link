@@ -74,6 +74,7 @@ const TABLES: Record<string, Row[]> = {
   digest_runs: [],
   lead_activities: [],
   contact_key_dates: [],
+  appointments: [],
   analytics_views: [],
   analytics_events: [],
   // At 14:17 UTC: agent 1 has no zone, so waits for the US daytime; 2 is asleep

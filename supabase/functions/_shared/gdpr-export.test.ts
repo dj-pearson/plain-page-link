@@ -137,6 +137,7 @@ describe('SECTIONS (US-269)', () => {
       'analytics_events',
       'deals',
       'deal_stage_history',
+      'appointments',
     ]) {
       expect(tables).toContain(t);
     }
@@ -161,9 +162,9 @@ describe('supabaseExportReader (US-704)', () => {
   const spec = (key: string) => SECTIONS.find((s) => s.key === key)!;
   const missing = { code: 'PGRST205', message: 'Could not find the table' };
 
-  it('exports deals as empty while the database has no such table', async () => {
+  it('exports deals and appointments as empty while the database has no such table', async () => {
     const reader = answering(missing);
-    for (const key of ['deals', 'dealStageHistory']) {
+    for (const key of ['deals', 'dealStageHistory', 'appointments']) {
       expect(await reader.page(spec(key), 'u', 0, 9)).toEqual({ data: [], error: null });
     }
   });

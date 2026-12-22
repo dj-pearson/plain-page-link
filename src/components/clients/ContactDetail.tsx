@@ -1,6 +1,5 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { MarketingEmailConsent } from '@/components/clients/MarketingEmailConsent';
 import { formatDate } from '@/lib/dateFormat';
 import { formatDistanceToNowWords } from '@/lib/relativeTime';
 import {
@@ -64,9 +63,10 @@ import { touchFrequencyLabel, type TouchDefaults } from '@/lib/touchDefaults';
 import { cn } from '@/lib/utils';
 import { ClientHistory } from './ClientHistory';
 import { KeyDateForm } from './KeyDateForm';
-import { ReferredBy, ReferredClients } from './Referrals';
+import { ReferredClients } from './Referrals';
 import { TouchLink } from './TouchLink';
 import { keepOpenForToast } from '@/lib/keepOpenForToast';
+import { AppointmentsFor } from '@/components/appointments/LazyAppointments';
 import { LazyModal } from '@/components/profile/LazyModal';
 import { useMountOnFirstOpen } from '@/hooks/useMountOnFirstOpen';
 
@@ -81,9 +81,12 @@ const ContactFormDialog = lazy(() =>
 );
 /** A failed prefetch is retried by the click that needs the chunk. */
 const preloadContactForm = () => void loadContactForm().catch(() => undefined);
-/** Behind a closed tab, so it loads when the tab is opened. */
+/** Behind closed tabs, so each loads when its tab is opened. */
 const ActivityPanel = lazy(() =>
   import('./ActivityPanel').then((m) => ({ default: m.ActivityPanel }))
+);
+const DetailsPanel = lazy(() =>
+  import('./DetailsPanel').then((m) => ({ default: m.DetailsPanel }))
 );
 const MergeClientsDialog = lazy(() =>
   import('./MergeClientsDialog').then((m) => ({ default: m.MergeClientsDialog }))
@@ -93,6 +96,28 @@ export interface ContactDetailProps {
   contactId: string;
   open: boolean;
   onOpenChange(open: boolean): void;
+}
+
+function TabPanel({ children }: { children: ReactNode }) {
+  return (
+    <LazyLoadErrorBoundary
+      fallback={
+        <p role="alert" className="text-sm text-muted-foreground">
+          This did not load. Close this client and open them again.
+        </p>
+      }
+    >
+      <Suspense
+        fallback={
+          <div className="flex justify-center py-6">
+            <LoadingSpinner />
+          </div>
+        }
+      >
+        {children}
+      </Suspense>
+    </LazyLoadErrorBoundary>
+  );
 }
 
 function householdRelationLabel(relation: string): string {
@@ -380,6 +405,10 @@ function ContactBody({
       )}
 
       <ReferredClients contactId={contact.id} />
+      <AppointmentsFor
+        scope={{ contactId: contact.id, leadId: contact.lead_id }}
+        preset={{ contactId: contact.id, personName: name }}
+      />
 
       <Separator />
 
@@ -403,27 +432,15 @@ function ContactBody({
         </TabsContent>
 
         <TabsContent value="activity" className="mt-4">
-          <LazyLoadErrorBoundary
-            fallback={
-              <p role="alert" className="text-sm text-muted-foreground">
-                Their activity did not load. Close this and open it again.
-              </p>
-            }
-          >
-            <Suspense
-              fallback={
-                <div className="flex justify-center py-6">
-                  <LoadingSpinner />
-                </div>
-              }
-            >
-              <ActivityPanel contactId={contact.id} />
-            </Suspense>
-          </LazyLoadErrorBoundary>
+          <TabPanel>
+            <ActivityPanel contactId={contact.id} />
+          </TabPanel>
         </TabsContent>
 
         <TabsContent value="details" className="mt-4">
-          <DetailsPanel contact={contact} />
+          <TabPanel>
+            <DetailsPanel contact={contact} />
+          </TabPanel>
         </TabsContent>
       </Tabs>
     </div>
@@ -572,74 +589,6 @@ function KeyDatesPanel({
           Add date
         </Button>
       )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Details
-// ---------------------------------------------------------------------------
-
-function DetailsPanel({ contact }: { contact: Contact }) {
-  const address = [
-    contact.address,
-    [contact.city, contact.state].filter(Boolean).join(', '),
-    contact.zip_code,
-  ]
-    .filter(Boolean)
-    .join(' ');
-  const work = [contact.occupation, contact.employer].filter(Boolean).join(' at ');
-
-  return (
-    <div className="space-y-4">
-      <dl className="grid gap-4 sm:grid-cols-2">
-        <Fact label="Email">
-          {contact.email ? (
-            <TouchLink
-              contact={contact}
-              kind="email"
-              className="break-all underline-offset-4 hover:underline"
-            >
-              {contact.email}
-            </TouchLink>
-          ) : (
-            '—'
-          )}
-        </Fact>
-        <Fact label="Phone">
-          {contact.phone ? (
-            <TouchLink contact={contact} kind="call" className="underline-offset-4 hover:underline">
-              {contact.phone}
-            </TouchLink>
-          ) : (
-            '—'
-          )}
-        </Fact>
-        <Fact label="Prefers">
-          {contact.preferred_contact
-            ? ({ call: 'A call', text: 'A text', email: 'An email' }[contact.preferred_contact] ??
-              contact.preferred_contact)
-            : 'No preference'}
-        </Fact>
-        <Fact label="Address">{address || '—'}</Fact>
-        <Fact label="Work">{work || '—'}</Fact>
-        <Fact label="Referred by">
-          <ReferredBy contact={contact} />
-        </Fact>
-        <Fact label="Source">{contact.source || '—'}</Fact>
-        <Fact label="Client since">{formatDate(new Date(contact.created_at), 'MMM d, yyyy')}</Fact>
-      </dl>
-
-      {contact.notes && (
-        <section aria-labelledby="contact-notes-heading" className="space-y-1">
-          <h3 id="contact-notes-heading" className="text-sm font-semibold text-foreground">
-            Notes
-          </h3>
-          <p className="max-w-prose whitespace-pre-wrap text-sm text-foreground">{contact.notes}</p>
-        </section>
-      )}
-
-      {contact.email && <MarketingEmailConsent contactId={contact.id} />}
     </div>
   );
 }
