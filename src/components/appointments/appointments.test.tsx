@@ -42,6 +42,10 @@ vi.mock('@/integrations/supabase/client', () => ({
     },
   },
 }));
+const callEdgeFunction = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/edgeFunctions', () => ({ callEdgeFunction }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), warning: vi.fn(), error: vi.fn() }));
+vi.mock('sonner', () => ({ toast }));
 vi.mock('@/stores/useAuthStore', () => ({
   useAuthStore: (select: (s: unknown) => unknown) => select({ user: { id: 'agent' } }),
 }));
@@ -90,10 +94,15 @@ const section = (preset = {}) => (
     preset={{ contactId: 'c1', personName: 'Dana Lee', ...preset }}
   />
 );
+type Row = Record<string, unknown>;
 const written = (method: string) =>
   db.calls.filter((c) => c.table === 'appointments' && c.method === method).map((c) => c.args[0]);
 
 beforeEach(() => {
+  vi.clearAllMocks();
+  callEdgeFunction.mockImplementation(async (_name: string, { body }: { body: Row }) =>
+    body.action === 'check' ? { status: 'allowed' } : { status: 'sent', duplicate: false }
+  );
   db.calls = [];
   db.answer = { data: [], error: null };
   // 9:30 PM on July 1 in Chicago, already July 2 in UTC.
@@ -269,5 +278,97 @@ describe('appointments with one person', () => {
     expect(written('update')).toHaveLength(1);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Yes, cancel it' }));
     await waitFor(() => expect(written('update')[1]).toEqual({ status: 'cancelled' }));
+  });
+});
+
+describe('emailing the client (US-727)', () => {
+  const sends = () =>
+    callEdgeFunction.mock.calls.filter(([, o]) => o.body.action === 'send').map(([, o]) => o.body);
+  /** The form for a change to an appointment tomorrow. */
+  const openChange = async (over: Row = {}) => {
+    db.answer.data = [
+      appointment({ starts_at: '2026-07-03T19:00:00Z', ends_at: '2026-07-03T20:00:00Z', ...over }),
+    ];
+    show(section());
+    fireEvent.click(await screen.findByRole('button', { name: /^Change or cancel/ }));
+    return within(await screen.findByRole('dialog', { name: 'Change appointment' }));
+  };
+
+  it('sends nothing unless ticked', async () => {
+    const dialog = await openChange();
+    const tick = dialog.getByRole('checkbox', { name: 'Email Dana the details' });
+    await waitFor(() => expect(tick).toBeEnabled());
+    expect(tick).not.toBeChecked();
+    expect(tick).toHaveAccessibleDescription(/private notes are not included/);
+    fireEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Appointment changed'));
+    expect(sends()).toEqual([]);
+  });
+
+  it('saves first, then sends by id alone, and says it went', async () => {
+    const dialog = await openChange();
+    const tick = dialog.getByRole('checkbox');
+    await waitFor(() => expect(tick).toBeEnabled());
+    fireEvent.click(tick);
+    fireEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith('Appointment changed. Dana was emailed.')
+    );
+    expect(written('update')).toHaveLength(1);
+    expect(sends()).toEqual([{ action: 'send', appointment_id: 'a1' }]);
+  });
+
+  it('says who and why when they cannot be emailed, and cannot be ticked', async () => {
+    callEdgeFunction.mockResolvedValue({
+      status: 'refused',
+      reason: 'suppressed',
+      message: 'Email to this address bounced.',
+    });
+    const dialog = await openChange();
+    expect(await dialog.findByText('Email to this address bounced.')).toBeInTheDocument();
+    expect(dialog.getByRole('checkbox', { name: 'Email Dana the details' })).toBeDisabled();
+  });
+
+  it('is off for a time that has passed, and when the function is not there', async () => {
+    callEdgeFunction.mockRejectedValue(new Error('404'));
+    const dialog = await openChange();
+    expect(
+      await dialog.findByText('Emailing appointments is not available right now.')
+    ).toBeInTheDocument();
+    fireEvent.change(dialog.getByLabelText('Date'), { target: { value: '2026-06-01' } });
+    expect(dialog.getByText(/This time has passed/)).toBeInTheDocument();
+    expect(dialog.getByRole('checkbox')).toBeDisabled();
+  });
+
+  it('keeps the change and warns when the email did not go', async () => {
+    const dialog = await openChange();
+    await waitFor(() => expect(dialog.getByRole('checkbox')).toBeEnabled());
+    fireEvent.click(dialog.getByRole('checkbox'));
+    callEdgeFunction.mockResolvedValue({
+      status: 'refused',
+      reason: 'quota_used',
+      message: 'None left.',
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(toast.warning).toHaveBeenCalledWith(
+        'Appointment changed. Dana was not emailed. None left.',
+        expect.anything()
+      )
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('asks again on cancelling: a tick for the details is not a tick for that', async () => {
+    const dialog = await openChange();
+    await waitFor(() => expect(dialog.getByRole('checkbox')).toBeEnabled());
+    fireEvent.click(dialog.getByRole('checkbox'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel appointment' }));
+    const tick = dialog.getByRole('checkbox', { name: 'Tell Dana by email' });
+    expect(tick).not.toBeChecked();
+    fireEvent.click(tick);
+    fireEvent.click(dialog.getByRole('button', { name: 'Yes, cancel it' }));
+    await waitFor(() => expect(sends()).toEqual([{ action: 'send', appointment_id: 'a1' }]));
+    expect(written('update')).toEqual([{ status: 'cancelled' }]);
   });
 });

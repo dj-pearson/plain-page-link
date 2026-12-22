@@ -192,6 +192,9 @@ describe('refusals', () => {
     ['an unknown purpose', { purpose: 'newsletter' }],
     ['marketing called transactional', { category: 'transactional' }],
     ['a reply with no enquiry named', { category: 'transactional', purpose: 'requested_reply' }],
+    ['a calendar entry on a newsletter', { calendar: { event: {}, stamp: new Date() } }],
+    ['an appointment called marketing', { purpose: 'appointment' }],
+    ['an appointment that names an enquiry', { category: 'transactional', purpose: 'appointment', answersLeadId: LEAD }],
     ['a reply called marketing', { purpose: 'requested_reply', answersLeadId: LEAD }],
   ])('refuses %s before reading anything', async (_name, change) => {
     const { deps, begin, deliver } = setup();
@@ -318,6 +321,22 @@ describe('deliverThroughResend', () => {
     expect((await deliverThroughResend(email, 'key')).outcome).toBe(outcome);
     const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
     expect((init.headers as Record<string, string>)['Idempotency-Key']).toBe('k');
+  });
+
+  it('attaches a calendar entry when there is one, and nothing otherwise (US-727)', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await deliverThroughResend(email, 'key');
+    await deliverThroughResend({ ...email, calendar: { content: 'SUMMARY:Café', method: 'CANCEL' } }, 'key');
+    const [plain, withEntry] = fetchMock.mock.calls.map((c) => JSON.parse(c[1].body as string));
+    expect(plain).not.toHaveProperty('attachments');
+    expect(withEntry.attachments).toEqual([
+      {
+        filename: 'appointment.ics',
+        content: Buffer.from('SUMMARY:Café', 'utf8').toString('base64'),
+        content_type: 'text/calendar; charset=utf-8; method=CANCEL',
+      },
+    ]);
   });
 
   it('does not know when nobody answers, and knows when there is no key', async () => {

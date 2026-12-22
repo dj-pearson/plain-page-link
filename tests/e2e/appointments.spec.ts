@@ -35,7 +35,7 @@ const LEAD: Row = {
 };
 
 async function setUp(page: Page, tableExists = true) {
-  const state = { appointments: [] as Row[] };
+  const state = { appointments: [] as Row[], asked: [] as Record<string, unknown>[] };
   const user = {
     id: USER.id,
     aud: 'authenticated',
@@ -81,6 +81,25 @@ async function setUp(page: Page, tableExists = true) {
   await page.route('**/rest/v1/**', (route) => route.fulfill(json([])));
   await page.route('**/auth/v1/**', (route) => route.fulfill(json(user)));
   await page.route('**/functions/v1/**', (route) => route.fulfill(json({ success: true })));
+  await page.route('**/appointment-email**', (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    const body = route.request().postDataJSON() as Row;
+    state.asked.push(body);
+    return route.fulfill(
+      json({
+        success: true,
+        ...(body.action === 'send'
+          ? { status: 'sent', duplicate: false }
+          : body.lead_id
+            ? {
+                status: 'refused',
+                reason: 'recipient_no_email',
+                message: 'This client has no email address we can use.',
+              }
+            : { status: 'allowed' }),
+      })
+    );
+  });
   await mockOwnProfile(page, () => ({
     id: USER.id,
     username: 'e2eappts',
@@ -131,7 +150,8 @@ async function setUp(page: Page, tableExists = true) {
 
 async function shot(page: Page, path: string) {
   const overflow = await page.evaluate(() => {
-    const d = document.querySelector('[role="dialog"]');
+    // The one on top: a form opens over the lead or client it was opened from.
+    const d = [...document.querySelectorAll('[role="dialog"]')].pop();
     return Math.max(
       document.documentElement.scrollWidth - window.innerWidth,
       d ? d.scrollWidth - d.clientWidth : 0
@@ -177,6 +197,9 @@ for (const [name, viewport] of [
       await page.getByRole('button', { name: /^Change or cancel: Showing/ }).click();
       const change = page.getByRole('dialog', { name: 'Change appointment' });
       await change.getByLabel('Starts').fill('10:15');
+      await expect(
+        change.getByRole('checkbox', { name: 'Email Dana Lee-Montgomery the details' })
+      ).not.toBeChecked();
       await shot(page, testInfo.outputPath('3-change.png'));
       await change.getByRole('button', { name: 'Save changes' }).click();
       await expect(page.getByText('10:15–11:15 AM')).toBeVisible();
@@ -192,6 +215,42 @@ for (const [name, viewport] of [
       await shot(page, testInfo.outputPath('4-client.png'));
     });
 
+    test('emails the client only when ticked, for a new one and a cancelled one', async ({
+      page,
+    }, testInfo) => {
+      const state = await setUp(page);
+      const sends = () => state.asked.filter((b) => b.action === 'send');
+      await page.goto('/dashboard/clients?client=c-1');
+      const client = page.getByRole('dialog', { name: 'Dana Lee-Montgomery' });
+      await client.getByRole('button', { name: 'Add appointment' }).click();
+      const form = page.getByRole('dialog', { name: 'Add an appointment' });
+      const day = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+      await form.getByLabel('Date').fill(day);
+      await form.getByRole('checkbox', { name: /^Email Dana/ }).check();
+      await shot(page, testInfo.outputPath('6-ticked.png'));
+      await form.getByRole('button', { name: 'Add appointment' }).click();
+      await expect(page.getByText(/Appointment added\. Dana .* was emailed\./)).toBeVisible();
+      expect(sends()).toEqual([{ action: 'send', appointment_id: state.appointments[0].id }]);
+
+      const calendar = client.getByRole('button', { name: /^Add to calendar: Showing/ });
+      await calendar.scrollIntoViewIfNeeded();
+      await calendar.click();
+      await expect(page.getByRole('menuitem', { name: 'Google Calendar' })).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath('7-calendar.png') });
+      await page.keyboard.press('Escape');
+
+      await client.getByRole('button', { name: /^Change or cancel: Showing/ }).click();
+      const change = page.getByRole('dialog', { name: 'Change appointment' });
+      await change.getByRole('button', { name: 'Cancel appointment' }).click();
+      await expect(change.getByRole('checkbox', { name: /^Tell Dana/ })).not.toBeChecked();
+      await change.getByRole('checkbox').check();
+      await change.getByRole('button', { name: 'Yes, cancel it' }).scrollIntoViewIfNeeded();
+      await shot(page, testInfo.outputPath('8-cancel.png'));
+      await change.getByRole('button', { name: 'Yes, cancel it' }).click();
+      await expect.poll(() => sends().length).toBe(2);
+      expect(state.appointments[0].status).toBe('cancelled');
+    });
+
     test('adds one from a lead, with the address filled in', async ({ page }, testInfo) => {
       const state = await setUp(page);
       await page.goto('/dashboard/leads?lead=l-1');
@@ -200,6 +259,12 @@ for (const [name, viewport] of [
       const dialog = page.getByRole('dialog', { name: 'Add an appointment' });
       await expect(dialog.getByText('With Sam Poe.')).toBeVisible();
       await expect(dialog.getByLabel('Where')).toHaveValue('9 Oak Ave, Austin');
+      await expect(dialog.getByText('This client has no email address we can use.')).toBeVisible();
+      await expect(
+        dialog.getByRole('checkbox', { name: 'Email Sam Poe the details' })
+      ).toBeDisabled();
+      await dialog.getByRole('checkbox').scrollIntoViewIfNeeded();
+      await shot(page, testInfo.outputPath('5-lead-form.png'));
       await dialog.getByRole('button', { name: 'Add appointment' }).click();
       await expect(lead.getByRole('region', { name: 'Appointments' })).toContainText('Showing');
       expect(state.appointments[0]).toMatchObject({ lead_id: 'l-1', contact_id: null });

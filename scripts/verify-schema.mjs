@@ -4783,6 +4783,83 @@ check('an agent reads their own email consent, opt-outs and sends, and can write
   return out;
 });
 
+// ---------------------------------------------------------------------------
+// US-727: an appointment email skips consent, so it must name an appointment
+//   that exists: the agent's own, with this person, at this version, to come.
+// ---------------------------------------------------------------------------
+check('US-727: an appointment email needs the appointment, its version and its person', () => {
+  const out = [];
+  const id = (n) => `00000000-dead-beef-0000-0000007270${n}`;
+  const [agent, other, contact, second, lead, appt, leadAppt, theirs] = ['01', '02', '11', '12', '21', '31', '32', '33'].map(id);
+  const lit = (v) => (v === null ? 'NULL' : `'${v}'`);
+  const begin = (o = {}) => {
+    const a = { key: `appointment:${appt}:0:${contact}`, contact, lead: null, category: 'transactional', purpose: 'appointment', dry: false, ...o };
+    const r = JSON.parse(
+      q(`SET ROLE service_role; SELECT public.begin_client_email_send('${agent}', '${a.key}', ${lit(a.contact)}, ${lit(a.lead)},
+           'enc:v1:${a.contact ?? a.lead}', 'h727', 'a727', '${a.category}', '${a.purpose}', NULL, 'Subject', ${a.dry})::text;`)[0]
+    );
+    return { ...r, short: r.reason ?? r.state };
+  };
+  const expect = (label, got, want) => {
+    if (String(got) !== String(want)) out.push(`${label}: got "${got}", expected "${want}"`);
+  };
+  try {
+    q(`INSERT INTO auth.users (id, email) VALUES ('${agent}', 'us727a@example.test'), ('${other}', 'us727b@example.test')
+         ON CONFLICT (id) DO NOTHING;
+       INSERT INTO public.user_subscriptions (user_id, plan_id, status, current_period_end)
+         SELECT '${agent}', id, 'active', now() + interval '30 days' FROM public.subscription_plans WHERE name = 'starter';
+       INSERT INTO public.contacts (id, user_id, first_name, relationship, encrypted_email)
+         VALUES ('${contact}', '${agent}', 'C', 'active_buyer', 'enc:v1:${contact}'),
+                ('${second}', '${agent}', 'D', 'active_buyer', 'enc:v1:${second}');
+       INSERT INTO public.leads (id, user_id, lead_type, name, encrypted_email)
+         VALUES ('${lead}', '${agent}', 'buyer', 'L', 'enc:v1:${lead}');
+       INSERT INTO public.appointments (id, user_id, contact_id, lead_id, kind, starts_at, ends_at) VALUES
+         ('${appt}', '${agent}', '${contact}', NULL, 'showing', now() + interval '1 day', now() + interval '25 hours'),
+         ('${leadAppt}', '${agent}', NULL, '${lead}', 'showing', now() + interval '1 day', now() + interval '25 hours'),
+         ('${theirs}', '${other}', NULL, NULL, 'showing', now() + interval '1 day', now() + interval '25 hours');`);
+
+    expect('asking before it is saved', begin({ key: 'appointment:new', dry: true }).short, 'allowed');
+    expect('sending before it is saved', begin({ key: 'appointment:new' }).short, 'invalid_request');
+    expect('a key that names nothing', begin({ key: 'workflow:run:step' }).short, 'invalid_request');
+    expect("a key for somebody else's name", begin({ contact: second }).short, 'invalid_request');
+    expect('called marketing', begin({ category: 'marketing' }).short, 'invalid_request');
+    expect('a client it is not with', begin({ key: `appointment:${appt}:0:${second}`, contact: second }).short, 'no_appointment');
+    expect("another agent's appointment", begin({ key: `appointment:${theirs}:0:${contact}` }).short, 'no_appointment');
+    expect('another version', begin({ key: `appointment:${appt}:1:${contact}` }).short, 'no_appointment');
+    expect('nothing charged', q(`SELECT public.plan_usage('${agent}', 'emails_per_month');`)[0], 0);
+
+    // No consent and no postal address are recorded for anyone here.
+    const first = begin();
+    expect('its own client', first.short, 'claimed');
+    q(`SET ROLE service_role; SELECT public.finish_client_email_send('${first.send_id}', ${first.attempt ?? 1}, 'sent', 'p', NULL);`);
+    expect('the same version again', begin().short, 'sent');
+    expect('its own lead', begin({ key: `appointment:${leadAppt}:0:${lead}`, contact: null, lead }).short, 'claimed');
+
+    q(`UPDATE public.appointments SET location = 'Elsewhere' WHERE id = '${appt}';`);
+    expect('the moved version', begin({ key: `appointment:${appt}:1:${contact}`, dry: true }).short, 'allowed');
+    q(`UPDATE public.appointments SET status = 'cancelled' WHERE id = '${appt}';`);
+    expect('the cancelled version', begin({ key: `appointment:${appt}:2:${contact}`, dry: true }).short, 'allowed');
+
+    q(`INSERT INTO public.email_suppressions (email_hash, source, method) VALUES ('h727', 'resend', 'bounce');`);
+    expect('an address that bounced', begin({ key: `appointment:${appt}:2:${contact}` }).short, 'suppressed');
+    q(`DELETE FROM public.email_suppressions WHERE email_hash = 'h727';`);
+
+    q(`UPDATE public.appointments SET status = 'scheduled', starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = '${leadAppt}';`);
+    const version = q(`SELECT sequence FROM public.appointments WHERE id = '${leadAppt}';`)[0];
+    expect('one that is over', begin({ key: `appointment:${leadAppt}:${version}:${lead}`, contact: null, lead }).short, 'no_appointment');
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+  } finally {
+    try {
+      q(`DELETE FROM public.email_suppressions WHERE email_hash = 'h727';
+         DELETE FROM auth.users WHERE id IN ('${agent}', '${other}');`);
+    } catch {
+      /* best effort */
+    }
+  }
+  return out;
+});
+
 check('begin_client_email_send refuses for free, charges once, and never sends one key twice', () => {
   const out = [];
   const agent = '00000000-dead-beef-0000-000000703b01';

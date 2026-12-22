@@ -28,7 +28,8 @@ import {
   useAppointmentZone,
   type Appointment,
 } from '@/hooks/useAppointments';
-import { useContacts } from '@/hooks/useContacts';
+import { emailAppointment, type AppointmentPerson } from '@/hooks/useAppointmentEmail';
+import { contactName, useContacts } from '@/hooks/useContacts';
 import { supabase } from '@/integrations/supabase/client';
 import {
   appointmentInstants,
@@ -38,6 +39,7 @@ import {
 } from '@/lib/appointments';
 import { timeZoneLabel } from '@/lib/timeZone';
 import { isoToWallTime } from '@/lib/zonedTime';
+import { AppointmentEmailTick } from './AppointmentEmailTick';
 import {
   APPOINTMENT_KINDS,
   type AppointmentKind,
@@ -73,7 +75,7 @@ export function AppointmentFormDialog(props: AppointmentFormDialogProps) {
         <DialogHeader className="text-left">
           <DialogTitle>{appointment ? 'Change appointment' : 'Add an appointment'}</DialogTitle>
           <DialogDescription>
-            {person ? `With ${person}. ` : ''}Only you see this.
+            {person ? `With ${person}. ` : ''}Only you see this, unless you email it.
           </DialogDescription>
         </DialogHeader>
         {isLoading ? (
@@ -143,7 +145,9 @@ function AppointmentForm({
   const [placeTouched, setPlaceTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
-  const isSaving = create.isPending || update.isPending;
+  const [emailing, setEmailing] = useState(false);
+  const [sending, setSending] = useState(false);
+  const isSaving = create.isPending || update.isPending || sending;
 
   const wantsAddress = !appointment && !preset?.location;
   const listingAddress = useListingAddress(wantsAddress ? preset?.listingId : null);
@@ -154,6 +158,35 @@ function AppointmentForm({
   const canChoosePerson = appointment
     ? !appointment.lead_id && !appointment.deal_id
     : !preset?.personName;
+
+  const leadId = appointment ? appointment.lead_id : preset?.leadId;
+  const chosen = contacts.find((c) => c.id === values.contactId);
+  const personName =
+    (chosen && contactName(chosen)) ||
+    (appointment ? appointmentPerson(appointment) : preset?.personName) ||
+    'them';
+  const emailTo: AppointmentPerson | null = values.contactId
+    ? { contact_id: values.contactId }
+    : leadId
+      ? { lead_id: leadId }
+      : null;
+  const typed = appointmentInstants(values, timeZone);
+  const isOver = 'ends_at' in typed && new Date(typed.ends_at).getTime() <= Date.now();
+
+  const wasOver = !!appointment && new Date(appointment.ends_at).getTime() <= Date.now();
+
+  /** After the save, which stands whatever the email does. */
+  const finish = async (saved: string, id: string, canEmail: boolean) => {
+    if (emailing && emailTo && canEmail) {
+      setSending(true);
+      const { ok, message } = await emailAppointment(id, personName);
+      if (ok) toast.success(`${saved}. ${message}`);
+      else toast.warning(`${saved}. ${message}`, { duration: 10_000 });
+    } else {
+      toast.success(saved);
+    }
+    onClose();
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -169,14 +202,16 @@ function AppointmentForm({
       location: location.trim() || null,
       notes: values.notes.trim() || null,
     };
+    let savedId: string;
     try {
       if (appointment) {
+        savedId = appointment.id;
         await update.mutateAsync({
-          id: appointment.id,
+          id: savedId,
           patch: canChoosePerson ? { ...input, contact_id: values.contactId || null } : input,
         });
       } else {
-        await create.mutateAsync({
+        savedId = await create.mutateAsync({
           ...input,
           contact_id: values.contactId || null,
           lead_id: preset?.leadId ?? null,
@@ -184,22 +219,22 @@ function AppointmentForm({
           listing_id: preset?.listingId ?? null,
         });
       }
-      toast.success(appointment ? 'Appointment changed' : 'Appointment added');
-      onClose();
     } catch {
       setError('This did not save. Check your connection and try again.');
+      return;
     }
+    await finish(appointment ? 'Appointment changed' : 'Appointment added', savedId, !isOver);
   };
 
   const cancelIt = async () => {
     if (!appointment) return;
     try {
       await update.mutateAsync({ id: appointment.id, patch: { status: 'cancelled' } });
-      toast.success('Appointment cancelled');
-      onClose();
     } catch {
       setError('This was not cancelled. Check your connection and try again.');
+      return;
     }
+    await finish('Appointment cancelled', appointment.id, !wasOver);
   };
 
   return (
@@ -224,7 +259,11 @@ function AppointmentForm({
         <ClientPicker
           label="Who with? (optional)"
           value={values.contactId}
-          onChange={(contactId) => set({ contactId })}
+          onChange={(contactId) => {
+            set({ contactId });
+            // Ticked for somebody else.
+            setEmailing(false);
+          }}
         />
       )}
 
@@ -300,6 +339,16 @@ function AppointmentForm({
         />
       </div>
 
+      {emailTo && !confirmingCancel && (
+        <AppointmentEmailTick
+          person={emailTo}
+          name={personName}
+          isOver={isOver}
+          checked={emailing}
+          onChange={setEmailing}
+        />
+      )}
+
       {error && (
         <p role="alert" className="text-sm text-red-700">
           {error}
@@ -309,12 +358,25 @@ function AppointmentForm({
       {confirmingCancel ? (
         <div className="space-y-3 border-t border-border pt-4">
           <p className="text-sm text-foreground">Cancel this appointment?</p>
+          {emailTo && (
+            <AppointmentEmailTick
+              person={emailTo}
+              name={personName}
+              isOver={wasOver}
+              isCancelling
+              checked={emailing}
+              onChange={setEmailing}
+            />
+          )}
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
             <Button
               type="button"
               variant="outline"
               className="min-h-[44px]"
-              onClick={() => setConfirmingCancel(false)}
+              onClick={() => {
+                setConfirmingCancel(false);
+                setEmailing(false);
+              }}
             >
               Keep it
             </Button>
@@ -336,7 +398,10 @@ function AppointmentForm({
               type="button"
               variant="ghost"
               className="min-h-[44px] text-red-700 hover:bg-red-50 sm:mr-auto"
-              onClick={() => setConfirmingCancel(true)}
+              onClick={() => {
+                setConfirmingCancel(true);
+                setEmailing(false);
+              }}
             >
               Cancel appointment
             </Button>
