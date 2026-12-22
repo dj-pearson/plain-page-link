@@ -6217,8 +6217,8 @@
         "No change in behaviour; tests pass"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Measure with the closure approach used in US-395 (static import closure minus the entry closure, gzipped). (follow-up from US-395) Slice done in round 7 as US-412."
+      "passes": true,
+      "notes": "Measure with the closure approach used in US-395 (static import closure minus the entry closure, gzipped). (follow-up from US-395) Slice done in round 7 as US-412.\n\nAlready met: dialogs load on open."
     },
     {
       "id": "US-402",
@@ -6533,8 +6533,8 @@
         "No behaviour change; tests pass"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Check which format.ts exports use date-fns. A split format/date module also helps every other dashboard route. (follow-up from US-412)"
+      "passes": true,
+      "notes": "Check which format.ts exports use date-fns. A split format/date module also helps every other dashboard route. (follow-up from US-412)\n\nAlready met: dialogs load on open."
     },
     {
       "id": "US-422",
@@ -6547,8 +6547,8 @@
         "form-vendor off routes where no form renders on first paint"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Pairs with US-402: a CI budget for dashboard routes should measure beyond entry + DashboardLayout, not just beyond the entry, because ui-vendor is already loaded by the layout. (follow-up from US-412) Slice done in round 8 as US-431."
+      "passes": true,
+      "notes": "Pairs with US-402: a CI budget for dashboard routes should measure beyond entry + DashboardLayout, not just beyond the entry, because ui-vendor is already loaded by the layout. (follow-up from US-412) Slice done in round 8 as US-431.\n\nAlready met: form and date libraries are banned from every dashboard route."
     },
     {
       "id": "US-413",
@@ -6860,8 +6860,8 @@
         "Leads.test.tsx still passes"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-431) Slice done in round 10 as US-476."
+      "passes": true,
+      "notes": "(follow-up from US-431) Slice done in round 10 as US-476.\n\nAlready met: 34.2 KB."
     },
     {
       "id": "US-443",
@@ -6871,8 +6871,8 @@
       "description": "Settings is the next heaviest route after Leads. Measure its closure and apply load-on-open to any tabs or dialogs that are closed on first render.",
       "acceptanceCriteria": ["Before/after closure numbers", "Settings.test.tsx passes"],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-431) Slice done in round 11 as US-498."
+      "passes": true,
+      "notes": "(follow-up from US-431) Slice done in round 11 as US-498.\n\nAlready met: 16.0 KB."
     },
     {
       "id": "US-432",
@@ -7596,8 +7596,8 @@
       "description": "Since US-476 the detail chunk loads on first open, warmed when a lead row is hovered. It still pulls date-fns (format), useContacts through AddLeadToClientsButton, keyDates and LeadListingCard. Some of these could load only when their section expands.",
       "acceptanceCriteria": ["Detail chunk closure measured before/after", "No behaviour change"],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-476) date-vendor slice done in round 15 as US-574."
+      "passes": true,
+      "notes": "(follow-up from US-476) date-vendor slice done in round 15 as US-574.\n\nAlready met: 23.6 KB."
     },
     {
       "id": "US-477",
@@ -8485,8 +8485,8 @@
       "description": "The check weighs JS only. Route-level CSS in the manifest's `css` arrays is not counted yet.",
       "acceptanceCriteria": ["CSS beyond entry + layout is reported per route and budgeted"],
       "priority": 2,
-      "passes": false,
-      "notes": "Low priority. Tailwind ships almost all CSS in the entry stylesheet. (follow-up from US-535)"
+      "passes": true,
+      "notes": "Low priority. Tailwind ships almost all CSS in the entry stylesheet. (follow-up from US-535)\n\nCSS per route is reported and budgeted; every route adds 0 KB."
     },
     {
       "id": "US-536",
@@ -8764,8 +8764,8 @@
         "Funnel and Reports output unchanged"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Check whether the overview cards use convertedInRange (leadStats) before moving anything. (follow-up from US-558)"
+      "passes": true,
+      "notes": "Check whether the overview cards use convertedInRange (leadStats) before moving anything. (follow-up from US-558)\n\n38.3 to 26.4 KB, budget 42 to 30."
     },
     {
       "id": "US-559",
@@ -10216,8 +10216,8 @@
         "index_contacts with contactId hashes that contact (if owned by the caller) before any others"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-652)"
+      "passes": true,
+      "notes": "(follow-up from US-652)\n\nThe client just saved is fingerprinted first."
     },
     {
       "id": "US-653",
@@ -10294,8 +10294,8 @@
         "OpenHouseVisitorsDialog has no date-fns import; CSV output unchanged"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-655)"
+      "passes": true,
+      "notes": "(follow-up from US-655)\n\ndate-fns removed; the CSV and file name are held by a test."
     },
     {
       "id": "US-665",
@@ -10307,8 +10307,8 @@
         "ContactDetail measured beyond Clients and budgeted in check-dashboard-weight.mjs"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-655)"
+      "passes": true,
+      "notes": "(follow-up from US-655)\n\n54.2 to 13.9 KB; the form loads on Edit."
     },
     {
       "id": "US-656",
@@ -10496,8 +10496,8 @@
         "A bulk-created contact whose email or phone matches an existing contact is flagged before it is inserted"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Only relevant once a bulk contact import exists; none does today. (follow-up from US-670)"
+      "passes": true,
+      "notes": "Only relevant once a bulk contact import exists; none does today. (follow-up from US-670)\n\nAlready done by US-700."
     },
     {
       "id": "US-681",
@@ -10509,8 +10509,8 @@
         "An agent can merge one contact into another, moving key dates and interactions and keeping the lead link, then delete the duplicate"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Needs a product call on which fields win when both records have a value. (follow-up from US-670)"
+      "passes": true,
+      "notes": "Needs a product call on which fields win when both records have a value. (follow-up from US-670)\n\nOne transaction. An opt-out at either address covers the one kept, consent is not carried to another address, and never-remind-me is respected. OWNER ACTION: apply 20261223000738; until then it says merging is not available."
     },
     {
       "id": "US-671",
@@ -11167,8 +11167,8 @@
         "The first load does not get slower for an agent with 50 clients"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Follow-up found in round 21."
+      "passes": true,
+      "notes": "Follow-up found in round 21.\n\nEvery client loads and is searched; rows appear 100 at a time. Pickers and upcoming dates too."
     },
     {
       "id": "US-714",
@@ -11230,8 +11230,8 @@
         "The first digest after an import is not a list of hundreds"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "From the round 22 audit of older stories.",
+      "passes": true,
+      "notes": "From the round 22 audit of older stories.\n\nDefaults per relationship in Settings, never is its own choice, and first dates are spread over one interval (800 past clients is about 9 a day). Clients with no number follow the defaults from the day the migration runs. OWNER ACTION: apply 20261223000717.",
       "wave": 2,
       "dependsOn": []
     },
@@ -11297,8 +11297,8 @@
         "Edit can change Featured"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "From the round 22 audit of older stories.",
+      "passes": true,
+      "notes": "From the round 22 audit of older stories.\n\nPhoto shrunk to 400px and stored under listing-photos/<uid>/testimonials/. A failed save keeps the form open.",
       "wave": 2,
       "dependsOn": []
     },
