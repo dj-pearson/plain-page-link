@@ -25,6 +25,7 @@ import { supabase, supabaseConfig } from '@/integrations/supabase/client';
 import { APP_ICON_SIZES, appIconObjectName, avatarAppIconUrls } from '@/lib/avatarAppIcon';
 import { avatarObjectName, avatarVariantUrl } from '@/lib/avatarVariant';
 import { logger } from '@/lib/logger';
+import { isUsedElsewhere } from '@/lib/profileImageUse';
 import {
   AVATAR_SHRINK,
   PROFILE_IMAGE_CACHE_CONTROL,
@@ -68,23 +69,6 @@ function giveUpOn(avatarUrl: string): void {
   } catch {
     // Private mode: it is tried again next visit.
   }
-}
-
-/**
- * Whether anything of the agent's besides avatar_url uses the photo. The page
- * builder copies the photo's URL into a bio block, so deleting the object
- * would break that block. Throws when it cannot tell.
- */
-async function isUsedElsewhere(userId: string, avatarUrl: string): Promise<boolean> {
-  const [pages, profile] = await Promise.all([
-    supabase.from('custom_pages').select('blocks, seo').eq('user_id', userId),
-    supabase.from('profiles').select('og_image').eq('id', userId).single(),
-  ]);
-  if (pages.error) throw pages.error;
-  if (profile.error) throw profile.error;
-  return (
-    profile.data.og_image === avatarUrl || JSON.stringify(pages.data ?? []).includes(avatarUrl)
-  );
 }
 
 async function removeQuietly(userId: string, names: string[]): Promise<void> {
