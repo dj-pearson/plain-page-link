@@ -50,6 +50,7 @@ const OWNER_FIELD: Record<string, string> = {
   contact_key_dates: 'user_id',
   contact_interactions: 'user_id',
   open_houses: 'user_id',
+  deals: 'user_id',
 };
 
 // ============================================================

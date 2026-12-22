@@ -1743,6 +1743,148 @@ check('client sphere is per-agent and open houses hide private notes', () => {
 });
 
 // ---------------------------------------------------------------------------
+// 7c. Deals (US-704, 20261222000704).
+//
+//     A deal carries a price and a commission and points at three other tables,
+//     so what is asserted is: only its owner sees it (a teammate holding the
+//     lead does not), it cannot be hung off another agent's client, lead or
+//     listing on insert or on update, by the owner or by the service role; the
+//     history is written by the database and cannot be written by the agent;
+//     deleting a client, lead or listing leaves the deal; deleting the account
+//     does not.
+// ---------------------------------------------------------------------------
+check('deals are owner-only, keep their history and outlive what they point at', () => {
+  const out = [];
+  const id = (n) => `00000000-dead-beef-0000-0000000704${n}`;
+  const [a, b] = [id('a1'), id('b1')];
+  const own = { contact: id('a2'), lead: id('a3'), listing: id('a4') };
+  const theirs = { contact: id('b2'), lead: id('b3'), listing: id('b4') };
+  const deal = id('a5');
+  const as = (who, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${who}'; ${sql}`);
+  const refused = (fn) => {
+    try {
+      fn();
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  const insert = (cols) => {
+    const row = { user_id: a, contact_id: own.contact, side: 'buy', stage: 'consultation', ...cols };
+    const values = Object.values(row).map((v) => (v === null ? 'NULL' : `'${v}'`));
+    return `INSERT INTO public.deals (${Object.keys(row).join(', ')}) VALUES (${values.join(', ')});`;
+  };
+  const cleanUp = `RESET ROLE; DELETE FROM auth.users WHERE id IN ('${a}', '${b}');`;
+  try {
+    q(cleanUp);
+    q(`
+      INSERT INTO auth.users (id, email) VALUES ('${a}', 'deals-a@example.test'), ('${b}', 'deals-b@example.test');
+      INSERT INTO public.profiles (id, username) VALUES ('${a}', 'verifydeals-a'), ('${b}', 'verifydeals-b')
+        ON CONFLICT (id) DO NOTHING;
+      INSERT INTO public.contacts (id, user_id, first_name) VALUES
+        ('${own.contact}', '${a}', 'Pat'), ('${theirs.contact}', '${b}', 'Sam');
+      INSERT INTO public.leads (id, user_id, lead_type, name, assigned_to) VALUES
+        ('${own.lead}', '${a}', 'buyer', 'Pat', '${b}'), ('${theirs.lead}', '${b}', 'buyer', 'Sam', '${a}');
+      INSERT INTO public.listings (id, user_id, address, city, price, status) VALUES
+        ('${own.listing}', '${a}', '1 Verify Way', 'Testville', '500000', 'active'),
+        ('${theirs.listing}', '${b}', '2 Verify Way', 'Testville', '500000', 'active');
+    `);
+
+    as(a, insert({ id: deal, lead_id: own.lead, listing_id: own.listing, commission_type: 'percent', commission_value: 2.5 }));
+
+    // Agent B holds the lead (assigned_to) and still sees neither deal nor history.
+    const [seen] = as(b, `SELECT (SELECT count(*) FROM public.deals) + (SELECT count(*) FROM public.deal_stage_history);`);
+    if (seen !== '0') out.push(`the teammate the lead is assigned to can read ${seen} of the owner's deal rows`);
+    as(b, `UPDATE public.deals SET notes = 'x' WHERE id = '${deal}'; DELETE FROM public.deals WHERE id = '${deal}';`);
+    const [untouched] = q(`SELECT count(*) FROM public.deals WHERE id = '${deal}' AND notes IS NULL;`);
+    if (untouched !== '1') out.push("another agent changed or deleted this agent's deal");
+    if (!refused(() => as(b, insert({ contact_id: theirs.contact })))) out.push('an agent could create a deal owned by somebody else');
+    for (const table of ['deals', 'deal_stage_history']) {
+      const [can] = q(`SELECT has_table_privilege('anon', 'public.${table}', 'SELECT,INSERT,UPDATE,DELETE')::text;`);
+      if (can !== 'false') out.push(`anon holds a privilege on ${table}`);
+    }
+
+    for (const [name, value] of Object.entries(theirs)) {
+      const column = `${name}_id`;
+      const update = `UPDATE public.deals SET ${column} = '${value}' WHERE id = '${deal}';`;
+      if (!refused(() => as(a, insert({ [column]: value })))) out.push(`a deal could be created with another agent's ${name}`);
+      if (!refused(() => as(a, update))) out.push(`a deal could be moved to another agent's ${name}`);
+      if (!refused(() => q(insert({ [column]: value })))) out.push(`the service role could create a deal with another agent's ${name}`);
+      if (!refused(() => q(update))) out.push(`the service role could move a deal to another agent's ${name}`);
+    }
+    if (!refused(() => as(a, `UPDATE public.deals SET user_id = '${b}' WHERE id = '${deal}';`))) out.push('a deal could be given to another agent');
+
+    const invalid = {
+      'no client': { contact_id: null },
+      'a seller stage on a buyer deal': { stage: 'on_market' },
+      'a buyer stage on a seller deal': { side: 'sell', stage: 'touring' },
+      'an unknown side': { side: 'both' },
+      'a commission with no type': { commission_value: 3 },
+      'a commission type with no value': { commission_type: 'flat' },
+      'a commission over 100 percent': { commission_type: 'percent', commission_value: 101 },
+      'a won deal with no closing date': { status: 'won', final_price: 1 },
+      'a lost deal with no reason': { status: 'lost', lost_reason: ' ' },
+      'a zero price': { expected_price: 0 },
+    };
+    for (const [what, cols] of Object.entries(invalid)) {
+      if (!refused(() => as(a, insert(cols)))) out.push(`a deal was accepted with ${what}`);
+    }
+    if (!refused(() => as(a, `UPDATE public.deals SET side = 'sell' WHERE id = '${deal}';`))) out.push('a deal could change sides');
+
+    // An edit is not a move; a move is recorded, and its date is the database's.
+    as(a, `UPDATE public.deals SET notes = 'edited', stage_changed_at = '2020-01-01' WHERE id = '${deal}';`);
+    as(a, `UPDATE public.deals SET stage = 'touring', stage_changed_at = '2020-01-01' WHERE id = '${deal}';`);
+    as(a, `UPDATE public.deals SET status = 'won', actual_close_date = '2026-12-01', final_price = 500000 WHERE id = '${deal}';`);
+    const history = as(a, `
+      SELECT concat_ws('>', coalesce(from_stage, '-'), to_stage, coalesce(from_status, '-'), to_status)
+        FROM public.deal_stage_history WHERE deal_id = '${deal}' ORDER BY changed_at;`).join(' ');
+    const expected = '->consultation>->open consultation>touring>open>open touring>touring>open>won';
+    if (history !== expected) out.push(`the stage history reads "${history}"; expected "${expected}"`);
+    const [forged] = q(`SELECT count(*) FROM public.deals WHERE id = '${deal}' AND stage_changed_at < now() - interval '1 day';`);
+    if (forged !== '0') out.push('the browser could set stage_changed_at');
+    for (const sql of [
+      `INSERT INTO public.deal_stage_history (deal_id, user_id, to_stage, to_status) VALUES ('${deal}', '${a}', 'offer', 'open');`,
+      `UPDATE public.deal_stage_history SET changed_at = '2020-01-01';`,
+      `DELETE FROM public.deal_stage_history;`,
+    ]) {
+      if (!refused(() => as(a, sql))) out.push(`an agent could write their own stage history: ${sql.slice(0, 40)}`);
+    }
+
+    // The address is kept from the listing; the closed sale outlives all three.
+    as(a, `DELETE FROM public.contacts WHERE id = '${own.contact}'; DELETE FROM public.leads WHERE id = '${own.lead}';
+           DELETE FROM public.listings WHERE id = '${own.listing}';`);
+    const [kept] = q(`
+      SELECT concat_ws('|', status, final_price, property_address, coalesce(contact_id, lead_id, listing_id)::text,
+             (SELECT count(*) FROM public.deal_stage_history h WHERE h.deal_id = d.id))
+        FROM public.deals d WHERE id = '${deal}';`);
+    if (kept !== 'won|500000.00|1 Verify Way, Testville|3') out.push(`after its client, lead and listing were deleted the deal reads "${kept}"`);
+
+    // Two tabs cannot turn one lead into two clients.
+    as(b, `INSERT INTO public.contacts (user_id, first_name, lead_id) VALUES ('${b}', 'Sam', '${theirs.lead}');`);
+    if (!refused(() => as(b, `INSERT INTO public.contacts (user_id, first_name, lead_id) VALUES ('${b}', 'Sam', '${theirs.lead}');`))) {
+      out.push('one lead could become two clients of the same agent');
+    }
+
+    // Erasing the account takes the deals, live references and all.
+    q(insert({ user_id: b, contact_id: theirs.contact, lead_id: theirs.lead, listing_id: theirs.listing }));
+    q(`DELETE FROM auth.users WHERE id IN ('${a}', '${b}');`);
+    const [left] = q(`
+      SELECT (SELECT count(*) FROM public.deals WHERE user_id IN ('${a}', '${b}'))
+           + (SELECT count(*) FROM public.deal_stage_history WHERE user_id IN ('${a}', '${b}'));`);
+    if (left !== '0') out.push(`${left} deal rows are left after the account was deleted`);
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').filter((l) => l.includes('ERROR')).join('; ') || String(e.message));
+  } finally {
+    try {
+      q(cleanUp);
+    } catch {
+      /* cleanup is best effort */
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // 7b2. Unpublishing a page hides everything on it (US-308).
 //
 //      The profile row has been gated on is_published since 20260808000002,

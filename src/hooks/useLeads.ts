@@ -90,6 +90,31 @@ function leadsQuery(
   return query.order('created_at', { ascending: false });
 }
 
+/**
+ * One of the agent's own leads, decrypted; null when it is not theirs or is
+ * gone. Unlike the list, this throws when the contact details could not be
+ * read: it is used to make a client from the lead, and a blank email and phone
+ * would be saved as if the lead had none.
+ */
+export async function fetchOwnLead(userId: string, leadId: string): Promise<Lead | null> {
+  const { data, error } = await supabase
+    .from('leads')
+    .select(LEAD_COLUMNS)
+    .eq('id', leadId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const details = (await decryptLeadContacts([data.id])).get(data.id);
+  if (!details) throw new Error('The contact details of this lead could not be read');
+  return {
+    ...data,
+    email: details.email,
+    phone: details.phone,
+    contact_locked: details.locked === true,
+  };
+}
+
 /** pii-crypto decrypts at most 100 rows per call (MAX_ROWS). */
 const EXPORT_BATCH = 100;
 /** A ceiling so a runaway export cannot loop forever. */

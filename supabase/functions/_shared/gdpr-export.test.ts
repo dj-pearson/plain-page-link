@@ -12,6 +12,7 @@ import {
   readAllRows,
   sectionCounts,
   SECTIONS,
+  supabaseExportReader,
   startExportDownload,
   writeExportDocument,
   type CollectedSections,
@@ -132,6 +133,8 @@ describe('SECTIONS (US-269)', () => {
       'team_members',
       'api_keys',
       'analytics_events',
+      'deals',
+      'deal_stage_history',
     ]) {
       expect(tables).toContain(t);
     }
@@ -140,6 +143,32 @@ describe('SECTIONS (US-269)', () => {
   it('has unique keys', () => {
     const keys = SECTIONS.map((s) => s.key);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe('supabaseExportReader (US-704)', () => {
+  const answering = (error: { code: string; message: string }) => {
+    const chain = {
+      select: () => chain,
+      eq: () => chain,
+      order: () => chain,
+      range: async () => ({ data: null, error }),
+    };
+    return supabaseExportReader({ from: () => chain } as never);
+  };
+  const spec = (key: string) => SECTIONS.find((s) => s.key === key)!;
+  const missing = { code: 'PGRST205', message: 'Could not find the table' };
+
+  it('exports deals as empty while the database has no such table', async () => {
+    const reader = answering(missing);
+    for (const key of ['deals', 'dealStageHistory']) {
+      expect(await reader.page(spec(key), 'u', 0, 9)).toEqual({ data: [], error: null });
+    }
+  });
+
+  it('still fails on any other error, and for any other table', async () => {
+    expect((await answering({ code: '57014', message: 'timeout' }).page(spec('deals'), 'u', 0, 9)).error).toBeTruthy();
+    expect((await answering(missing).page(spec('leads'), 'u', 0, 9)).error).toBeTruthy();
   });
 });
 

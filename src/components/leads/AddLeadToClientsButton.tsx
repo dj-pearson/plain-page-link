@@ -15,52 +15,23 @@
  */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import { HeartHandshake, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuthStore } from '@/stores/useAuthStore';
-import { useContacts } from '@/hooks/useContacts';
+import { MATCHED_ON_LABEL, matchName, useLeadClient } from '@/hooks/useLeadClient';
 import { usePlanUsage } from '@/hooks/usePlanUsage';
 import { toastSaveError } from '@/lib/planLimitToast';
-import { relationshipForLead, splitName } from '@/lib/leadToClient';
 import { findContactsMatchingLead, type ContactMatchForLead } from '@/lib/pii';
 import { logger } from '@/lib/logger';
 import type { Lead } from '@/types/lead';
 
-const MATCHED_ON_LABEL: Record<ContactMatchForLead['matched_on'], string> = {
-  email: 'same email',
-  phone: 'same phone',
-  email_and_phone: 'same email and phone',
-};
-
-function matchName(m: ContactMatchForLead): string {
-  return [m.first_name, m.last_name].filter(Boolean).join(' ');
-}
-
 export function AddLeadToClientsButton({ lead }: { lead: Lead }) {
-  const { user } = useAuthStore();
-  const { createContact, updateContact } = useContacts();
+  const client = useLeadClient(lead);
+  const { existing } = client;
   const { planName } = usePlanUsage();
   const [checking, setChecking] = useState(false);
   const [matches, setMatches] = useState<ContactMatchForLead[] | null>(null);
-
-  const existing = useQuery({
-    queryKey: ['contacts', 'by-lead', lead.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('contacts')
-        .select('id')
-        .eq('user_id', user?.id ?? '')
-        .eq('lead_id', lead.id)
-        .maybeSingle();
-      if (error) throw error;
-      return data?.id ?? null;
-    },
-    enabled: !!user?.id,
-  });
 
   if (existing.isLoading) return null;
   // A locked lead has no contact details to carry across; converting it now
@@ -80,15 +51,7 @@ export function AddLeadToClientsButton({ lead }: { lead: Lead }) {
 
   const createFromLead = async () => {
     try {
-      await createContact.mutateAsync({
-        ...splitName(lead.name),
-        email: lead.email,
-        phone: lead.phone,
-        relationship: relationshipForLead(lead.lead_type),
-        source: lead.source ?? 'lead',
-        lead_id: lead.id,
-        notes: lead.message ?? null,
-      });
+      await client.createFromLead();
       setMatches(null);
       await existing.refetch();
       toast.success(`${lead.name} added to your clients`, {
@@ -122,7 +85,7 @@ export function AddLeadToClientsButton({ lead }: { lead: Lead }) {
 
   const linkTo = async (match: ContactMatchForLead) => {
     try {
-      await updateContact.mutateAsync({ id: match.id, input: { lead_id: lead.id } });
+      await client.linkTo(match.id);
       setMatches(null);
       await existing.refetch();
       toast.success(`Linked to ${matchName(match)}`, {
@@ -133,7 +96,7 @@ export function AddLeadToClientsButton({ lead }: { lead: Lead }) {
     }
   };
 
-  const busy = createContact.isPending || updateContact.isPending;
+  const busy = client.isCreating || client.isLinking;
   const open = !!matches && matches.length > 0;
 
   return (
@@ -149,10 +112,10 @@ export function AddLeadToClientsButton({ lead }: { lead: Lead }) {
           size="sm"
           className="min-h-[44px] sm:min-h-0"
           onClick={() => void handleAdd()}
-          disabled={checking || createContact.isPending}
+          disabled={checking || client.isCreating}
         >
           <UserPlus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          {checking ? 'Checking…' : createContact.isPending ? 'Adding…' : 'Add to clients'}
+          {checking ? 'Checking…' : client.isCreating ? 'Adding…' : 'Add to clients'}
         </Button>
       </PopoverAnchor>
       <PopoverContent
@@ -204,7 +167,7 @@ export function AddLeadToClientsButton({ lead }: { lead: Lead }) {
                 disabled={busy}
               >
                 <UserPlus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                {createContact.isPending ? 'Adding…' : 'Add as a new client'}
+                {client.isCreating ? 'Adding…' : 'Add as a new client'}
               </Button>
               <Button
                 variant="ghost"

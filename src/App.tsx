@@ -99,6 +99,7 @@ const DashboardLayout = lazy(() => import('./components/layout/DashboardLayout')
 const Overview = lazy(() => import('./pages/dashboard/Overview'));
 const Listings = lazy(() => import('./pages/dashboard/Listings'));
 const Leads = lazy(() => import('./pages/dashboard/Leads'));
+const Pipeline = lazy(() => import('./pages/dashboard/Pipeline'));
 const Clients = lazy(() => import('./pages/dashboard/Clients'));
 const OpenHouses = lazy(() => import('./pages/dashboard/OpenHouses'));
 const Profile = lazy(() => import('./pages/dashboard/Profile'));
@@ -383,6 +384,7 @@ function App() {
                 <Route path="listings" element={<Listings />} />
                 <Route path="quick-actions" element={<QuickActionsDashboard />} />
                 <Route path="leads" element={<Leads />} />
+                <Route path="pipeline" element={<Pipeline />} />
                 <Route path="clients" element={<Clients />} />
                 <Route path="open-houses" element={<OpenHouses />} />
                 <Route path="page-builder" element={<PageBuilderEditor />} />

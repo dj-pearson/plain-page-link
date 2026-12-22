@@ -4,6 +4,7 @@
  */
 
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Dialog,
   DialogContent,
@@ -43,6 +44,7 @@ import {
   Megaphone,
   Link2,
   Smartphone,
+  SquareKanban,
   Trash2,
 } from 'lucide-react';
 import {
@@ -438,8 +440,17 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
                 </DialogDescription>
               </div>
             </div>
-            <div className="mr-6 flex-shrink-0">
+            <div className="mr-6 flex flex-shrink-0 flex-col items-end gap-2">
               <AddLeadToClientsButton lead={lead} />
+              {/* The owner's only: a deal cannot hang off a teammate's lead. */}
+              {lead.user_id === currentUserId && !lead.contact_locked && (
+                <Button asChild variant="outline" size="sm" className="min-h-[44px] sm:min-h-0">
+                  <Link to={`/dashboard/pipeline?new=1&lead=${lead.id}`}>
+                    <SquareKanban className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                    Start a deal
+                  </Link>
+                </Button>
+              )}
             </div>
           </div>
 

@@ -76,6 +76,7 @@ export const DASHBOARD_ROUTES = [
   { src: 'src/pages/dashboard/Listings.tsx', maxKb: 37 },
   { src: 'src/pages/dashboard/Leads.tsx', maxKb: 35 },
   { src: 'src/pages/dashboard/Clients.tsx', maxKb: 18 },
+  { src: 'src/pages/dashboard/Pipeline.tsx', maxKb: 13 },
   { src: 'src/pages/dashboard/OpenHouses.tsx', maxKb: 33 },
   { src: 'src/pages/dashboard/Profile.tsx', maxKb: 18 },
   { src: 'src/pages/dashboard/Theme.tsx', maxKb: 23 },

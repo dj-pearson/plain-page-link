@@ -38,7 +38,7 @@ describe('dashboard navigation', () => {
     expect(routes.length).toBeGreaterThan(10);
   });
 
-  it('offers nine primary destinations, in the order the story sets', () => {
+  it('offers ten primary destinations, in the order the story sets', () => {
     expect(PRIMARY_NAV.map((item) => item.label)).toEqual([
       'Overview',
       'Profile',
@@ -46,6 +46,7 @@ describe('dashboard navigation', () => {
       'Listings',
       'Open Houses',
       'Leads',
+      'Pipeline',
       'Clients',
       'Analytics',
       'Settings',
