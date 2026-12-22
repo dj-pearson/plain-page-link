@@ -289,6 +289,19 @@ describe('useMLLeadScoring', () => {
       expect(score!).toBeDefined();
       expect(score!.leadId).toBe('lead-123');
     });
+
+    // The Leads page does this for each row; setting state here crashed it.
+    it('can be called while rendering', () => {
+      const { result } = renderHook(
+        () => {
+          const { scoreLeadObject, getAllCachedScores } = useMLLeadScoring();
+          return { score: scoreLeadObject(createMockLead()), cached: getAllCachedScores() };
+        },
+        { wrapper: createWrapper() }
+      );
+      expect(result.current.score.leadId).toBe('lead-123');
+      expect(result.current.cached).toEqual([]);
+    });
   });
 
   describe('recordConversion', () => {

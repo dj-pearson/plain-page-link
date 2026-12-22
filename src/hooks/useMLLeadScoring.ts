@@ -236,14 +236,11 @@ export function useMLLeadScoring(options: UseMLLeadScoringOptions = {}) {
   // Lead Scoring Functions
   // ============================================================================
 
-  /**
-   * Score a single lead
-   */
-  const scoreLead = useCallback(
+  /** Works a score out and stores nothing, so it is safe while rendering. */
+  const computeScore = useCallback(
     (leadId: string, features: LeadFeatures): LeadScore => {
       const result = scorer.scoreLead(leadId, features);
-
-      const leadScore: LeadScore = {
+      return {
         leadId,
         score: result.score,
         priority: result.priority,
@@ -253,13 +250,22 @@ export function useMLLeadScoring(options: UseMLLeadScoringOptions = {}) {
         mlPrediction: result.mlPrediction,
         scoredAt: new Date(),
       };
+    },
+    [scorer]
+  );
 
-      // Cache the score
+  /**
+   * Score a single lead and keep the result in the cache. Not while rendering:
+   * it sets state.
+   */
+  const scoreLead = useCallback(
+    (leadId: string, features: LeadFeatures): LeadScore => {
+      const leadScore = computeScore(leadId, features);
       setScoredLeads((prev) => new Map(prev).set(leadId, leadScore));
 
       return leadScore;
     },
-    [scorer]
+    [computeScore]
   );
 
   /**
@@ -310,13 +316,17 @@ export function useMLLeadScoring(options: UseMLLeadScoringOptions = {}) {
   /**
    * Score a Lead object directly. `listingViews` is how many homes they opened
    * before the enquiry (useLeadListingViews).
+   *
+   * Does not touch the cache: the Leads page calls this for every row while
+   * rendering, and setting state there re-rendered it until React gave up, so
+   * the page crashed for anyone who had a lead (US-599).
    */
   const scoreLeadObject = useCallback(
     (lead: Lead, listingViews = 0): LeadScore => {
       const features = extractFeaturesFromLead(lead, listingViews);
-      return scoreLead(lead.id, features);
+      return computeScore(lead.id, features);
     },
-    [scoreLead, extractFeaturesFromLead]
+    [computeScore, extractFeaturesFromLead]
   );
 
   /**
