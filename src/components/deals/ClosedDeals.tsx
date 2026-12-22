@@ -9,7 +9,13 @@ const ClosedDealsList = lazy(() =>
   import('./ClosedDealsList').then((m) => ({ default: m.ClosedDealsList }))
 );
 
-export function ClosedDeals({ startOpen = false }: { startOpen?: boolean }) {
+interface ClosedDealsProps {
+  startOpen?: boolean;
+  /** The deal a link came here for (US-715). */
+  dealId?: string | null;
+}
+
+export function ClosedDeals({ startOpen = false, dealId = null }: ClosedDealsProps) {
   const [isOpen, setIsOpen] = useState(startOpen);
   const { mounted } = useMountOnFirstOpen(isOpen);
 
@@ -40,7 +46,7 @@ export function ClosedDeals({ startOpen = false }: { startOpen?: boolean }) {
                 </p>
               }
             >
-              <ClosedDealsList />
+              <ClosedDealsList dealId={dealId} />
             </Suspense>
           </LazyLoadErrorBoundary>
         )}

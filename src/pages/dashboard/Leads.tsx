@@ -24,7 +24,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useLeads, fetchAllLeads } from '@/hooks/useLeads';
+import { useLeads, fetchAllLeads, fetchVisibleLead } from '@/hooks/useLeads';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -62,7 +62,6 @@ import type { Lead } from '@/types/lead';
 import { useMLLeadScoring } from '@/hooks/useMLLeadScoring';
 import type { LeadScore } from '@/hooks/useMLLeadScoring';
 import { logger } from '@/lib/logger';
-import { describeLeadOrigin } from '@/lib/leadAttribution';
 import { timeAgo } from '@/lib/timeAgo';
 import { useLeadListingViews } from '@/hooks/useLeadListingViews';
 import { useLeadStats } from '@/hooks/useLeadStats';
@@ -366,17 +365,41 @@ export default function Leads() {
   // The trigger has always written data.lead_id and nothing ever read it, so
   // an agent told about a lead was left to go find it (US-103). The param is
   // cleared once consumed so a later close does not reopen the modal.
+  //
+  // A client's enquiries link to leads of any age, so one the list has not
+  // loaded, or is filtering out, is read by itself (US-715).
+  const userId = user?.id;
   useEffect(() => {
     const wanted = searchParams.get('lead');
-    if (!wanted || !leads.length) return;
+    if (!wanted || isLoading || !userId) return;
+    let cancelled = false;
+    const open = (lead: Lead | null, problem = 'It may have been deleted.') => {
+      if (cancelled) return;
+      if (lead) {
+        setSelectedLead(lead);
+        setShowLeadDetail(true);
+      } else {
+        toast({
+          title: 'That lead could not be opened',
+          description: problem,
+          variant: 'destructive',
+        });
+      }
+      const next = new URLSearchParams(searchParams);
+      next.delete('lead');
+      setSearchParams(next, { replace: true });
+    };
     const match = leads.find((l) => l.id === wanted);
-    if (!match) return;
-    setSelectedLead(match);
-    setShowLeadDetail(true);
-    const next = new URLSearchParams(searchParams);
-    next.delete('lead');
-    setSearchParams(next, { replace: true });
-  }, [searchParams, leads, setSearchParams]);
+    if (match) open(match);
+    else {
+      fetchVisibleLead(userId, wanted).then(open, () =>
+        open(null, 'Check your connection and try again.')
+      );
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams, leads, isLoading, userId, setSearchParams, toast]);
 
   const handleLeadClick = (lead: Lead) => {
     setSelectedLead(lead);
@@ -544,10 +567,11 @@ export default function Leads() {
     let exportLeads: Lead[];
     let truncated = false;
     let exportToCSV: (typeof import('@/lib/exportUtils'))['exportToCSV'];
+    let leadsCsv: (typeof import('@/lib/leadsCsv'))['leadsCsv'];
     try {
       // The CSV writer is only needed here, so it loads with the leads it
       // writes rather than with the page (US-476).
-      const [all, exportUtils] = await Promise.all([
+      const [all, exportUtils, columns] = await Promise.all([
         fetchAllLeads(user.id, {
           status: statusFilter,
           leadType: typeFilter,
@@ -556,8 +580,10 @@ export default function Leads() {
           assignee: assigneeFilter,
         }),
         import('@/lib/exportUtils'),
+        import('@/lib/leadsCsv'),
       ]);
       exportToCSV = exportUtils.exportToCSV;
+      leadsCsv = columns.leadsCsv;
       truncated = all.truncated;
       exportLeads = needsAttentionOnly ? all.leads.filter(isNeedsAttention) : all.leads;
     } catch (err) {
@@ -581,53 +607,7 @@ export default function Leads() {
       return;
     }
 
-    // exportToCSV quotes any cell containing a comma, quote or newline. The
-    // hand-rolled version this replaced quoted only `message`, so a lead named
-    // "Smith, John" split into two columns in Excel and shifted every field
-    // after it. It also exported every lead rather than the filtered set
-    // (US-104).
-    exportToCSV({
-      title: 'Leads',
-      headers: [
-        'Name',
-        'Email',
-        'Phone',
-        'Type',
-        'Status',
-        'Source',
-        // The form's own label ('contact_form') answers a different question
-        // from the campaign that produced the lead, so both are exported
-        // (US-189). An agent reconciling ad spend needs the campaign columns
-        // in the same sheet as the leads.
-        'Channel',
-        'Campaign',
-        'Medium',
-        'Referred By',
-        'Device',
-        'Message',
-        'Created At',
-        'First Responded At',
-      ],
-      rows: exportLeads.map((lead) => {
-        const origin = describeLeadOrigin(lead);
-        return [
-          lead.name,
-          lead.email ?? '',
-          lead.phone ?? '',
-          lead.lead_type ?? '',
-          lead.status ?? '',
-          lead.source ?? '',
-          origin.label,
-          lead.utm_campaign ?? '',
-          lead.utm_medium ?? '',
-          origin.referrerHost ?? '',
-          lead.device ?? '',
-          lead.message ?? '',
-          lead.created_at ? new Date(lead.created_at).toLocaleDateString() : '',
-          lead.first_responded_at ? new Date(lead.first_responded_at).toLocaleString() : '',
-        ];
-      }),
-    });
+    exportToCSV(leadsCsv(exportLeads));
 
     toast({
       title: 'Leads exported',

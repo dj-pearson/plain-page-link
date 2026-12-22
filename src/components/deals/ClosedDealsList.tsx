@@ -2,7 +2,7 @@
  * The list under "Closed and lost deals" (US-707), with the dialogs it opens.
  * Loaded when the list is: most visits to the pipeline never open it.
  */
-import { lazy, useState } from 'react';
+import { lazy, useCallback, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { SectionLoadError } from '@/components/dashboard/SectionLoadError';
 import { LazyModal } from '@/components/profile/LazyModal';
@@ -31,10 +31,15 @@ function outcome(deal: Deal): string {
     .join(' ');
 }
 
-export function ClosedDealsList() {
+export function ClosedDealsList({ dealId = null }: { dealId?: string | null }) {
   const [action, setAction] = useState<{ kind: 'correct' | 'reopen'; deal: Deal } | null>(null);
   const { data: deals, isError, refetch } = useClosedDeals();
   const close = () => setAction(null);
+  // Runs once, when the row a link asked for is drawn.
+  const showRow = useCallback((row: HTMLLIElement | null) => {
+    row?.scrollIntoView({ block: 'center' });
+    row?.focus({ preventScroll: true });
+  }, []);
 
   return (
     <>
@@ -59,7 +64,8 @@ export function ClosedDealsList() {
               return (
                 <li
                   key={deal.id}
-                  className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+                  {...(deal.id === dealId && { ref: showRow, tabIndex: -1 })}
+                  className="flex flex-col gap-2 rounded-md py-3 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0 text-sm">
                     <p className="break-words font-medium text-foreground">{name}</p>

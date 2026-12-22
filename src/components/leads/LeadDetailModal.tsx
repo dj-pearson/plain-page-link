@@ -85,7 +85,6 @@ import { useAgentTimeZone } from '@/hooks/useAgentTimeZone';
 import { needsZoneLabel } from '@/lib/zonedTime';
 import { timeZoneLabel } from '@/lib/timeZone';
 import { describeLeadOrigin } from '@/lib/leadAttribution';
-import { AddLeadToClientsButton } from '@/components/leads/AddLeadToClientsButton';
 import { LockedLeadDetails } from '@/components/leads/LockedLeadDetails';
 import { LeadListingCard } from '@/components/leads/LeadListingCard';
 import { LeadAssigneeControl } from '@/components/leads/LeadAssigneeControl';
@@ -94,6 +93,13 @@ import { isAgentAuthoredActivityType } from '@/lib/leadActivityTypes';
 
 // Loaded after the dialog opens, and only extra: like a failed read, a failed
 // download shows nothing rather than taking the lead's details down with it.
+// Brings the client hooks. It has nothing to offer until it has asked whether
+// the lead is a client, so it loads beside the lead rather than before it.
+const AddLeadToClientsButton = lazy(() =>
+  import('@/components/leads/AddLeadToClientsButton').then((m) => ({
+    default: m.AddLeadToClientsButton,
+  }))
+);
 const LeadViewedListings = lazy(() =>
   import('@/components/leads/LeadViewedListings')
     .then((m) => ({ default: m.LeadViewedListings }))
@@ -454,7 +460,9 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
               </div>
             </div>
             <div className="mr-6 flex flex-shrink-0 flex-col items-end gap-2">
-              <AddLeadToClientsButton lead={lead} />
+              <Suspense fallback={null}>
+                <AddLeadToClientsButton lead={lead} />
+              </Suspense>
               {/* The owner's only: a deal cannot hang off a teammate's lead. */}
               {lead.user_id === currentUserId && !lead.contact_locked && (
                 <Button asChild variant="outline" size="sm" className="min-h-[44px] sm:min-h-0">

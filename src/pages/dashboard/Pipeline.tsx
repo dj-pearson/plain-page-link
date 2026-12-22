@@ -215,7 +215,9 @@ export default function Pipeline() {
         </Tabs>
       )}
 
-      {!isLoading && !error && <ClosedDeals startOpen={params.get('closed') !== null} />}
+      {!isLoading && !error && (
+        <ClosedDeals startOpen={params.get('closed') !== null} dealId={params.get('deal')} />
+      )}
 
       {isStarting && (
         <LazyModal onClose={close}>

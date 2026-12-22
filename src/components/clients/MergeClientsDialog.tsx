@@ -281,10 +281,7 @@ function Compare({
           marketing email.
         </p>
         {keep.lead_id && remove.lead_id && keep.lead_id !== remove.lead_id && (
-          <p>
-            Each record came from its own lead. This client stays linked to the lead on this record;
-            the other lead stays in your leads.
-          </p>
+          <p>Each record came from its own enquiry. This client keeps both.</p>
         )}
         <p className="font-medium">The other record is then deleted. This cannot be undone.</p>
       </div>

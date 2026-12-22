@@ -13,7 +13,6 @@ import {
   Plus,
   SquareKanban,
   Trash2,
-  ExternalLink,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -75,6 +74,7 @@ import { HOUSEHOLD_RELATIONS } from '@/lib/householdRelations';
 import { useTouchDefaults } from '@/hooks/useTouchDefaults';
 import { touchFrequencyLabel, type TouchDefaults } from '@/lib/touchDefaults';
 import { cn } from '@/lib/utils';
+import { ClientHistory } from './ClientHistory';
 import { KeyDateForm } from './KeyDateForm';
 import { LazyModal } from '@/components/profile/LazyModal';
 import { useMountOnFirstOpen } from '@/hooks/useMountOnFirstOpen';
@@ -395,6 +395,8 @@ function ContactBody({
       )}
 
       <Separator />
+
+      <ClientHistory contact={contact} />
 
       <Tabs defaultValue="dates">
         <TabsList className="grid w-full grid-cols-3">
@@ -795,16 +797,6 @@ function DetailsPanel({ contact }: { contact: Contact }) {
       )}
 
       {contact.email && <MarketingEmailConsent contactId={contact.id} />}
-
-      {contact.lead_id && (
-        <Link
-          to={`/dashboard/leads?lead=${encodeURIComponent(contact.lead_id)}`}
-          className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
-        >
-          <ExternalLink className="h-4 w-4" aria-hidden="true" />
-          View original lead
-        </Link>
-      )}
     </div>
   );
 }
