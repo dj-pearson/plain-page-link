@@ -7,6 +7,7 @@ import { encryptSecret } from '../_shared/encryption.ts'
 import { readSpamSignals, botReason, leadLookupHashes } from '../_shared/spam-guard.ts'
 import {
   buildEnrichment,
+  addedAnswers,
   enrichmentUpdate,
   generateEnrichToken,
   hashEnrichToken,
@@ -157,6 +158,33 @@ async function recordFormConsent(
   }
 }
 
+/**
+ * Ask notify-lead to email the agent about a lead, or about the answers step
+ * two added to it. Never throws: the enquiry is already stored.
+ */
+async function notifyAgent(leadId: string, added?: string[]): Promise<void> {
+  try {
+    const response = await fetch(`${getFunctionsUrl()}/notify-lead`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`,
+      },
+      body: JSON.stringify({ lead_id: leadId, added }),
+    })
+    if (!response.ok) {
+      const detail = `notify-lead returned ${response.status} for lead ${leadId}: ${await response.text()}`
+      console.error(detail)
+      // US-250: this failed on every lead for as long as the URL pointed at
+      // the runtime that serves nothing, and only a console line said so.
+      void reportError(new Error(detail.slice(0, 500)), { functionName: 'submit-lead' })
+    }
+  } catch (notifyError) {
+    console.error(`Could not reach notify-lead for lead ${leadId}:`, notifyError)
+    void reportError(notifyError, { functionName: 'submit-lead' })
+  }
+}
+
 serve(async (req) => {
   const corsHeaders = getCorsHeaders(req.headers.get('origin'));
 
@@ -227,7 +255,7 @@ serve(async (req) => {
 
       const { data: target, error: targetError } = await supabase
         .from('leads')
-        .select('id, message, form_data, source')
+        .select('id, message, form_data, source, price_range, timeline, property_address, preapproved')
         .eq('id', rawData.lead_id)
         .eq('update_token_hash', await hashEnrichToken(token))
         .gt('update_token_expires_at', new Date().toISOString())
@@ -235,17 +263,25 @@ serve(async (req) => {
       if (targetError) throw targetError
       if (!target) return validationError(['This form has expired. Your details were already sent.'], req)
 
-      const { error: enrichError } = await supabase
+      // US-565: a step-two message is appended, never written over step one's.
+      const update = enrichmentUpdate(target, enrichment)
+      const { data: enriched, error: enrichError } = await supabase
         .from('leads')
         .update({
-          // US-565: a step-two message is appended, never written over step one's.
-          ...enrichmentUpdate(target, enrichment),
+          ...update,
           update_token_hash: null,
           update_token_expires_at: null,
           updated_at: new Date().toISOString(),
         })
         .eq('id', target.id)
+        // The same form sent twice at once: only one of them still has the token.
+        .eq('update_token_hash', await hashEnrichToken(token))
+        .select('id')
       if (enrichError) throw enrichError
+
+      // US-418: step one's email has gone, so tell the agent what was added.
+      const added = addedAnswers(target, update)
+      if ((enriched ?? []).length > 0 && added.length > 0) await notifyAgent(target.id, added)
       return successResponse({ lead_id: target.id }, req)
     }
 
@@ -609,26 +645,7 @@ serve(async (req) => {
     //
     // Best effort: the lead is already stored, and a notification failure must
     // not tell the visitor their enquiry did not go through.
-    try {
-      const notifyResponse = await fetch(`${getFunctionsUrl()}/notify-lead`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`,
-        },
-        body: JSON.stringify({ lead_id: lead.id }),
-      })
-      if (!notifyResponse.ok) {
-        const detail = `notify-lead returned ${notifyResponse.status} for lead ${lead.id}: ${await notifyResponse.text()}`
-        console.error(detail)
-        // US-250: this failed on every lead for as long as the URL pointed at
-        // the runtime that serves nothing, and only a console line said so.
-        void reportError(new Error(detail.slice(0, 500)), { functionName: 'submit-lead' })
-      }
-    } catch (notifyError) {
-      console.error(`Could not reach notify-lead for lead ${lead.id}:`, notifyError)
-      void reportError(notifyError, { functionName: 'submit-lead' })
-    }
+    await notifyAgent(lead.id)
 
     return successResponse({ lead_id: lead.id, update_token: await issueEnrichToken(lead.id) }, req)
 

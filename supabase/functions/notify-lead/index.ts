@@ -2,7 +2,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { isServiceRoleRequest } from '../_shared/service-auth.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import { getCorsHeaders } from '../_shared/cors.ts';
-import { sendEmail, createLeadNotificationEmail } from '../_shared/email.ts';
+import { sendEmail, createLeadNotificationEmail, createLeadUpdateEmail } from '../_shared/email.ts';
 import { successResponse, errorResponse, handleUnexpectedError } from '../_shared/response.ts';
 import { getAgentContact } from '../_shared/agent-contact.ts';
 import { decryptSecret } from '../_shared/encryption.ts';
@@ -10,7 +10,12 @@ import { getSiteUrl } from '../_shared/env.ts';
 import { maskEmail } from '../_shared/log-redaction.ts';
 import { checkLeadLock, databaseError, withoutMissingColumns, type DbError } from '../_shared/lead-storage.ts';
 import { reportError } from '../_shared/report.ts';
-import { buildLeadNotificationDetails, type NotifiableLead } from '../_shared/lead-notification.ts';
+import {
+  buildLeadNotificationDetails,
+  buildLeadUpdateDetails,
+  leadUpdateClaimId,
+  type NotifiableLead,
+} from '../_shared/lead-notification.ts';
 
 /**
  * Notify Lead
@@ -31,6 +36,10 @@ import { buildLeadNotificationDetails, type NotifiableLead } from '../_shared/le
  *                      it off or weekly the lead is sent now, so no setting
  *                      combination can lose a lead.
  *   - 'off'          → send nothing
+ *
+ * With `added` (US-418) it sends the short second email instead: what step two
+ * of a form added after the first one had gone. The same setting and the same
+ * lock apply, and a lead gets at most one.
  *
  * Authenticated via the service-role key; this is server-to-server, not a user
  * session.
@@ -192,6 +201,54 @@ serve(async (req) => {
           decryptSecret(lead.encrypted_phone),
         ])
       : [null, null];
+
+    if (Array.isArray(payload.added)) {
+      const update = buildLeadUpdateDetails(
+        lead,
+        payload.added.filter((key: unknown): key is string => typeof key === 'string')
+      );
+      if (!update) return successResponse({ notified: false, reason: 'nothing_added' }, req);
+
+      const updateEmail = createLeadUpdateEmail({
+        agentEmail,
+        name: lead.name,
+        email: leadEmail ?? undefined,
+        answers: update.answers,
+        message: update.message,
+        dashboardUrl: buildLeadNotificationDetails(lead, null, siteUrl).dashboardUrl,
+        locked: lock.state === 'locked',
+        contactWithheld: lock.state === 'unknown',
+      });
+
+      // Claimed before sending: a crash in between costs this email, never a
+      // second copy of it.
+      const claimId = await leadUpdateClaimId(lead.id);
+      const { error: claimError } = await supabase.from('lead_activities').insert({
+        id: claimId,
+        lead_id: lead.id,
+        user_id: lead.user_id,
+        activity_type: 'email',
+        title: 'Added details emailed to you',
+        email_subject: updateEmail.subject,
+        email_recipient: agentEmail,
+        is_internal: true,
+        metadata: { source: 'notify-lead', kind: 'details_added' },
+      });
+      if (claimError?.code === '23505') {
+        return successResponse({ notified: false, reason: 'already_updated' }, req);
+      }
+      if (claimError) throw databaseError('claiming the update email', claimError);
+
+      const updateSent = await sendEmail(updateEmail);
+      if (!updateSent.ok) {
+        await supabase
+          .from('lead_activities')
+          .update({ title: 'Added details could not be emailed to you' })
+          .eq('id', claimId);
+        return errorResponse('The update email could not be sent', 'EMAIL_SEND_FAILED', req, 502);
+      }
+      return successResponse({ notified: true, providerId: updateSent.providerId ?? null }, req);
+    }
 
     // The score badge read lead.score ?? lead.lead_score. `leads` has neither
     // column — scores live in lead_scores, one row per lead — so the badge

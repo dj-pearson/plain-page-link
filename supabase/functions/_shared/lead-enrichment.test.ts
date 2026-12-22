@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import {
+  addedAnswers,
   buildEnrichment,
   enrichmentUpdate,
   generateEnrichToken,
@@ -102,6 +103,37 @@ describe('how they heard about the agent (US-731)', () => {
 
   it('submit-lead reads the current source before deciding', () => {
     const src = readFileSync(join(process.cwd(), 'supabase/functions/submit-lead/index.ts'), 'utf8');
-    expect(src).toContain(".select('id, message, form_data, source')");
+    expect(src).toMatch(/\.select\('id, message, form_data, source,/);
+  });
+});
+
+describe('what step two really added (US-418)', () => {
+  const added = (target: object, raw: Record<string, unknown>) => {
+    const lead = { message: null, form_data: null, ...target };
+    return addedAnswers(lead, enrichmentUpdate(lead, buildEnrichment(raw)));
+  };
+
+  it('names each new answer as the email does', () => {
+    expect(
+      added(
+        { source: 'website' },
+        {
+          price_range: '500k-750k',
+          preapproved: true,
+          message: 'A big yard',
+          form_data: { bedrooms: '3', preApprovalStatus: 'cash', heardFrom: 'zillow' },
+        }
+      )
+    ).toEqual(['priceRange', 'preApproved', 'message', 'bedrooms', 'heardFrom']);
+  });
+
+  it('is empty when step two said nothing new', () => {
+    expect(added({}, {})).toEqual([]);
+    expect(
+      added(
+        { timeline: 'flexible', message: 'Hi there', form_data: { bedrooms: '3' } },
+        { timeline: 'flexible', message: 'Hi there', form_data: { bedrooms: '3' } }
+      )
+    ).toEqual([]);
   });
 });
