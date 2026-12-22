@@ -85,6 +85,18 @@ const SUMMARY_COLUMNS =
 const DETAIL_COLUMNS =
   'id, user_id, lead_id, first_name, last_name, encrypted_email, encrypted_phone, relationship, preferred_contact, address, city, state, zip_code, occupation, employer, referred_by, source, household, interests, tags, notes, touch_frequency_days, last_contacted_at, next_touch_at, created_at, updated_at';
 
+/**
+ * DETAIL_COLUMNS plus touch_never (US-717). The app can go out before the
+ * migration that adds it; the read then falls back to DETAIL_COLUMNS.
+ */
+const DETAIL_COLUMNS_WITH_NEVER = `${DETAIL_COLUMNS}, touch_never` as const;
+const MISSING_COLUMN_CODE = '42703';
+
+type ContactDetailRow = Omit<
+  ContactRow,
+  'email_hash' | 'phone_hash' | 'lookup_hashed_at' | 'touch_never' | 'touch_spread_from'
+> & { touch_never?: boolean };
+
 export type ContactSummary = Pick<
   ContactRow,
   | 'id'
@@ -112,7 +124,11 @@ export type Contact = Omit<
   | 'email_hash'
   | 'phone_hash'
   | 'lookup_hashed_at'
+  | 'touch_never'
+  | 'touch_spread_from'
 > & {
+  /** Undefined when the database does not have it yet. */
+  touch_never?: boolean;
   email: string | null;
   phone: string | null;
   household: HouseholdMember[];
@@ -140,7 +156,10 @@ export interface ContactInput {
   interests?: string[];
   tags?: string[];
   notes?: string | null;
+  /** Null follows the default for the relationship (US-717). */
   touch_frequency_days?: number | null;
+  /** Never remind. Left out unless the database has the column. */
+  touch_never?: boolean;
   lead_id?: string | null;
 }
 
@@ -334,12 +353,16 @@ export function useContact(contactId: string | null | undefined) {
     queryKey: ['contact', contactId],
     queryFn: async (): Promise<Contact | null> => {
       if (!user?.id || !contactId) return null;
-      const { data, error } = await supabase
-        .from('contacts')
-        .select(DETAIL_COLUMNS)
-        .eq('id', contactId)
-        .eq('user_id', user.id)
-        .maybeSingle();
+      const read = <Columns extends string>(columns: Columns) =>
+        supabase
+          .from('contacts')
+          .select(columns)
+          .eq('id', contactId)
+          .eq('user_id', user.id)
+          .maybeSingle();
+      let { data, error }: { data: ContactDetailRow | null; error: { code?: string } | null } =
+        await read(DETAIL_COLUMNS_WITH_NEVER);
+      if (error?.code === MISSING_COLUMN_CODE) ({ data, error } = await read(DETAIL_COLUMNS));
       if (error) throw error;
       if (!data) return null;
 

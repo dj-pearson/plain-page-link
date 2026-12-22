@@ -66,6 +66,7 @@ vi.mock('@/components/settings/LeadNotificationPreferences', () => ({
   LeadNotificationPreferences: () => null,
 }));
 vi.mock('@/components/settings/TimeZoneSetting', () => ({ TimeZoneSetting: () => null }));
+vi.mock('@/components/settings/TouchDefaultsSetting', () => ({ TouchDefaultsSetting: () => null }));
 vi.mock('@/components/settings/ClientEmailAddressSetting', () => ({
   ClientEmailAddressSetting: () => null,
 }));

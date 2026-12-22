@@ -35,6 +35,7 @@ export function addressLine(c: Pick<Contact, 'address' | 'city' | 'state' | 'zip
 const valueOf = (c: Contact, field: MergeField): string => {
   if (field === 'name') return [text(c.first_name), text(c.last_name)].filter(Boolean).join(' ');
   if (field === 'address') return addressLine(c);
+  if (field === 'touch_frequency_days' && c.touch_never) return 'never';
   return text(c[field]);
 };
 

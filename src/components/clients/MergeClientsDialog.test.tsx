@@ -39,6 +39,7 @@ vi.mock('@/hooks/useContacts', async () => {
 });
 
 import { toast } from 'sonner';
+import { mergeChoices } from '@/hooks/useMergeContacts';
 import { MergeClientsDialog } from './MergeClientsDialog';
 
 function record(over: Partial<Contact>): Contact {
@@ -111,6 +112,13 @@ describe('MergeClientsDialog', () => {
       p_take: [],
     });
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  });
+
+  it('treats "never remind me" as a choice against a number', () => {
+    expect(mergeChoices(keep, record({ touch_never: true }))).toEqual([]);
+    expect(
+      mergeChoices(record({ touch_never: true }), record({ touch_frequency_days: 90 }))
+    ).toEqual([{ field: 'touch_frequency_days', kept: 'never', removed: '90' }]);
   });
 
   it('takes the values the agent picked from the other record', async () => {

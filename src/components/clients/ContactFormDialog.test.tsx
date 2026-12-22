@@ -7,7 +7,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderWithProviders, screen, userEvent, waitFor } from '@/test/test-utils';
 import type { Contact } from '@/hooks/useContacts';
 
-const { createContact, updateContact, findMatches } = vi.hoisted(() => ({
+const { createContact, updateContact, findMatches, touch } = vi.hoisted(() => ({
+  touch: { available: true },
   createContact: { mutateAsync: vi.fn(), isPending: false },
   updateContact: { mutateAsync: vi.fn(), isPending: false },
   findMatches: vi.fn(),
@@ -17,11 +18,22 @@ vi.mock('@/hooks/useContacts', async () => {
   const actual = await vi.importActual<typeof import('@/hooks/useContacts')>('@/hooks/useContacts');
   return { ...actual, useContacts: () => ({ createContact, updateContact }) };
 });
+vi.mock('@/hooks/useTouchDefaults', () => ({
+  useTouchDefaults: () => ({
+    defaults: touch.available ? SUGGESTED_TOUCH_DAYS : undefined,
+    isUnavailable: !touch.available,
+  }),
+}));
 vi.mock('@/hooks/usePlanUsage', () => ({ usePlanUsage: () => ({ planName: 'Free' }) }));
 vi.mock('@/lib/pii', () => ({ findContactsMatchingDetails: findMatches }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+import { SUGGESTED_TOUCH_DAYS } from '@/lib/touchDefaults';
 import { ContactFormDialog, needsDuplicateCheck, duplicateHeadline } from './ContactFormDialog';
+
+// jsdom lacks what a Radix select needs to open.
+Element.prototype.hasPointerCapture ??= () => false;
+Element.prototype.scrollIntoView ??= () => undefined;
 
 const dana = {
   id: 'c-dana',
@@ -178,5 +190,77 @@ describe('ContactFormDialog duplicate warning (US-670)', () => {
       phone: null,
       excludeContactId: 'c-self',
     });
+  });
+});
+
+describe('reminder interval (US-717)', () => {
+  const saved = {
+    id: 'c-1',
+    first_name: 'Sam',
+    relationship: 'sphere',
+    household: [],
+    interests: [],
+    tags: [],
+    touch_frequency_days: null,
+    touch_never: true,
+  } as unknown as Contact;
+
+  beforeEach(() => {
+    touch.available = true;
+  });
+
+  async function pick(option: string | RegExp) {
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText('Check in'));
+    await user.click(await screen.findByRole('option', { name: option }));
+    return user;
+  }
+
+  it('follows the default for the relationship unless told otherwise', async () => {
+    const user = userEvent.setup();
+    renderAdd();
+    expect(screen.getByLabelText('Check in')).toHaveTextContent('My usual (quarterly)');
+    await user.type(screen.getByLabelText('First name'), 'Dana');
+    await user.click(screen.getByRole('button', { name: 'Add client' }));
+    await waitFor(() => expect(createContact.mutateAsync).toHaveBeenCalled());
+    const [input] = createContact.mutateAsync.mock.calls[0];
+    expect(input.touch_frequency_days).toBeNull();
+    expect(input).not.toHaveProperty('touch_never');
+  });
+
+  it('saves "never" as a choice of its own', async () => {
+    renderAdd();
+    const user = await pick('Never remind me');
+    await user.type(screen.getByLabelText('First name'), 'Dana');
+    await user.click(screen.getByRole('button', { name: 'Add client' }));
+    await waitFor(() =>
+      expect(createContact.mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ touch_frequency_days: null, touch_never: true })
+      )
+    );
+  });
+
+  it('shows a saved "never", and can go back to the default', async () => {
+    renderWithProviders(<ContactFormDialog open onOpenChange={vi.fn()} contact={saved} />);
+    expect(screen.getByLabelText('Check in')).toHaveTextContent('Never remind me');
+    const user = await pick(/^My usual/);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(updateContact.mutateAsync).toHaveBeenCalledWith({
+        id: 'c-1',
+        input: expect.objectContaining({ touch_frequency_days: null, touch_never: false }),
+      })
+    );
+  });
+
+  it('is what it was before while the database is behind', async () => {
+    touch.available = false;
+    const user = userEvent.setup();
+    const { touch_never: _never, ...before } = saved;
+    renderWithProviders(<ContactFormDialog open onOpenChange={vi.fn()} contact={before} />);
+    expect(screen.getByLabelText('Check in')).toHaveTextContent('None');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(updateContact.mutateAsync).toHaveBeenCalled());
+    expect(updateContact.mutateAsync.mock.calls[0][0].input).not.toHaveProperty('touch_never');
   });
 });

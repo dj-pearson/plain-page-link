@@ -34,7 +34,9 @@ import {
   type ContactInput,
   type ContactRelationship,
 } from '@/hooks/useContacts';
+import { useTouchDefaults } from '@/hooks/useTouchDefaults';
 import { TOUCH_FREQUENCIES } from '@/lib/keyDates';
+import { touchFrequencyLabel } from '@/lib/touchDefaults';
 import { findContactsMatchingDetails, type ContactMatchForDetails } from '@/lib/pii';
 import { logger } from '@/lib/logger';
 
@@ -106,7 +108,11 @@ function toDefaults(source: Partial<ContactInput> | null | undefined): FormValue
     employer: s.employer ?? '',
     referred_by: s.referred_by ?? '',
     source: s.source ?? '',
-    touch_frequency: s.touch_frequency_days ? String(s.touch_frequency_days) : 'none',
+    touch_frequency: s.touch_never
+      ? 'never'
+      : s.touch_frequency_days
+        ? String(s.touch_frequency_days)
+        : 'none',
     interests: (s.interests ?? []).join(', '),
     tags: (s.tags ?? []).join(', '),
     notes: s.notes ?? '',
@@ -131,7 +137,13 @@ function contactToInput(contact: Contact): Partial<ContactInput> {
   };
 }
 
-function toInput(values: FormValues, leadId: string | null | undefined): ContactInput {
+function toInput(
+  values: FormValues,
+  leadId: string | null | undefined,
+  /** What the client has now; undefined for a new one, or before the database has the column. */
+  wasNever: boolean | undefined
+): ContactInput {
+  const never = values.touch_frequency === 'never';
   return {
     first_name: values.first_name.trim(),
     last_name: values.last_name.trim() || null,
@@ -147,7 +159,10 @@ function toInput(values: FormValues, leadId: string | null | undefined): Contact
     employer: values.employer.trim() || null,
     referred_by: values.referred_by.trim() || null,
     source: values.source.trim() || null,
-    touch_frequency_days: values.touch_frequency === 'none' ? null : Number(values.touch_frequency),
+    // 'none' is no number of their own: they follow the default (US-717).
+    touch_frequency_days:
+      never || values.touch_frequency === 'none' ? null : Number(values.touch_frequency),
+    ...(never || wasNever !== undefined ? { touch_never: never } : {}),
     interests: splitList(values.interests),
     tags: splitList(values.tags),
     notes: values.notes.trim() || null,
@@ -266,6 +281,7 @@ interface ContactFormProps {
 function ContactForm({ contact, initial, onSaved, onClose }: ContactFormProps) {
   const { createContact, updateContact } = useContacts();
   const { planName } = usePlanUsage();
+  const { defaults: touchDefaults, isUnavailable: noTouchDefaults } = useTouchDefaults();
   const isEdit = !!contact;
   const leadId = contact?.lead_id ?? initial?.lead_id ?? null;
 
@@ -279,6 +295,8 @@ function ContactForm({ contact, initial, onSaved, onClose }: ContactFormProps) {
     resolver: zodResolver(schema),
     defaultValues: toDefaults(contact ? contactToInput(contact) : initial),
   });
+
+  const relationship = watch('relationship');
 
   const { fields, append, remove } = useFieldArray({ control, name: 'household' });
 
@@ -304,7 +322,7 @@ function ContactForm({ contact, initial, onSaved, onClose }: ContactFormProps) {
   const skipDuplicateCheck = useRef(false);
 
   const onSubmit = async (values: FormValues) => {
-    const input = toInput(values, leadId);
+    const input = toInput(values, leadId, contact?.touch_never);
     setDuplicates(null);
     const skipCheck = skipDuplicateCheck.current;
     skipDuplicateCheck.current = false;
@@ -538,7 +556,18 @@ function ContactForm({ contact, initial, onSaved, onClose }: ContactFormProps) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">None</SelectItem>
+                    {noTouchDefaults ? (
+                      <SelectItem value="none">None</SelectItem>
+                    ) : (
+                      <>
+                        <SelectItem value="none">
+                          My usual
+                          {touchDefaults &&
+                            ` (${touchFrequencyLabel(touchDefaults[relationship])})`}
+                        </SelectItem>
+                        <SelectItem value="never">Never remind me</SelectItem>
+                      </>
+                    )}
                     {TOUCH_FREQUENCIES.map((f) => (
                       <SelectItem key={f.value} value={String(f.value)}>
                         {f.label}

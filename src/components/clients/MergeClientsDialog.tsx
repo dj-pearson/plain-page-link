@@ -54,6 +54,7 @@ function shown(field: MergeField, value: string): string {
   if (field === 'relationship') return relationshipLabel(value);
   if (field === 'preferred_contact') return PREFERS[value] ?? value;
   if (field === 'touch_frequency_days') {
+    if (value === 'never') return 'Never remind me';
     return TOUCH_FREQUENCIES.find((f) => String(f.value) === value)?.label ?? `Every ${value} days`;
   }
   return value;

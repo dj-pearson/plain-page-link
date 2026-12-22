@@ -72,6 +72,8 @@ import {
   upcomingKeyDates,
 } from '@/lib/keyDates';
 import { HOUSEHOLD_RELATIONS } from '@/lib/householdRelations';
+import { useTouchDefaults } from '@/hooks/useTouchDefaults';
+import { touchFrequencyLabel, type TouchDefaults } from '@/lib/touchDefaults';
 import { cn } from '@/lib/utils';
 import { KeyDateForm } from './KeyDateForm';
 import { LazyModal } from '@/components/profile/LazyModal';
@@ -115,8 +117,16 @@ function householdRelationLabel(relation: string): string {
   return HOUSEHOLD_RELATIONS.find((r) => r.value === relation)?.label ?? relation;
 }
 
-function cadenceLabel(days: number | null): string {
-  if (!days) return 'No check-in cadence';
+function cadenceLabel(
+  contact: Pick<Contact, 'touch_frequency_days' | 'touch_never' | 'relationship'>,
+  defaults: TouchDefaults | undefined
+): string {
+  if (contact.touch_never) return 'Never remind me';
+  const days = contact.touch_frequency_days;
+  if (!days) {
+    const usual = defaults?.[contact.relationship as keyof TouchDefaults];
+    return usual ? `Your usual: ${touchFrequencyLabel(usual)}` : 'No check-in cadence';
+  }
   const known = TOUCH_FREQUENCIES.find((f) => f.value === days);
   return known ? `Check in ${known.label.toLowerCase()}` : `Check in every ${days} days`;
 }
@@ -254,6 +264,7 @@ function ContactBody({
   onDelete(): void;
   onMerge(): void;
 }) {
+  const { defaults: touchDefaults } = useTouchDefaults();
   const name = contactName(contact);
   const due = isTouchDue(contact.next_touch_at);
   const householdNames = contact.household.map((m) => m.name);
@@ -328,7 +339,7 @@ function ContactBody({
       </div>
 
       <dl className="grid gap-4 sm:grid-cols-3">
-        <Fact label="Cadence">{cadenceLabel(contact.touch_frequency_days)}</Fact>
+        <Fact label="Cadence">{cadenceLabel(contact, touchDefaults)}</Fact>
         <Fact label="Next touch">
           <span className={cn(due && 'font-semibold text-amber-700 dark:text-amber-400')}>
             {nextTouch}

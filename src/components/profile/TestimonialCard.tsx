@@ -51,7 +51,7 @@ export function TestimonialCard({ testimonial, variant = 'default' }: Testimonia
               </p>
               <div className="mt-4 flex items-center gap-2">
                 <Avatar className="w-8 h-8">
-                  <AvatarImage src={testimonial.client_photo || undefined} />
+                  <AvatarImage src={testimonial.client_photo || undefined} alt="" />
                   <AvatarFallback className="text-xs">{initials}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0">

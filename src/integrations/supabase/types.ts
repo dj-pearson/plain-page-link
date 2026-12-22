@@ -1334,6 +1334,38 @@ export type Database = {
           },
         ];
       };
+      contact_touch_defaults: {
+        Row: {
+          created_at: string;
+          days: number | null;
+          id: string;
+          relationship: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          days?: number | null;
+          id?: string;
+          relationship: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          days?: number | null;
+          id?: string;
+          relationship?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'contact_touch_defaults_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       contacts: {
         Row: {
           address: string | null;
@@ -1362,6 +1394,8 @@ export type Database = {
           state: string | null;
           tags: string[];
           touch_frequency_days: number | null;
+          touch_never: boolean;
+          touch_spread_from: string | null;
           updated_at: string;
           user_id: string;
           zip_code: string | null;
@@ -1393,6 +1427,8 @@ export type Database = {
           state?: string | null;
           tags?: string[];
           touch_frequency_days?: number | null;
+          touch_never?: boolean;
+          touch_spread_from?: string | null;
           updated_at?: string;
           user_id: string;
           zip_code?: string | null;
@@ -1424,6 +1460,8 @@ export type Database = {
           state?: string | null;
           tags?: string[];
           touch_frequency_days?: number | null;
+          touch_never?: boolean;
+          touch_spread_from?: string | null;
           updated_at?: string;
           user_id?: string;
           zip_code?: string | null;
@@ -10343,6 +10381,7 @@ export type Database = {
         Returns: number;
       };
       stop_workflow_run: { Args: { p_run_id: string }; Returns: boolean };
+      suggested_touch_days: { Args: { _relationship: string }; Returns: number };
       top_listings: {
         Args: { p_limit?: number; p_since: string };
         Returns: Record<string, unknown>[];

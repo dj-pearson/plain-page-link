@@ -4,6 +4,8 @@
 -- grants hold for everything it reads and moves. What the agent may not write
 -- (the email log, opt-outs, runs) is moved by carry_client_email_records(),
 -- the one part with the owner's rights.
+--
+-- Numbered after US-717, whose contacts.touch_never it reads.
 
 -- ---------------------------------------------------------------------------
 -- carry_client_email_records: consent, opt-outs, sends and follow-up runs.
@@ -93,7 +95,7 @@ $function$;
 -- p_take names what to take from the removed record where both have a value:
 -- name, email, phone, relationship, preferred_contact, address (the four
 -- address columns together), occupation, employer, referred_by, source,
--- touch_frequency_days. Everything else keeps the kept record's value, and a
+-- touch_frequency_days (with touch_never). Everything else keeps the kept record's value, and a
 -- value only one record has is always kept. Family, tags, interests and notes
 -- are put together, never chosen between.
 -- ---------------------------------------------------------------------------
@@ -114,6 +116,7 @@ DECLARE
   v_opted_out boolean;
   v_notes text;
   v_address_from_removed boolean;
+  v_touch_from_removed boolean;
 BEGIN
   IF NOT v_take <@ ARRAY['name', 'email', 'phone', 'relationship', 'preferred_contact', 'address', 'occupation',
                          'employer', 'referred_by', 'source', 'touch_frequency_days'] THEN
@@ -126,11 +129,11 @@ BEGIN
 
   SELECT id, lead_id, first_name, last_name, encrypted_email, encrypted_phone, relationship, preferred_contact,
          address, city, state, zip_code, occupation, employer, referred_by, source, household, interests, tags,
-         notes, touch_frequency_days, last_contacted_at
+         notes, touch_frequency_days, touch_never, last_contacted_at
     INTO k FROM public.contacts WHERE id = p_keep_id AND user_id = v_uid;
   SELECT id, lead_id, first_name, last_name, encrypted_email, encrypted_phone, relationship, preferred_contact,
          address, city, state, zip_code, occupation, employer, referred_by, source, household, interests, tags,
-         notes, touch_frequency_days, last_contacted_at
+         notes, touch_frequency_days, touch_never, last_contacted_at
     INTO r FROM public.contacts WHERE id = p_remove_id AND user_id = v_uid;
   IF k.id IS NULL OR r.id IS NULL OR k.id = r.id THEN
     RAISE EXCEPTION 'One of these clients no longer exists. Nothing was changed.'
@@ -170,6 +173,11 @@ BEGIN
   v_address_from_removed := num_nonnulls(r.address, r.city, r.state, r.zip_code) > 0
     AND ('address' = ANY (v_take) OR num_nonnulls(k.address, k.city, k.state, k.zip_code) = 0);
 
+  -- "Never remind me" is a choice as much as a number is (US-717), so the two
+  -- columns move together.
+  v_touch_from_removed := (r.touch_frequency_days IS NOT NULL OR r.touch_never)
+    AND ('touch_frequency_days' = ANY (v_take) OR (k.touch_frequency_days IS NULL AND NOT k.touch_never));
+
   UPDATE public.contacts SET
     lead_id = coalesce(k.lead_id, r.lead_id),
     first_name = CASE WHEN 'name' = ANY (v_take) THEN r.first_name ELSE k.first_name END,
@@ -193,9 +201,8 @@ BEGIN
       ELSE coalesce(k.referred_by, r.referred_by) END,
     source = CASE WHEN 'source' = ANY (v_take) THEN coalesce(r.source, k.source)
       ELSE coalesce(k.source, r.source) END,
-    touch_frequency_days = CASE WHEN 'touch_frequency_days' = ANY (v_take)
-      THEN coalesce(r.touch_frequency_days, k.touch_frequency_days)
-      ELSE coalesce(k.touch_frequency_days, r.touch_frequency_days) END,
+    touch_frequency_days = CASE WHEN v_touch_from_removed THEN r.touch_frequency_days ELSE k.touch_frequency_days END,
+    touch_never = CASE WHEN v_touch_from_removed THEN r.touch_never ELSE k.touch_never END,
     -- The same family member on both is one, unless the notes about them differ.
     household = k.household || coalesce((
       SELECT jsonb_agg(m ORDER BY n) FROM jsonb_array_elements(r.household) WITH ORDINALITY AS e(m, n)
