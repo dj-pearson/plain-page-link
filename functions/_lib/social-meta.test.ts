@@ -322,6 +322,29 @@ describe('buildListingTags', () => {
       '412 Maple Avenue, Salt Lake City, UT'
     );
   });
+
+  it('reads the price as the database does, and gives JSON-LD no guess (US-714)', () => {
+    const offer = (price: string) => {
+      const tags = buildListingTags(profile, { ...listing, price }, ORIGIN);
+      const graph = (tags.jsonLd as { '@graph': Array<{ offers?: Record<string, unknown> }> })[
+        '@graph'
+      ];
+      return { title: tags.title, offer: graph[0].offers };
+    };
+    const place = '412 Maple Avenue, Salt Lake City, UT';
+    const million = offer('$1.2M');
+    expect(million.title).toBe(`${place} — $1,200,000`);
+    expect(million.offer).toMatchObject({ price: 1200000, priceCurrency: 'USD' });
+    for (const [price, shown] of [
+      ['450k - 475k', '$450,000 – $475,000'],
+      ['Call for price', 'Call for price'],
+    ]) {
+      const { title, offer: o } = offer(price);
+      expect(title).toBe(`${place} — ${shown}`);
+      expect(o).not.toHaveProperty('price');
+      expect(o).not.toHaveProperty('priceCurrency');
+    }
+  });
 });
 
 describe('injectSocialTags', () => {

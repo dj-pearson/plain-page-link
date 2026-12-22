@@ -40,7 +40,8 @@ import {
   LISTING_DETAIL_IMAGE_SIZES,
   responsiveImage,
 } from '@/lib/images';
-import { formatPrice, parsePrice, formatNumber } from '@/lib/format';
+import { formatNumber } from '@/lib/format';
+import { exactListingPrice, listingPriceText } from '@/lib/listingPrice';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import type { PublicProfileListing } from '@/types';
@@ -107,7 +108,8 @@ export default function ListingDetails({
   const city = listing.city || '';
   const state = listing.state || '';
   const zipCode = listing.zip_code || '';
-  const price = parsePrice(listing.price);
+  const priceText = listingPriceText(listing.price);
+  const exactPrice = exactListingPrice(listing.price);
   const beds = listing.bedrooms ?? 0;
   const baths = listing.bathrooms ?? 0;
   const sqft = listing.square_feet ?? 0;
@@ -158,7 +160,7 @@ export default function ListingDetails({
   };
 
   const handleShare = async () => {
-    const shareText = `${address}${city ? `, ${city}` : ''} - ${formatPrice(price)}`;
+    const shareText = `${address}${city ? `, ${city}` : ''}${priceText && ` - ${priceText}`}`;
     const shareUrl = currentListingShareUrl(listing.id) ?? window.location.href;
 
     if (navigator.share) {
@@ -336,9 +338,11 @@ export default function ListingDetails({
           {/* Main details */}
           <div className="lg:col-span-2 space-y-6">
             <div>
-              <p className="text-3xl sm:text-4xl font-bold text-gray-900 mb-1">
-                {formatPrice(price)}
-              </p>
+              {priceText && (
+                <p className="text-3xl sm:text-4xl font-bold text-gray-900 mb-1 break-words">
+                  {priceText}
+                </p>
+              )}
               <h1 className="flex items-start gap-2 text-lg font-medium text-gray-700">
                 <MapPin className="h-4 w-4 mt-1.5 flex-shrink-0" aria-hidden="true" />
                 <span>{fullAddress || 'Property details'}</span>
@@ -368,10 +372,12 @@ export default function ListingDetails({
                   <div className="text-xs text-gray-600">Sq Ft</div>
                 </div>
               )}
-              {sqft > 0 && price > 0 && (
+              {sqft > 0 && exactPrice && (
                 <div className="bg-gray-50 rounded-xl p-4 text-center">
                   <Tag className="h-5 w-5 mx-auto mb-1 text-gray-600" aria-hidden="true" />
-                  <div className="text-xl font-bold text-gray-900">${Math.round(price / sqft)}</div>
+                  <div className="text-xl font-bold text-gray-900">
+                    ${Math.round(exactPrice / sqft)}
+                  </div>
                   <div className="text-xs text-gray-600">Per Sq Ft</div>
                 </div>
               )}

@@ -21,6 +21,8 @@
  * Kept free of `@/` imports so the Pages Functions bundle can import it.
  */
 
+import { exactListingPrice } from './listingPrice';
+
 type JsonLd = Record<string, unknown>;
 
 export interface ListingJsonLdInput {
@@ -185,7 +187,7 @@ export interface OfferedListing {
   address?: string | null;
   city?: string | null;
   state?: string | null;
-  /** listings.price is text ("$525,000", "call"); a number is accepted too. */
+  /** listings.price as the agent typed it. A range or "call" gives no price. */
   price?: string | number | null;
 }
 
@@ -214,7 +216,7 @@ export function agentListingOffers(
     const url = listingPageUrl(origin, username, listing.id);
     const address = listing.address?.trim() || 'Property';
     const place = [listing.city?.trim(), listing.state?.trim()].filter(Boolean).join(', ');
-    const price = positive(Number(String(listing.price ?? '').replace(/[^0-9.]/g, '')));
+    const price = exactListingPrice(listing.price);
     return {
       '@type': 'Offer',
       url,

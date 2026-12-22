@@ -9,6 +9,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Upload, FileSpreadsheet, Check, X, AlertCircle, Download, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { listingPriceText } from '@/lib/listingPrice';
 import {
   groupImportFailures,
   parseListingCsv,
@@ -255,7 +256,7 @@ export function CSVUploadDialog({ open, onOpenChange, onImport }: CSVUploadDialo
                           </td>
                           <td className="px-3 py-2 text-xs">{listing.city}</td>
                           <td className="px-3 py-2 text-xs text-right font-medium">
-                            ${listing.price.toLocaleString()}
+                            {listingPriceText(listing.price)}
                           </td>
                           <td className="px-3 py-2 text-xs text-center">{listing.bedrooms}</td>
                           <td className="px-3 py-2 text-xs text-center">{listing.bathrooms}</td>

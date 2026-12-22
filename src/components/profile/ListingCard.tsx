@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Bed, Bath, Maximize, MapPin, Heart, Eye, Share2, Star } from 'lucide-react';
-import { formatPrice, parsePrice, formatNumber } from '@/lib/format';
+import { formatNumber } from '@/lib/format';
+import { exactListingPrice, listingPriceText } from '@/lib/listingPrice';
 import { fallBackToOriginal, LISTING_CARD_IMAGE_SIZES, responsiveImage } from '@/lib/images';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -38,7 +39,8 @@ export default function ListingCard({ listing, href }: ListingCardProps) {
   const address = listing.address || 'Property';
   const city = listing.city || '';
   const state = listing.state || '';
-  const price = parsePrice(listing.price);
+  const priceText = listingPriceText(listing.price);
+  const exactPrice = exactListingPrice(listing.price);
   // Canonical columns only — beds/baths/sqft are derived and no longer read
   // (US-106).
   const beds = listing.bedrooms ?? 0;
@@ -82,7 +84,7 @@ export default function ListingCard({ listing, href }: ListingCardProps) {
 
   const handleShare = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    const shareText = `${address}${city ? `, ${city}` : ''} - ${formatPrice(price)}`;
+    const shareText = `${address}${city ? `, ${city}` : ''}${priceText && ` - ${priceText}`}`;
     // The listing, not the profile it sits on (US-114).
     const shareUrl = currentListingShareUrl(listing.id) ?? window.location.href;
     if (navigator.share) {
@@ -197,7 +199,9 @@ export default function ListingCard({ listing, href }: ListingCardProps) {
 
         {/* Price overlay */}
         <div className="absolute bottom-3 left-3">
-          <div className="text-2xl font-bold text-white drop-shadow-lg">{formatPrice(price)}</div>
+          <div className="text-2xl font-bold text-white drop-shadow-lg break-words">
+            {priceText}
+          </div>
         </div>
       </div>
 
@@ -270,8 +274,8 @@ export default function ListingCard({ listing, href }: ListingCardProps) {
           ) : (
             <span />
           )}
-          {sqft > 0 && price > 0 && (
-            <span className="text-xs text-gray-600">${Math.round(price / sqft)}/sqft</span>
+          {sqft > 0 && exactPrice && (
+            <span className="text-xs text-gray-600">${Math.round(exactPrice / sqft)}/sqft</span>
           )}
         </div>
       </div>

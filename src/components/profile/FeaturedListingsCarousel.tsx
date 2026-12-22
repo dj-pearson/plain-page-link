@@ -12,7 +12,7 @@ import {
   MapPin,
   Share2,
 } from 'lucide-react';
-import { formatPrice, parsePrice } from '@/lib/format';
+import { listingPriceText } from '@/lib/listingPrice';
 import {
   fallBackToOriginal,
   FEATURED_LISTING_IMAGE_SIZES,
@@ -123,6 +123,7 @@ export function FeaturedListingsCarousel({
   }
 
   const currentListing = featuredListings[currentIndex];
+  const currentPrice = listingPriceText(currentListing?.price);
   const isCurrentSaved = savedListings.includes(currentListing.id);
 
   // Handle save/unsave listing
@@ -143,10 +144,9 @@ export function FeaturedListingsCarousel({
   const handleShareClick = async () => {
     const address = currentListing.address || 'Property';
     const city = currentListing.city || '';
-    const price = formatPrice(parsePrice(currentListing.price));
 
     const shareTitle = `Check out this property: ${address}`;
-    const shareText = `${address}${city ? `, ${city}` : ''} - ${price}`;
+    const shareText = `${address}${city ? `, ${city}` : ''}${currentPrice && ` - ${currentPrice}`}`;
     // The listing, not the profile it is featured on (US-114).
     const shareUrl = currentListingShareUrl(currentListing.id) ?? window.location.href;
 
@@ -277,16 +277,16 @@ export function FeaturedListingsCarousel({
             {/* Bottom Row - Property Details */}
             <div className="space-y-4">
               {/* Price */}
-              <div>
+              {currentPrice && (
                 <motion.h2
                   initial={reduceMotion ? false : { y: 20, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   transition={{ delay: 0.2 }}
-                  className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-2"
+                  className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-2 break-words"
                 >
-                  {formatPrice(parsePrice(currentListing.price))}
+                  {currentPrice}
                 </motion.h2>
-              </div>
+              )}
 
               {/* Address */}
               <motion.div

@@ -11,7 +11,7 @@ import { Bed, Bath, Square, MapPin } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { logger } from '@/lib/logger';
 import { LISTINGS_BLOCK_COLUMNS, type ListingsBlockRow } from '@/lib/listingColumns';
-import { formatPrice, parsePrice } from '@/lib/format';
+import { listingPriceText } from '@/lib/listingPrice';
 import { toStringList } from '@/types/profile';
 import { fallBackToOriginal, LISTING_CARD_IMAGE_SIZES, responsiveImage } from '@/lib/images';
 import { cn } from '@/lib/utils';
@@ -213,7 +213,7 @@ export function ListingsBlock({
                 {/* Price */}
                 {config.showPrices && (
                   <p className="text-2xl font-bold text-primary">
-                    {formatPrice(parsePrice(listing.price))}
+                    {listingPriceText(listing.price)}
                   </p>
                 )}
 

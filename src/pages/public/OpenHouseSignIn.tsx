@@ -22,7 +22,8 @@ import {
 } from '@/hooks/useOpenHouses';
 import { EdgeFunctionError } from '@/lib/edgeFunctions';
 import { getImageUrl, PLACEHOLDER_PROPERTY_IMAGE } from '@/lib/images';
-import { formatNumber, formatPrice, getInitials, parsePrice } from '@/lib/format';
+import { formatNumber, getInitials } from '@/lib/format';
+import { listingPriceText } from '@/lib/listingPrice';
 import { toStringList } from '@/types/profile';
 import {
   formatOpenHouseWhen,
@@ -109,12 +110,6 @@ function toKioskOpenHouse(row: Record<string, unknown>): KioskOpenHouse | null {
     agentTitle: str(row.agent_title),
     agentBrokerage: str(row.agent_brokerage_name),
   };
-}
-
-function displayPrice(price: string | null): string | null {
-  if (!price) return null;
-  const n = parsePrice(price);
-  return n > 0 ? formatPrice(n) : price;
 }
 
 /**
@@ -339,7 +334,7 @@ export default function OpenHouseSignIn() {
   }
 
   const agentName = openHouse.agentName ?? 'the listing agent';
-  const price = displayPrice(openHouse.price);
+  const price = listingPriceText(openHouse.price);
   const fullAddress = formatOpenHouseAddress({
     address: openHouse.address,
     city: openHouse.city,

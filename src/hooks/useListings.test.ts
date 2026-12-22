@@ -292,7 +292,7 @@ describe('useListings', () => {
       city: 'Springfield',
       state: 'IL',
       zip_code: '',
-      price: 425000,
+      price: '425000',
       bedrooms: 3,
       bathrooms: 2,
       square_feet: null,

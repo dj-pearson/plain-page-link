@@ -17,11 +17,13 @@ import {
 } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { logger } from '@/lib/logger';
+import { adjustListingPrice, listingPriceText } from '@/lib/listingPrice';
 
 interface Listing {
   id: string;
   title: string;
-  price: number;
+  /** listings.price, as the agent typed it. */
+  price: string;
   status: string;
   category?: string;
 }
@@ -119,22 +121,13 @@ export function BulkEditMode({
     }
   };
 
-  const calculatePricePreview = (listing: Listing) => {
-    if (!priceValue) return listing.price;
-
-    const value = parseFloat(priceValue);
-    if (isNaN(value)) return listing.price;
-
-    switch (priceAdjustType) {
-      case 'increase':
-        return priceUnit === 'percent' ? listing.price * (1 + value / 100) : listing.price + value;
-      case 'decrease':
-        return priceUnit === 'percent' ? listing.price * (1 - value / 100) : listing.price - value;
-      case 'set':
-        return value;
-      default:
-        return listing.price;
-    }
+  const newPrice = (listing: Listing) => {
+    const price = adjustListingPrice(listing.price, {
+      type: priceAdjustType,
+      value: parseFloat(priceValue),
+      unit: priceUnit,
+    });
+    return price === null ? 'Not changed' : listingPriceText(price);
   };
 
   return (
@@ -291,11 +284,9 @@ export function BulkEditMode({
                     {priceValue && (
                       <div className="flex items-center gap-2">
                         <span className="text-gray-500 line-through">
-                          ${listing.price.toLocaleString()}
+                          {listingPriceText(listing.price)}
                         </span>
-                        <span className="font-medium text-primary">
-                          ${calculatePricePreview(listing).toLocaleString()}
-                        </span>
+                        <span className="font-medium text-primary">{newPrice(listing)}</span>
                       </div>
                     )}
                   </div>

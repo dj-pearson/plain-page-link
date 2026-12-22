@@ -2092,19 +2092,18 @@ check('closing a deal is all or nothing, once, and can be corrected and reopened
 //     listings that are not active never appear.
 // ---------------------------------------------------------------------------
 check('US-708: listing prices are read as numbers or not at all', () => {
-  const cases = {
-    '$450,000': '450000-450000', '1,250,000': '1250000-1250000', '1250000.00': '1250000-1250000',
-    '450k': '450000-450000', '$1.2M': '1200000-1200000', '1.2 million': '1200000-1200000',
-    '$450k - $475k': '450000-475000', '1.2-1.4M': '1200000-1400000', '450,000 to 475,000': '450000-475000',
-    'Call for price': '-', 'from 450k': '-', '450,000+': '-', '2,500/mo': '-', '450': '-', '0': '-', '': '-',
-    '1,2M': '-', '475k-450k': '-', '99999999999999999999': '-',
-  };
+  // The same table src/lib/listingPrice.test.ts holds the TypeScript reader to
+  // (US-714), so what a page shows is what buyers are matched on.
+  const cases = JSON.parse(readFileSync(new URL('../src/lib/listingPrice.cases.json', import.meta.url), 'utf8'));
   const keys = Object.keys(cases);
   const got = q(`
     SELECT concat(trim_scale(p[1]), '-', trim_scale(p[2]))
       FROM unnest(ARRAY[${keys.map((k) => `'${k}'`).join(', ')}]) WITH ORDINALITY t(price, n),
            LATERAL public.parse_listing_price(price) p ORDER BY n;`);
-  return keys.flatMap((k, i) => (got[i] === cases[k] ? [] : [`"${k}" was read as ${got[i]}; expected ${cases[k]}`]));
+  return keys.flatMap((k, i) => {
+    const want = cases[k]?.join('-') ?? '-';
+    return got[i] === want ? [] : [`"${k}" was read as ${got[i]}; expected ${want}`];
+  });
 });
 
 check("US-708: buyers and listings match by one rule, and never across agents", () => {

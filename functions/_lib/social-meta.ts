@@ -14,6 +14,7 @@
  */
 
 // Relative, not '@/': the Pages Functions bundle does not resolve the Vite alias.
+import { exactListingPrice, listingPriceText } from '../../src/lib/listingPrice';
 import { isPublicListingStatus, listingStatusLabel } from '../../src/lib/listingStatus';
 import {
   AGENT_OFFER_LIMIT,
@@ -261,14 +262,6 @@ function listingImages(listing: ListingMeta, origin: string): string[] {
     .filter((src): src is string => src !== null);
 }
 
-/** `525000` and `$525,000` both occur in the price column, which is text. */
-function formatPrice(raw: string | null): string | null {
-  if (!raw) return null;
-  const digits = Number(String(raw).replace(/[^0-9.]/g, ''));
-  if (!Number.isFinite(digits) || digits <= 0) return null;
-  return `$${Math.round(digits).toLocaleString('en-US')}`;
-}
-
 function absolute(url: string | null | undefined, origin: string): string | null {
   if (!url) return null;
   if (/^https?:\/\//i.test(url)) return url;
@@ -353,7 +346,7 @@ export function buildListingTags(
   const name = profile.full_name?.trim() || profile.username;
   const address = listing.address?.trim() || 'Property';
   const place = [listing.city, listing.state].filter(Boolean).join(', ');
-  const price = formatPrice(listing.price);
+  const price = listingPriceText(listing.price);
 
   const facts = [
     price,
@@ -394,7 +387,7 @@ export function buildListingTags(
         bedrooms: listing.bedrooms,
         bathrooms: listing.bathrooms,
         squareFeet: listing.square_feet,
-        price: Number(String(listing.price ?? '').replace(/[^0-9.]/g, '')),
+        price: exactListingPrice(listing.price),
         status: listing.status,
         propertyType: listing.property_type,
       }),
@@ -559,7 +552,7 @@ function serviceCities(profile: ProfileMeta): string[] {
 
 function listingFacts(listing: BodyListing): string[] {
   return [
-    formatPrice(listing.price),
+    listingPriceText(listing.price),
     listing.bedrooms ? `${listing.bedrooms} bd` : null,
     listing.bathrooms ? `${listing.bathrooms} ba` : null,
     listing.square_feet ? `${listing.square_feet.toLocaleString('en-US')} sqft` : null,

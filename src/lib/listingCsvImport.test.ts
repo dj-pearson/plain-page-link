@@ -93,6 +93,19 @@ describe('validateListingCsvRow', () => {
     expect(validateListingCsvRow({ ...row, status: 'whatever' }, 0).status).toBe('active');
   });
 
+  it.each([
+    ['$1.2M', '1200000'],
+    ['$425,000', '425000'],
+    ['450k-475k', '450k-475k'],
+    ['950', '950'],
+    ['call', ''],
+    ['0', ''],
+  ])('stores the price %j as %j (US-714)', (cell, stored) => {
+    const row = validateListingCsvRow({ address: 'a', city: 'b', state: 'IL', price: cell }, 0);
+    expect(row.price).toBe(stored);
+    expect(row.errors).toEqual(stored ? [] : ['Valid price is required']);
+  });
+
   it('flags missing required fields and a bad price', () => {
     expect(validateListingCsvRow({ price: 'call' }, 0).errors).toEqual([
       'Address is required',

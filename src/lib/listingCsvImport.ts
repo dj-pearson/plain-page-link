@@ -22,6 +22,7 @@
 import type { NewListing } from '@/hooks/useListings';
 import { parseCsvRecords } from '@/lib/csv';
 import { parseSquareFeet } from '@/lib/format';
+import { readListingPrice } from '@/lib/listingPrice';
 import { CLOSED_LISTING_STATUSES, LISTING_STATUSES } from '@/lib/listingStatus';
 import { sanitizeExternalUrl } from '@/utils/sanitizeUrl';
 
@@ -36,7 +37,8 @@ export interface ParsedCsvListing {
   city: string;
   state: string;
   zip_code: string;
-  price: number;
+  /** What is stored: digits for one amount, the cell as typed for a range. */
+  price: string;
   bedrooms: number;
   bathrooms: number;
   square_feet: number | null;
@@ -135,6 +137,18 @@ const normalizeChoice = (value: string | undefined): string =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_');
 
+/**
+ * The price to store, or '' when the cell is not one. "$1.2M" is 1200000, not
+ * 1.2 (US-714). A plain amount under 1,000 is not read as a home's price
+ * elsewhere, but a file may hold one (a rental), so it is kept as given.
+ */
+function csvPrice(cell: string): string {
+  const read = readListingPrice(cell);
+  if (read) return read.low === read.high ? String(read.low) : cell;
+  const plain = /^\$? ?(\d{1,3}(?:\.\d+)?)$/.exec(cell);
+  return plain && Number(plain[1]) > 0 ? plain[1] : '';
+}
+
 /** Check one row and coerce it to what the insert takes. `index` is 0-based over the data rows. */
 export function validateListingCsvRow(row: CsvRow, index: number): ParsedCsvListing {
   const errors: string[] = [];
@@ -143,8 +157,8 @@ export function validateListingCsvRow(row: CsvRow, index: number): ParsedCsvList
   if (!row.city) errors.push('City is required');
   if (!row.state) errors.push('State is required');
 
-  const price = Number(String(row.price || '0').replace(/[^0-9.]/g, ''));
-  if (!price || price <= 0) errors.push('Valid price is required');
+  const price = csvPrice(row.price ?? '');
+  if (!price) errors.push('Valid price is required');
 
   const bedrooms = Number(row.bedrooms) || 0;
   const bathrooms = Number(row.bathrooms) || 0;
@@ -204,7 +218,7 @@ export function buildCsvListing(listing: CsvImportListing, today: string): NewLi
     city: listing.city,
     state: listing.state || null,
     zip_code: listing.zip_code || null,
-    price: String(listing.price),
+    price: listing.price,
     bedrooms: listing.bedrooms,
     bathrooms: listing.bathrooms,
     square_feet: listing.square_feet,

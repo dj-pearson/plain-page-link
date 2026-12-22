@@ -169,4 +169,17 @@ describe('Listings grid (US-257)', () => {
       expect(screen.getByRole('cell', { name: '1,500' })).toBeInTheDocument();
     });
   });
+
+  it('shows prices as they are meant and totals only the readable ones (US-714)', () => {
+    state.listings = [
+      { ...listing('a', '1 First St', 0), price: '$1.2M' },
+      { ...listing('b', '2 Second St', 1), price: 'Call for price' },
+      { ...listing('c', '3 Third St', 2), price: '450-475k' },
+    ];
+    renderWithProviders(<Listings />);
+    expect(screen.getByText('$1,200,000')).toBeInTheDocument();
+    expect(screen.getByText('Call for price')).toBeInTheDocument();
+    expect(screen.getByText('$450,000 – $475,000')).toBeInTheDocument();
+    expect(screen.getByText('Total Value').previousSibling).toHaveTextContent('$1,650,000');
+  });
 });

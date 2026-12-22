@@ -33,7 +33,7 @@ import { agentListingOffers } from '@/lib/listingJsonLd';
 import type { ListingsBlockHref } from '@/components/pageBuilder/blocks/ListingsBlock';
 import { formatResponseTime } from '@/lib/responseTime';
 import { ProfileLoadError } from '@/components/profile/ProfileLoadError';
-import { parsePrice } from '@/lib/format';
+import { totalListingPrices } from '@/lib/listingPrice';
 import { legacyListingRedirect, listingPagePath } from '@/lib/listingShare';
 import {
   addImagePreload,
@@ -216,10 +216,7 @@ export default function FullProfilePage() {
   const soldListings = selectSoldListings(listings as PublicProfileListing[]);
 
   // Calculate social proof stats
-  const totalVolume = soldListings.reduce(
-    (sum: number, listing: PublicProfileListing) => sum + parsePrice(listing.price),
-    0
-  );
+  const totalVolume = totalListingPrices(soldListings).total;
   const averageRating =
     testimonials.length > 0
       ? testimonials.reduce((sum: number, t) => sum + (t.rating || 0), 0) / testimonials.length
