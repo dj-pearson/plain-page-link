@@ -24,7 +24,9 @@
 import { Suspense, lazy, useRef, type CSSProperties, type SyntheticEvent } from 'react';
 import type { ThemeConfig } from '@/lib/themes';
 import { ProfileCustomCssScope } from '@/components/profile/ProfileCustomCssScope';
+import type { ProfileLook } from '@/lib/profileLook';
 import { cn } from '@/lib/utils';
+import '@/styles/classic-look.css';
 
 const ThemePreviewSections = lazy(() => import('./ThemePreviewSections'));
 
@@ -32,6 +34,8 @@ interface ThemeLivePreviewProps {
   colors: ThemeConfig['colors'];
   fonts: ThemeConfig['fonts'];
   mode: 'desktop' | 'mobile';
+  /** The look the public page would have, so the sample has it too (US-161). */
+  look?: ProfileLook;
   /** Output of sanitizeCustomCss — never what the agent typed. */
   customCss: string;
 }
@@ -45,7 +49,13 @@ const ignore = (event: SyntheticEvent) => {
 const HEADING = 'font-[family-name:var(--preview-heading-font)]';
 const BODY = 'font-[family-name:var(--preview-body-font)]';
 
-export function ThemeLivePreview({ colors, fonts, mode, customCss }: ThemeLivePreviewProps) {
+export function ThemeLivePreview({
+  colors,
+  fonts,
+  mode,
+  look = 'classic',
+  customCss,
+}: ThemeLivePreviewProps) {
   const mobile = mode === 'mobile';
   const sample = useRef<HTMLDivElement>(null);
   const vars = {
@@ -77,6 +87,7 @@ export function ThemeLivePreview({ colors, fonts, mode, customCss }: ThemeLivePr
           // of this box. Set out here, so the agent's own rules still win.
           mobile && 'max-w-[375px] [&_.grid]:grid-cols-1'
         )}
+        data-look={look}
         aria-hidden="true"
         ref={sample}
         onClickCapture={ignore}

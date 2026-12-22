@@ -30,6 +30,7 @@
  * Pure — no Workers globals — so it is tested directly.
  */
 import { isReservedSegment } from './social-meta';
+import { CLASSIC_THEME_COLOR, profileLook } from '../../src/lib/profileLook';
 import { needsCanonicalRedirect } from '../../src/lib/username';
 import { APP_ICON_SIZES, avatarAppIconUrls, type AppIconSize } from '../../src/lib/avatarAppIcon';
 
@@ -44,6 +45,8 @@ export interface ManifestProfile {
   username: string;
   full_name: string | null;
   avatar_url?: string | null;
+  /** Decides the title bar's colour (US-161). */
+  theme?: string | null;
 }
 
 /** Icon URLs by size, as avatarAppIconUrls returns them. */
@@ -89,8 +92,9 @@ export function buildProfileManifest(
     scope: page,
     display: 'standalone',
     background_color: '#ffffff',
-    // SEO_CONFIG.themeColor; src/config/theme-color.test.ts holds them equal.
-    theme_color: '#2563eb',
+    // The Street Sign one is SEO_CONFIG.themeColor; theme-color.test.ts holds
+    // them equal. A page on an older theme keeps the blue it had.
+    theme_color: profileLook(profile.theme) === 'street-sign' ? '#0b5a3c' : CLASSIC_THEME_COLOR,
     // The agent's photo first. Chrome takes the icon nearest the size it
     // wants and, at equal sizes, the first one listed — so the photo wins at
     // every size it comes in, and the logo is dropped at sizes it does not
@@ -187,7 +191,7 @@ export async function profileManifestResponse(
   let rows: ManifestProfile[];
   try {
     const response = await fetchImpl(
-      `${base}/rest/v1/profiles?select=username,full_name,avatar_url&username=eq.${encodeURIComponent(segment)}&is_published=is.true&limit=1`,
+      `${base}/rest/v1/profiles?select=username,full_name,avatar_url,theme&username=eq.${encodeURIComponent(segment)}&is_published=is.true&limit=1`,
       {
         headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
         signal: controller.signal,

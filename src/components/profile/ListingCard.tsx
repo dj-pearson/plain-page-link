@@ -223,7 +223,7 @@ export default function ListingCard({ listing, href, openHouse }: ListingCardPro
             {/* The card's real control: one link, nothing nested inside it.
                 Its ::after covers the card, so it is the click target
                 everywhere except the save and share buttons. */}
-            <h3 className="font-semibold text-gray-900 text-sm leading-tight truncate group-hover:text-blue-600 transition-colors">
+            <h3 className="address-plate font-semibold text-gray-900 text-sm leading-tight truncate group-hover:text-blue-600 transition-colors">
               {href ? (
                 <Link
                   to={href}

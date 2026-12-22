@@ -5,15 +5,21 @@
  * Moved out of FullProfilePage unchanged.
  */
 import { useEffect, useState, type CSSProperties } from 'react';
-import { applyTheme, getCurrentTheme, type ThemeConfig } from '@/lib/themes';
+import { applyTheme, clearTheme, getCurrentTheme, type ThemeConfig } from '@/lib/themes';
+import { CLASSIC_THEME_COLOR, profileLook } from '@/lib/profileLook';
+import { SEO_CONFIG } from '@/config/seo.config';
 import { logger } from '@/lib/logger';
+import { useProfileLook } from '@/hooks/useProfileLook';
 
 /**
  * Apply `theme` (a JSON string, a preset name, or an object) and return the
- * resolved config, or null until there is one.
+ * resolved config, or null until there is one. `isAgentPage` is false once it is
+ * known there is no agent here ("page not found" is ours, not theirs).
  */
-export function useProfileTheme(theme: unknown): ThemeConfig | null {
+export function useProfileTheme(theme: unknown, isAgentPage = true): ThemeConfig | null {
   const [activeTheme, setActiveTheme] = useState<ThemeConfig | null>(null);
+  useProfileLook(isAgentPage ? profileLook(theme) : null);
+  useEffect(() => clearTheme, []);
 
   useEffect(() => {
     if (!theme) return;
@@ -42,6 +48,10 @@ export function useProfileTheme(theme: unknown): ThemeConfig | null {
 
   return activeTheme;
 }
+
+/** The colour of the phone browser's bar on this agent's page. */
+export const profileThemeColor = (theme: unknown): string =>
+  profileLook(theme) === 'street-sign' ? SEO_CONFIG.themeColor : CLASSIC_THEME_COLOR;
 
 /**
  * The <main> style of a public page. applyTheme writes only --theme-*;

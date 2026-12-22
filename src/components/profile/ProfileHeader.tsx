@@ -151,7 +151,7 @@ export default function ProfileHeader({ profile, stats }: ProfileHeaderProps) {
               {(stats?.propertiesSold ?? 0) > 0 && (
                 <TrustBadge
                   icon={CheckCircle2}
-                  label={`${stats?.propertiesSold} Homes Sold`}
+                  label={`${stats?.propertiesSold} ${stats?.propertiesSold === 1 ? 'Home' : 'Homes'} Sold`}
                   variant="success"
                 />
               )}

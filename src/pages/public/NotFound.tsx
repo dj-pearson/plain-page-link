@@ -34,7 +34,7 @@ export default function NotFound() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="min-h-screen bg-gradient-to-br from-blue-50 to-purple-50 flex items-center justify-center px-4"
+        className="min-h-screen page-wash flex items-center justify-center px-4"
       >
         <div className="text-center">
           <div className="mb-8">

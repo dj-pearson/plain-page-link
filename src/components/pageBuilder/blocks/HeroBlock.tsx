@@ -84,7 +84,7 @@ export function HeroBlock({ config, isEditing = false }: HeroBlockProps) {
   if (!config.headline && isEditing) {
     return (
       <div
-        className={`${getHeightClass()} rounded-xl flex items-center justify-center border-2 border-dashed border-gray-300 bg-gradient-to-br from-blue-50 to-purple-50`}
+        className={`${getHeightClass()} rounded-xl flex items-center justify-center border-2 border-dashed border-gray-300 page-wash`}
       >
         <div className="text-center text-gray-500">
           <Sparkles className="w-10 h-10 mx-auto mb-2 text-blue-400" />

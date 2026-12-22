@@ -40,7 +40,7 @@ export function BlockStyleSettings({ style, onStyleChange }: BlockStyleSettingsP
         <div className="space-y-5">
             {/* Background */}
             <div className="space-y-3">
-                <Label className="text-xs font-semibold uppercase tracking-wider text-gray-500">Background</Label>
+                <Label className="text-xs font-semibold text-gray-500">Background</Label>
                 <div className="space-y-2">
                     <div className="flex gap-2">
                         <Input
@@ -72,7 +72,7 @@ export function BlockStyleSettings({ style, onStyleChange }: BlockStyleSettingsP
 
             {/* Gradient */}
             <div className="space-y-2">
-                <Label className="text-xs font-semibold uppercase tracking-wider text-gray-500">Gradient</Label>
+                <Label className="text-xs font-semibold text-gray-500">Gradient</Label>
                 <div className="grid grid-cols-4 gap-1.5">
                     {gradientPresets.map((preset) => (
                         <button
@@ -94,7 +94,7 @@ export function BlockStyleSettings({ style, onStyleChange }: BlockStyleSettingsP
 
             {/* Text Color */}
             <div className="space-y-2">
-                <Label className="text-xs font-semibold uppercase tracking-wider text-gray-500">Text Color</Label>
+                <Label className="text-xs font-semibold text-gray-500">Text Color</Label>
                 <div className="flex gap-2">
                     <Input
                         type="color"
@@ -114,7 +114,7 @@ export function BlockStyleSettings({ style, onStyleChange }: BlockStyleSettingsP
 
             {/* Padding */}
             <div className="space-y-2">
-                <Label className="text-xs font-semibold uppercase tracking-wider text-gray-500">Padding</Label>
+                <Label className="text-xs font-semibold text-gray-500">Padding</Label>
                 <div className="grid grid-cols-4 gap-1.5">
                     {(["none", "small", "medium", "large"] as const).map((p) => (
                         <Button
@@ -132,7 +132,7 @@ export function BlockStyleSettings({ style, onStyleChange }: BlockStyleSettingsP
 
             {/* Border Radius */}
             <div className="space-y-2">
-                <Label className="text-xs font-semibold uppercase tracking-wider text-gray-500">Corners</Label>
+                <Label className="text-xs font-semibold text-gray-500">Corners</Label>
                 <div className="grid grid-cols-5 gap-1.5">
                     {(["none", "small", "medium", "large", "full"] as const).map((r) => (
                         <Button
@@ -150,7 +150,7 @@ export function BlockStyleSettings({ style, onStyleChange }: BlockStyleSettingsP
 
             {/* Shadow */}
             <div className="space-y-2">
-                <Label className="text-xs font-semibold uppercase tracking-wider text-gray-500">Shadow</Label>
+                <Label className="text-xs font-semibold text-gray-500">Shadow</Label>
                 <div className="grid grid-cols-5 gap-1.5">
                     {(["none", "small", "medium", "large", "glow"] as const).map((s) => (
                         <Button
@@ -168,7 +168,7 @@ export function BlockStyleSettings({ style, onStyleChange }: BlockStyleSettingsP
 
             {/* Animation */}
             <div className="space-y-2">
-                <Label className="text-xs font-semibold uppercase tracking-wider text-gray-500">Entrance Animation</Label>
+                <Label className="text-xs font-semibold text-gray-500">Entrance Animation</Label>
                 <Select
                     value={style.animation || "none"}
                     onValueChange={(value) => update("animation", value)}

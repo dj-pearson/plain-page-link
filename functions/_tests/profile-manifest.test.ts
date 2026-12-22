@@ -60,7 +60,7 @@ describe('/:username/manifest.json', () => {
     expect(url.pathname).toBe('/rest/v1/profiles');
     expect(url.searchParams.get('is_published')).toBe('is.true');
     expect(url.searchParams.get('username')).toBe('eq.hidden-agent');
-    expect(url.searchParams.get('select')).toBe('username,full_name,avatar_url');
+    expect(url.searchParams.get('select')).toBe('username,full_name,avatar_url,theme');
   });
 
   it('answers reserved, non-canonical and missing usernames with 404 without a query', async () => {
