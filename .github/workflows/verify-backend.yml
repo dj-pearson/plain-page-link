@@ -151,6 +151,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Test the schema drift report against a real server
+        # US-695's end-to-end half needs a Postgres it may create and drop
+        # databases on. The Test job in ci.yml has none and skips it, so this is
+        # the only place it runs (US-697). With the variable set, a server that
+        # cannot be reached is a failure, not a skip.
+        run: npx vitest run scripts/lib/schema-drift.test.ts
+        env:
+          SCHEMA_DRIFT_TEST_SERVER: postgresql://postgres:postgres@localhost:5432/postgres
+
       - name: Create the Supabase objects migrations depend on
         # auth.users, auth.uid(), storage.*, the anon/authenticated/service_role
         # roles, and the default privileges that hosted Supabase grants.

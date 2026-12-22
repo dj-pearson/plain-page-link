@@ -19,7 +19,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ProfileCompletionWidget } from '@/components/dashboard/ProfileCompletionWidget';
 import { QuickActionsWidget } from '@/components/dashboard/QuickActionsWidget';
-import { ConversionFunnel } from '@/components/dashboard/ConversionFunnel';
 import { DueFollowUps } from '@/components/dashboard/DueFollowUps';
 import { ComingUp } from '@/components/dashboard/ComingUp';
 import { PlanUsageCard } from '@/components/dashboard/PlanUsageCard';
@@ -34,6 +33,11 @@ import { CHECKOUT_RETURN_PATH, CHECKOUT_STATUS_PARAM } from '@/lib/checkoutRetur
 // screen does not carry it (US-697, the dashboard-weight budget).
 const TimeZonePrompt = lazy(() =>
   import('@/components/dashboard/TimeZonePrompt').then((m) => ({ default: m.TimeZonePrompt }))
+);
+
+// Below the fold on every screen, and it brings the select menu with it.
+const ConversionFunnel = lazy(() =>
+  import('@/components/dashboard/ConversionFunnel').then((m) => ({ default: m.ConversionFunnel }))
 );
 
 export default function Overview() {
@@ -166,7 +170,30 @@ export default function Overview() {
       <PlanUsageCard />
 
       {/* Conversion Funnel */}
-      <ConversionFunnel />
+      <LazyLoadErrorBoundary
+        fallback={
+          <Card>
+            <CardContent className="p-4 sm:p-6">
+              <SectionLoadError
+                message="Your funnel did not load."
+                onRetry={() => window.location.reload()}
+                retryLabel="Reload the page"
+              />
+            </CardContent>
+          </Card>
+        }
+      >
+        {/* About the funnel's own height, so what follows does not jump. */}
+        <Suspense
+          fallback={
+            <Card className="flex min-h-[340px] items-center justify-center">
+              <p className="text-sm text-muted-foreground">Loading funnel…</p>
+            </Card>
+          }
+        >
+          <ConversionFunnel />
+        </Suspense>
+      </LazyLoadErrorBoundary>
 
       {/* Recent Activity - Stacks on mobile */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
