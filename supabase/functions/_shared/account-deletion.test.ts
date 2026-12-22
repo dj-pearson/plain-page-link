@@ -10,6 +10,7 @@ import {
   type DeletionStore,
   type DueDeletion,
 } from './account-deletion.ts';
+import type { AccountFileStore } from './account-files.ts';
 import {
   createSubscriptionApi,
   StripeRequestError,
@@ -72,7 +73,15 @@ function fakeStore(init: { live?: Record<string, string[]>; due?: DueDeletion[] 
       return n;
     },
   };
-  return { store, remembered, failures, canceled, erased };
+  /** The files run after the erasure; account-files.test.ts has their rules. */
+  const files: AccountFileStore = {
+    listErasedAccounts: async () => [],
+    userExists: async () => false,
+    listFiles: async () => [],
+    removeFiles: async () => {},
+    markFilesRemoved: async () => {},
+  };
+  return { store, files, remembered, failures, canceled, erased };
 }
 
 const sub = (id: string, over: Partial<StripeSubscriptionState> = {}): StripeSubscriptionState => ({
@@ -191,23 +200,28 @@ describe('processDueDeletions', () => {
   it('cancels a live subscription before erasing the account', async () => {
     const subs = { sub_1: sub('sub_1', { cancel_at_period_end: true }) };
     const stripe = fakeStripe(subs);
-    const { store, canceled, erased } = fakeStore({ live: { u1: ['sub_1'] }, due: [due('u1'), due('u2')] });
+    const { store, files, canceled, erased } = fakeStore({ live: { u1: ['sub_1'] }, due: [due('u1'), due('u2')] });
 
-    const report = await processDueDeletions({ store, stripe, log: () => {} });
+    const report = await processDueDeletions({ store, files, stripe, log: () => {} });
 
     expect(stripe.cancel).toHaveBeenCalledWith('sub_1');
     expect(subs.sub_1.status).toBe('canceled');
     expect(canceled).toEqual(['sub_1']);
     expect(erased).toEqual(['u1', 'u2']);
-    expect(report).toEqual({ processed: 2, blocked: 0, errors: [] });
+    expect(report).toEqual({
+      processed: 2,
+      blocked: 0,
+      files: { filesRemoved: 0, accountsLeft: 0, errors: [] },
+      errors: [],
+    });
   });
 
   it('leaves the deletion for retry, and logs it, when Stripe fails', async () => {
     const stripe = fakeStripe({ sub_1: sub('sub_1') }, { cancel: 'Stripe is down' });
     const log = vi.fn();
-    const { store, failures, canceled, erased } = fakeStore({ live: { u1: ['sub_1'] }, due: [due('u1'), due('u2')] });
+    const { store, files, failures, canceled, erased } = fakeStore({ live: { u1: ['sub_1'] }, due: [due('u1'), due('u2')] });
 
-    const report = await processDueDeletions({ store, stripe, log });
+    const report = await processDueDeletions({ store, files, stripe, log });
 
     expect(canceled).toEqual([]);
     expect(erased).toEqual(['u2']);
@@ -219,16 +233,16 @@ describe('processDueDeletions', () => {
   });
 
   it('holds every deletion with a subscription when Stripe is not configured', async () => {
-    const { store, erased } = fakeStore({ live: { u1: ['sub_1'] }, due: [due('u1')] });
-    const report = await processDueDeletions({ store, stripe: null, log: () => {} });
+    const { store, files, erased } = fakeStore({ live: { u1: ['sub_1'] }, due: [due('u1')] });
+    const report = await processDueDeletions({ store, files, stripe: null, log: () => {} });
     expect(erased).toEqual([]);
     expect(report).toMatchObject({ processed: 0, blocked: 1 });
   });
 
   it('marks a subscription Stripe already ended as canceled and erases', async () => {
     const stripe = fakeStripe({ sub_1: sub('sub_1', { status: 'canceled' }) });
-    const { store, canceled, erased } = fakeStore({ live: { u1: ['sub_1'] }, due: [due('u1')] });
-    await processDueDeletions({ store, stripe });
+    const { store, files, canceled, erased } = fakeStore({ live: { u1: ['sub_1'] }, due: [due('u1')] });
+    await processDueDeletions({ store, files, stripe });
     expect(stripe.cancel).not.toHaveBeenCalled();
     expect(canceled).toEqual(['sub_1']);
     expect(erased).toEqual(['u1']);

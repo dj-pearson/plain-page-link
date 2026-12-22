@@ -2,7 +2,9 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.7";
 import { getCorsHeaders } from '../_shared/cors.ts';
 import { isServiceRoleRequest } from '../_shared/service-auth.ts';
-import { maskEmails } from '../_shared/log-redaction.ts';
+import { sendEmail } from '../_shared/email.ts';
+import { getSiteUrl } from '../_shared/env.ts';
+import { notifyAlert } from './notify.ts';
 
 serve(async (req) => {
   const corsHeaders = getCorsHeaders(req.headers.get('origin'));
@@ -45,79 +47,38 @@ serve(async (req) => {
       .eq('user_id', alert.user_id)
       .single();
 
-    // US-207: this read preferences.notification_channels, which is not a
-    // column, so turning Slack on, or email off, changed nothing. No settings
-    // row still means email.
-    const channels = notificationType
-      ? [notificationType]
-      : preferences
-        ? [
-            preferences.email_enabled && 'email',
-            preferences.slack_enabled && 'slack',
-            preferences.in_app_enabled && 'in_app',
-          ].filter(Boolean)
-        : ['email'];
-
-    const results: any[] = [];
-
-    for (const channel of channels) {
-      try {
-        let sent = false;
-        let error = null;
-
-        switch (channel) {
-          case 'email':
-            sent = await sendEmail(alert, recipients, customMessage);
-            break;
-          case 'slack':
-            sent = await sendSlack(alert, preferences?.slack_webhook_url, customMessage);
-            break;
-          case 'in_app':
-            sent = true; // Already in database as alert
-            break;
-        }
-
-        results.push({
-          channel,
-          sent,
-          error,
-          timestamp: new Date().toISOString(),
-        });
-
-        // Record that the alert has been notified.
-        //
-        // US-201: `notified_at` and `notification_sent` are not columns. The
-        // update 400'd, so an alert stayed 'open' however many times it had been
-        // sent — and this function has no idempotency of its own, so a retry
-        // re-notified every channel.
-        //
-        // seo_alerts tracks this in `status`, whose CHECK allows open /
-        // acknowledged / resolved / ignored. A notified alert is acknowledged:
-        // someone has been told. Only 'open' alerts are moved, so a human who
-        // has already resolved or ignored one does not have it reopened by a
-        // late notification.
-        if (sent) {
-          await supabase
+    const results = await notifyAlert(
+      { alert, preferences, notificationType, recipients, customMessage, siteUrl: getSiteUrl(), now: new Date() },
+      {
+        sendEmail,
+        sendSlack: (webhookUrl) => sendSlack(alert, webhookUrl, customMessage),
+        async ownerEmail(userId) {
+          const { data, error } = await supabase.auth.admin.getUserById(userId);
+          if (error) throw new Error(`finding the alert owner's address: ${error.message}`);
+          return data.user?.email ?? null;
+        },
+        // US-201: seo_alerts tracks this in `status`, whose CHECK allows open /
+        // acknowledged / resolved / ignored. Only 'open' alerts are moved, so a
+        // human who has already resolved or ignored one does not have it
+        // reopened by a late notification.
+        async acknowledge() {
+          const { error } = await supabase
             .from('seo_alerts')
             .update({ status: 'acknowledged', updated_at: new Date().toISOString() })
             .eq('id', alertId)
             .eq('status', 'open');
-        }
-      } catch (channelError: any) {
-        results.push({
-          channel,
-          sent: false,
-          error: channelError.message,
-          timestamp: new Date().toISOString(),
-        });
+          if (error) console.error(`[send-seo-notification] alert ${alertId} was sent but not marked: ${error.message}`);
+        },
       }
-    }
+    );
+    const failed = results.filter((r) => !r.sent || r.error);
+    for (const r of failed) console.error(`[send-seo-notification] ${r.channel} for alert ${alertId}: ${r.error}`);
 
     console.log(`Sent ${results.filter(r => r.sent).length}/${results.length} notifications for alert ${alertId}`);
 
     return new Response(
-      JSON.stringify({ success: true, results }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      JSON.stringify({ success: failed.length === 0, results }),
+      { status: failed.length === 0 ? 200 : 207, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
 
   } catch (error: any) {
@@ -129,26 +90,7 @@ serve(async (req) => {
   }
 });
 
-async function sendEmail(alert: any, recipients?: string[], customMessage?: string): Promise<boolean> {
-  // In production, integrate with email service (SendGrid, Resend, etc.)
-  // US-259: this printed the recipient addresses and the whole alert.
-  const audience = recipients ? maskEmails(recipients) : `user ${alert.user_id}`;
-  console.log('Email notification:', {
-    audience,
-    subject: `SEO Alert: ${alert.alert_type} - ${alert.severity}`,
-    hasCustomMessage: Boolean(customMessage),
-  });
-
-  // For now, just log (would need actual email service integration)
-  return true;
-}
-
-async function sendSlack(alert: any, webhookUrl?: string, customMessage?: string): Promise<boolean> {
-  if (!webhookUrl) {
-    console.log('No Slack webhook URL configured');
-    return false;
-  }
-
+async function sendSlack(alert: any, webhookUrl: string, customMessage?: string): Promise<boolean> {
   const severityColors: any = {
     critical: '#dc2626',
     high: '#ea580c',

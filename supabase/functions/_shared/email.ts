@@ -4,6 +4,9 @@
 import { getSiteUrl } from './env.ts';
 import { maskEmail } from './log-redaction.ts';
 
+/** The address published across the site and in the legal pages; someone reads it. */
+export const SUPPORT_EMAIL = 'support@agentbio.net'
+
 export interface EmailOptions {
   to: string
   subject: string

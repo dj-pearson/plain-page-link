@@ -77,6 +77,7 @@ export type Database = {
         Row: {
           deleted_at: string;
           error_detail: string | null;
+          files_removed_at: string | null;
           gdpr_request_id: string | null;
           id: string;
           requested_at: string | null;
@@ -87,6 +88,7 @@ export type Database = {
         Insert: {
           deleted_at?: string;
           error_detail?: string | null;
+          files_removed_at?: string | null;
           gdpr_request_id?: string | null;
           id?: string;
           requested_at?: string | null;
@@ -97,6 +99,7 @@ export type Database = {
         Update: {
           deleted_at?: string;
           error_detail?: string | null;
+          files_removed_at?: string | null;
           gdpr_request_id?: string | null;
           id?: string;
           requested_at?: string | null;

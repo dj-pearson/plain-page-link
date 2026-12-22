@@ -2,9 +2,9 @@
  * Finding, and when told to, removing listing photos nothing uses (US-462).
  *
  * Since US-451 a photo is removed when its listing, or its place in one, goes.
- * Everything orphaned before that is still public in the listing-photos bucket,
- * and so are the photos of accounts that have been erased: the erasure is a
- * database function and does not touch storage.
+ * Everything orphaned before that is still public in the listing-photos bucket.
+ * The photos of erased accounts are not this sweep's job: account-files.ts
+ * removes them with the account (US-732).
  *
  * The rules, all of them on the side of keeping a file:
  *
@@ -30,6 +30,9 @@
  * No Deno globals here, so it runs under vitest.
  */
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
+import { listStoredFiles, type StoredFile } from '../_shared/storage-files.ts';
+
+export type { StoredFile };
 
 export const PHOTO_BUCKET = 'listing-photos';
 export const GRACE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -54,13 +57,6 @@ export const REFERENCE_TABLES = [
   'lead_activities',
 ] as const;
 export type ReferenceTable = (typeof REFERENCE_TABLES)[number];
-
-export interface StoredFile {
-  path: string;
-  bytes: number;
-  /** The later of created_at and updated_at, or null when storage gave neither. */
-  changedAt: string | null;
-}
 
 export interface SweepStore {
   /** Every file in the bucket. Throws if any folder cannot be read. */
@@ -236,7 +232,6 @@ export function parseSweepRequest(method: string, bodyText: string, liveSwitch: 
   return { remove: true };
 }
 
-const LIST_PAGE = 1000;
 /** Whole rows, so a page of articles stays a sensible size. */
 const ROW_PAGE = 200;
 
@@ -244,44 +239,8 @@ const ROW_PAGE = 200;
 export function supabaseSweepStore(db: SupabaseClient): SweepStore {
   const bucket = () => db.storage.from('listing-photos');
 
-  /** One folder's entries. Files have an id; folders do not. */
-  async function entries(folder: string) {
-    const all = [];
-    for (let offset = 0; ; ) {
-      const { data, error } = await bucket().list(folder, {
-        limit: LIST_PAGE,
-        offset,
-        sortBy: { column: 'name', order: 'asc' },
-      });
-      if (error) throw new Error(`listing ${PHOTO_BUCKET}/${folder}: ${error.message}`);
-      if (!data || data.length === 0) return all;
-      all.push(...data);
-      offset += data.length;
-    }
-  }
-
   return {
-    async listFiles() {
-      const files: StoredFile[] = [];
-      const folders = [''];
-      while (folders.length > 0) {
-        const folder = folders.pop()!;
-        for (const entry of await entries(folder)) {
-          const path = folder ? `${folder}/${entry.name}` : entry.name;
-          if (!entry.id) {
-            folders.push(path);
-            continue;
-          }
-          const times = [entry.created_at, entry.updated_at].filter((t) => t && !Number.isNaN(Date.parse(t)));
-          files.push({
-            path,
-            bytes: Number(entry.metadata?.size) || 0,
-            changedAt: times.sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null,
-          });
-        }
-      }
-      return files;
-    },
+    listFiles: () => listStoredFiles(db, PHOTO_BUCKET, ''),
     async countRows(table) {
       const { count, error } = await db.from(table).select('id', { count: 'exact', head: true });
       if (error || count === null) throw new Error(`counting ${table}: ${error?.message || 'no count came back'}`);

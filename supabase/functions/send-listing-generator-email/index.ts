@@ -6,7 +6,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { checkRateLimitDb, RATE_LIMITS, type RateLimitConfig } from '../_shared/rate-limiter.ts';
 import { getClientIP } from '../_shared/client-ip.ts';
-import { sendEmail } from '../_shared/email.ts';
+import { sendEmail, SUPPORT_EMAIL } from '../_shared/email.ts';
 import { safeHtmlText, safeNumber, stripLinks } from '../_shared/public-email.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import { getCorsHeaders, handleCorsPreFlight } from '../_shared/cors.ts';
@@ -135,6 +135,7 @@ serve(async (req) => {
     const text = listingEmailText(listingWelcomeEmail({ ...data, footerHtml: '' }).html);
     const sent = await sendEmail({
       to: capture.email as string,
+      replyTo: SUPPORT_EMAIL,
       fromName: 'AgentBio',
       subject: welcome.subject,
       body: `${text}\n\n${unsubscribeFooterText(unsubscribe, LISTING_UNSUBSCRIBE_REASON)}`,

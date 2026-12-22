@@ -3140,6 +3140,41 @@ check('an account with a live Stripe subscription is not erased until it is canc
   return out;
 });
 
+check('an erased account stays listed until its files are gone, and no browser can read that (US-732)', () => {
+  const out = [];
+  const user = '00000000-dead-beef-0000-0000000de732';
+  try {
+    q(`
+      INSERT INTO auth.users (id, email) VALUES ('${user}', 'files@example.test') ON CONFLICT (id) DO NOTHING;
+      INSERT INTO public.account_deletion_scheduled (user_id, scheduled_for)
+        VALUES ('${user}', now() - interval '1 day');
+    `);
+    q(`SELECT public.process_scheduled_account_deletions();`);
+    const [open] = q(`SELECT count(*) FROM public.account_deletion_log
+                       WHERE user_id = '${user}' AND status = 'completed' AND files_removed_at IS NULL;`);
+    if (open !== '1') out.push(`the erasure left ${open} rows for the file removal to find, expected 1`);
+    for (const role of ['anon', 'authenticated']) {
+      let seen = '0';
+      try {
+        [seen] = q(`SET ROLE ${role}; SELECT count(*) FROM public.account_deletion_log;`);
+      } catch {
+        /* refused outright is fine */
+      }
+      if (seen !== '0') out.push(`${role} can read account_deletion_log`);
+    }
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+  } finally {
+    try {
+      q(`DELETE FROM public.account_deletion_log WHERE user_id = '${user}';
+         DELETE FROM auth.users WHERE id = '${user}';`);
+    } catch {
+      /* best effort */
+    }
+  }
+  return out;
+});
+
 check('is_sample cannot be written by an agent, and samples are never public', () => {
   const out = [];
   const uid = '00000000-dead-beef-0000-0000005a3b1e';

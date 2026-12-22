@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7'
-import { sendEmail } from '../_shared/email.ts'
+import { sendEmail, SUPPORT_EMAIL } from '../_shared/email.ts'
 import { getCorsHeaders } from '../_shared/cors.ts'
 import { validateEmail } from '../_shared/validation.ts'
 import { checkRateLimitDb, RATE_LIMITS, type RateLimitConfig } from '../_shared/rate-limiter.ts'
@@ -132,6 +132,7 @@ serve(async (req) => {
 
     const sent = await sendEmail({
       to: capture.email,
+      replyTo: SUPPORT_EMAIL,
       subject,
       body: `${getEmail1PlainText(plainData)}\n\n${unsubscribeFooterText(unsubscribe, UNSUBSCRIBE_REASON)}`,
       html: getEmail1HTML(htmlData, unsubscribe),

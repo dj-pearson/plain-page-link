@@ -17,7 +17,13 @@ import { supabaseWorkflowStore } from './workflow-store.ts';
 import { clientEmailDeps, sendClientEmail } from '../_shared/client-email.ts';
 import { CLEANUP_FUNCTIONS, parseMaintenanceRequest, type TaskResult } from './request.ts';
 import { dryRunReads, readOnlyFetch, runDryRun } from './dry-run.ts';
-import { processDueDeletions, supabaseDeletionStore } from '../_shared/account-deletion.ts';
+import {
+  erasureNeedsRetry,
+  processDueDeletions,
+  summarizeErasureReport,
+  supabaseDeletionStore,
+} from '../_shared/account-deletion.ts';
+import { supabaseAccountFileStore } from '../_shared/account-files.ts';
 import { createSubscriptionApi } from '../_shared/stripe-subscriptions.ts';
 import { decryptSecret } from '../_shared/encryption.ts';
 import {
@@ -147,19 +153,22 @@ serve(async (req) => {
     //    commitment nothing honoured. US-103 then called it over HTTP through
     //    the Supabase edge runtime, which serves no functions (500 on every
     //    name), so it still never ran. US-250: processed here directly, and
-    //    each account's live Stripe subscription is cancelled first.
+    //    each account's live Stripe subscription is cancelled first. US-732:
+    //    the files of accounts already erased are removed after.
     // ---------------------------------------------------------------------
     results.push(
       await run('account_deletions', async () => {
         const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
         const report = await processDueDeletions({
           store: supabaseDeletionStore(supabase),
+          files: supabaseAccountFileStore(supabase),
           stripe: stripeKey ? createSubscriptionApi(stripeKey) : null,
         });
-        const summary = `processed ${report.processed}, held for retry ${report.blocked}`;
-        // Held deletions are retried next run, but the task is reported failed
-        // so the 207 says someone's card is still being charged.
-        if (report.blocked > 0) {
+        const summary = summarizeErasureReport(report);
+        // Both are retried next run, but the task is reported failed so the
+        // 207 says someone's card is still being charged, or an erased
+        // agent's files are still public.
+        if (erasureNeedsRetry(report)) {
           throw new Error(`${summary}: ${report.errors.join('; ').slice(0, 500)}`);
         }
         return summary;
