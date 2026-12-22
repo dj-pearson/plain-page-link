@@ -5,5 +5,4 @@ export * from './listing';
 export * from './lead';
 export * from './testimonial';
 export * from './link';
-export * from './theme';
 export * from './analytics';

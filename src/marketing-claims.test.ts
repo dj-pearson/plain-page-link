@@ -371,11 +371,7 @@ describe('feature claims', () => {
     });
   }
   const ROOTS = [SRC, join(process.cwd(), 'supabase', 'functions')];
-  const EXEMPT = [
-    'pages/legal/',
-    'pages/BlogCategory.tsx',
-    'marketing-claims.test.ts',
-  ];
+  const EXEMPT = ['pages/legal/', 'pages/BlogCategory.tsx', 'marketing-claims.test.ts'];
 
   it('advertises nothing the product cannot do', () => {
     const findings: string[] = [];

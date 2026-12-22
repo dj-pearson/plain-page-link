@@ -139,7 +139,6 @@ plain-page-link/
 │   │   ├── useSubscription.ts  # Subscription management
 │   │   ├── useArticles.ts      # Blog article management
 │   │   ├── useTestimonials.ts  # Testimonials management
-│   │   ├── useAutoSave.ts      # Auto-save functionality
 │   │   └── use*.ts             # Other domain-specific hooks
 │   │
 │   ├── stores/             # Zustand global state stores
@@ -156,7 +155,6 @@ plain-page-link/
 │   │   ├── analytics.ts            # Analytics utilities
 │   │   ├── lead-scoring.ts         # Lead scoring algorithms
 │   │   ├── seo.ts                  # SEO utilities
-│   │   ├── image-seo.ts            # Image SEO optimization
 │   │   ├── pageBuilder.ts          # Page builder utilities
 │   │   ├── themes.ts               # Theme definitions
 │   │   ├── instagram-bio-analyzer/ # Instagram bio tool
