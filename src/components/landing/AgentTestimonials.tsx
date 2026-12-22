@@ -17,7 +17,7 @@ export function AgentTestimonials() {
     },
     {
       icon: <Clock className="h-8 w-8" />,
-      title: 'Set Up in Minutes',
+      title: 'Simple Setup',
       description:
         'Import your listings, add your credentials, and publish your professional profile. No technical skills required - just enter your information and go live.',
       highlight: 'Quick Start',
@@ -96,8 +96,8 @@ export function AgentTestimonials() {
               <div className="text-sm text-muted-foreground">Focused Platform</div>
             </div>
             <div>
-              <div className="text-3xl font-bold text-primary mb-1">5 min</div>
-              <div className="text-sm text-muted-foreground">Average Setup Time</div>
+              <div className="text-3xl font-bold text-primary mb-1">5 steps</div>
+              <div className="text-sm text-muted-foreground">Guided Setup</div>
             </div>
             <div>
               <div className="text-3xl font-bold text-primary mb-1">Free</div>

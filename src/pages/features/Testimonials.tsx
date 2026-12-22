@@ -218,7 +218,7 @@ export default function Testimonials() {
               <StepCard
                 number={2}
                 title="Make It Easy with AgentBio"
-                description="Send clients your personalized review link (agentbio.net/yourname/review). They fill out a simple form—takes 2 minutes."
+                description="Send clients your personalized review link (agentbio.net/yourname/review). They fill out a simple form."
               />
 
               <StepCard

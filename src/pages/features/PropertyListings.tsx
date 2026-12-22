@@ -266,7 +266,7 @@ export default function PropertyListings() {
               <StepCard
                 number={2}
                 title="Fill in Property Details"
-                description="Add price, beds/baths, square footage, address, MLS number, and description. Takes 2 minutes per listing."
+                description="Add price, beds/baths, square footage, address, MLS number, and description."
               />
 
               <StepCard

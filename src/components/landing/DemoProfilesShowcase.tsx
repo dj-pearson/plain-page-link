@@ -13,7 +13,6 @@ interface FeaturedProfile {
   bio: string | null;
   avatar_url: string | null;
   service_cities: string[] | null;
-  theme: string | null;
 }
 
 /**
@@ -28,7 +27,7 @@ export function DemoProfilesShowcase() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('profiles')
-        .select('id, username, full_name, title, bio, avatar_url, service_cities, theme')
+        .select('id, username, full_name, title, bio, avatar_url, service_cities')
         .not('username', 'is', null)
         .not('full_name', 'is', null)
         .limit(6);
@@ -114,11 +113,6 @@ export function DemoProfilesShowcase() {
                       <span className="text-2xl font-semibold text-primary">
                         {(profile.full_name || 'A').charAt(0).toUpperCase()}
                       </span>
-                    </div>
-                  )}
-                  {profile.theme && (
-                    <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-primary text-primary-foreground px-3 py-1 rounded-full text-xs font-semibold">
-                      {profile.theme}
                     </div>
                   )}
                 </div>
