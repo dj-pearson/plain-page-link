@@ -13,7 +13,8 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { LEAD_STATUSES } from '@/lib/leadStatus';
-import { LEAD_TYPE_OPTIONS, newTrigger, stageOptions } from '@/lib/workflowDraft';
+import { newTrigger } from '@/lib/workflowDraft';
+import { LEAD_TYPE_OPTIONS, stageOptions } from '@/lib/workflowTrigger';
 import type { WorkflowNode } from '@/types/workflow';
 import {
   EMAIL_SUBJECT_MAX,

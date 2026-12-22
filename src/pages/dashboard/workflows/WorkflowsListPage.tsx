@@ -41,7 +41,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { describeTrigger } from '@/lib/workflowDraft';
+import { describeTrigger } from '@/lib/workflowTrigger';
 import type { Workflow as WorkflowType } from '@/types/workflow';
 
 const TemplatePicker = lazy(() => import('@/components/workflows/TemplatePicker'));

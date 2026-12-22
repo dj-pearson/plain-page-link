@@ -17,13 +17,8 @@ import { usePostalAddress } from '@/hooks/useClientEmail';
 import { usePlanUsage } from '@/hooks/usePlanUsage';
 import { useProfile } from '@/hooks/useProfile';
 import { useReturnFocus } from '@/hooks/useReturnFocus';
-import {
-  describeStep,
-  describeTrigger,
-  previewText,
-  schedule,
-  type WorkflowDraft,
-} from '@/lib/workflowDraft';
+import { describeStep, previewText, schedule, type WorkflowDraft } from '@/lib/workflowDraft';
+import { describeTrigger } from '@/lib/workflowTrigger';
 
 interface Setup {
   text: string;

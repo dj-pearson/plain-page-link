@@ -10,13 +10,13 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { LazyLoadErrorBoundary } from '@/components/LazyLoadErrorBoundary';
 import { SectionLoadError } from '@/components/dashboard/SectionLoadError';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { RunHistory } from '@/components/workflows/RunHistory';
 import { StepFields, TriggerFields } from '@/components/workflows/StepFields';
 import { useUnsavedChangesWarning } from '@/hooks/useUnsavedChangesWarning';
 import { useWorkflow } from '@/hooks/useWorkflow';
@@ -37,6 +37,10 @@ import {
   type StepKind,
 } from '../../../../supabase/functions/_shared/workflow-definition';
 
+// Below the editor, and not needed to edit.
+const RunHistory = lazy(() =>
+  import('@/components/workflows/RunHistory').then((m) => ({ default: m.RunHistory }))
+);
 const SwitchOnReview = lazy(() => import('@/components/workflows/SwitchOnReview'));
 
 function BackLink() {
@@ -385,19 +389,37 @@ function Editor({
           <h2 id="people-heading" className="mb-3 text-lg font-semibold">
             Who is in it
           </h2>
-          <RunHistory
-            runs={runs.data}
-            isLoading={runs.isLoading}
-            isError={runs.isError}
-            onRetry={() => void runs.refetch()}
-            stoppingId={stopRun.isPending ? stopRun.variables : undefined}
-            onStop={(run) =>
-              stopRun.mutate(run.id, {
-                onSuccess: () => toast.success('Stopped. Nothing more is sent to them.'),
-                onError: () => toast.error('It was not stopped. Try again.'),
-              })
+          {/* Its own boundary: failing to load must not take the editor, and unsaved work, with it. */}
+          <LazyLoadErrorBoundary
+            fallback={
+              <SectionLoadError
+                message="This list did not load. Save your changes, then reload the page."
+                onRetry={() => window.location.reload()}
+              />
             }
-          />
+          >
+            <Suspense
+              fallback={
+                <p role="status" className="text-sm text-muted-foreground">
+                  Loading…
+                </p>
+              }
+            >
+              <RunHistory
+                runs={runs.data}
+                isLoading={runs.isLoading}
+                isError={runs.isError}
+                onRetry={() => void runs.refetch()}
+                stoppingId={stopRun.isPending ? stopRun.variables : undefined}
+                onStop={(run) =>
+                  stopRun.mutate(run.id, {
+                    onSuccess: () => toast.success('Stopped. Nothing more is sent to them.'),
+                    onError: () => toast.error('It was not stopped. Try again.'),
+                  })
+                }
+              />
+            </Suspense>
+          </LazyLoadErrorBoundary>
         </section>
       )}
     </div>

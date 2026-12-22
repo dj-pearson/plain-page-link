@@ -3,16 +3,14 @@ import { describe, expect, it } from 'vitest';
 import {
   blankDraft,
   describeStep,
-  describeTrigger,
   newStep,
   newTrigger,
   schedule,
-  stageOptions,
   STEP_KINDS,
   toDraft,
   toGraph,
 } from './workflowDraft';
-import { LEAD_TYPE_OPTIONS } from './workflowDraft';
+import { LEAD_TYPE_OPTIONS, describeTrigger, stageOptions } from './workflowTrigger';
 import {
   LEAD_TYPES,
   TRIGGER_STAGES,

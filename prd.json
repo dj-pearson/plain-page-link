@@ -11031,10 +11031,10 @@
         "A sequence stops when the client unsubscribes, or the lead is closed or lost"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "dependsOn": ["US-703", "US-704"],
       "parent": "US-136",
-      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nOne run per lead, or per deal and stage, started by triggers that cannot fail an enquiry. The hourly job claims steps with SKIP LOCKED and a ten-minute lease; four tries; a step over 72 hours late sends nothing. A sale closed over 30 days ago starts nothing. Does not stop on a reply. The migration switches every existing workflow off once. VERIFIED on the integrated branch: vitest 4,167, e2e 30, a11y 45, security 162 (3 existing skips), verify:schema, types, build and every build check. No real email was sent. OWNER ACTION: apply 20261222000705 with the functions deploy; runs only once the hourly job is live."
     },
     {
       "id": "US-706",
@@ -11050,10 +11050,10 @@
         "Pricing and feature copy may mention follow-up emails only once US-705 passes, and says no more than ships"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "dependsOn": ["US-705"],
       "parent": "US-136",
-      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nFour templates, copied switched off; every message is shown before a workflow is switched on. Pricing copy unchanged until the hourly job is live (planCardCopy.ts, planLimits.ts). VERIFIED on the integrated branch: vitest 4,167, e2e 30, a11y 45, security 162 (3 existing skips), verify:schema, types, build and every build check. OWNER ACTION: apply 20261222000706."
     },
     {
       "id": "US-707",
@@ -11070,10 +11070,10 @@
         "Repeating the action creates nothing twice"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "dependsOn": ["US-704"],
       "parent": "US-132",
-      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nclose_deal() and reopen_deal() do all of it or none; unique keys stop a second anniversary or review task. The final price shows on the public page and the form says so. VERIFIED on the integrated branch: vitest 4,167, e2e 30, a11y 45, security 162 (3 existing skips), verify:schema, types, build and every build check. Screens not looked at by hand. OWNER ACTION: apply 20261222000707, redeploy scheduled-maintenance."
     },
     {
       "id": "US-708",
@@ -11107,10 +11107,10 @@
         "The same listing is never sent to the same client twice, including under a double click"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "dependsOn": ["US-703", "US-708"],
       "parent": "US-139",
-      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nOnly is_match buyers can be sent to and the server recomputes them; one listing goes to one address once. Also fixed: client-consent was called without the sign-in token (US-703). VERIFIED on the integrated branch: vitest 4,167, e2e 30, a11y 45, security 162 (3 existing skips), verify:schema, types, build and every build check. No real email was sent; screens not looked at by hand. OWNER ACTION: apply 20261222000709 before the functions deploy."
     },
     {
       "id": "US-710",
