@@ -67,7 +67,6 @@ const MUST_STAY_LAZY = {
     /^HealthDashboard-/,
     /^SEOManager-/,
     /^SearchAnalyticsDashboard-/,
-    /^MLLeadScoringDashboard-/,
   ],
   // US-255: Session Replay loads after the core SDK, from its own chunk. Only
   // src/lib/sentry-replay.ts (itself dynamically imported) may import it.
