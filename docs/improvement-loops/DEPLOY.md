@@ -291,6 +291,7 @@ drift report (Part 1), not from here.
 20261223000732_erased_account_files.sql
 20261223000736_routing_reads_price_ranges.sql
 20261223000738_merge_contacts.sql
+20261223000743_unlink_client_enquiry.sql
 ```
 
 ## What changes for users the moment it ships

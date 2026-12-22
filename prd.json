@@ -9850,8 +9850,8 @@
         "Calendar export carries the correct instant"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "The RPCs are SECURITY DEFINER. Adding a column to their output needs the published-profile check from US-308 to stay in place. (follow-up from US-628) Slice 1 (public profile + kiosk) done in round 20 as US-669."
+      "passes": true,
+      "notes": "The RPCs are SECURITY DEFINER. Adding a column to their output needs the published-profile check from US-308 to stay in place. (follow-up from US-628) Slice 1 (public profile + kiosk) done in round 20 as US-669.\n\nSlice 2 needed nothing: calendar files and Google links carry the exact instant."
     },
     {
       "id": "US-629",
@@ -11624,8 +11624,8 @@
         "The features page describes Calendly and appointments as they are"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Found in round 22."
+      "passes": true,
+      "notes": "Found in round 22.\n\nAn enquiry can be unlinked, with its appointments and last contact; Activity shows what was logged on enquiries; plus five display fixes. OWNER ACTION: apply 20261223000743."
     }
   ]
 }
