@@ -304,6 +304,7 @@ describe('useListings', () => {
       is_featured: false,
       virtual_tour_url: null,
       year_built: null,
+      photos: [],
     });
 
     beforeEach(() => {

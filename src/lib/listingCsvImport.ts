@@ -50,10 +50,15 @@ export interface ParsedCsvListing {
   is_featured: boolean;
   virtual_tour_url: string | null;
   year_built: number | null;
+  /** Web addresses of photos, the cover first (US-598). */
+  photos: string[];
+  /** What stops the row being imported. */
   errors: string[];
+  /** What is left out of a row that is imported. */
+  warnings: string[];
 }
 
-export type CsvImportListing = Omit<ParsedCsvListing, 'errors'>;
+export type CsvImportListing = Omit<ParsedCsvListing, 'errors' | 'warnings'>;
 
 export interface CsvImportFailure {
   row: number;
@@ -95,6 +100,13 @@ const HEADER_ALIASES: Record<string, string> = {
   virtual_tour: 'virtual_tour_url',
   tour_url: 'virtual_tour_url',
   featured: 'is_featured',
+  photo: 'photos',
+  photo_url: 'photos',
+  photo_urls: 'photos',
+  image: 'photos',
+  images: 'photos',
+  image_url: 'photos',
+  image_urls: 'photos',
 };
 
 export function normalizeCsvHeader(header: string): string {
@@ -149,6 +161,21 @@ function csvPrice(cell: string): string {
   return plain && Number(plain[1]) > 0 ? plain[1] : '';
 }
 
+/**
+ * The web addresses in a photos cell, separated by | or ; (or a space or line
+ * break, which no address contains). An entry must say http(s) itself:
+ * sanitizeExternalUrl reads a bare "front.jpg", which MLS exports use for a
+ * file name, as a site called front.jpg.
+ */
+function csvPhotos(cell: string): { photos: string[]; refused: string[] } {
+  const entries = [...new Set(cell.split(/[|;\s]+/).filter(Boolean))];
+  const safe = (entry: string) => (/^https?:/i.test(entry) ? sanitizeExternalUrl(entry) : '');
+  return {
+    photos: entries.map(safe).filter(Boolean),
+    refused: entries.filter((entry) => !safe(entry)),
+  };
+}
+
 /** Check one row and coerce it to what the insert takes. `index` is 0-based over the data rows. */
 export function validateListingCsvRow(row: CsvRow, index: number): ParsedCsvListing {
   const errors: string[] = [];
@@ -180,6 +207,13 @@ export function validateListingCsvRow(row: CsvRow, index: number): ParsedCsvList
     errors.push('virtual_tour_url must be a web address starting with https://');
   }
 
+  // A photo that cannot be used is left out and said so; the home still imports.
+  const { photos, refused } = csvPhotos(row.photos ?? '');
+  const warnings = refused.map(
+    (entry) =>
+      `"${entry.length > 60 ? `${entry.slice(0, 60)}…` : entry}" is not a photo web address starting with https://`
+  );
+
   // "Under Contract" and "under_contract" are the same status.
   const status = normalizeChoice(row.status);
   const propType = normalizeChoice(row.property_type);
@@ -202,7 +236,9 @@ export function validateListingCsvRow(row: CsvRow, index: number): ParsedCsvList
     is_featured: ['true', 'yes', 'y', '1'].includes((row.is_featured ?? '').trim().toLowerCase()),
     virtual_tour_url: virtualTourUrl || null,
     year_built: yearBuilt,
+    photos,
     errors,
+    warnings,
   };
 }
 
@@ -232,6 +268,8 @@ export function buildCsvListing(listing: CsvImportListing, today: string): NewLi
     is_featured: listing.is_featured,
     virtual_tour_url: listing.virtual_tour_url,
     year_built: listing.year_built,
+    photos: listing.photos.length > 0 ? listing.photos : null,
+    image: listing.photos[0] ?? null,
   };
 }
 

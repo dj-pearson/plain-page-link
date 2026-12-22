@@ -26,10 +26,10 @@ interface CSVUploadDialogProps {
   onImport: (listings: CsvImportListing[]) => Promise<CsvImportResult>;
 }
 
-const SAMPLE_CSV = `address,city,state,zip_code,price,bedrooms,bathrooms,square_feet,property_type,status,description,mls_number,lot_size,year_built,is_featured
-"123 Oak Street",Springfield,IL,62701,425000,3,2,1800,single_family,active,"Beautiful ranch home with updated kitchen",ML12345,0.25,2005,false
-"456 Maple Ave Unit 3B",Chicago,IL,60601,350000,2,2,1200,condo,active,"Modern condo in downtown Chicago",ML67890,,2018,true
-"789 Pine Road",Naperville,IL,60540,675000,4,3.5,2800,single_family,sold,"Stunning colonial on a quiet cul-de-sac",ML11111,0.5,1998,false`;
+const SAMPLE_CSV = `address,city,state,zip_code,price,bedrooms,bathrooms,square_feet,property_type,status,description,mls_number,lot_size,year_built,is_featured,photos
+"123 Oak Street",Springfield,IL,62701,425000,3,2,1800,single_family,active,"Beautiful ranch home with updated kitchen",ML12345,0.25,2005,false,https://example.com/front.jpg|https://example.com/kitchen.jpg
+"456 Maple Ave Unit 3B",Chicago,IL,60601,350000,2,2,1200,condo,active,"Modern condo in downtown Chicago",ML67890,,2018,true,
+"789 Pine Road",Naperville,IL,60540,675000,4,3.5,2800,single_family,sold,"Stunning colonial on a quiet cul-de-sac",ML11111,0.5,1998,false,`;
 
 export function CSVUploadDialog({ open, onOpenChange, onImport }: CSVUploadDialogProps) {
   const [_file, setFile] = useState<File | null>(null);
@@ -75,12 +75,15 @@ export function CSVUploadDialog({ open, onOpenChange, onImport }: CSVUploadDialo
   }, []);
 
   const validListings = parsedListings.filter((l) => l.errors.length === 0);
+  const photoWarnings = validListings.filter((l) => l.warnings.length > 0);
   const invalidListings = parsedListings.filter((l) => l.errors.length > 0);
 
   const handleImport = async () => {
     setImporting(true);
     try {
-      const toImport = validListings.map(({ errors: _errors, ...listing }) => listing);
+      const toImport = validListings.map(
+        ({ errors: _errors, warnings: _warnings, ...listing }) => listing
+      );
       setResult(await onImport(toImport));
       setStep('done');
     } catch {
@@ -154,7 +157,12 @@ export function CSVUploadDialog({ open, onOpenChange, onImport }: CSVUploadDialo
                 </p>
                 <p className="text-xs text-muted-foreground mb-3">
                   Optional: zip_code, bedrooms, bathrooms, square_feet, property_type, status,
-                  description, mls_number, lot_size, year_built, virtual_tour_url, is_featured
+                  description, mls_number, lot_size, year_built, virtual_tour_url, is_featured,
+                  photos
+                </p>
+                <p className="text-xs text-muted-foreground mb-3">
+                  Photos are web addresses starting with https://, separated by | or ; with the
+                  cover photo first.
                 </p>
                 <Button variant="outline" size="sm" onClick={downloadSample} className="gap-2">
                   <Download className="h-3.5 w-3.5" />
@@ -221,6 +229,26 @@ export function CSVUploadDialog({ open, onOpenChange, onImport }: CSVUploadDialo
                     {invalidListings.length > 5 && (
                       <p className="text-xs text-red-500">
                         ...and {invalidListings.length - 5} more
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {photoWarnings.length > 0 && (
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                  <p className="text-sm font-medium text-amber-900 mb-2">
+                    Some photos will be left out. The listings themselves will still be imported.
+                  </p>
+                  <div className="space-y-1 max-h-32 overflow-y-auto">
+                    {photoWarnings.slice(0, 5).map((listing) => (
+                      <p key={listing.row} className="text-xs text-amber-900 break-words">
+                        Row {listing.row}: {listing.warnings.join(', ')}
+                      </p>
+                    ))}
+                    {photoWarnings.length > 5 && (
+                      <p className="text-xs text-amber-900">
+                        ...and {photoWarnings.length - 5} more
                       </p>
                     )}
                   </div>
