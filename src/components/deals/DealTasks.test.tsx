@@ -42,6 +42,9 @@ vi.mock('@/integrations/supabase/client', () => ({
 vi.mock('@/stores/useAuthStore', () => ({
   useAuthStore: (pick: (s: unknown) => unknown) => pick({ user: { id: 'agent' } }),
 }));
+vi.mock('@/hooks/useAgentTimeZone', () => ({
+  useAgentTimeZone: () => ({ timeZone: null, isLoading: false }),
+}));
 vi.mock('@/lib/errorHandler', () => ({ errorHandler: { captureException: vi.fn() } }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 

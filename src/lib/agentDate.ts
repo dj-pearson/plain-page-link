@@ -54,3 +54,12 @@ export function agentTaskDueAt(
 ): Date | null {
   return taskDueAt(stored, (day) => endOfAgentDay(day, timeZone));
 }
+
+/**
+ * The calendar day an instant falls on where the agent is, for formatDate. The
+ * end of a day in Los Angeles is already the next day in Tokyo, so formatting
+ * the instant itself names the wrong one on a device set there (US-740).
+ */
+export function agentDay(at: Date, timeZone: string | null): Date {
+  return (timeZone && parseCalendarDate(isoToWallTime(at.toISOString(), timeZone).date)) || at;
+}

@@ -43,6 +43,9 @@ vi.mock('@/hooks/useListings', () => ({ useListings: () => ({ listings: h.listin
 vi.mock('@/hooks/usePlanUsage', () => ({
   usePlanUsage: () => ({ plan: { plan_name: 'free' } }),
 }));
+vi.mock('@/hooks/useAgentTimeZone', () => ({
+  useAgentTimeZone: () => ({ timeZone: null, isLoading: false }),
+}));
 vi.mock('@/lib/errorHandler', () => ({ errorHandler: { captureException: vi.fn() } }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 

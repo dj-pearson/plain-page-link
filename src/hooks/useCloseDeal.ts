@@ -8,6 +8,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useAgentTimeZone } from '@/hooks/useAgentTimeZone';
 import { useInvalidateSphere } from '@/hooks/useContacts';
 import { errorHandler } from '@/lib/errorHandler';
 import { planLimitKeyFromError } from '@/lib/planLimits';
@@ -57,6 +58,7 @@ export function useCloseDeal() {
   const userId = useAuthStore((s) => s.user?.id);
   const queryClient = useQueryClient();
   const invalidateSphere = useInvalidateSphere();
+  const { timeZone } = useAgentTimeZone();
 
   const invalidate = () => {
     for (const key of ['deals', 'deal-history', 'listings', 'lead-tasks']) {
@@ -74,7 +76,8 @@ export function useCloseDeal() {
         p_property_address: input.address,
         p_listing_id: input.listingId,
         p_mark_listing_sold: input.markListingSold,
-        p_time_zone: detectBrowserTimeZone() ?? undefined,
+        // The review task falls due where the agent is, like every task (US-740).
+        p_time_zone: timeZone ?? detectBrowserTimeZone() ?? undefined,
       });
       if (error) throw error;
       return data as unknown as CloseDealResult;
