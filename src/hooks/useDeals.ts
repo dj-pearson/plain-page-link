@@ -11,7 +11,7 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import { errorHandler } from '@/lib/errorHandler';
 import type { BuyerCriteria } from '@/lib/buyerCriteria';
 import type { CommissionType, DealRow, DealSide } from '@/lib/deals';
-import { listingMatchesKey } from './useListingMatches';
+import { listingMatchesKey } from '@/lib/listingMatchesKey';
 
 export type Deal = DealRow & {
   /** Null once the client has been deleted; the deal stays. */

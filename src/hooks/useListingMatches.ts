@@ -10,6 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import type { Database } from '@/integrations/supabase/types';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { listingMatchesKey } from '@/lib/listingMatchesKey';
 
 type MatchArgs = Database['public']['Functions']['listing_buyer_matches']['Args'];
 
@@ -35,9 +36,6 @@ export interface ListingMatchCount {
   /** Buyers nothing rules out, but something could not be compared. */
   to_check: number;
 }
-
-export const listingMatchesKey = (userId: string | undefined) =>
-  ['listings', userId, 'matches'] as const;
 
 /** The database does not have the functions yet: the app can go out before its migration. */
 const isMissing = (error: unknown) =>
