@@ -212,6 +212,40 @@ describe('appointments with one person', () => {
     );
   });
 
+  it('offers the calendar for one still on, as a file and as a Google link (US-726)', async () => {
+    db.answer.data = [
+      appointment({ notes: 'Lockbox 4417', sequence: 2 }),
+      appointment({ id: 'off', status: 'cancelled' }),
+    ];
+    const blobs: Blob[] = [];
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: (b: Blob) => (blobs.push(b), 'blob:x'),
+        revokeObjectURL: vi.fn(),
+      })
+    );
+    show(section());
+    const buttons = await screen.findAllByRole('button', { name: /^Add to calendar: Showing/ });
+    expect(buttons).toHaveLength(1);
+    fireEvent.keyDown(buttons[0], { key: 'Enter' });
+    const google = await screen.findByRole('menuitem', { name: 'Google Calendar' });
+    const link = new URL(google.getAttribute('href')!);
+    expect(link.searchParams.get('text')).toBe('Showing with Dana Lee');
+    expect(link.searchParams.get('dates')).toBe('20260701T190000Z/20260701T200000Z');
+    expect(link.href).not.toContain('4417');
+    fireEvent.click(screen.getByRole('menuitem', { name: /\.ics/ }));
+    expect(blobs).toHaveLength(1);
+    const ics = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(blobs[0]);
+    });
+    expect(ics).toContain('UID:a1@agentbio.net');
+    expect(ics).toContain('SEQUENCE:2');
+    expect(ics).not.toContain('4417');
+  });
+
   it('changes one without touching what it was not asked to, and cancels only when confirmed', async () => {
     db.answer.data = [appointment({ deal_id: 'd1' })];
     show(section());

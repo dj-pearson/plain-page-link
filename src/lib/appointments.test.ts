@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  appointmentEvent,
   appointmentKindLabel,
   APPOINTMENT_KINDS,
 } from '../../supabase/functions/_shared/appointments';
@@ -62,6 +63,35 @@ describe('appointment times (US-725)', () => {
     expect(startOfAgentToday(CHICAGO, now)).toBe('2026-07-01T05:00:00.000Z');
     expect(isOnAgentToday('2026-07-01T15:00:00Z', CHICAGO, now)).toBe(true);
     expect(isOnAgentToday('2026-07-02T15:00:00Z', CHICAGO, now)).toBe(false);
+  });
+});
+
+describe('the calendar entry (US-726)', () => {
+  const details = {
+    id: '3f0c',
+    kind: 'showing',
+    starts_at: '2026-07-01T19:00:00Z',
+    ends_at: '2026-07-01T20:00:00Z',
+    location: ' 9 Oak Ave ',
+    status: 'scheduled',
+    sequence: 2,
+    notes: 'Lockbox 4417',
+  };
+
+  it('is the appointment, under its own id and version, without the private notes', () => {
+    const event = appointmentEvent(details, 'Dana Lee');
+    expect(event).toMatchObject({
+      uid: '3f0c',
+      title: 'Showing with Dana Lee',
+      location: '9 Oak Ave',
+      sequence: 2,
+      cancelled: false,
+    });
+    expect(JSON.stringify(event)).not.toContain('4417');
+    expect(appointmentEvent({ ...details, status: 'cancelled' }, null)).toMatchObject({
+      title: 'Showing',
+      cancelled: true,
+    });
   });
 });
 

@@ -10,6 +10,7 @@
  * Pure: the caller gathers the rows. Returns null when there is nothing worth
  * an email — an empty digest is noise.
  */
+import { appointmentKindLabel } from './appointments.ts';
 import { escapeHtml, type EmailOptions } from './email.ts';
 import {
   describeDaysAway,
@@ -45,6 +46,17 @@ export interface DigestDueClient {
   next_touch_at: string;
 }
 
+/**
+ * One of the day's appointments (US-726): when, what and with whom. Not where,
+ * and not the notes: both are places an agent types a door or lockbox code,
+ * and an email is kept, forwarded and shown on a locked phone.
+ */
+export interface DigestAppointment {
+  kind: string;
+  starts_at: string;
+  person_name: string | null;
+}
+
 /** Clients named in one email; the rest are a count. */
 export const DUE_CLIENTS_SHOWN = 5;
 
@@ -61,6 +73,10 @@ export interface DigestInput {
   newLeads: DigestLead[];
   dueTasks: DigestTask[];
   keyDates: DigestKeyDate[];
+  /** What is booked today, soonest first. */
+  appointments?: DigestAppointment[];
+  /** The agent's zone; without one no time is given, as it could be hours out. */
+  timeZone?: string;
   /** Every client who is due, newest due first. */
   dueClients?: DigestDueClient[];
   /** When the previous edition looked. A client due since then is news. */
@@ -75,6 +91,7 @@ export function buildDigest(input: DigestInput): EmailOptions | null {
   const dates = upcomingKeyDates(input.keyDates, today, 30).filter(isReminderDue).slice(0, 10);
   const leads = input.newLeads.slice(0, 10);
   const tasks = input.dueTasks.slice(0, 10);
+  const appointments = (input.appointments ?? []).slice(0, 20);
   const weeklyHasNews = !!input.weekly && (input.weekly.views + input.weekly.leads + input.weekly.linkClicks) > 0;
 
   // Clients who were already waiting are listed when there is an email, but do
@@ -83,7 +100,7 @@ export function buildDigest(input: DigestInput): EmailOptions | null {
   const since = input.dueClientsSince ? Date.parse(input.dueClientsSince) : -Infinity;
   const clientsAreNews = dueClients.some((c) => Date.parse(c.next_touch_at) > since);
 
-  if (leads.length === 0 && tasks.length === 0 && dates.length === 0 && !weeklyHasNews && !clientsAreNews) return null;
+  if (appointments.length === 0 && leads.length === 0 && tasks.length === 0 && dates.length === 0 && !weeklyHasNews && !clientsAreNews) return null;
 
   const dash = `${input.siteUrl}/dashboard`;
   const text: string[] = [`Good morning ${input.agentName},`, ''];
@@ -108,6 +125,21 @@ export function buildDigest(input: DigestInput): EmailOptions | null {
     );
   };
 
+  const clock = input.timeZone
+    ? new Intl.DateTimeFormat('en-US', { timeZone: input.timeZone, hour: 'numeric', minute: '2-digit' })
+    : null;
+  section(`Appointments today (${input.appointments?.length ?? 0})`, [
+    ...appointments.map((a) => ({
+      text:
+        (clock ? `${clock.format(new Date(a.starts_at)).replace(/\u202f/g, ' ')}: ` : '') +
+        appointmentKindLabel(a.kind) +
+        (a.person_name ? ` with ${a.person_name}` : ''),
+      href: dash,
+    })),
+    ...(appointments.length > 0 && !clock
+      ? [{ text: 'Set your time zone in Settings to see the times here', href: `${dash}/settings` }]
+      : []),
+  ]);
   section(
     `New leads (${input.newLeads.length})`,
     leads.map((l) => ({ text: `${l.name}${l.lead_type ? ` — ${l.lead_type}` : ''}`, href: `${dash}/leads?lead=${l.id}` }))

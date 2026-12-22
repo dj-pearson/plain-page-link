@@ -40,6 +40,48 @@ describe('buildIcs', () => {
   });
 });
 
+describe('an entry that changes (US-726)', () => {
+  const at = (over: Partial<CalendarEvent>) => buildIcs({ ...event, sequence: 3, ...over });
+  const unfold = (ics: string) => ics.replace(/\r\n /g, '').split('\r\n');
+
+  it('keeps its id and carries its version, and a cancelled one takes itself off', () => {
+    expect(unfold(at({}))).toEqual(
+      expect.arrayContaining(['UID:oh-123@agentbio.net', 'SEQUENCE:3', 'METHOD:PUBLISH'])
+    );
+    expect(at({})).not.toContain('STATUS:');
+    expect(unfold(at({ cancelled: true, sequence: 4 }))).toEqual(
+      expect.arrayContaining([
+        'UID:oh-123@agentbio.net',
+        'SEQUENCE:4',
+        'METHOD:CANCEL',
+        'STATUS:CANCELLED',
+      ])
+    );
+  });
+
+  it('folds by octets, never inside a character, and unfolds to what went in', () => {
+    const title = '商談と内見のご案内 🏡 '.repeat(12);
+    const ics = at({ title });
+    for (const line of ics.split('\r\n')) {
+      expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
+    }
+    expect(ics).not.toContain('\uFFFD');
+    expect(unfold(ics)).toContain(`SUMMARY:${title}`);
+  });
+
+  it('cannot be given extra lines by a name or a place', () => {
+    const ics = at({
+      location: 'A\rATTENDEE:mailto:x@example.com\nB',
+      organizer: { name: 'Jo "J"\r\nATTENDEE:x', email: 'jo@example.com\r\nX:1' },
+    });
+    const lines = unfold(ics);
+    expect(lines.filter((l) => /^(ATTENDEE|X:1|B$)/.test(l))).toEqual([]);
+    expect(lines.find((l) => l.startsWith('ORGANIZER'))).toMatch(
+      /^ORGANIZER;CN="Jo {2}J {2,}ATTENDEE:x":mailto:jo@example.com/
+    );
+  });
+});
+
 describe('escapeIcsText', () => {
   it('escapes backslashes before anything else', () => {
     expect(escapeIcsText('a\\b,c;d\ne')).toBe('a\\\\b\\,c\\;d\\ne');

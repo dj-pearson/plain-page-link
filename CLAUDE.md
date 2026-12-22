@@ -741,6 +741,9 @@ Setting `status = 'completed'` logs one `meeting` on the client (or on the lead,
 if they are not a client) by trigger, and moving it back removes it: never log
 that meeting from the app. Shown in the agent's zone through
 `useAppointmentZone`; `useAppointments` answers null on a database without it.
+The calendar entry is `appointmentEvent()` + `buildIcs()` (`_shared/calendar.ts`,
+which open houses use too): UID = the row id, SEQUENCE = `sequence`. The morning
+email lists the day's (US-726) without the place, which can hold a door code.
 
 **open_houses** — per listing: `starts_at`, `ends_at`, `status`
 ('scheduled' | 'completed' | 'cancelled'), `is_public`, `public_notes`,

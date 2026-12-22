@@ -58,11 +58,15 @@
  * a few by name and the rest as a number. Only one who became due since the
  * last edition makes an email go out (buildDigest).
  *
+ * US-726: the day's appointments are listed first, and one is reason enough for
+ * an email.
+ *
  * No Deno globals here, so it runs under vitest; the database side is
  * digest-store.ts.
  */
 import {
   buildDigest,
+  type DigestAppointment,
   type DigestDueClient,
   type DigestInput,
   type DigestKeyDate,
@@ -182,6 +186,8 @@ export interface DigestStore {
   listKeyDates(userIds: string[], offset: number, limit: number): Promise<DigestKeyDateRow[]>;
   /** Clients due a check-in at or before `dueBy`, newest due first per agent. */
   listDueClients(userIds: string[], dueBy: string, offset: number, limit: number): Promise<(DigestDueClient & { user_id: string })[]>;
+  /** Appointments still on, starting in [from, to], soonest first per agent. */
+  listAppointments(userIds: string[], from: string, to: string, offset: number, limit: number): Promise<(DigestAppointment & { user_id: string })[]>;
   weeklyStats(userId: string, from: string, to: string): Promise<WeeklyStats>;
   /**
    * Address and name for each of these agents, in one read (US-378). An agent
@@ -266,7 +272,11 @@ export interface EditionWindows {
   anchorIso: string;
   since24h: string;
   since7d: string;
+  /** When the agent's day starts. */
+  startOfDay: string;
   endOfDay: string;
+  /** Set when the agent's zone is known. */
+  timeZone?: string;
   /** The date the key-date reminders count from. */
   today: Date;
   siteUrl: string;
@@ -281,13 +291,18 @@ export function editionWindows(schedule: DigestSchedule, siteUrl: string): Editi
   const endOfDay = timeZone
     ? new Date(zonedTimeToUtc(addDays(day, 1), 0, timeZone).getTime() - 1).toISOString()
     : `${dueCutoffDay(anchor)}T11:59:59.999Z`;
+  // With no zone, 08:00 UTC: the middle of the night across the US, so
+  // yesterday's evening is out and nobody's morning is.
+  const startOfDay = timeZone ? zonedTimeToUtc(day, 0, timeZone).toISOString() : `${day}T08:00:00.000Z`;
   return {
     day,
     anchor,
     anchorIso: anchor.toISOString(),
     since24h: new Date(anchor.getTime() - 24 * HOUR_MS).toISOString(),
     since7d: new Date(anchor.getTime() - 7 * 24 * HOUR_MS).toISOString(),
+    startOfDay,
     endOfDay,
+    ...(timeZone && { timeZone }),
     // Noon UTC of the edition's own date: the same calendar date in every
     // zone the runtime might read it in, so a Sydney edition (anchored on the
     // previous UTC day) counts birthdays from Sydney's today.
@@ -479,16 +494,18 @@ async function sendPage(
   if (pending.length === 0) return;
 
   const pendingIds = pending.map((x) => x.profile.id);
-  const [leads, tasks, dates, clients] = await Promise.all([
+  const [leads, tasks, dates, clients, appointments] = await Promise.all([
     readAll(pendingIds, (part, offset, limit) => store.listNewLeads(part, w.since24h, w.anchorIso, offset, limit)),
     readAll(pendingIds, (part, offset, limit) => store.listDueTasks(part, w.endOfDay, offset, limit)),
     readAll(pendingIds, (part, offset, limit) => store.listKeyDates(part, offset, limit)),
     readAll(pendingIds, (part, offset, limit) => store.listDueClients(part, w.endOfDay, offset, limit)),
+    readAll(pendingIds, (part, offset, limit) => store.listAppointments(part, w.startOfDay, w.endOfDay, offset, limit)),
   ]);
   const leadsBy = groupBy(leads);
   const tasksBy = groupBy(tasks);
   const datesBy = groupBy(dates);
   const clientsBy = groupBy(clients);
+  const appointmentsBy = groupBy(appointments);
 
   // Decide on content first, so no address is read for an agent with nothing
   // to say; then read every remaining address in one go (US-378: this was two
@@ -503,6 +520,8 @@ async function sendPage(
         newLeads: leadsBy.get(profile.id) ?? [],
         dueTasks: tasksBy.get(profile.id) ?? [],
         keyDates: datesBy.get(profile.id) ?? [],
+        appointments: appointmentsBy.get(profile.id) ?? [],
+        timeZone: w.timeZone,
         dueClients: clientsBy.get(profile.id) ?? [],
         dueClientsSince: dueClientsSince(w, profile.notification_preferences),
         weekly,

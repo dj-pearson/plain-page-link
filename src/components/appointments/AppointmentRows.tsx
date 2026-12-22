@@ -13,6 +13,7 @@ import {
 } from '@/hooks/useAppointments';
 import { formatOpenHouseWhen } from '@/lib/openHouseSchedule';
 import { appointmentKindLabel } from '../../../supabase/functions/_shared/appointments';
+import { AppointmentCalendarMenu } from './AppointmentCalendarMenu';
 import type { AppointmentFormDialogProps } from './AppointmentFormDialog';
 
 const FormDialog = lazy(() =>
@@ -133,6 +134,7 @@ export function AppointmentRows({
                       <Pencil className="h-4 w-4" aria-hidden="true" />
                       Change
                     </Button>
+                    <AppointmentCalendarMenu appointment={a} about={about} />
                   </>
                 ) : (
                   <Button

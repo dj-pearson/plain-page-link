@@ -17,6 +17,7 @@ import {
   type DigestProfile,
   type DigestStore,
 } from './digests.ts';
+import { supabaseDigestStore } from './digest-store.ts';
 import { digestHourOf } from '@/hooks/useNotificationPreferences';
 
 describe('digestKindFor (US-230)', () => {
@@ -109,6 +110,7 @@ interface MemoryLead {
 function memoryStore(opts: {
   profiles: DigestProfile[];
   leads?: MemoryLead[];
+  appointments?: { user_id: string; kind: string; starts_at: string; person_name: string | null }[];
   dueClients?: { user_id: string; first_name: string; last_name: string | null; next_touch_at: string }[];
   emails?: Record<string, string | null>;
   log?: { user_id: string; digest_date: string; kind: DigestKind }[];
@@ -158,6 +160,11 @@ function memoryStore(opts: {
       return (opts.dueClients ?? [])
         .filter((c) => userIds.includes(c.user_id) && c.next_touch_at <= dueBy)
         .sort((x, y) => y.next_touch_at.localeCompare(x.next_touch_at))
+        .slice(offset, offset + limit);
+    },
+    async listAppointments(userIds, from, to, offset, limit) {
+      return (opts.appointments ?? [])
+        .filter((a) => userIds.includes(a.user_id) && a.starts_at >= from && a.starts_at <= to)
         .slice(offset, offset + limit);
     },
     async weeklyStats() {
@@ -810,5 +817,67 @@ describe('the hour Settings shows (US-528)', () => {
       timeZone: 'America/Denver',
     }).format(at('2026-12-22T14:00:00Z')!.anchor);
     expect(digestHourOf({})).toBe(Number(local));
+  });
+});
+
+describe("the day's appointments (US-726)", () => {
+  const booked = (n: number, starts_at: string, who: string) => ({
+    user_id: uid(n),
+    kind: 'showing',
+    starts_at,
+    person_name: who,
+  });
+
+  it("are the ones on the agent's own calendar day, each to their own agent", async () => {
+    const { store, sent } = memoryStore({
+      profiles: [
+        { ...profile(1), timezone: 'America/Los_Angeles' },
+        { ...profile(2), timezone: 'America/Los_Angeles' },
+        { ...profile(3), timezone: 'America/Los_Angeles' },
+      ],
+      appointments: [
+        booked(1, '2026-11-10T07:00:00.000Z', 'Yesterday Night'), // 11 PM on the 9th
+        booked(1, '2026-11-10T18:00:00.000Z', 'Morning Buyer'),
+        booked(1, '2026-11-11T04:00:00.000Z', 'Evening Buyer'), // 8 PM on the 10th
+        booked(1, '2026-11-11T18:00:00.000Z', 'Tomorrow Buyer'),
+        booked(2, '2026-11-11T18:00:00.000Z', 'Tomorrow Only'),
+        booked(3, '2026-11-10T20:00:00.000Z', 'Somebody Else'),
+      ],
+    });
+    await runDigests(store, {
+      schedule: null,
+      scheduleFor: (timeZone) => ({ day: '2026-11-10', anchor: new Date('2026-11-10T15:00:00Z'), timeZone }),
+      siteUrl: SITE,
+    });
+    expect(sent).toHaveLength(2);
+    expect(sent[0].body).toContain('10:00 AM: Showing with Morning Buyer');
+    expect(sent[0].body).toContain('8:00 PM: Showing with Evening Buyer');
+    expect(sent[0].body).not.toMatch(/Yesterday|Tomorrow|Somebody Else/);
+    expect(sent[1].body).toContain('12:00 PM: Showing with Somebody Else');
+  });
+
+  const storeAnswering = (answer: { data: unknown; error: unknown }) => {
+    const asked: unknown[][] = [];
+    const chain: Record<string, unknown> = {};
+    for (const m of ['select', 'in', 'eq', 'gte', 'lte', 'order']) {
+      chain[m] = (...args: unknown[]) => (asked.push([m, ...args]), chain);
+    }
+    chain.range = async () => answer;
+    return { asked, read: () => supabaseDigestStore({ from: () => chain } as never).listAppointments(['u'], 'a', 'b', 0, 9) };
+  };
+
+  it('are none on a database without the table, and a failure on any other error', async () => {
+    expect(await storeAnswering({ data: null, error: { code: 'PGRST205' } }).read()).toEqual([]);
+    await expect(storeAnswering({ data: null, error: { code: '57014', message: 'timeout' } }).read()).rejects.toThrow('timeout');
+  });
+
+  it('never read the place or the notes, where a door code may be', async () => {
+    const { asked, read } = storeAnswering({
+      data: [{ user_id: 'u', kind: 'closing', starts_at: 'x', contacts: null, leads: { name: 'Sam' } }],
+      error: null,
+    });
+    expect(await read()).toEqual([{ user_id: 'u', kind: 'closing', starts_at: 'x', person_name: 'Sam' }]);
+    expect(asked[0][1]).not.toMatch(/location|notes/);
+    expect(asked).toContainEqual(['eq', 'status', 'scheduled']);
   });
 });
