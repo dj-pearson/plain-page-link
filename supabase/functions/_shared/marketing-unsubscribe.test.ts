@@ -147,7 +147,7 @@ describe('free-tool drip senders (US-447)', () => {
     expect(src).not.toMatch(/unsubscribe\.pageUrl\.replace/);
   });
 
-  it.each([...SENDERS, '_shared/bio-drip-emails.ts'])('%s has no gradient or thick side-stripe callouts', (rel) => {
+  it.each([...SENDERS, '_shared/bio-drip-emails.ts', '_shared/listing-drip-emails.ts'])('%s has no gradient or thick side-stripe callouts', (rel) => {
     const src = read(rel);
     expect(src).not.toMatch(/linear-gradient|radial-gradient/);
     const stripes = src.match(/border-(left|right)\s*:\s*(\d+)px/g) ?? [];
