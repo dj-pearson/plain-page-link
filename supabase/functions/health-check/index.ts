@@ -28,8 +28,8 @@ serve(async (req) => {
     try {
       const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
       const { error: probeError } = await supabase
-        .from('feature_flags')
-        .select('name', { count: 'exact', head: true })
+        .from('profiles')
+        .select('id')
         .limit(1);
       ok = !probeError;
     } catch {
@@ -58,8 +58,8 @@ serve(async (req) => {
     const t0 = Date.now();
     // Lightweight connectivity probe.
     const { error: dbError } = await supabase
-      .from('feature_flags')
-      .select('name', { count: 'exact', head: true })
+      .from('profiles')
+      .select('id')
       .limit(1);
     dbLatencyMs = Date.now() - t0;
     if (dbError) {

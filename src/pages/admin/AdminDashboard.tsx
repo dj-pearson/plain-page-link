@@ -26,7 +26,6 @@ import { SEOManager } from '@/components/admin/SEOManager';
 import { SearchAnalyticsDashboard } from '@/components/admin/SearchAnalyticsDashboard';
 import { SampleDataManager } from '@/components/admin/SampleDataManager';
 import { PSEOManager } from '@/components/admin/PSEOManager';
-import { FeatureFlagsManager } from '@/components/admin/FeatureFlagsManager';
 import { SlowQueriesWidget } from '@/components/admin/SlowQueriesWidget';
 
 export function AdminDashboard() {
@@ -184,7 +183,6 @@ export function AdminDashboard() {
           </TabsContent>
 
           <TabsContent value="settings" className="space-y-6">
-            <FeatureFlagsManager />
             <SlowQueriesWidget />
           </TabsContent>
         </Tabs>

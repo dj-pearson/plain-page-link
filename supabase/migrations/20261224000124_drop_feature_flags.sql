@@ -1,0 +1,11 @@
+-- US-124: remove the feature flags.
+--
+-- The table held four seeded switches (mfa_enabled, new_dashboard,
+-- ai_lead_scoring, stripe_billing). /admin could flip them and nothing in the
+-- app read one, so flipping one did nothing. The panel and the hook are gone
+-- too, and the health check, which used the table only to see whether the
+-- database answered, reads profiles instead.
+--
+-- No CASCADE on purpose: nothing references the table, and if something in this
+-- database does, this should stop rather than take it along.
+DROP TABLE IF EXISTS public.feature_flags;

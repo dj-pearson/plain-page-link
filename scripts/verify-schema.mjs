@@ -7188,6 +7188,11 @@ check('US-743: an enquiry linked to the wrong client can be unlinked', () => {
   return out;
 });
 
+// US-124: nothing read the feature flags, so the table went with their panel.
+check('The feature flags table is gone', () =>
+  q("SELECT 'public.feature_flags still exists' WHERE to_regclass('public.feature_flags') IS NOT NULL;")
+);
+
 // ---------------------------------------------------------------------------
 // 13. Every bucket named in storage.from() must be created by a migration.
 //     There are no storage.buckets rows and no storage.objects policies in the
