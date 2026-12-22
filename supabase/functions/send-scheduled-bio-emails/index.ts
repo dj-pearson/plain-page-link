@@ -10,7 +10,7 @@ import {
   unsubscribeSecret,
 } from '../_shared/marketing-unsubscribe.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7'
-import { sendEmail } from '../_shared/email.ts'
+import { sendEmail, SUPPORT_EMAIL } from '../_shared/email.ts'
 import { maskEmail } from '../_shared/log-redaction.ts'
 import { getCorsHeaders } from '../_shared/cors.ts'
 import { safeHtmlText } from '../_shared/public-email.ts';
@@ -118,6 +118,7 @@ serve(async (req) => {
           // nothing left the building.
           const result = await sendEmail({
             to: capture.email,
+            replyTo: SUPPORT_EMAIL,
             subject: emailContent.subject,
             body: `${emailContent.body}\n\n${unsubscribeFooterText(unsubscribe, reason)}`,
             html: `${emailContent.html}\n${unsubscribeFooterHtml(unsubscribe, reason)}`,

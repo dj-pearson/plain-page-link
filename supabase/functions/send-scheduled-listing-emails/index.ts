@@ -16,7 +16,7 @@ import {
   unsubscribeLinks,
   unsubscribeSecret,
 } from '../_shared/marketing-unsubscribe.ts';
-import { sendEmail } from '../_shared/email.ts';
+import { sendEmail, SUPPORT_EMAIL } from '../_shared/email.ts';
 import { safeHtmlText } from '../_shared/public-email.ts';
 import { maskEmail } from '../_shared/log-redaction.ts';
 import { LISTING_DRIP_DAY, LISTING_UNSUBSCRIBE_REASON } from '../_shared/listing-drip.ts';
@@ -134,6 +134,7 @@ serve(async (req) => {
         const footer = unsubscribeFooterHtml(unsubscribe, LISTING_UNSUBSCRIBE_REASON);
         const sent = await sendEmail({
           to: capture.email,
+          replyTo: SUPPORT_EMAIL,
           fromName: 'AgentBio',
           subject: email.subject,
           body: `${listingEmailText(email.html)}\n\n${unsubscribeFooterText(unsubscribe, LISTING_UNSUBSCRIBE_REASON)}`,
