@@ -1,7 +1,12 @@
 import { Helmet } from 'react-helmet-async';
 import { DEFAULT_SOCIAL_IMAGE } from '@/config/og-image';
 import { getBaseUrl } from '@/config/seo.config';
-import { organizationId, publisherOrganization, websiteId } from '@/config/site-entities';
+import {
+  organizationId,
+  publisherOrganization,
+  siteWebSite,
+  websiteId,
+} from '@/config/site-entities';
 import { generateEnhancedOrganizationSchema } from '@/lib/seo';
 
 interface BlogListSEOProps {
@@ -47,12 +52,8 @@ export function BlogListSEO({ latestArticleDate }: BlogListSEOProps) {
   // Structured data for WebSite with SearchAction
   const websiteStructuredData = {
     '@context': 'https://schema.org',
-    '@type': 'WebSite',
-    // Was '@id': siteUrl, the bare origin, so this WebSite was a different
-    // node from the websiteId() every other page declares (US-502).
-    '@id': websiteId(siteUrl),
-    name: siteName,
-    url: siteUrl,
+    // The node every other page declares, by the same id and name (US-502, US-510).
+    ...siteWebSite(siteUrl),
     publisher: { '@id': organizationId(siteUrl) },
     potentialAction: {
       '@type': 'SearchAction',

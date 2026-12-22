@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { getBaseUrl } from '@/config/seo.config';
-import { organizationId, websiteId } from '@/config/site-entities';
+import { organizationId, siteWebSite } from '@/config/site-entities';
 import { MARKETING_COPY } from '@/config/marketing-claims';
 import { Link } from 'react-router-dom';
 import { Home, BarChart3, Users, Brain, Target, Zap, Sparkles } from 'lucide-react';
@@ -100,10 +100,7 @@ export default function Landing() {
     '@context': 'https://schema.org',
     '@graph': [
       {
-        '@type': 'WebSite',
-        '@id': websiteId(origin),
-        url: origin,
-        name: 'AgentBio - Real Estate Agent Bio Page Builder',
+        ...siteWebSite(origin),
         description:
           'Turn your Instagram into a lead-generating real estate portfolio. Showcase listings, capture inquiries & book showings from one mobile-optimized bio page.',
         publisher: {
