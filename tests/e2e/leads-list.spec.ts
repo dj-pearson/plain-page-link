@@ -182,3 +182,29 @@ test('the Leads page does not scroll sideways on a 375px phone', async ({ page }
   await expect(page.getByText('1 lead selected')).toBeVisible();
   expect(await overflowing()).toEqual({ width: 375, outside: [], scrollers: [] });
 });
+
+// US-599: the bulk update filtered on user_id alone, so for the lead assigned
+// to this agent it changed nothing and still said it had.
+test('a teammate’s bulk status change saves on the lead assigned to them', async ({ page }) => {
+  const state = await setUp(page, twoLeads());
+  await page.goto('/dashboard/leads');
+  await page.getByRole('button', { name: 'Select Theo Handed-Over' }).click();
+  await page.getByRole('combobox', { name: 'Update status of selected leads' }).click();
+  await page.getByRole('option', { name: 'Contacted', exact: true }).click();
+
+  await expect(page.getByText('1 lead set to Contacted.', { exact: true }).first()).toBeVisible();
+  expect(state.leads.find((l) => l.id === 'assigned')).toMatchObject({
+    status: 'contacted',
+    user_id: OWNER_ID,
+    assigned_to: ME.id,
+  });
+  // The lead that was not selected is left alone.
+  expect(state.leads.find((l) => l.id === 'mine')).toMatchObject({ status: 'new' });
+
+  // And it is what the page reads back.
+  await page.reload();
+  const pill = (name: string) =>
+    page.getByRole('heading', { name }).locator('..').locator('[data-tone]');
+  await expect(pill('Theo Handed-Over')).toHaveText('Contacted');
+  await expect(pill('Olive Own')).toHaveText('New');
+});
