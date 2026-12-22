@@ -74,6 +74,8 @@ const LAYOUT_SRC = 'src/components/layout/DashboardLayout.tsx';
  *   history and the switch-on review load separately.
  * US-566 (2026-12-22): Analytics 38.3 -> 26.4, budget 42 -> 30. The Funnel and
  *   Reports tabs load when opened, with the lead reads only they use.
+ * US-665 (2026-12-22): ContactDetail 54.2 -> 13.8 beyond Clients (the edit form
+ *   loads on Edit), measured and budgeted from here on.
  */
 export const DASHBOARD_ROUTES = [
   // What every dashboard route pays first; measured beyond the entry only.
@@ -102,6 +104,11 @@ export const DASHBOARD_ROUTES = [
     src: 'src/components/leads/LeadDetailModal.tsx',
     beyond: ['src/pages/dashboard/Leads.tsx'],
     maxKb: 25,
+  },
+  {
+    src: 'src/components/clients/ContactDetail.tsx',
+    beyond: ['src/pages/dashboard/Clients.tsx'],
+    maxKb: 16,
   },
 ];
 

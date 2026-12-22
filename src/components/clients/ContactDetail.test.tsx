@@ -3,6 +3,8 @@
  * dates yet" invited re-entering a birthday that was already saved, and
  * "Nothing logged yet" hid the touch history.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderWithProviders, screen, userEvent } from '@/test/test-utils';
 import type { Contact } from '@/hooks/useContacts';
@@ -50,7 +52,11 @@ vi.mock('@/hooks/useContacts', async () => {
   const mutation = { mutateAsync: vi.fn(), isPending: false };
   return {
     ...actual,
-    useContacts: () => ({ deleteContact: mutation }),
+    useContacts: () => ({
+      createContact: mutation,
+      updateContact: mutation,
+      deleteContact: mutation,
+    }),
     useContact: () => ({ data: contact, isLoading: false, error: null }),
     useKeyDates: () => ({
       keyDates: [],
@@ -110,5 +116,22 @@ describe('ContactDetail failed loads (US-612)', () => {
     expect(screen.getByRole('form', { name: 'Log an interaction' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry loading activity' }));
     expect(state.refetchInteractions).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ContactDetail edit form (US-665)', () => {
+  it('loads the form when Edit is pressed, with the client in it', async () => {
+    renderWithProviders(<ContactDetail contactId="c-1" open onOpenChange={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(await screen.findByRole('dialog', { name: 'Edit client' })).toBeInTheDocument();
+    expect(screen.getByLabelText('First name')).toHaveValue('Jordan');
+  });
+
+  it('does not import the form, and so form-vendor, to show a client', () => {
+    const source = readFileSync(
+      join(process.cwd(), 'src/components/clients/ContactDetail.tsx'),
+      'utf8'
+    );
+    expect(source).not.toMatch(/^import .*ContactFormDialog'/m);
   });
 });

@@ -71,12 +71,23 @@ import {
   toCalendarDate,
   upcomingKeyDates,
 } from '@/lib/keyDates';
+import { HOUSEHOLD_RELATIONS } from '@/lib/householdRelations';
 import { cn } from '@/lib/utils';
-import { ContactFormDialog, HOUSEHOLD_RELATIONS } from './ContactFormDialog';
 import { KeyDateForm } from './KeyDateForm';
 import { LazyModal } from '@/components/profile/LazyModal';
 import { useMountOnFirstOpen } from '@/hooks/useMountOnFirstOpen';
 
+/*
+ * Opening a client is for reading. The edit form brings react-hook-form and zod
+ * (form-vendor), four fifths of what this dialog used to download, so it loads
+ * on Edit (US-665); hovering or focusing the button warms it.
+ */
+const loadContactForm = () => import('./ContactFormDialog');
+const ContactFormDialog = lazy(() =>
+  loadContactForm().then((m) => ({ default: m.ContactFormDialog }))
+);
+/** A failed prefetch is retried by the click that needs the chunk. */
+const preloadContactForm = () => void loadContactForm().catch(() => undefined);
 const MergeClientsDialog = lazy(() =>
   import('./MergeClientsDialog').then((m) => ({ default: m.MergeClientsDialog }))
 );
@@ -127,6 +138,7 @@ export function ContactDetail({ contactId, open, onOpenChange }: ContactDetailPr
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [merging, setMerging] = useState(false);
   const mergeDialog = useMountOnFirstOpen(merging);
+  const editForm = useMountOnFirstOpen(editing);
 
   const handleDelete = async () => {
     if (!contact) return;
@@ -169,7 +181,16 @@ export function ContactDetail({ contactId, open, onOpenChange }: ContactDetailPr
         </DialogContent>
       </Dialog>
 
-      {contact && <ContactFormDialog open={editing} onOpenChange={setEditing} contact={contact} />}
+      {contact && editForm.mounted && (
+        <LazyModal
+          onClose={() => {
+            setEditing(false);
+            editForm.unmount();
+          }}
+        >
+          <ContactFormDialog open={editing} onOpenChange={setEditing} contact={contact} />
+        </LazyModal>
+      )}
 
       {contact && mergeDialog.mounted && (
         <LazyModal
@@ -282,7 +303,12 @@ function ContactBody({
           Start a deal
         </Link>
         <div className="flex flex-wrap gap-2 sm:ml-auto">
-          <Button variant="outline" onClick={onEdit}>
+          <Button
+            variant="outline"
+            onClick={onEdit}
+            onPointerEnter={preloadContactForm}
+            onFocus={preloadContactForm}
+          >
             <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
             Edit
           </Button>

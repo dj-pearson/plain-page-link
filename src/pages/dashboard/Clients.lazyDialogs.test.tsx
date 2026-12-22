@@ -19,7 +19,6 @@ const { loaded, canAdd } = vi.hoisted(() => ({
 vi.mock('@/components/clients/ContactFormDialog', () => {
   loaded.add('form');
   return {
-    HOUSEHOLD_RELATIONS: [],
     ContactFormDialog: ({ open }: { open: boolean }) =>
       open ? <div role="dialog" aria-label="Add client form" /> : null,
   };

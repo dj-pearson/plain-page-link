@@ -7,6 +7,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { toastSaveError } from '@/lib/planLimitToast';
 import { usePlanUsage } from '@/hooks/usePlanUsage';
+import { HOUSEHOLD_RELATIONS } from '@/lib/householdRelations';
 import {
   Dialog,
   DialogContent,
@@ -44,15 +45,6 @@ export interface ContactFormDialogProps {
   initial?: Partial<ContactInput>;
   onSaved?(id: string): void;
 }
-
-export const HOUSEHOLD_RELATIONS: { value: string; label: string }[] = [
-  { value: 'spouse', label: 'Spouse / partner' },
-  { value: 'child', label: 'Child' },
-  { value: 'parent', label: 'Parent' },
-  { value: 'sibling', label: 'Sibling' },
-  { value: 'pet', label: 'Pet' },
-  { value: 'other', label: 'Other' },
-];
 
 const RELATIONSHIP_VALUES = RELATIONSHIPS.map((r) => r.value) as [
   ContactRelationship,
