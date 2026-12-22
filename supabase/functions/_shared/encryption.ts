@@ -122,7 +122,30 @@ async function sealWith(key: CryptoKey, salt: Uint8Array, plaintext: string): Pr
  * Decrypts a value produced by encryptSecret. Legacy plaintext (no prefix)
  * is returned unchanged so reads work transparently during migration.
  */
-export async function decryptSecret(value: string | null | undefined): Promise<string | null | undefined> {
+export function decryptSecret(value: string | null | undefined): Promise<string | null | undefined> {
+  return openWith(value, (salt) => deriveKey(getMasterKey(), salt));
+}
+
+/**
+ * decryptSecret for many values in one request: the key for a salt is derived
+ * once, so clients imported together (encryptSecretBatch) open at the cost of
+ * one. Make one per request; it holds keys in memory for as long as it lives.
+ */
+export function secretOpener(): typeof decryptSecret {
+  const keys = new Map<string, Promise<CryptoKey>>();
+  return (value) =>
+    openWith(value, (salt) => {
+      const id = bytesToBase64(salt);
+      const key = keys.get(id) ?? deriveKey(getMasterKey(), salt);
+      keys.set(id, key);
+      return key;
+    });
+}
+
+async function openWith(
+  value: string | null | undefined,
+  keyFor: (salt: Uint8Array) => Promise<CryptoKey>
+): Promise<string | null | undefined> {
   if (value === null || value === undefined || value === '') return value;
   if (!value.startsWith(PREFIX)) return value; // legacy plaintext
 
@@ -132,7 +155,7 @@ export async function decryptSecret(value: string | null | undefined): Promise<s
   const combinedIV = base64ToBytes(envelope.iv);
   const salt = combinedIV.slice(0, SALT_LENGTH);
   const iv = combinedIV.slice(SALT_LENGTH);
-  const key = await deriveKey(getMasterKey(), salt);
+  const key = await keyFor(salt);
 
   const ciphertext = base64ToBytes(envelope.ciphertext);
   const tag = base64ToBytes(envelope.tag);

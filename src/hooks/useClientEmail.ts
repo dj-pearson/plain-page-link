@@ -84,6 +84,7 @@ export function useClientConsent(contactId: string) {
     queryKey,
     queryFn: () =>
       callEdgeFunction<ClientConsentStatus>('client-consent', {
+        auth: true,
         body: { action: 'status', contact_id: contactId },
       }),
   });
@@ -91,6 +92,7 @@ export function useClientConsent(contactId: string) {
   const change = useMutation({
     mutationFn: (input: ClientConsentChange) =>
       callEdgeFunction<ClientConsentStatus>('client-consent', {
+        auth: true,
         body:
           input.action === 'stop'
             ? { action: 'stop', contact_id: contactId }

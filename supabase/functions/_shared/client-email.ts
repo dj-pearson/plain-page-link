@@ -125,6 +125,11 @@ export const REFUSALS = {
   not_in_plan: { message: 'Your plan does not include emailing clients.', retryable: false },
   quota_used: { message: 'You have used all the client emails in your plan this month.', retryable: false },
   in_progress: { message: 'This email is being sent now.', retryable: true },
+  /** 'listing_match' only: one listing goes to one address once, whichever client record it is on (US-709). */
+  same_address: {
+    message: 'Another client with this same email address has been sent this listing.',
+    retryable: false,
+  },
   not_available: { message: 'We could not check whether this email is allowed, so it was not sent.', retryable: true },
 } as const;
 
