@@ -1,5 +1,9 @@
-/** What the agent has logged with a client, and logging more: the Activity tab. */
+/**
+ * What the agent has logged with a client, there or on one of their enquiries,
+ * and logging more: the Activity tab.
+ */
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { SectionLoadError } from '@/components/dashboard/SectionLoadError';
@@ -19,6 +23,7 @@ import {
   useContactInteractions,
   type InteractionKind,
 } from '@/hooks/useContacts';
+import { useEnquiryTouches } from '@/hooks/useClientHistory';
 import { parseCalendarDate, toCalendarDate } from '@/lib/keyDates';
 import { formatDistanceToNowWithSuffix } from '@/lib/relativeTime';
 
@@ -44,9 +49,31 @@ function occurredAt(day: string): string | undefined {
   return date.toISOString();
 }
 
-export function ActivityPanel({ contactId }: { contactId: string }) {
-  const { interactions, isLoading, isError, refetch, logInteraction, deleteInteraction } =
-    useContactInteractions(contactId);
+export function ActivityPanel({
+  contactId,
+  firstLeadId,
+}: {
+  contactId: string;
+  /** contacts.lead_id, for a database without contact_leads. */
+  firstLeadId: string | null;
+}) {
+  const own = useContactInteractions(contactId);
+  const { logInteraction, deleteInteraction } = own;
+  const enquiries = useEnquiryTouches(contactId, firstLeadId);
+  const failed = [own, enquiries].filter((q) => q.isError);
+
+  const appointments = new Set(own.interactions.map((i) => i.appointment_id).filter(Boolean));
+  const entries = [
+    ...own.interactions.map((i) => ({
+      id: i.id,
+      kind: i.kind,
+      summary: i.summary,
+      at: i.occurred_at,
+      leadId: null,
+    })),
+    ...(enquiries.data ?? []).filter((t) => !appointments.has(t.appointmentId)),
+  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+
   const [kind, setKind] = useState<InteractionKind>('call');
   const [summary, setSummary] = useState('');
   const [day, setDay] = useState(() => toCalendarDate(new Date()));
@@ -149,46 +176,71 @@ export function ActivityPanel({ contactId }: { contactId: string }) {
         </Button>
       </form>
 
-      {isLoading ? (
+      {own.isLoading || enquiries.isLoading ? (
         <div className="flex justify-center py-6">
           <LoadingSpinner />
         </div>
-      ) : isError ? (
-        // US-612: not "Nothing logged yet" when the history failed to load.
-        <SectionLoadError
-          message="This client's activity did not load."
-          onRetry={() => void refetch()}
-          retryLabel="Retry loading activity"
-        />
-      ) : interactions.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nothing logged yet.</p>
       ) : (
-        <ol
-          className="divide-y divide-border rounded-xl border border-border"
-          aria-label="Activity"
-        >
-          {interactions.map((item) => (
-            <li key={item.id} className="flex items-start gap-3 px-4 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-foreground">{interactionLabel(item.kind)}</p>
-                {item.summary && <p className="text-sm text-muted-foreground">{item.summary}</p>}
-                <p className="text-xs text-muted-foreground">
-                  <time dateTime={item.occurred_at}>
-                    {formatDistanceToNowWithSuffix(new Date(item.occurred_at))}
-                  </time>
-                </p>
-              </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => void handleDelete(item.id)}
-                aria-label={`Delete ${interactionLabel(item.kind).toLowerCase()} entry`}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </li>
-          ))}
-        </ol>
+        <>
+          {failed.length > 0 && (
+            // US-612: not "Nothing logged yet" when the history failed to load.
+            <SectionLoadError
+              message={
+                own.isError
+                  ? "This client's activity did not load."
+                  : 'What you logged on their enquiries did not load.'
+              }
+              onRetry={() => failed.forEach((q) => void q.refetch())}
+              retryLabel="Retry loading activity"
+            />
+          )}
+          {entries.length > 0 ? (
+            <ol
+              className="divide-y divide-border rounded-xl border border-border"
+              aria-label="Activity"
+            >
+              {entries.map((item) => (
+                <li key={item.id} className="flex items-start gap-3 px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-foreground">
+                      {interactionLabel(item.kind)}
+                    </p>
+                    {item.summary && (
+                      <p className="break-words text-sm text-muted-foreground">{item.summary}</p>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      <time dateTime={item.at}>
+                        {formatDistanceToNowWithSuffix(new Date(item.at))}
+                      </time>
+                    </p>
+                  </div>
+                  {item.leadId ? (
+                    // Taken back where it was logged, with the rest of that timeline.
+                    <Link
+                      to={`/dashboard/leads?lead=${encodeURIComponent(item.leadId)}`}
+                      className="inline-flex min-h-[44px] shrink-0 items-center text-sm text-foreground underline underline-offset-4"
+                    >
+                      From an enquiry
+                    </Link>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => void handleDelete(item.id)}
+                      aria-label={`Delete ${interactionLabel(item.kind).toLowerCase()} entry`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            failed.length === 0 && (
+              <p className="text-sm text-muted-foreground">Nothing logged yet.</p>
+            )
+          )}
+        </>
       )}
     </div>
   );

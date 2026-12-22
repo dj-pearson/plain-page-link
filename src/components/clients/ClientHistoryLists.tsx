@@ -2,13 +2,26 @@
  * A client's enquiries and deals, each opening the real one (US-715). Nothing
  * is shown for a client who has neither, as one typed in by hand.
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Unlink } from 'lucide-react';
+import { toast } from 'sonner';
 import { SectionLoadError } from '@/components/dashboard/SectionLoadError';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
 import {
   useClientDeals,
   useClientEnquiries,
+  useUnlinkEnquiry,
   type ClientDeal,
   type ClientEnquiry,
 } from '@/hooks/useClientHistory';
@@ -26,6 +39,8 @@ const ENQUIRY_LABEL: Record<string, string> = {
   open_house: 'Signed in at an open house',
 };
 
+const enquiryName = (e: ClientEnquiry) => ENQUIRY_LABEL[e.lead_type] ?? e.lead_type;
+
 const day = (iso: string | null) => (iso ? formatDate(new Date(iso), 'MMM d, yyyy') : null);
 
 function dealProgress(deal: ClientDeal): string {
@@ -42,6 +57,18 @@ export function ClientHistoryLists({
 }) {
   const enquiries = useClientEnquiries(contact.id, contact.lead_id);
   const deals = useClientDeals(contact.id);
+  const unlink = useUnlinkEnquiry(contact.id);
+  const [unlinking, setUnlinking] = useState<ClientEnquiry | null>(null);
+
+  const confirmUnlink = async () => {
+    if (!unlinking) return;
+    try {
+      await unlink.mutateAsync(unlinking.id);
+      toast.success('Enquiry unlinked', { description: 'It is still in your leads.' });
+    } catch {
+      toast.error('The enquiry was not unlinked. Please try again.');
+    }
+  };
 
   return (
     <>
@@ -52,8 +79,20 @@ export function ClientHistoryLists({
         row={(e: ClientEnquiry) => ({
           id: e.id,
           to: `/dashboard/leads?lead=${encodeURIComponent(e.id)}`,
-          name: ENQUIRY_LABEL[e.lead_type] ?? e.lead_type,
+          name: enquiryName(e),
           details: [e.property_address, day(e.created_at), leadStatusLabel(e.status)],
+          action: (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="mr-1 h-11 w-11 shrink-0 text-muted-foreground"
+              aria-label={`Unlink enquiry: ${[enquiryName(e), day(e.created_at)].filter(Boolean).join(', ')}`}
+              disabled={unlink.isPending}
+              onClick={() => setUnlinking(e)}
+            >
+              <Unlink className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          ),
         })}
       />
       <HistoryList
@@ -67,6 +106,22 @@ export function ClientHistoryLists({
           details: [d.property_address, dealProgress(d)],
         })}
       />
+      <AlertDialog open={!!unlinking} onOpenChange={(open) => !open && setUnlinking(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Unlink this enquiry?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Do this when the enquiry is from someone else. It stays in your leads, where you can
+              add it to the right client. Calls, messages and appointments on it no longer count for
+              this client. Deals are not changed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it linked</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void confirmUnlink()}>Unlink</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
@@ -76,6 +131,7 @@ interface HistoryRow {
   to: string;
   name: string;
   details: ReactNode[];
+  action?: ReactNode;
 }
 
 function HistoryList<T>({
@@ -106,11 +162,11 @@ function HistoryList<T>({
         {title}
       </h3>
       <ul className="divide-y divide-border rounded-xl border border-border">
-        {query.data.map(row).map(({ id, to, name, details }) => (
-          <li key={id}>
+        {query.data.map(row).map(({ id, to, name, details, action }) => (
+          <li key={id} className="flex items-center">
             <Link
               to={to}
-              className="flex min-h-[44px] items-center gap-3 rounded-xl px-4 py-2 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 rounded-xl px-4 py-2 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="min-w-0 flex-1 break-words">
                 <span className="block font-medium text-foreground">{name}</span>
@@ -120,6 +176,7 @@ function HistoryList<T>({
               </span>
               <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             </Link>
+            {action}
           </li>
         ))}
       </ul>

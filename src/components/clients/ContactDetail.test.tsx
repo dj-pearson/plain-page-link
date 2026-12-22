@@ -82,6 +82,8 @@ vi.mock('@/hooks/useContacts', async () => {
 vi.mock('@/hooks/useClientHistory', () => ({
   useClientEnquiries: () => ({ data: state.enquiries, isError: false, refetch: vi.fn() }),
   useClientDeals: () => ({ data: [], isError: false, refetch: vi.fn() }),
+  useEnquiryTouches: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),
+  useUnlinkEnquiry: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 import { ContactDetail } from './ContactDetail';
