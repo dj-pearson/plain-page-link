@@ -3270,8 +3270,8 @@
         "Verified against analyze-blog-posts-seo as it was at f21f5b0: four reads reported"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "NOTED IN ITERATION 10, NOT FIXED. US-200's checker covers filters, write keys and relation names — the places a column name is a STRING. It cannot see the other half: post.meta_description, post.featured_image, post.published and post.categories in analyze-blog-posts-seo, none of which are columns on `articles` (they are seo_description, featured_image_url, status, and category/tags). The row comes back from .select('*') typed as `any`, so these were undefined rather than errors, and every article analysed was told it was missing a meta description, missing a featured image, unpublished and uncategorised — the score was effectively a constant. Fixed by hand in iteration 10; the class is not guarded. This is harder than the string case and may not be worth a bespoke checker: typing the supabase client with Database in edge functions would let tsc do it, which is the better fix if the deno-check gate can carry it. TESTED IN ITERATION 11 AND RULED OUT: typing the client does not help. With `createClient<Database>(...)` and `import type { Database }` in analyze-blog-posts-seo, deno check still accepted a deliberately misspelled column in an .update() — supabase/functions/deno.json sets strict:false and the rows are `any`, so the generic buys nothing. Extending the regex checker in src/schema-references.test.ts to property reads is the remaining option, and it is harder than the string case because a row's provenance has to be tracked across an alias and a loop."
+      "passes": true,
+      "notes": "NOTED IN ITERATION 10, NOT FIXED. US-200's checker covers filters, write keys and relation names — the places a column name is a STRING. It cannot see the other half: post.meta_description, post.featured_image, post.published and post.categories in analyze-blog-posts-seo, none of which are columns on `articles` (they are seo_description, featured_image_url, status, and category/tags). The row comes back from .select('*') typed as `any`, so these were undefined rather than errors, and every article analysed was told it was missing a meta description, missing a featured image, unpublished and uncategorised — the score was effectively a constant. Fixed by hand in iteration 10; the class is not guarded. This is harder than the string case and may not be worth a bespoke checker: typing the supabase client with Database in edge functions would let tsc do it, which is the better fix if the deno-check gate can carry it. TESTED IN ITERATION 11 AND RULED OUT: typing the client does not help. With `createClient<Database>(...)` and `import type { Database }` in analyze-blog-posts-seo, deno check still accepted a deliberately misspelled column in an .update() — supabase/functions/deno.json sets strict:false and the rows are `any`, so the generic buys nothing. Extending the regex checker in src/schema-references.test.ts to property reads is the remaining option, and it is harder than the string case because a row's provenance has to be tracked across an alias and a loop.\n\nA static check follows row reads in edge functions. It found and fixed 8 bad reads in optimize-page-content and send-seo-notification."
     },
     {
       "id": "US-208",
@@ -4597,8 +4597,8 @@
         "The subject is emailed when the export is ready"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "supabase/functions/gdpr-export/index.ts POST branch calls request_gdpr_data_export and returns 202 'Processing will begin shortly', but no processor exists. (follow-up slice from US-269) Slice 1 (process queued POST requests) done in round 6 as US-397."
+      "passes": true,
+      "notes": "supabase/functions/gdpr-export/index.ts POST branch calls request_gdpr_data_export and returns 202 'Processing will begin shortly', but no processor exists. (follow-up slice from US-269) Slice 1 (process queued POST requests) done in round 6 as US-397.\n\nAlready done by US-397 and US-405. Needs the hourly job live."
     },
     {
       "id": "US-292",
@@ -6004,8 +6004,8 @@
       "description": "submit-lead, notify-lead, submit-review and the stripe-webhook dunning path still call getAgentContact. Each handles one agent per request, so they gain little. Only switch a caller if it ever loops over agents.",
       "acceptanceCriteria": ["No loop over agents calls getAgentContact per agent"],
       "priority": 2,
-      "passes": false,
-      "notes": "Low priority. Recorded so the next audit does not redo the investigation. (follow-up from US-378)"
+      "passes": true,
+      "notes": "Low priority. Recorded so the next audit does not redo the investigation. (follow-up from US-378)\n\nChecked: every remaining caller handles one agent."
     },
     {
       "id": "US-379",
@@ -6983,8 +6983,8 @@
         "The footer carries the business postal address from one config value, once the owner supplies it"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "The postal address needs the owner to supply it. (follow-up from US-434)"
+      "passes": true,
+      "notes": "The postal address needs the owner to supply it. (follow-up from US-434)\n\nAlready done (US-676). OWNER ACTION: set COMPANY_POSTAL_ADDRESS."
     },
     {
       "id": "US-448",
@@ -7109,8 +7109,8 @@
         "The job runs with the service role only"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Needs an owner decision on running it in production (dry run first). (follow-up from US-451)"
+      "passes": true,
+      "notes": "Needs an owner decision on running it in production (dry run first). (follow-up from US-451)\n\nsweep-listing-photos: a report unless asked to delete AND LISTING_PHOTO_SWEEP_LIVE is true. Keeps photos any of 15 tables mention and anything under 7 days old; any short read stops it. OWNER ACTION: run the report, then decide."
     },
     {
       "id": "US-452",
@@ -7332,8 +7332,8 @@
         "A claims test pins the list"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-458)"
+      "passes": true,
+      "notes": "(follow-up from US-458)\n\nEmail section matches the code and tests pin it. OWNER: read the wording before merging. It drops 'clear identification as an advertisement', which no email does, and names Resend in place of SendGrid."
     },
     {
       "id": "US-459",
@@ -8216,8 +8216,8 @@
       "description": "The UI assumes 7am is the default (DEFAULT_DIGEST_HOUR). If an operator sets DIGEST_LOCAL_HOUR to something else, agents who never chose an hour are told 7am but get the email at the operator's hour. Either pin the default in config the frontend can read, or always store the hour once the agent sees it.",
       "acceptanceCriteria": ["What Settings shows as the default hour matches what the job does"],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-518)"
+      "passes": true,
+      "notes": "(follow-up from US-518)\n\nDECISION: one default, 7am, in _shared/digest-hour.ts. DIGEST_LOCAL_HOUR is gone; a value set in production is ignored."
     },
     {
       "id": "US-519",
@@ -9063,8 +9063,8 @@
         "An upload failure still releases the request for retry"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "US-405 slice 2. Turn writeExportDocument into an async generator, or give it an onChunk sink, and keep the current return shape for the tests. (follow-up from US-576)"
+      "passes": true,
+      "notes": "US-405 slice 2. Turn writeExportDocument into an async generator, or give it an onChunk sink, and keep the current return shape for the tests. (follow-up from US-576)\n\nFiles over 2 MB stream to storage; if storage does not confirm the size, the file is sent whole as before. NOT VERIFIED against the self-hosted storage."
     },
     {
       "id": "US-584",
@@ -10339,8 +10339,8 @@
         "A guard test enforces it"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-656)"
+      "passes": true,
+      "notes": "(follow-up from US-656)\n\nNo function compares the service key itself; service-auth.test.ts fails if one does."
     },
     {
       "id": "US-657",
@@ -10684,8 +10684,8 @@
         "Byte-identical output otherwise; existing export tests still pass"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Use isClientReported in src/lib/auditSource.ts or a Deno-safe copy in supabase/functions/_shared. (follow-up from US-675)"
+      "passes": true,
+      "notes": "Use isClientReported in src/lib/auditSource.ts or a Deno-safe copy in supabase/functions/_shared. (follow-up from US-675)\n\nEach audit row in the export carries source: browser or server."
     },
     {
       "id": "US-676",
@@ -10714,8 +10714,8 @@
         "welcome-email.test.ts covers it"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-676)"
+      "passes": true,
+      "notes": "(follow-up from US-676)\n\nUses postalAddress(); no line when COMPANY_POSTAL_ADDRESS is unset."
     },
     {
       "id": "US-690",
@@ -10728,8 +10728,8 @@
         "Each listing drip email has a text part with the unsubscribe URL and postal address"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-676)"
+      "passes": true,
+      "notes": "(follow-up from US-676)\n\nBoth go through sendEmail with a text part; a refused send is reported."
     },
     {
       "id": "US-677",
@@ -11454,6 +11454,45 @@
       "notes": "From the round 22 audit of older stories.",
       "wave": 2,
       "dependsOn": []
+    },
+    {
+      "id": "US-732",
+      "lane": "security",
+      "round": 22,
+      "title": "Erasing an account removes its photos",
+      "description": "Account erasure is a database function and does not touch storage, so an erased agent's listing photos, headshot, logo and testimonial photos stay public.",
+      "acceptanceCriteria": [
+        "Every file the account uploaded, in every bucket, is removed when it is erased",
+        "A storage failure is retried and never undoes or hides the erasure",
+        "The dry run reports how many files would go"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "Found in round 22."
+    },
+    {
+      "id": "US-733",
+      "lane": "marketing",
+      "round": 22,
+      "title": "Free-tool emails say reply, but nobody receives the reply",
+      "description": "The listing and bio tool emails say 'Hit reply' and are sent from a noreply address with no reply-to.",
+      "acceptanceCriteria": [
+        "A reply goes to the published support address, or the email does not invite one"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Found in round 22."
+    },
+    {
+      "id": "US-734",
+      "lane": "enterprise",
+      "round": 22,
+      "title": "SEO alert emails are marked sent without being sent",
+      "description": "send-seo-notification's email channel only writes a log line, then reports the alert as sent and acknowledged.",
+      "acceptanceCriteria": ["The email is really sent, or the alert is not marked as sent"],
+      "priority": 3,
+      "passes": false,
+      "notes": "Found in round 22."
     }
   ]
 }

@@ -164,8 +164,7 @@ deletion came due months ago**. Do these in order:
      `https://agentbio.net`. Pages Functions now read it for canonical URLs.
    - `COMPANY_POSTAL_ADDRESS` is set (a street address or registered PO box).
      The free-tool drip emails must carry it (CAN-SPAM).
-   - Optional: `DIGEST_LOCAL_HOUR` (default 7) and `DIGEST_CATCHUP_HOURS`
-     (default 6).
+   - Optional: `DIGEST_CATCHUP_HOURS` (default 6).
 3. **Optional check before migration `20261108000456`.** It blanks agent URLs
    it cannot repair. The file starts with a count query to run first if you
    want to see how many rows it touches.
