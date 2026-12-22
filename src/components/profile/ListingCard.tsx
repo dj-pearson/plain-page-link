@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Bed, Bath, Maximize, MapPin, Heart, Eye, Share2, Star } from 'lucide-react';
+import { Bed, Bath, CalendarDays, Maximize, MapPin, Heart, Eye, Share2, Star } from 'lucide-react';
 import { formatNumber } from '@/lib/format';
 import { exactListingPrice, listingPriceText } from '@/lib/listingPrice';
 import { fallBackToOriginal, LISTING_CARD_IMAGE_SIZES, responsiveImage } from '@/lib/images';
@@ -20,6 +20,8 @@ interface ListingCardProps {
    * card renders as a non-interactive summary.
    */
   href?: string;
+  /** When its next public open house is (useOpenHouseBadges). */
+  openHouse?: string;
 }
 
 const statusLabels: Record<string, string> = {
@@ -32,7 +34,7 @@ const statusLabels: Record<string, string> = {
 
 const SAVED_LISTINGS_KEY = 'agentbio_saved_listings';
 
-export default function ListingCard({ listing, href }: ListingCardProps) {
+export default function ListingCard({ listing, href, openHouse }: ListingCardProps) {
   const [isSaved, setIsSaved] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
 
@@ -207,6 +209,13 @@ export default function ListingCard({ listing, href }: ListingCardProps) {
 
       {/* Content */}
       <div className="p-4">
+        {openHouse && (
+          <p className="mb-3 flex items-start gap-1.5 rounded-md bg-amber-100 px-2.5 py-1.5 text-xs font-semibold text-amber-950">
+            <CalendarDays className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Open house {openHouse}
+          </p>
+        )}
+
         {/* Address */}
         <div className="flex items-start gap-1.5 mb-3">
           <MapPin className="h-4 w-4 text-gray-400 mt-0.5 flex-shrink-0" />

@@ -50,6 +50,7 @@ const selected = vi.hoisted(() => ({
   orders: [] as Array<[string, { ascending?: boolean } | undefined]>,
 }));
 
+vi.mock('@/hooks/useOpenHouseBadges', () => ({ useOpenHouseBadges: () => ({}) }));
 vi.mock('@/integrations/supabase/client', () => {
   const query = {
     select: (cols: string) => {

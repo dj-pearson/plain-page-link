@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   tracked: [] as Array<string | undefined>,
 }));
 
+vi.mock('@/hooks/useOpenHouseBadges', () => ({ useOpenHouseBadges: () => ({}) }));
 vi.mock('@/hooks/usePublicProfile', () => ({ usePublicProfile: () => h.result }));
 vi.mock('@/hooks/useProfileTracking', () => ({
   useProfileTracking: (id: string | undefined) => {

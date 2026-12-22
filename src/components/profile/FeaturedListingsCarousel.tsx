@@ -8,6 +8,7 @@ import {
   Heart,
   Bed,
   Bath,
+  CalendarDays,
   Maximize,
   MapPin,
   Share2,
@@ -22,6 +23,7 @@ import {
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import type { PublicProfileListing } from '@/types';
+import type { OpenHouseBadges } from '@/hooks/useOpenHouseBadges';
 import { currentListingShareUrl } from '@/lib/listingShare';
 
 import { listingStatusBadgeClass } from '@/lib/listingStatus';
@@ -33,6 +35,7 @@ interface FeaturedListingsCarouselProps {
    * tab. It was a <button> that navigated in an onClick handler.
    */
   listingHref?: (listing: PublicProfileListing) => string;
+  openHouses?: OpenHouseBadges;
   autoRotate?: boolean;
   interval?: number;
 }
@@ -76,6 +79,7 @@ const unsaveListing = (listingId: string): void => {
 export function FeaturedListingsCarousel({
   listings,
   listingHref,
+  openHouses,
   autoRotate = true,
   interval = 4000,
 }: FeaturedListingsCarouselProps) {
@@ -276,6 +280,13 @@ export function FeaturedListingsCarousel({
 
             {/* Bottom Row - Property Details */}
             <div className="space-y-4">
+              {openHouses?.[currentListing.id] && (
+                <p className="mb-0 inline-flex items-center gap-2 rounded-md bg-amber-100 px-3 py-1.5 text-sm font-semibold text-amber-950">
+                  <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Open house {openHouses[currentListing.id]}
+                </p>
+              )}
+
               {/* Price */}
               {currentPrice && (
                 <motion.h2

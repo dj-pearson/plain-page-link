@@ -17,7 +17,7 @@ export default function HeldSignInsNotice() {
       className="mb-4 space-y-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
     >
       {waiting > 0 && (
-        <p className="max-w-prose">
+        <p className="mb-0 max-w-prose">
           <span className="font-semibold">
             {signIns(waiting)} {waiting === 1 ? 'is' : 'are'} waiting to be sent from this device.
           </span>{' '}
@@ -27,7 +27,7 @@ export default function HeldSignInsNotice() {
       )}
       {lost > 0 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <p className="max-w-prose">
+          <p className="mb-0 max-w-prose">
             {signIns(lost)} could not be sent, and {lost === 1 ? 'has' : 'have'} been removed from
             this device. The open house was cancelled or deleted, or there was no connection for{' '}
             {HELD_SIGN_IN_MAX_HOURS / 24} days.

@@ -118,7 +118,11 @@ describe('the open house sign-in queue (US-719)', () => {
 
   it('tells the visitor when the device cannot keep it', async () => {
     const broken = createSignInQueue(
-      { all: async () => [], put: () => Promise.reject(new Error('full')), remove: async () => {} },
+      {
+        all: async () => [],
+        put: () => Promise.reject(new Error('full')),
+        remove: async () => undefined,
+      },
       send
     );
     await expect(broken.hold(entry('a'))).rejects.toThrow('full');
