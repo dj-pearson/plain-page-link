@@ -1227,6 +1227,152 @@ export type Database = {
           },
         ];
       };
+      deal_stage_history: {
+        Row: {
+          changed_at: string;
+          deal_id: string;
+          from_stage: string | null;
+          from_status: string | null;
+          id: string;
+          to_stage: string;
+          to_status: string;
+          user_id: string;
+        };
+        Insert: {
+          changed_at?: string;
+          deal_id: string;
+          from_stage?: string | null;
+          from_status?: string | null;
+          id?: string;
+          to_stage: string;
+          to_status: string;
+          user_id: string;
+        };
+        Update: {
+          changed_at?: string;
+          deal_id?: string;
+          from_stage?: string | null;
+          from_status?: string | null;
+          id?: string;
+          to_stage?: string;
+          to_status?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'deal_stage_history_deal_id_fkey';
+            columns: ['deal_id'];
+            isOneToOne: false;
+            referencedRelation: 'deals';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'deal_stage_history_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      deals: {
+        Row: {
+          actual_close_date: string | null;
+          commission_type: string | null;
+          commission_value: number | null;
+          contact_id: string | null;
+          created_at: string;
+          expected_close_date: string | null;
+          expected_price: number | null;
+          final_price: number | null;
+          id: string;
+          lead_id: string | null;
+          listing_id: string | null;
+          lost_reason: string | null;
+          notes: string | null;
+          property_address: string | null;
+          side: string;
+          stage: string;
+          stage_changed_at: string;
+          status: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          actual_close_date?: string | null;
+          commission_type?: string | null;
+          commission_value?: number | null;
+          contact_id?: string | null;
+          created_at?: string;
+          expected_close_date?: string | null;
+          expected_price?: number | null;
+          final_price?: number | null;
+          id?: string;
+          lead_id?: string | null;
+          listing_id?: string | null;
+          lost_reason?: string | null;
+          notes?: string | null;
+          property_address?: string | null;
+          side: string;
+          stage: string;
+          stage_changed_at?: string;
+          status?: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          actual_close_date?: string | null;
+          commission_type?: string | null;
+          commission_value?: number | null;
+          contact_id?: string | null;
+          created_at?: string;
+          expected_close_date?: string | null;
+          expected_price?: number | null;
+          final_price?: number | null;
+          id?: string;
+          lead_id?: string | null;
+          listing_id?: string | null;
+          lost_reason?: string | null;
+          notes?: string | null;
+          property_address?: string | null;
+          side?: string;
+          stage?: string;
+          stage_changed_at?: string;
+          status?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'deals_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'deals_lead_id_fkey';
+            columns: ['lead_id'];
+            isOneToOne: false;
+            referencedRelation: 'leads';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'deals_listing_id_fkey';
+            columns: ['listing_id'];
+            isOneToOne: false;
+            referencedRelation: 'listings';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'deals_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       digest_log: {
         Row: {
           digest_date: string;

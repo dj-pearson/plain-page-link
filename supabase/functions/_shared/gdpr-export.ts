@@ -60,6 +60,12 @@ export interface SectionSpec {
   columns: string;
   ownerColumn: string;
   single?: boolean;
+  /**
+   * The table is newer than the function may be: a database that does not have
+   * it yet holds none of the subject's rows in it, so the section is empty
+   * rather than a failure that would stop every export until it is migrated.
+   */
+  mayNotExist?: boolean;
 }
 
 export const SECTIONS: readonly SectionSpec[] = [
@@ -72,6 +78,8 @@ export const SECTIONS: readonly SectionSpec[] = [
   { key: 'contacts', table: 'contacts', columns: '*', ownerColumn: 'user_id' },
   { key: 'contactKeyDates', table: 'contact_key_dates', columns: '*', ownerColumn: 'user_id' },
   { key: 'contactInteractions', table: 'contact_interactions', columns: '*', ownerColumn: 'user_id' },
+  { key: 'deals', table: 'deals', columns: '*', ownerColumn: 'user_id', mayNotExist: true },
+  { key: 'dealStageHistory', table: 'deal_stage_history', columns: '*', ownerColumn: 'user_id', mayNotExist: true },
   { key: 'testimonials', table: 'testimonials', columns: '*', ownerColumn: 'user_id' },
   { key: 'links', table: 'links', columns: '*', ownerColumn: 'user_id' },
   { key: 'customPages', table: 'custom_pages', columns: '*', ownerColumn: 'user_id' },
@@ -219,16 +227,24 @@ export function maskLoginAttempt(attempt: Row): Row {
   return { ...attempt, device_fingerprint: attempt.device_fingerprint ? '[PRESENT]' : null };
 }
 
+/** Postgres 42P01, or PostgREST's PGRST205 (not in the schema cache). */
+const MISSING_TABLE = new Set(['42P01', 'PGRST205']);
+
 /** {@link ExportReader} over a service-role client. */
 export function supabaseExportReader(supabase: SupabaseClient): ExportReader {
   return {
-    page: (spec, userId, from, to) =>
-      supabase
+    page: async (spec, userId, from, to) => {
+      const result = (await supabase
         .from(spec.table)
         .select(spec.columns)
         .eq(spec.ownerColumn, userId)
         .order('id', { ascending: true })
-        .range(from, to) as unknown as PromiseLike<ReadResult<Row[]>>,
+        .range(from, to)) as unknown as ReadResult<Row[]>;
+      if (spec.mayNotExist && MISSING_TABLE.has(result.error?.code ?? '')) {
+        return { data: [], error: null };
+      }
+      return result;
+    },
     one: (spec, userId) =>
       supabase
         .from(spec.table)
@@ -301,6 +317,8 @@ export async function buildExportDocument(
     contacts,
     contactKeyDates: rows.contactKeyDates ?? [],
     contactInteractions: rows.contactInteractions ?? [],
+    deals: rows.deals ?? [],
+    dealStageHistory: rows.dealStageHistory ?? [],
     testimonials: rows.testimonials ?? [],
     links: rows.links ?? [],
     customPages: rows.customPages ?? [],
@@ -340,7 +358,7 @@ export async function buildExportDocument(
  * Writing the export a page at a time (US-576, US-405 slice 1).
  *
  * buildExportDocument needs every section in memory at once: up to 100,000
- * rows in each of 27 sections, then a decrypted copy of leads and contacts,
+ * rows in each of some 30 sections, then a decrypted copy of leads and contacts,
  * then JSON.stringify of the whole document into one string. The queued job
  * held all three together, so the largest accounts were the ones whose export
  * could exhaust the function's memory.
@@ -354,7 +372,7 @@ export async function buildExportDocument(
  * Sections are read one after another rather than concurrently: concurrent
  * reads would hold a page of every section at once again. The immediate GET
  * download uses it too (US-584); for a small account that costs one round
- * trip per section (about 27) where collectSections overlapped them.
+ * trip per section (about 30) where collectSections overlapped them.
  */
 
 type LayoutNode =
@@ -378,6 +396,8 @@ const DOCUMENT_LAYOUT: LayoutNode = {
     ['contacts', section('contacts')],
     ['contactKeyDates', section('contactKeyDates')],
     ['contactInteractions', section('contactInteractions')],
+    ['deals', section('deals')],
+    ['dealStageHistory', section('dealStageHistory')],
     ['testimonials', section('testimonials')],
     ['links', section('links')],
     ['customPages', section('customPages')],

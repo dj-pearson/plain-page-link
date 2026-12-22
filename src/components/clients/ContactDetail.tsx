@@ -9,6 +9,7 @@ import {
   Pencil,
   Phone,
   Plus,
+  SquareKanban,
   Trash2,
   ExternalLink,
 } from 'lucide-react';
@@ -166,7 +167,8 @@ export function ContactDetail({ contactId, open, onOpenChange }: ContactDetailPr
               Delete {contact ? contactName(contact) : 'this client'}?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Their key dates and activity history are deleted with them. This cannot be undone.
+              Their key dates and activity history are deleted with them. Any deals stay in your
+              pipeline without their name. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -251,6 +253,10 @@ function ContactBody({
             Email
           </a>
         )}
+        <Link to={`/dashboard/pipeline?new=1&client=${contact.id}`} className={actionLinkClass}>
+          <SquareKanban className="h-4 w-4" aria-hidden="true" />
+          Start a deal
+        </Link>
         <div className="flex gap-2 sm:ml-auto">
           <Button variant="outline" onClick={onEdit}>
             <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />

@@ -671,6 +671,23 @@ plan limit itself: the contacts limit trigger does not meter the service role.
 **contact_interactions** — the touch log. An insert (any kind but `note`)
 moves `contacts.last_contacted_at` forward via trigger.
 
+**deals** — one buyer or seller an agent is working with (US-704). Private to
+its owner: no `anon` grant, no team policy. Prices and commission are `numeric`.
+```
+id, user_id (NOT NULL), contact_id / lead_id / listing_id (all ON DELETE SET NULL)
+side ('buy' | 'sell', fixed once set), stage (checked against the side's list), stage_changed_at
+status ('open' | 'won' | 'lost'), lost_reason, actual_close_date, final_price
+property_address, expected_price, expected_close_date, notes
+commission_type ('percent' | 'flat') + commission_value   -- percent is 2.5 for 2.5%
+created_at, updated_at
+```
+The stage lists are the `deals_stage_for_side` CHECK and `DEAL_STAGES` in
+`src/lib/deals.ts`; a test holds the two together. The trigger
+`deals_before_write` refuses a contact, lead or listing of another agent.
+**deal_stage_history** is written only by trigger and is read-only to its owner.
+A lead has at most one contact per agent (`contacts_one_per_lead`); make a
+client from a lead through `useLeadClient`, which handles that collision.
+
 **open_houses** — per listing: `starts_at`, `ends_at`, `status`
 ('scheduled' | 'completed' | 'cancelled'), `is_public`, `public_notes`,
 `private_notes`. There is deliberately **no public SELECT policy**:
