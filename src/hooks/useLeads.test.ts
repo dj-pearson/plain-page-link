@@ -55,6 +55,18 @@ describe('useLeads', () => {
     expect(fromMock).toHaveBeenCalledWith('leads');
   });
 
+  it('keeps the same list between renders until the data changes', async () => {
+    const client = createTestQueryClient();
+    const { result, rerender } = renderHook(() => useLeads(), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client }, children),
+    });
+    await waitFor(() => expect(result.current.leads).toHaveLength(1));
+    const first = result.current.leads;
+    rerender();
+    expect(result.current.leads).toBe(first);
+  });
+
   it('returns an empty list when unauthenticated', async () => {
     authUser = null;
     const { result } = renderHook(() => useLeads(), { wrapper });

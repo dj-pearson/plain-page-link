@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -203,7 +204,9 @@ export function useLeads(filters: LeadFilters = {}) {
     gcTime: 10 * 60 * 1000, // 10 minutes - cache retention
   });
 
-  const leads: Lead[] = data?.pages.flat() ?? [];
+  // The same array until the data changes: the page's scores and filters are
+  // memoised on it.
+  const leads: Lead[] = useMemo(() => data?.pages.flat() ?? [], [data]);
 
   /**
    * Invalidate every cache that holds these rows. Keyed by prefix, so a
