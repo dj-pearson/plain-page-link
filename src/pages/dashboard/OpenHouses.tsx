@@ -454,6 +454,12 @@ export default function OpenHouses() {
             <h2 id="oh-upcoming" className="text-lg font-semibold text-foreground">
               Upcoming
             </h2>
+            {upcoming.length > 0 && (
+              <p className="mt-1 max-w-prose text-sm text-muted-foreground">
+                Open the sign-in kiosk on your tablet once before you go. If the signal drops at the
+                door it keeps working, and sends the sign-ins when it’s back.
+              </p>
+            )}
             {upcoming.length === 0 ? (
               <p className="mt-2 text-sm text-muted-foreground">
                 Nothing scheduled.{' '}

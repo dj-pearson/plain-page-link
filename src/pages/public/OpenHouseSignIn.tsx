@@ -11,6 +11,10 @@
  * private notes, and nothing for an open house that is not taking sign-ins.
  * Twelve hours after the end the page says it has ended (US-661), on a tablet
  * left open at the door too.
+ *
+ * With no signal the sign-in is held on the device and sent when the
+ * connection is back (US-719), and the page itself opens without one once it
+ * has been opened with one.
  */
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -21,6 +25,7 @@ import {
   formatOpenHouseAddress,
   submitOpenHouseSignIn,
   usePublicOpenHouse,
+  type OpenHouseSignIn as OpenHouseSignInDetails,
 } from '@/hooks/useOpenHouses';
 import { EdgeFunctionError } from '@/lib/edgeFunctions';
 import { getImageUrl, PLACEHOLDER_PROPERTY_IMAGE } from '@/lib/images';
@@ -34,12 +39,16 @@ import {
 } from '@/lib/openHouseSchedule';
 import { cn } from '@/lib/utils';
 import { useSpamGuard } from '@/hooks/useSpamGuard';
+import { useHeldSignIns } from '@/hooks/useHeldSignIns';
+import { isNetworkFailure } from '@/lib/openHouseSignInQueue';
+import { keepKioskFiles } from '@/lib/kioskOffline';
 import { EmailConsentField } from '@/components/forms/EmailConsentField';
 import { formConsent } from '../../../supabase/functions/_shared/email-consent';
 import {
   OPEN_HOUSE_ENDED_MESSAGE,
   openHouseSignInClosesAt,
 } from '../../../supabase/functions/_shared/open-house-sign-in';
+import { validateEmail, validatePhone } from '../../../supabase/functions/_shared/contact-format';
 import { HoneypotField } from '@/components/forms/HoneypotField';
 import { AvatarImage } from '@/components/profile/AvatarImage';
 
@@ -131,12 +140,24 @@ function formatWindow(oh: KioskOpenHouse): string {
 }
 
 // US-228: an email or a phone. A visitor happy to leave a number but not an
-// address was turned away at the door.
+// address was turned away at the door. The email and phone checks are
+// submit-lead's own: a sign-in held for later must not be refused then, when
+// the visitor has gone (US-719).
 const signInSchema = z
   .object({
     name: z.string().trim().min(1, 'Please enter your name').max(100, 'That name is too long'),
-    email: z.union([z.literal(''), z.string().trim().email('Please enter a valid email address')]),
-    phone: z.string().trim().max(30, 'That phone number is too long'),
+    email: z.union([
+      z.literal(''),
+      z
+        .string()
+        .trim()
+        .email('Please enter a valid email address')
+        .refine(validateEmail, 'Please enter a valid email address'),
+    ]),
+    phone: z
+      .string()
+      .trim()
+      .refine((v) => v === '' || validatePhone(v), 'Please enter a valid phone number'),
   })
   .refine((d) => d.email.trim() !== '' || d.phone.trim() !== '', {
     message: 'Please give an email or a phone number',
@@ -167,6 +188,20 @@ const EMPTY_FORM: FormState = {
   heardFrom: '',
   mayEmail: false,
 };
+
+/**
+ * For the agent glancing at the tablet, and safe for a visitor to read: a
+ * number, never who.
+ */
+function WaitingNote({ waiting }: { waiting: number }) {
+  if (waiting === 0) return null;
+  return (
+    <p className="text-sm text-muted-foreground" data-testid="held-sign-ins">
+      {waiting === 1 ? '1 sign-in is' : `${waiting} sign-ins are`} waiting for a connection and will
+      be sent when it’s back.
+    </p>
+  );
+}
 
 function friendlyError(error: unknown): string {
   if (error instanceof EdgeFunctionError && error.status === 429) {
@@ -233,8 +268,18 @@ export default function OpenHouseSignIn() {
   const { honeypotRef, signals } = useSpamGuard();
   const [submittedName, setSubmittedName] = useState<string | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
+  const { waiting, hold } = useHeldSignIns();
+  // One id for these details however often "Sign in" is pressed, so an attempt
+  // that was stored but never answered is not stored again.
+  const submissionId = useRef<string | null>(null);
+
+  const isTakingSignIns = !!openHouse && !hasEnded;
+  useEffect(() => {
+    if (isTakingSignIns) void keepKioskFiles();
+  }, [isTakingSignIns]);
 
   const reset = useCallback(() => {
+    submissionId.current = null;
     setForm(EMPTY_FORM);
     setErrors({});
     setSubmitError(null);
@@ -261,8 +306,10 @@ export default function OpenHouseSignIn() {
     if (submittedName === null) nameRef.current?.focus();
   }, [submittedName]);
 
-  const update = <K extends keyof FormState>(key: K, value: FormState[K]) =>
+  const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
+    submissionId.current = null;
     setForm((prev) => ({ ...prev, [key]: value }));
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -285,27 +332,40 @@ export default function OpenHouseSignIn() {
     setErrors({});
     setSubmitError(null);
     setSubmitting(true);
+    const takenAt = Date.now();
+    const id = (submissionId.current ??= crypto.randomUUID());
+    const signIn: OpenHouseSignInDetails = {
+      spam: signals(),
+      agentId: openHouse.agentId,
+      openHouseId: openHouse.id,
+      name: parsed.data.name,
+      email: parsed.data.email.trim() || undefined,
+      phone: parsed.data.phone || undefined,
+      hasAgent: form.hasAgent === null ? undefined : form.hasAgent === 'yes',
+      preapproved: form.preapproval === null ? undefined : form.preapproval === 'yes',
+      timeline: form.timeline || undefined,
+      heardFrom: form.heardFrom || undefined,
+      emailConsent: formConsent(
+        'open_house',
+        openHouse.agentName ?? openHouse.agentUsername,
+        form.mayEmail
+      ),
+    };
+    const thank = () => setSubmittedName(parsed.data.name.split(/\s+/)[0] ?? parsed.data.name);
     try {
-      await submitOpenHouseSignIn({
-        spam: signals(),
-        agentId: openHouse.agentId,
-        openHouseId: openHouse.id,
-        name: parsed.data.name,
-        email: parsed.data.email.trim() || undefined,
-        phone: parsed.data.phone || undefined,
-        hasAgent: form.hasAgent === null ? undefined : form.hasAgent === 'yes',
-        preapproved: form.preapproval === null ? undefined : form.preapproval === 'yes',
-        timeline: form.timeline || undefined,
-        heardFrom: form.heardFrom || undefined,
-        emailConsent: formConsent(
-          'open_house',
-          openHouse.agentName ?? openHouse.agentUsername,
-          form.mayEmail
-        ),
-      });
-      setSubmittedName(parsed.data.name.split(/\s+/)[0] ?? parsed.data.name);
+      await submitOpenHouseSignIn(signIn, { submissionId: id });
+      thank();
     } catch (error) {
-      if (error instanceof Error && error.message.includes(OPEN_HOUSE_ENDED_MESSAGE)) {
+      if (isNetworkFailure(error)) {
+        try {
+          await hold({ id, takenAt, signIn });
+          thank();
+        } catch {
+          setSubmitError(
+            'There’s no connection right now and this device can’t keep your details. Please let the agent know.'
+          );
+        }
+      } else if (error instanceof Error && error.message.includes(OPEN_HOUSE_ENDED_MESSAGE)) {
         setClosed(true);
       } else {
         setSubmitError(friendlyError(error));
@@ -347,6 +407,9 @@ export default function OpenHouseSignIn() {
               ? 'It is no longer taking sign-ins. If you’re at the door, please let the agent know.'
               : 'It may have ended, been cancelled, or the link may be mistyped. If you’re at the door, please let the agent know.'}
           </p>
+          <div className="mt-3">
+            <WaitingNote waiting={waiting} />
+          </div>
           <Link
             to="/"
             className="mt-6 inline-flex min-h-[44px] items-center rounded-xl bg-primary px-5 font-medium text-primary-foreground hover:bg-primary/90"
@@ -478,6 +541,9 @@ export default function OpenHouseSignIn() {
             <p className="mt-4 text-sm text-muted-foreground">
               This screen clears on its own in a few seconds.
             </p>
+            <div className="mt-4">
+              <WaitingNote waiting={waiting} />
+            </div>
           </div>
         ) : (
           <form onSubmit={handleSubmit} noValidate className="w-full max-w-xl space-y-6">
@@ -643,6 +709,7 @@ export default function OpenHouseSignIn() {
             <p className="text-sm text-muted-foreground">
               By signing in you agree that {agentName} may contact you about this open house.
             </p>
+            <WaitingNote waiting={waiting} />
           </form>
         )}
       </section>

@@ -16,7 +16,7 @@ import {
 import { getCorsHeaders } from '../_shared/cors.ts'
 import { mergeRepeatEnquiry } from '../_shared/lead-repeat.ts'
 import { resolveOwnedListing, type OwnedListing } from '../_shared/lead-listing.ts'
-import { openHouseSignInRefusal } from '../_shared/open-house-sign-in.ts'
+import { openHouseSignInRefusal, readHeldMs, signInLeadId } from '../_shared/open-house-sign-in.ts'
 import { RATE_LIMITS } from '../_shared/rate-limiter.ts'
 import {
   checkLeadLock,
@@ -123,7 +123,8 @@ async function issueEnrichToken(leadId: string): Promise<string | null> {
  */
 async function recordFormConsent(
   raw: unknown,
-  lead: { id: string; userId: string; emailHash: string | null | undefined }
+  lead: { id: string; userId: string; emailHash: string | null | undefined },
+  agreedAt: Date
 ): Promise<void> {
   if (!raw || !lead.emailHash) return
   try {
@@ -147,7 +148,7 @@ async function recordFormConsent(
       origin: consent.form,
       wording_version: consent.version,
       wording: consent.wording,
-      agreed_at: new Date().toISOString(),
+      agreed_at: agreedAt.toISOString(),
       lead_id: lead.id,
     })
     if (error) throw new Error(`could not record email consent on lead ${lead.id} (${error.code || 'no code'})`)
@@ -280,6 +281,22 @@ serve(async (req) => {
       form_data: sanitizeFormData(rawData.form_data),
     };
 
+    // US-719: a kiosk without a signal keeps the sign-in and sends it later, or
+    // sends again one whose answer it never got. `held_ms` is how long it
+    // waited; the id makes the second copy the same row as the first.
+    const heldMs = leadData.open_house_id ? readHeldMs(rawData.held_ms) : 0
+    const signedInAt = new Date(Date.now() - heldMs)
+    const signInId = leadData.open_house_id
+      ? await signInLeadId(leadData.user_id, leadData.open_house_id, rawData.submission_id)
+      : null
+    const isStored = async (id: string): Promise<boolean> => {
+      const { data, error } = await supabase.from('leads').select('id').eq('id', id).maybeSingle()
+      if (error) throw databaseError('looking for this sign-in', error)
+      return data !== null
+    }
+    // Before anything that could refuse it: it was accepted the first time.
+    if (signInId && (await isStored(signInId))) return successResponse({ lead_id: signInId }, req)
+
     // An open house sign-in must belong to the agent it is filed under, and it
     // is filed against the open house's listing whatever the request said. The
     // kiosk is a public page, so both ids arrive from a visitor's browser; the
@@ -293,7 +310,7 @@ serve(async (req) => {
         .maybeSingle()
 
       if (openHouseError) throw openHouseError
-      const refusal = openHouseSignInRefusal(openHouse, leadData.user_id)
+      const refusal = openHouseSignInRefusal(openHouse, leadData.user_id, Date.now(), heldMs)
       if (refusal) return validationError([refusal], req)
       leadData.listing_id = openHouse.listing_id
       leadData.source = 'open_house'
@@ -351,7 +368,9 @@ serve(async (req) => {
           .eq('user_id', leadData.user_id)
           .eq('lead_type', leadData.lead_type)
           .eq(fold.column, fold.value)
-          .gte('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
+          // From when they signed in, so a held sign-in that is sent twice
+          // finds the same earlier lead both times.
+          .gte('created_at', new Date(signedInAt.getTime() - 24 * 60 * 60 * 1000).toISOString())
           .order('created_at', { ascending: false })
           .limit(1)
           .maybeSingle()
@@ -401,7 +420,7 @@ serve(async (req) => {
           id: earlier.id,
           userId: leadData.user_id,
           emailHash: lookup.email_hash,
-        })
+        }, signedInAt)
         return successResponse({ lead_id: earlier.id, update_token: await issueEnrichToken(earlier.id) }, req)
       }
     }
@@ -415,6 +434,7 @@ serve(async (req) => {
       .single()
     const { lead, dropped } = await insertLead<{ id: string; created_at: string }>(
       {
+        id: signInId ?? undefined,
         ...storedLead,
         encrypted_email: encryptedEmail,
         encrypted_phone: encryptedPhone,
@@ -422,7 +442,12 @@ serve(async (req) => {
         phone_hash: lookup.phone_hash,
       },
       insertRow
-    )
+    ).catch(async (error: unknown) => {
+      // US-719: the first copy was stored while this one was being handled.
+      if (signInId && (await isStored(signInId))) return { lead: null, dropped: [] as string[] }
+      throw error
+    })
+    if (!lead) return successResponse({ lead_id: signInId }, req)
     if (dropped.length > 0) {
       reportDegraded(new Error(`leads has no ${dropped.join(', ')}; lead ${lead.id} stored without it`))
     }
@@ -431,7 +456,7 @@ serve(async (req) => {
       id: lead.id,
       userId: leadData.user_id,
       emailHash: lookup.email_hash,
-    })
+    }, signedInAt)
 
     // Get agent contact details for the personalised email and the Zapier
     // webhook. The account address lives in auth.users, not on the profile —

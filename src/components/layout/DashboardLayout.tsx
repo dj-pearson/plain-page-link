@@ -7,11 +7,15 @@ import { Badge } from '@/components/ui/badge';
 import { SkipLink } from '@/components/SkipLink';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { logger } from '@/lib/logger';
 import { recordFirstLinkCopied } from '@/lib/activation';
 import { PRIMARY_NAV } from '@/config/dashboard-nav';
 import { useAvatarAppIconBackfill } from '@/hooks/useAvatarAppIconBackfill';
+import { readHeldSignInsFlag } from '@/lib/heldSignInsFlag';
+
+// Only on a device that ran the kiosk without a signal (US-719).
+const HeldSignInsNotice = lazy(() => import('@/components/openHouses/HeldSignInsNotice'));
 
 export default function DashboardLayout() {
   const location = useLocation();
@@ -23,6 +27,12 @@ export default function DashboardLayout() {
   const [copied, setCopied] = useState(false);
   // Pre-US-481 photos get their home-screen icons on the first visit (US-492).
   useAvatarAppIconBackfill(profile?.id, profile?.avatar_url);
+
+  // Read once: the notice keeps itself up to date and goes when there are none.
+  const [hasHeldSignIns] = useState(() => {
+    const { waiting, lost } = readHeldSignInsFlag();
+    return waiting > 0 || lost > 0;
+  });
 
   const isActive = (path: string) => {
     return location.pathname === path;
@@ -229,6 +239,11 @@ export default function DashboardLayout() {
           className="p-4 sm:px-5 sm:pt-5 md:p-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6"
           tabIndex={-1}
         >
+          {hasHeldSignIns && (
+            <Suspense fallback={null}>
+              <HeldSignInsNotice />
+            </Suspense>
+          )}
           <Outlet />
         </main>
       </div>

@@ -12,16 +12,13 @@
  * same validation, rate limiting, encryption, routing and notification.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { FormConsent } from '../../supabase/functions/_shared/email-consent';
-import type { SpamSignals } from '@/hooks/useSpamGuard';
 import { supabase } from '@/integrations/supabase/client';
 import type { Database } from '@/integrations/supabase/types';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { decryptLeadContacts } from '@/lib/pii';
 import { LEAD_COLUMNS } from '@/lib/leadColumns';
-import { callEdgeFunction } from '@/lib/edgeFunctions';
-import { getLeadAttribution } from '@/lib/attribution';
 import { errorHandler } from '@/lib/errorHandler';
+import { keepKioskCopy, readKioskCopy } from '@/lib/kioskOffline';
 import { publicOpenHousesQueryOptions } from '@/lib/publicProfileSideQueries';
 import type { Lead } from '@/types/lead';
 
@@ -238,7 +235,14 @@ export function usePublicOpenHouse(openHouseId: string | null | undefined) {
       const { data, error } = await supabase.rpc('get_public_open_house', {
         _open_house_id: openHouseId,
       });
-      if (error) throw error;
+      if (error) {
+        // US-719: no signal at the door. The kiosk goes on with what it last
+        // read; its own clock still closes it.
+        const kept = readKioskCopy(openHouseId);
+        if (kept) return kept;
+        throw error;
+      }
+      keepKioskCopy(openHouseId, data?.[0] ?? null);
       if (data?.[0]) return data[0];
       // Any failure, a database without this function included, leaves the page
       // saying the open house is not taking sign-ins, which is also true.
@@ -249,52 +253,10 @@ export function usePublicOpenHouse(openHouseId: string | null | undefined) {
     },
     enabled: !!openHouseId,
     retry: 1,
+    // React Query holds a query back while the browser is offline; this one has
+    // an answer then.
+    networkMode: 'always',
   });
 }
 
-export interface OpenHouseSignIn {
-  agentId: string;
-  openHouseId: string;
-  name: string;
-  email?: string;
-  phone?: string;
-  /** Already working with a buyer's agent. */
-  hasAgent?: boolean;
-  preapproved?: boolean;
-  timeline?: string;
-  /** How they heard about it. */
-  heardFrom?: string;
-  message?: string;
-  /** useSpamGuard().signals() (US-220). */
-  spam?: SpamSignals;
-  /** The marketing email box, when it was ticked (US-703). */
-  emailConsent?: FormConsent;
-}
-
-/** Sends one kiosk sign-in through submit-lead. Throws with a readable message. */
-export async function submitOpenHouseSignIn(signIn: OpenHouseSignIn): Promise<void> {
-  const formData: Record<string, unknown> = {};
-  if (signIn.hasAgent !== undefined) formData.hasAgent = signIn.hasAgent;
-  if (signIn.heardFrom) formData.heardFrom = signIn.heardFrom;
-
-  await callEdgeFunction('submit-lead', {
-    body: {
-      user_id: signIn.agentId,
-      lead_type: 'open_house',
-      open_house_id: signIn.openHouseId,
-      name: signIn.name,
-      email: signIn.email,
-      phone: signIn.phone || undefined,
-      message: signIn.message || undefined,
-      preapproved: signIn.preapproved,
-      timeline: signIn.timeline || undefined,
-      source: 'open_house',
-      ...getLeadAttribution(),
-      device: 'open_house_kiosk',
-      form_data: Object.keys(formData).length > 0 ? formData : undefined,
-      email_consent: signIn.emailConsent,
-      ...signIn.spam,
-    },
-    auth: false,
-  });
-}
+export { submitOpenHouseSignIn, type OpenHouseSignIn } from '@/lib/openHouseSignIn';
