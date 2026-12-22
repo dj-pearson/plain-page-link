@@ -11089,10 +11089,10 @@
         "Tests cover price boundaries, blank criteria, area by city and by zip, and that another agent's buyers never appear"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "dependsOn": ["US-704"],
       "parent": "US-139",
-      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nBuyer criteria are deals.criteria_* (buy side only), prefilled from a buyer lead; no form asks a buyer about area. listing_buyer_matches() answers both directions for the caller's own data and listing_buyer_match_counts() covers the page in one call. Anything that cannot be compared (unreadable price, missing beds, type or zip) is 'to check', never a match. Active listings only; one row per client. VERIFIED on the integrated branch: vitest 3,978, e2e 30, a11y 45, verify:schema, types, build and every build check. Screens not looked at by hand. OWNER ACTION: apply 20261222000708_listing_buyer_matches.sql after 704."
     },
     {
       "id": "US-709",
