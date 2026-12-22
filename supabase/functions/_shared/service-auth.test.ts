@@ -5,7 +5,7 @@
  * `Authorization: Bearer ` through.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isServiceRoleRequest, constantTimeEqual, MIN_SERVICE_KEY_LENGTH } from './service-auth.ts';
 
@@ -89,5 +89,71 @@ describe('constantTimeEqual', () => {
     );
     expect(fn).not.toMatch(/return false/);
     expect(src).not.toMatch(/token === serviceRoleKey/);
+  });
+});
+
+/**
+ * US-666: the check above only protects a function that uses it. A function
+ * that reads the key and compares it to the request itself fails open in the
+ * ways US-656 fixed, so no file but service-auth.ts may compare the key.
+ */
+describe('no edge function compares the service-role key itself (US-666)', () => {
+  const FUNCTIONS = resolve(__dirname, '..');
+
+  /** Lines that compare the key, or a variable holding it, with something. */
+  function keyComparisons(source: string): string[] {
+    const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+    const names = new Set<string>();
+    for (const m of code.matchAll(/\b(?:const|let|var)\s+(\w+)[^=;\n]*=\s*([^;\n]*)/g)) {
+      // The key itself, not something made from it (a client, a header, a flag).
+      if (/^\(*\s*(?:Deno\.env\.get|\w*[eE]nv\w*)\(\s*['"]SUPABASE_SERVICE_ROLE_KEY['"]/.test(m[2])) names.add(m[1]);
+    }
+    const key = [
+      `\\bDeno\\.env\\.get\\(\\s*['"]SUPABASE_SERVICE_ROLE_KEY['"]\\s*\\)!?`,
+      ...[...names].map((n) => `\\b${n}\\b!?`),
+    ].join('|');
+    // Asking whether the key is set is not comparing it with a request.
+    const notEmptyCheck = `(?!=)(?!\\s*(?:undefined|null|''|""))`;
+    const patterns = [
+      new RegExp(`(?:${key})\\s*\\)*\\s*[!=]==?${notEmptyCheck}`),
+      new RegExp(`[!=]==?\\s*\\(*\\s*(?:\`Bearer \\$\\{\\s*)?(?:${key})`),
+      new RegExp(`(?:includes|startsWith|endsWith|indexOf|\\w*[eE]qual\\w*)\\([^)\\n]*(?:${key})`),
+    ];
+    return code.split('\n').filter((line) => patterns.some((p) => p.test(line)));
+  }
+
+  it.each([
+    ["const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');\nif (token === serviceRoleKey) {}"],
+    ["const k = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';\nif (k !== token) {}"],
+    ["if (token == Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) {}"],
+    ["const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;\nif (authHeader.includes(serviceKey)) {}"],
+    ["const k = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');\nif (auth === `Bearer ${k}`) {}"],
+    ["const k = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');\nif (constantTimeEqual(token, k)) {}"],
+  ])('recognises a comparison: %s', (source) => {
+    expect(keyComparisons(source)).toHaveLength(1);
+  });
+
+  it.each([
+    ["const k = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');\nif (!k || k === '') throw 1;\ncreateClient(url, k);"],
+    ["// token === Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')\nfetch(u, { headers: { Authorization: `Bearer ${k}` } });"],
+    ["const supabase = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);\nif (x === supabase) {}"],
+  ])('leaves other uses alone: %s', (source) => {
+    expect(keyComparisons(source)).toEqual([]);
+  });
+
+  it('only _shared/service-auth.ts does', () => {
+    const files = (readdirSync(FUNCTIONS, { recursive: true }) as string[])
+      .map((f) => f.replace(/\\/g, '/'))
+      .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
+    expect(files.length).toBeGreaterThan(100);
+
+    const offenders = [
+      ...files.map((f) => [f, resolve(FUNCTIONS, f)]),
+      ['edge-functions-server.ts', resolve(FUNCTIONS, '../../edge-functions-server.ts')],
+    ].flatMap(([name, path]) => keyComparisons(readFileSync(path, 'utf8')).map((line) => `${name}: ${line.trim()}`));
+
+    // service-auth.ts must be seen, or the scan is not looking at anything.
+    expect(offenders.filter((o) => o.startsWith('_shared/service-auth.ts'))).toHaveLength(1);
+    expect(offenders.filter((o) => !o.startsWith('_shared/service-auth.ts'))).toEqual([]);
   });
 });
