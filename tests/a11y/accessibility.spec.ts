@@ -232,6 +232,8 @@ async function signIn(page: Page) {
  * passes axe, so the suite reports a clean result for a page it never saw.
  */
 const REDIRECTS_BY_DESIGN: Record<string, RegExp> = {
+  // The SEO tools are a tab of /admin (US-126), and it is the open one.
+  '/admin/seo': /^\/admin$/,
   // Both are handoff endpoints: they read the provider's response and send the
   // visitor onwards. There is no page to measure.
   '/auth/callback': /^\/(auth\/login|dashboard|onboarding)/,
@@ -335,6 +337,7 @@ const PAGES: { name: string; path: string; authenticated?: boolean }[] = [
   // session but no user_roles row, so ProtectedRoute redirected and a green
   // result would have meant nothing. setupMocks grants the role now.
   { name: 'admin dashboard', path: '/admin', authenticated: true },
+  { name: 'admin seo', path: '/admin/seo', authenticated: true },
   { name: 'admin audit log', path: '/admin/audit-log', authenticated: true },
   { name: 'admin health', path: '/admin/health', authenticated: true },
   { name: 'admin activation', path: '/admin/activation', authenticated: true },

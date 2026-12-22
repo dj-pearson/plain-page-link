@@ -65,6 +65,7 @@ const MUST_STAY_LAZY = {
   "charts-vendor": [
     /^Analytics-/,
     /^HealthDashboard-/,
+    /^SEOManager-/,
     /^SearchAnalyticsDashboard-/,
   ],
   // US-255: Session Replay loads after the core SDK, from its own chunk. Only

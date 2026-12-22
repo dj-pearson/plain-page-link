@@ -30,9 +30,9 @@ describe('AdminDashboard tabs (US-126)', () => {
     expect(screen.getByText('panel: users')).toBeInTheDocument();
   });
 
-  it('opens the tab an SEO alert email links to', () => {
+  it('opens the tab an SEO alert email links to', async () => {
     at('/admin?tab=seo');
-    expect(screen.getByText('panel: seo')).toBeInTheDocument();
+    expect(await screen.findByText('panel: seo')).toBeInTheDocument();
     expect(screen.queryByText('panel: users')).not.toBeInTheDocument();
   });
 

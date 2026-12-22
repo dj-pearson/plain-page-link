@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -18,15 +19,20 @@ import {
   Activity,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { LazyLoadErrorBoundary } from '@/components/LazyLoadErrorBoundary';
 import { AIConfigurationManager } from '@/components/admin/AIConfigurationManager';
 import { SocialMediaManager } from '@/components/admin/SocialMediaManager';
 import { ArticlesManager } from '@/components/admin/ArticlesManager';
 import { KeywordImportDialog } from '@/components/admin/KeywordImportDialog';
-import { SEOManager } from '@/components/admin/SEOManager';
 import { SearchAnalyticsDashboard } from '@/components/admin/SearchAnalyticsDashboard';
 import { SampleDataManager } from '@/components/admin/SampleDataManager';
 import { PSEOManager } from '@/components/admin/PSEOManager';
 import { SlowQueriesWidget } from '@/components/admin/SlowQueriesWidget';
+
+// Its keyword chart brings the charts library, which the other tabs do not need.
+const SEOManager = lazy(() =>
+  import('@/components/admin/SEOManager').then((m) => ({ default: m.SEOManager }))
+);
 
 export function AdminDashboard() {
   const { user, role } = useAuthStore();
@@ -160,7 +166,17 @@ export function AdminDashboard() {
           </TabsContent>
 
           <TabsContent value="seo" className="space-y-6">
-            <SEOManager />
+            <LazyLoadErrorBoundary>
+              <Suspense
+                fallback={
+                  <p role="status" className="text-sm text-muted-foreground">
+                    Loading the SEO tools…
+                  </p>
+                }
+              >
+                <SEOManager />
+              </Suspense>
+            </LazyLoadErrorBoundary>
           </TabsContent>
 
           <TabsContent value="analytics" className="space-y-6">
