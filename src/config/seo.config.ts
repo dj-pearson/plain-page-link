@@ -65,8 +65,8 @@ export const SEO_CONFIG = {
   // `ratings` removed (US-157). It held ratingValue '4.8' over reviewCount
   // '523' — the invented pair US-111 identified and stripped from the landing
   // page, still being read here by LocationTemplate and emitted on 31 built
-  // pages. Real ratings come from real testimonials: see ReviewSchema.tsx and
-  // FullProfilePage, which compute them from the testimonials table.
+  // pages. Real ratings come from real testimonials: see FullProfilePage, which
+  // computes them from the testimonials table.
 
   // Pricing info
   pricing: {

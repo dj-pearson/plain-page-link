@@ -95,8 +95,7 @@ export function useListingImageUpload() {
         uploadedUrls.push(publicUrl);
 
         // Kick off WebP optimization (200/400/800 variants) in the background.
-        // Best-effort: the original is already usable and OptimizedImage falls
-        // back to it, so a failure here must never break the upload.
+        // Best-effort: the original is already usable, so a failure here must never break the upload.
         void edgeFunctions
           // The bucket is 'listing-photos'. This said 'listings', which is not a
           // bucket, so optimize-image 404'd on every upload — caught as a debug

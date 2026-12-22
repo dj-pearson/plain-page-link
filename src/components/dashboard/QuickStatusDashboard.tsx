@@ -43,8 +43,7 @@ export function QuickStatusDashboard({
   const [updatingIds, setUpdatingIds] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState<'all' | 'active' | 'pending' | 'stale'>('all');
 
-  // One rule, shared with MobileListingCard, which used to apply a different
-  // one (US-194).
+  // The one staleness rule (US-194).
   const isStale = (listing: Listing) => isListingStale(listing);
 
   // Filter listings

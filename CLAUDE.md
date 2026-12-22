@@ -1139,7 +1139,6 @@ const cleanHTML = DOMPurify.sanitize(userInput);
 
 - **Use WebP format** when possible
 - **Implement lazy loading** with `loading="lazy"`
-- **Use ProgressiveImage component** for large images
 - **Compress images** before upload
 
 ### Caching Strategy
@@ -1235,12 +1234,10 @@ logger.authEvent('login_success', user.id);
 ### Mobile Optimization
 
 **PWA Features:**
-- `usePullToRefresh` hook for mobile refresh patterns
 - 44px minimum touch targets for iOS compliance
 
 **Mobile Components (`src/components/mobile/`):**
 - `MobileNav` with responsive navigation
-- `PullToRefresh` component
 - Mobile-optimized form inputs with proper `inputMode`
 
 ### Error Handling Patterns
@@ -1303,7 +1300,6 @@ try {
 
 ### Mobile & PWA
 
-- `src/hooks/usePullToRefresh.ts` - Pull-to-refresh functionality
 - `src/components/mobile/MobileNav.tsx` - Mobile navigation
 
 ---

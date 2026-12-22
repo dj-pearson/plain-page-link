@@ -88,7 +88,7 @@ export const generateEnhancedOrganizationSchema = (): Record<string, any> => {
     // in search results from this field, so a fabricated value is a false
     // claim published to everyone who searches, and a structured-data policy
     // violation. Reinstate only from real review data, the way
-    // FullProfilePage and ReviewSchema do.
+    // FullProfilePage does.
     areaServed: {
       '@type': 'Country',
       name: 'United States',
@@ -121,7 +121,7 @@ export const generateEnhancedLocalBusinessSchema = (): Record<string, any> => {
     // in search results from this field, so a fabricated value is a false
     // claim published to everyone who searches, and a structured-data policy
     // violation. Reinstate only from real review data, the way
-    // FullProfilePage and ReviewSchema do.
+    // FullProfilePage does.
     areaServed: {
       '@type': 'Country',
       name: 'United States',
