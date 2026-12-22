@@ -85,12 +85,19 @@ import { useAgentTimeZone } from '@/hooks/useAgentTimeZone';
 import { needsZoneLabel } from '@/lib/zonedTime';
 import { timeZoneLabel } from '@/lib/timeZone';
 import { describeLeadOrigin } from '@/lib/leadAttribution';
+import { AppointmentsFor } from '@/components/appointments/LazyAppointments';
 import { AddLeadToClientsButton } from '@/components/leads/AddLeadToClientsButton';
 import { LockedLeadDetails } from '@/components/leads/LockedLeadDetails';
-import { LeadListingCard } from '@/components/leads/LeadListingCard';
 import { LeadAssigneeControl } from '@/components/leads/LeadAssigneeControl';
 import { describeLeadAnswers } from '@/lib/leadFormSchema';
 import { isAgentAuthoredActivityType } from '@/lib/leadActivityTypes';
+
+// Only a lead who asked about a listing needs it (US-725).
+const LeadListingCard = lazy(() =>
+  import('@/components/leads/LeadListingCard')
+    .then((m) => ({ default: m.LeadListingCard }))
+    .catch(() => ({ default: () => <></> }))
+);
 
 // Loaded after the dialog opens, and only extra: like a failed read, a failed
 // download shows nothing rather than taking the lead's details down with it.
@@ -638,11 +645,30 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
               <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">
                 Asked about
               </h3>
-              <LeadListingCard
-                listingId={lead.listing_id}
-                fallbackAddress={lead.property_address}
-              />
+              <Suspense fallback={<div className="h-20 rounded-lg border bg-muted/40" />}>
+                <LeadListingCard
+                  listingId={lead.listing_id}
+                  fallbackAddress={lead.property_address}
+                />
+              </Suspense>
             </div>
+          )}
+
+          {/* The owner's only, like a deal (US-725). */}
+          {lead.user_id === currentUserId && !lead.contact_locked && (
+            <AppointmentsFor
+              scope={{ leadId: lead.id }}
+              preset={{
+                kind:
+                  lead.lead_type === 'seller' || lead.lead_type === 'valuation'
+                    ? 'listing_appointment'
+                    : 'showing',
+                leadId: lead.id,
+                listingId: lead.listing_id,
+                location: lead.property_address,
+                personName: lead.name,
+              }}
+            />
           )}
 
           {/* The listings this visitor opened first (US-531). */}

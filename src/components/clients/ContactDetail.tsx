@@ -76,6 +76,7 @@ import { useTouchDefaults } from '@/hooks/useTouchDefaults';
 import { touchFrequencyLabel, type TouchDefaults } from '@/lib/touchDefaults';
 import { cn } from '@/lib/utils';
 import { KeyDateForm } from './KeyDateForm';
+import { AppointmentsFor } from '@/components/appointments/LazyAppointments';
 import { LazyModal } from '@/components/profile/LazyModal';
 import { useMountOnFirstOpen } from '@/hooks/useMountOnFirstOpen';
 
@@ -393,6 +394,11 @@ function ContactBody({
           )}
         </div>
       )}
+
+      <AppointmentsFor
+        scope={{ contactId: contact.id, leadId: contact.lead_id }}
+        preset={{ contactId: contact.id, personName: name }}
+      />
 
       <Separator />
 

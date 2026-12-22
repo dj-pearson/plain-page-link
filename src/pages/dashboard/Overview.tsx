@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { ProfileCompletionWidget } from '@/components/dashboard/ProfileCompletionWidget';
 import { QuickActionsWidget } from '@/components/dashboard/QuickActionsWidget';
 import { DueFollowUps } from '@/components/dashboard/DueFollowUps';
+import { AppointmentsToday } from '@/components/appointments/LazyAppointments';
 import { ComingUp } from '@/components/dashboard/ComingUp';
 import { PlanUsageCard } from '@/components/dashboard/PlanUsageCard';
 import { LazyLoadErrorBoundary } from '@/components/LazyLoadErrorBoundary';
@@ -169,6 +170,8 @@ export default function Overview() {
       )}
 
       {/* What needs doing today, before anything that only reports numbers. */}
+      <AppointmentsToday />
+
       <DueFollowUps />
 
       <LazyLoadErrorBoundary fallback={null}>

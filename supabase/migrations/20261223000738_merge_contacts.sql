@@ -153,6 +153,7 @@ BEGIN
     k.id, r.id, r.encrypted_email IS NOT NULL AND (k.encrypted_email IS NULL OR 'email' = ANY (v_take)));
 
   UPDATE public.deals SET contact_id = k.id WHERE contact_id = r.id AND user_id = v_uid;
+  UPDATE public.appointments SET contact_id = k.id WHERE contact_id = r.id AND user_id = v_uid;
   -- The same date on both would be reminded about twice.
   DELETE FROM public.contact_key_dates d
    WHERE d.contact_id = r.id AND d.user_id = v_uid AND d.deal_id IS NULL

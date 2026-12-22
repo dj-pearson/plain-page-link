@@ -81,6 +81,7 @@ export const SECTIONS: readonly SectionSpec[] = [
   { key: 'contactInteractions', table: 'contact_interactions', columns: '*', ownerColumn: 'user_id' },
   { key: 'deals', table: 'deals', columns: '*', ownerColumn: 'user_id', mayNotExist: true },
   { key: 'dealStageHistory', table: 'deal_stage_history', columns: '*', ownerColumn: 'user_id', mayNotExist: true },
+  { key: 'appointments', table: 'appointments', columns: '*', ownerColumn: 'user_id', mayNotExist: true },
   // US-703. The keyed address hashes are left out: they mean nothing to the
   // subject and are what the opt-outs are matched on.
   { key: 'clientEmailSettings', table: 'client_email_settings', columns: '*', ownerColumn: 'user_id', single: true, mayNotExist: true },
@@ -349,6 +350,7 @@ export async function buildExportDocument(
     contactInteractions: rows.contactInteractions ?? [],
     deals: rows.deals ?? [],
     dealStageHistory: rows.dealStageHistory ?? [],
+    appointments: rows.appointments ?? [],
     clientEmail: {
       settings: singles.clientEmailSettings ?? null,
       consents: rows.clientEmailConsents ?? [],
@@ -438,6 +440,7 @@ const DOCUMENT_LAYOUT: LayoutNode = {
     ['contactInteractions', section('contactInteractions')],
     ['deals', section('deals')],
     ['dealStageHistory', section('dealStageHistory')],
+    ['appointments', section('appointments')],
     [
       'clientEmail',
       {

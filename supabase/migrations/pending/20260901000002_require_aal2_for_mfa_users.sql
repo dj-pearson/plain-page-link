@@ -70,8 +70,8 @@ BEGIN
     'leads', 'lead_activities', 'lead_scores', 'ml_training_examples',
     -- Clients.
     'contacts', 'contact_key_dates', 'contact_interactions',
-    -- Deals.
-    'deals', 'deal_stage_history',
+    -- Deals and appointments.
+    'deals', 'deal_stage_history', 'appointments',
     -- Email to clients, and the sequences that send it.
     'client_email_consents', 'client_email_optouts', 'client_email_sends',
     'workflow_executions', 'workflow_execution_steps',

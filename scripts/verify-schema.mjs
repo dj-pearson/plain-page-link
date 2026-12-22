@@ -2080,6 +2080,148 @@ check('deals are owner-only, keep their history and outlive what they point at',
 });
 
 // ---------------------------------------------------------------------------
+// 7c-1b. Appointments (US-725, 20261223000725).
+//
+//     notes hold door and lockbox codes, so: the owner's only, and never hung
+//     on another agent's records. Completing one is one meeting on the client,
+//     however often it is saved, and undoing it takes the meeting away again.
+//     The calendar version is the database's and rises only when what a
+//     calendar shows has changed.
+// ---------------------------------------------------------------------------
+check('US-725: appointments are owner-only, log one meeting, and version their calendar entry', () => {
+  const out = [];
+  const id = (n) => `00000000-dead-beef-0000-0000000725${n}`;
+  const [a, b] = [id('a1'), id('b1')];
+  const own = { contact: id('a2'), lead: id('a3'), deal: id('a4'), listing: id('a5') };
+  const theirs = { contact: id('b2'), lead: id('b3'), deal: id('b4'), listing: id('b5') };
+  const appt = id('a6');
+  const as = (who, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${who}'; ${sql}`);
+  const refused = (fn) => {
+    try {
+      fn();
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  const expect = (what, got, want) => {
+    if (got !== want) out.push(`${what}: got "${got}", expected "${want}"`);
+  };
+  const insert = (cols) => {
+    const row = {
+      user_id: a, kind: 'showing', starts_at: '2026-03-02T15:00:00Z', ends_at: '2026-03-02T16:00:00Z', ...cols,
+    };
+    const values = Object.values(row).map((v) => (v === null ? 'NULL' : `'${v}'`));
+    return `INSERT INTO public.appointments (${Object.keys(row).join(', ')}) VALUES (${values.join(', ')});`;
+  };
+  const set = (sql, which = appt) => as(a, `UPDATE public.appointments SET ${sql} WHERE id = '${which}';`);
+  const read = (sql) => q(`SELECT ${sql} FROM public.appointments WHERE id = '${appt}';`)[0];
+  const meetings = () =>
+    q(`SELECT count(*) || '|' || coalesce(max(summary), '') || '|' || coalesce(to_char(max(occurred_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI'), '')
+         FROM public.contact_interactions WHERE contact_id = '${own.contact}' AND kind = 'meeting';`)[0];
+  const cleanUp = `RESET ROLE; DELETE FROM auth.users WHERE id IN ('${a}', '${b}');`;
+  try {
+    q(cleanUp);
+    q(`
+      INSERT INTO auth.users (id, email) VALUES ('${a}', 'appt-a@example.test'), ('${b}', 'appt-b@example.test');
+      INSERT INTO public.profiles (id, username) VALUES ('${a}', 'verifyappt-a'), ('${b}', 'verifyappt-b')
+        ON CONFLICT (id) DO NOTHING;
+      INSERT INTO public.contacts (id, user_id, first_name) VALUES
+        ('${own.contact}', '${a}', 'Pat'), ('${theirs.contact}', '${b}', 'Sam');
+      INSERT INTO public.leads (id, user_id, lead_type, name, assigned_to) VALUES
+        ('${own.lead}', '${a}', 'buyer', 'Lee', '${b}'), ('${theirs.lead}', '${b}', 'buyer', 'Sam', '${a}');
+      INSERT INTO public.listings (id, user_id, address, city, price, status) VALUES
+        ('${own.listing}', '${a}', '1 Verify Way', 'Testville', '500000', 'active'),
+        ('${theirs.listing}', '${b}', '2 Verify Way', 'Testville', '500000', 'active');
+      INSERT INTO public.deals (id, user_id, contact_id, side, stage) VALUES
+        ('${own.deal}', '${a}', '${own.contact}', 'buy', 'touring'), ('${theirs.deal}', '${b}', '${theirs.contact}', 'buy', 'touring');
+    `);
+    as(a, insert({
+      id: appt, contact_id: own.contact, lead_id: own.lead, deal_id: own.deal, listing_id: own.listing,
+      location: '1 Verify Way', notes: 'lockbox 4417', sequence: 40,
+    }));
+
+    // The teammate the lead is assigned to sees nothing of it.
+    expect('rows another agent reads', as(b, 'SELECT count(*) FROM public.appointments;')[0], '0');
+    as(b, `UPDATE public.appointments SET notes = 'x' WHERE id = '${appt}'; DELETE FROM public.appointments WHERE id = '${appt}';`);
+    expect('after another agent wrote to it', read('notes'), 'lockbox 4417');
+    if (!refused(() => as(b, insert({})))) out.push('an agent could create an appointment owned by somebody else');
+    if (!refused(() => as(a, `UPDATE public.appointments SET user_id = '${b}' WHERE id = '${appt}';`))) out.push('an appointment could be given to another agent');
+    expect('anon', q(`SELECT has_table_privilege('anon', 'public.appointments', 'SELECT,INSERT,UPDATE,DELETE')::text;`)[0], 'false');
+    for (const [name, value] of Object.entries(theirs)) {
+      const update = `UPDATE public.appointments SET ${name}_id = '${value}' WHERE id = '${appt}';`;
+      for (const [who, run] of [['the agent', (sql) => as(a, sql)], ['the service role', q]]) {
+        if (!refused(() => run(insert({ [`${name}_id`]: value })))) out.push(`${who} could create one with another agent's ${name}`);
+        if (!refused(() => run(update))) out.push(`${who} could move one to another agent's ${name}`);
+      }
+    }
+    for (const [what, cols] of Object.entries({
+      'no end': { ends_at: null },
+      'an end before the start': { ends_at: '2026-03-02T14:00:00Z' },
+      'an unknown kind': { kind: 'party' },
+      'an unknown status': { status: 'maybe' },
+    })) {
+      if (!refused(() => as(a, insert(cols)))) out.push(`an appointment was accepted with ${what}`);
+    }
+
+    // The version: not the browser's, and only for what a calendar shows.
+    expect('the first version', read('sequence'), '0');
+    set(`notes = 'gate 9', sequence = 40`);
+    expect('after a private note', read('sequence'), '0');
+    set(`starts_at = '2026-03-02T17:00:00Z', ends_at = '2026-03-02T18:00:00Z'`);
+    expect('after it moved', read('sequence'), '1');
+    set(`status = 'cancelled'`);
+    expect('after it was cancelled', read('sequence'), '2');
+    set(`status = 'scheduled'`);
+    expect('after it was put back', read('sequence'), '3');
+
+    // One meeting, once, at the time it happened, without the private note.
+    set(`status = 'no_show'`);
+    expect('meetings after a no-show', meetings(), '0||');
+    set(`status = 'completed'`);
+    set(`status = 'completed', notes = 'again'`);
+    const met = '1|Showing: 1 Verify Way|2026-03-02 17:00';
+    expect('meetings after completing it twice', meetings(), met);
+    expect('the client was last contacted', q(`SELECT (last_contacted_at AT TIME ZONE 'UTC')::date::text FROM public.contacts WHERE id = '${own.contact}';`)[0], '2026-03-02');
+    expect('completing it moved the version', read('sequence'), '3');
+    set(`status = 'scheduled'`);
+    expect('meetings after undoing it', meetings(), '0||');
+    set(`status = 'completed'`);
+    expect('meetings after completing it again', meetings(), met);
+
+    // A lead who is not a client gets it on their own timeline; one who has
+    // become a client since gets it as a client.
+    const [enquiry, later] = [id('c1'), id('c2')];
+    as(a, insert({ id: enquiry, lead_id: own.lead }) + insert({ id: later, lead_id: own.lead }));
+    const leadMeetings = () => q(`SELECT count(*) FROM public.lead_activities WHERE lead_id = '${own.lead}' AND activity_type = 'meeting';`)[0];
+    set(`status = 'completed'`, enquiry);
+    set(`status = 'completed'`, enquiry);
+    expect("meetings on the lead's timeline", leadMeetings(), '1');
+    set(`status = 'scheduled'`, enquiry);
+    expect("meetings on the lead's timeline after undoing it", leadMeetings(), '0');
+    as(a, `UPDATE public.contacts SET lead_id = '${own.lead}' WHERE id = '${own.contact}';`);
+    set(`status = 'completed'`, later);
+    expect('the lead who is a client now', meetings().split('|')[0], '2');
+
+    // It outlives what it points at; it does not outlive the account.
+    as(a, `DELETE FROM public.contacts WHERE id = '${own.contact}'; DELETE FROM public.leads WHERE id = '${own.lead}';
+           DELETE FROM public.deals WHERE id = '${own.deal}'; DELETE FROM public.listings WHERE id = '${own.listing}';`);
+    expect('after they were all deleted', read(`status || '|' || (coalesce(contact_id, lead_id, deal_id, listing_id) IS NULL)`), 'completed|true');
+    q(`DELETE FROM auth.users WHERE id IN ('${a}', '${b}');`);
+    expect('appointments left after the account was deleted', q(`SELECT count(*) FROM public.appointments WHERE user_id = '${a}';`)[0], '0');
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').filter((l) => l.includes('ERROR')).join('; ') || String(e.message));
+  } finally {
+    try {
+      q(cleanUp);
+    } catch {
+      /* cleanup is best effort */
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // 7c-2. Closing a deal (US-707, 20261222000707).
 //
 //     close_deal() writes to five tables. What is asserted: all of it or none
@@ -2326,6 +2468,8 @@ check('merging two client records loses nothing and never an opt-out', () => {
       INSERT INTO public.contact_interactions (user_id, contact_id, kind, occurred_at) VALUES
         ('${a}', '${gone}', 'call', '2026-02-01'), ('${a}', '${gone}', 'note', '2026-02-02');
       INSERT INTO public.deals (id, user_id, contact_id, side, stage) VALUES ('${deal}', '${a}', '${gone}', 'buy', 'touring');
+      INSERT INTO public.appointments (user_id, contact_id, kind, starts_at, ends_at)
+        VALUES ('${a}', '${gone}', 'showing', now(), now() + interval '1 hour');
       INSERT INTO public.client_email_optouts (user_id, email_hash, agent_email_hash, method, contact_id)
         VALUES ('${a}', 'm681-gone', 'agent', 'link', '${gone}');
       INSERT INTO public.client_email_consents (user_id, email_hash, source, origin, wording_version, wording, agreed_at, contact_id)
@@ -2367,6 +2511,7 @@ check('merging two client records loses nothing and never an opt-out', () => {
       ['contact_key_dates', '2'], // the birthday on both is one
       ['contact_interactions', '2'],
       ['deals', '1'],
+      ['appointments', '1'],
       ['client_email_consents', '1'],
       ['client_email_sends', '1'],
       ['client_email_optouts', '2'],
@@ -6005,9 +6150,10 @@ check('US-729: with the pending rules, an enrolled agent sees clients only after
     INSERT INTO public.contact_interactions (user_id, contact_id, kind) VALUES ('${who}', '${id(`c${n}`)}', 'call');
     INSERT INTO public.deals (id, user_id, contact_id, side, stage) VALUES ('${id(`d${n}`)}', '${who}', '${id(`c${n}`)}', 'buy', 'touring');
     INSERT INTO public.lead_activities (user_id, deal_id, activity_type, title) VALUES ('${who}', '${id(`d${n}`)}', 'task', 'x');
+    INSERT INTO public.appointments (user_id, kind, starts_at, ends_at) VALUES ('${who}', 'showing', now(), now() + interval '1 hour');
     INSERT INTO public.mortgage_calculations (user_id, visitor_name, home_price, down_payment, loan_amount, interest_rate, loan_term_years, monthly_payment)
       VALUES ('${who}', 'Pat', 1, 1, 1, 1, 30, 1);`;
-  const read = ['leads', 'contacts', 'contact_key_dates', 'contact_interactions', 'deals', 'deal_stage_history', 'lead_activities', 'mortgage_calculations'];
+  const read = ['leads', 'contacts', 'contact_key_dates', 'contact_interactions', 'deals', 'deal_stage_history', 'appointments', 'lead_activities', 'mortgage_calculations'];
   const seen = (what, who, aal) => `
     SET LOCAL ROLE authenticated;
     SET LOCAL request.jwt.claim.sub = '${who}';
