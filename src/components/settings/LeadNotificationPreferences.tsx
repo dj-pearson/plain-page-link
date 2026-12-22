@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { SectionLoadError } from '@/components/dashboard/SectionLoadError';
 
 const SLA_OPTIONS = [1, 2, 4, 8, 24];
@@ -54,6 +55,7 @@ export function LeadNotificationPreferences() {
     slaHours,
     digestMode,
     digestHour,
+    setupTips,
     isLoading,
     isError,
     refetch,
@@ -200,6 +202,24 @@ export function LeadNotificationPreferences() {
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+
+            <div className="mt-6 flex items-start justify-between gap-4">
+              <label htmlFor="setup-tips" className="min-h-[44px] flex-1 cursor-pointer space-y-2">
+                <span className="block text-sm font-medium">Setup tips</span>
+                <span id="setup-tips-hint" className="block text-xs text-muted-foreground">
+                  Up to two emails in your first two weeks, naming the next step for your page. If
+                  you used the Unsubscribe link in one of our emails, they stay off whatever you
+                  choose here.
+                </span>
+              </label>
+              <Switch
+                id="setup-tips"
+                aria-describedby="setup-tips-hint"
+                checked={setupTips}
+                onCheckedChange={(on) => save({ setup_tips: on ? 'on' : 'off' })}
+                disabled={isLoading || update.isPending}
+              />
             </div>
           </>
         )}

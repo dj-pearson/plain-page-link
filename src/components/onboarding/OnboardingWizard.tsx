@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import type { TablesInsert } from '@/integrations/supabase/types';
+import { recordFirstLinkCopied } from '@/lib/activation';
 import {
   detectBrowserTimeZone,
   isValidTimeZone,
@@ -894,7 +895,10 @@ function StepShare({ username, saved }: { username: string; saved: boolean }) {
 
   const handleCopy = () => {
     if (!saved) return;
-    navigator.clipboard.writeText(`https://${profileUrl}`);
+    void navigator.clipboard
+      .writeText(`https://${profileUrl}`)
+      .then(recordFirstLinkCopied)
+      .catch(() => undefined);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

@@ -338,6 +338,7 @@ const PAGES: { name: string; path: string; authenticated?: boolean }[] = [
   { name: 'admin seo', path: '/admin/seo', authenticated: true },
   { name: 'admin audit log', path: '/admin/audit-log', authenticated: true },
   { name: 'admin health', path: '/admin/health', authenticated: true },
+  { name: 'admin activation', path: '/admin/activation', authenticated: true },
   { name: 'admin search analytics', path: '/admin/search-analytics', authenticated: true },
 ];
 

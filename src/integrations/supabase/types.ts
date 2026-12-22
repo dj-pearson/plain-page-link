@@ -178,6 +178,73 @@ export type Database = {
           },
         ];
       };
+      activation_events: {
+        Row: {
+          event: string;
+          id: string;
+          occurred_at: string | null;
+          source: string;
+          user_id: string;
+        };
+        Insert: {
+          event: string;
+          id?: string;
+          occurred_at?: string | null;
+          source?: string;
+          user_id: string;
+        };
+        Update: {
+          event?: string;
+          id?: string;
+          occurred_at?: string | null;
+          source?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'activation_events_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      activation_nudges: {
+        Row: {
+          claimed_at: string;
+          id: string;
+          nudge: number;
+          sent_at: string | null;
+          step: string;
+          user_id: string;
+        };
+        Insert: {
+          claimed_at?: string;
+          id?: string;
+          nudge: number;
+          sent_at?: string | null;
+          step: string;
+          user_id: string;
+        };
+        Update: {
+          claimed_at?: string;
+          id?: string;
+          nudge?: number;
+          sent_at?: string | null;
+          step?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'activation_nudges_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       admin_audit_log: {
         Row: {
           action: string;
@@ -9279,6 +9346,10 @@ export type Database = {
       };
     };
     Functions: {
+      activation_funnel: {
+        Args: { p_weeks?: number };
+        Returns: Record<string, unknown>[];
+      };
       analytics_summary: {
         Args: { p_since: string; p_tz?: string; p_until?: string };
         Returns: Json;
@@ -9776,6 +9847,10 @@ export type Database = {
         Args: { _count?: number; _feature_key: string; _metadata?: Json; _user_id: string };
         Returns: boolean;
       };
+      record_first_link_copied: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
       record_login_attempt: {
         Args: {
           p_device_fingerprint?: string;
@@ -9842,6 +9917,7 @@ export type Database = {
         Args: { p_limit?: number };
         Returns: Record<string, unknown>[];
       };
+      turn_off_setup_tips: { Args: { p_user_id: string }; Returns: undefined };
       update_autofix_rule_stats: {
         Args: { p_rule_id: string; p_success: boolean };
         Returns: undefined;

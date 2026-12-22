@@ -1,7 +1,8 @@
 /**
  * Supabase Edge Function: email-unsubscribe (US-425)
  *
- * Opts an address out of the free-tool drips. Two callers:
+ * Opts an address out of the free-tool drips and the agents' setup emails
+ * (US-702). Two callers:
  *
  *   - the /unsubscribe page, after the person clicks the button, with a JSON
  *     body { list, captureId, token };
@@ -26,7 +27,9 @@ import { emailLookupHash } from '../_shared/spam-guard.ts';
 import {
   CAPTURE_TABLE,
   parseUnsubscribeRequest,
+  unsubscribeAgent,
   unsubscribeSecret,
+  type AgentUnsubscribeClient,
   verifyUnsubscribe,
 } from '../_shared/marketing-unsubscribe.ts';
 
@@ -81,6 +84,12 @@ serve(async (req) => {
       );
     }
 
+    const method = isOneClick ? 'one_click' : 'link';
+    if (request.list === 'activation') {
+      await unsubscribeAgent(supabase as unknown as AgentUnsubscribeClient, request.captureId, secret, method);
+      return json(200, { success: true });
+    }
+
     const table = CAPTURE_TABLE[request.list];
     const { data: capture, error: captureError } = await supabase
       .from(table)
@@ -94,7 +103,7 @@ serve(async (req) => {
       const { error: suppressError } = await supabase
         .from('email_suppressions')
         .upsert(
-          { email_hash: emailHash, source: request.list, method: isOneClick ? 'one_click' : 'link' },
+          { email_hash: emailHash, source: request.list, method },
           { onConflict: 'email_hash', ignoreDuplicates: true }
         );
       if (suppressError) throw suppressError;

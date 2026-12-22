@@ -26,6 +26,7 @@ import { LazyLoadErrorBoundary } from '@/components/LazyLoadErrorBoundary';
 import { SectionLoadError } from '@/components/dashboard/SectionLoadError';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { LeadStatusPill } from '@/components/leads/LeadStatusPill';
+import { recordFirstLinkCopied } from '@/lib/activation';
 import { topByClicks } from '@/lib/linkOrder';
 import { CHECKOUT_RETURN_PATH, CHECKOUT_STATUS_PARAM } from '@/lib/checkoutReturn';
 
@@ -247,6 +248,7 @@ export default function Overview() {
                         await navigator.clipboard.writeText(
                           `${window.location.origin}/${profile.username}`
                         );
+                        recordFirstLinkCopied();
                         toast({
                           title: 'Copied!',
                           description: 'Profile link copied to clipboard',

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { useState } from 'react';
 import { logger } from '@/lib/logger';
+import { recordFirstLinkCopied } from '@/lib/activation';
 import { PRIMARY_NAV } from '@/config/dashboard-nav';
 import { useAvatarAppIconBackfill } from '@/hooks/useAvatarAppIconBackfill';
 
@@ -53,12 +54,14 @@ export default function DashboardLayout() {
           title: `${profile.full_name || 'My'} AgentBio Profile`,
           url: profileURL,
         });
+        recordFirstLinkCopied();
         toast({
           title: 'Shared!',
           description: 'Profile link shared successfully',
         });
       } else {
         await navigator.clipboard.writeText(profileURL);
+        recordFirstLinkCopied();
         setCopied(true);
         toast({
           title: 'Copied!',

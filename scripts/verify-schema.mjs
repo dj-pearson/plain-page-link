@@ -2342,6 +2342,8 @@ const DEFINER_CALLABLE = new Map([
   ['log_admin_action', { why: 'assert_caller_is_admin + assert_caller_is' }],
   ['top_slow_queries', { why: 'assert_caller_is_admin' }],
   ['get_system_health_summary', { why: 'assert_caller_is_admin' }],
+  ['activation_funnel', { why: 'assert_caller_is_admin; counts only (US-701)' }],
+  ['record_first_link_copied', { why: 'no argument; one fixed step for auth.uid() (US-701)' }],
 ]);
 
 check('SECURITY DEFINER functions are not callable by anon/authenticated unless allowed', () => {
@@ -4731,6 +4733,194 @@ check('US-696: no placeholder Stripe price, and a yearly plan never answers with
     'row:team|-|-|-|-|-',
   ];
   if (rows.join() !== expected.join()) out.push(`after clearing: ${rows.join(', ')}`);
+  return out;
+});
+
+// ---------------------------------------------------------------------------
+// US-701: activation steps are recorded once per agent, only by the database,
+// and a step that cannot be recorded never stops the agent doing it. Production
+// lags the migrations, so the second half takes the table away and signs up.
+// ---------------------------------------------------------------------------
+{
+  const ids = ['a1', 'a2', 'a3'].map((s) => `00000000-dead-beef-0000-0000000701${s}`);
+  const [a, b, admin] = ids;
+  const anError = (e) => String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised';
+  // Everything an agent does, in order, as the superuser the triggers ignore.
+  const doEverything = (id) => `
+    INSERT INTO auth.users (id, email) VALUES ('${id}', 'act-${id.slice(-2)}@example.test');
+    UPDATE public.profiles SET onboarding_completed_at = clock_timestamp() WHERE id = '${id}';
+    UPDATE public.profiles SET is_published = false WHERE id = '${id}';
+    UPDATE public.profiles SET is_published = true WHERE id = '${id}';
+    INSERT INTO public.listings (user_id, address, city, price) VALUES ('${id}', '1 Main', 'Austin', '100');
+    INSERT INTO public.leads (user_id, lead_type, name) VALUES ('${id}', 'contact', 'Visitor');`;
+  const claims = (sub) => `SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub = '${sub}';`;
+  const refuses = (sql) => {
+    try {
+      q(`BEGIN; ${sql} ROLLBACK;`);
+      return false;
+    } catch {
+      return true;
+    }
+  };
+
+  check('US-701: each activation step is recorded once, and sample data is not a step', () => {
+    try {
+      const rows = q(`
+        BEGIN;
+        INSERT INTO auth.users (id, email) VALUES ('${b}', 'act-b@example.test');
+        INSERT INTO public.listings (user_id, address, city, price, is_sample) VALUES ('${b}', '1 Main', 'Austin', '100', true);
+        INSERT INTO public.leads (user_id, lead_type, name, is_sample) VALUES ('${b}', 'contact', 'Sample', true);
+        UPDATE public.profiles SET onboarding_completed_at = created_at WHERE id = '${b}';
+        ${doEverything(a)}
+        INSERT INTO public.leads (user_id, lead_type, name) VALUES ('${a}', 'contact', 'Second visitor');
+        SELECT 'row:' || right(user_id::text, 2) || ':' || string_agg(event || '=' || source, ',' ORDER BY event)
+          FROM public.activation_events WHERE user_id IN ('${a}', '${b}') GROUP BY user_id ORDER BY 1;
+        ROLLBACK;`).filter((r) => r.startsWith('row:'));
+      const expected = [
+        'row:a1:first_lead=live,first_listing=live,onboarding_completed=live,profile_published=live,signed_up=live',
+        'row:a2:profile_published=live,signed_up=live',
+      ];
+      return rows.join('\n') === expected.join('\n') ? [] : [`recorded: ${rows.join(' ; ')}`];
+    } catch (e) {
+      return [anError(e)];
+    }
+  });
+
+  check('US-701: signup, onboarding, publishing, a listing and a lead survive a missing activation table', () => {
+    const out = [];
+    for (const [what, breakIt] of [
+      ['missing', 'DROP TABLE public.activation_events CASCADE;'],
+      ['refusing every row', 'ALTER TABLE public.activation_events ADD CONSTRAINT verify_never CHECK (false) NOT VALID;'],
+    ]) {
+      try {
+        const [row] = q(`
+          BEGIN;
+          SET LOCAL client_min_messages = error;
+          ${breakIt}
+          ${doEverything(a)}
+          SELECT 'row:' || concat_ws('|', p.onboarding_completed_at IS NOT NULL, p.is_published,
+                   (SELECT count(*) FROM public.listings WHERE user_id = p.id),
+                   (SELECT count(*) FROM public.leads WHERE user_id = p.id))
+            FROM public.profiles p WHERE p.id = '${a}';
+          ROLLBACK;`).filter((r) => r.startsWith('row:'));
+        if (row !== 'row:t|t|1|1') out.push(`with the table ${what}, the agent ended up with ${row}`);
+      } catch (e) {
+        out.push(`with the table ${what}: ${anError(e)}`);
+      }
+    }
+    return out;
+  });
+
+  check('US-701: agents cannot read or write activation rows, and record only their own copied link', () => {
+    const out = [];
+    const setup = `INSERT INTO auth.users (id, email) VALUES ('${a}', 'act-a@example.test'), ('${b}', 'act-b@example.test');`;
+    for (const [what, sql] of [
+      ['read activation_events', 'SELECT count(*) FROM public.activation_events;'],
+      ['insert a step', `INSERT INTO public.activation_events (user_id, event) VALUES ('${a}', 'first_lead');`],
+      ['change a step', `UPDATE public.activation_events SET occurred_at = now();`],
+      ['delete a step', `DELETE FROM public.activation_events;`],
+      ['read the admin funnel', 'SELECT * FROM public.activation_funnel(12);'],
+    ]) {
+      if (!refuses(`${setup} ${claims(a)} ${sql}`)) out.push(`an agent could ${what}`);
+    }
+    if (!refuses('SET LOCAL ROLE anon; SELECT public.record_first_link_copied();')) out.push('anon could record a copied link');
+    if (!refuses('SET LOCAL ROLE anon; SELECT * FROM public.activation_funnel(12);')) out.push('anon could read the admin funnel');
+    try {
+      const [who] = q(`
+        BEGIN; ${setup} ${claims(a)}
+        SELECT public.record_first_link_copied(); SELECT public.record_first_link_copied();
+        RESET ROLE;
+        SELECT 'row:' || string_agg(right(user_id::text, 2), ',') FROM public.activation_events
+         WHERE event = 'first_link_copied' AND user_id IN ('${a}', '${b}');
+        ROLLBACK;`).filter((r) => r.startsWith('row:'));
+      if (who !== 'row:a1') out.push(`copying recorded the step for ${who}`);
+    } catch (e) {
+      out.push(anError(e));
+    }
+    return out;
+  });
+
+  check('US-701: the funnel counts a cohort by signup week, and the backfill invents no time', () => {
+    const out = [];
+    const migration = readFileSync(join(ROOT, 'supabase/migrations/20261222000701_activation_events.sql'), 'utf8');
+    try {
+      const rows = q(`
+        BEGIN;
+        SET LOCAL client_min_messages = error;
+        DELETE FROM auth.users;
+        DELETE FROM public.profiles;
+        INSERT INTO auth.users (id, email) VALUES
+          ('${a}', 'act-a@example.test'), ('${b}', 'act-b@example.test'), ('${admin}', 'act-c@example.test');
+        UPDATE public.profiles SET created_at = now() - interval '20 days', onboarding_completed_at = now() - interval '20 days';
+        UPDATE public.profiles SET created_at = now() WHERE id = '${admin}';
+        INSERT INTO public.listings (user_id, address, city, price, created_at)
+          VALUES ('${a}', '1 Main', 'Austin', '100', now() - interval '2 days'), ('${a}', '2 Main', 'Austin', '100', now());
+        INSERT INTO public.user_roles (user_id, role) VALUES ('${admin}', 'admin') ON CONFLICT DO NOTHING;
+        DELETE FROM public.activation_events;
+        ${migration}
+        SELECT 'fill:' || event || ':' || count(*) || ':' || count(occurred_at) || ':' ||
+               coalesce(max(round(extract(epoch FROM now() - occurred_at) / 86400))::text, '-')
+          FROM public.activation_events WHERE user_id = '${a}' AND source = 'backfill' GROUP BY event ORDER BY event;
+        ${claims(admin)}
+        SELECT 'week:' || dense_rank() OVER (ORDER BY signup_week) || ':' || step || ':' || agents || ':' || also_did_previous
+          FROM public.activation_funnel(12) ORDER BY signup_week, step_order;
+        ROLLBACK;`).filter((r) => /^(fill|week):/.test(r));
+      const expected = [
+        // A setup time equal to created_at came from an earlier backfill: not proof.
+        'fill:first_listing:1:1:2', 'fill:profile_published:1:0:-', 'fill:signed_up:1:1:20',
+        'week:1:signed_up:2:2', 'week:1:onboarding_completed:0:0', 'week:1:profile_published:2:0',
+        'week:1:first_listing:1:1', 'week:1:first_link_copied:0:0', 'week:1:first_lead:0:0',
+        'week:2:signed_up:1:1', 'week:2:onboarding_completed:1:1', 'week:2:profile_published:1:1',
+        'week:2:first_listing:0:0', 'week:2:first_link_copied:0:0', 'week:2:first_lead:0:0',
+      ];
+      if (rows.join('\n') !== expected.join('\n')) out.push(...rows.filter((r, i) => r !== expected[i]), 'does not match what was set up');
+    } catch (e) {
+      out.push(anError(e));
+    }
+    return out;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// US-702: a setup email is claimed once, only by the job, and unsubscribing
+// from one works.
+// ---------------------------------------------------------------------------
+check('US-702: a setup email is claimed at most once, and unsubscribing switches the setting off', () => {
+  const id = '00000000-dead-beef-0000-0000000702a1';
+  const out = [];
+  const setup = `INSERT INTO auth.users (id, email) VALUES ('${id}', 'nudge@example.test');`;
+  const claim = (n) => `INSERT INTO public.activation_nudges (user_id, nudge, step) VALUES ('${id}', ${n}, 'bio');`;
+  const agent = `SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub = '${id}';`;
+  for (const [what, sql] of [
+    ['the same nudge could be claimed twice', `${claim(1)} ${claim(1)}`],
+    ['a third nudge could be claimed', claim(3)],
+    ['an agent could read activation_nudges', `${agent} SELECT count(*) FROM public.activation_nudges;`],
+    ['an agent could write activation_nudges', `${agent} ${claim(1)}`],
+    ['an agent could call turn_off_setup_tips', `${agent} SELECT public.turn_off_setup_tips('${id}');`],
+  ]) {
+    try {
+      q(`BEGIN; ${setup} ${sql} ROLLBACK;`);
+      out.push(what);
+    } catch {
+      // Refused, as it should be.
+    }
+  }
+  try {
+    const [row] = q(`
+      BEGIN; ${setup}
+      UPDATE public.profiles SET notification_preferences = '{"leads": "off"}' WHERE id = '${id}';
+      SET LOCAL ROLE service_role;
+      ${claim(1)} ${claim(2)}
+      INSERT INTO public.email_suppressions (email_hash, source, method)
+        SELECT 'us702-' || s, s, 'link' FROM unnest(ARRAY['listing', 'bio', 'activation']) AS s;
+      SELECT public.turn_off_setup_tips('${id}');
+      SELECT 'row:' || (notification_preferences ->> 'leads') || ':' || (notification_preferences ->> 'setup_tips')
+        FROM public.profiles WHERE id = '${id}';
+      ROLLBACK;`).filter((r) => r.startsWith('row:'));
+    if (row !== 'row:off:off') out.push(`after unsubscribing the settings were ${row}`);
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+  }
   return out;
 });
 

@@ -18,6 +18,7 @@ vi.mock('@/hooks/useNotificationPreferences', async (importOriginal) => ({
   useNotificationPreferences: () => ({
     leadMode: 'instant',
     slaHours: 2,
+    setupTips: true,
     ...prefs,
     isLoading: false,
     isError: failed,
@@ -97,5 +98,18 @@ describe('digestHourOf (US-518)', () => {
     expect(digestHourOf({})).toBe(7);
     expect(digestHourOf({ digest_hour: 11 })).toBe(7);
     expect(digestHourOf({ digest_hour: '8' })).toBe(7);
+  });
+});
+
+describe('setup tips (US-702)', () => {
+  it('can be switched off', async () => {
+    failed = false;
+    prefs = { digestMode: 'daily', digestHour: 7 };
+    mutate.mockClear();
+    render(<LeadNotificationPreferences />);
+    const tips = screen.getByRole('switch', { name: /Setup tips/ });
+    expect(tips).toBeChecked();
+    await userEvent.click(tips);
+    expect(mutate.mock.calls[0][0]).toEqual({ setup_tips: 'off' });
   });
 });

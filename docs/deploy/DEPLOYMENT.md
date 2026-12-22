@@ -51,6 +51,7 @@ variables lives in **`.env.example`** — treat it as the source of truth. Summa
 | `RESEND_API_KEY` | ✅ (email) | https://resend.com/api-keys |
 | `FROM_EMAIL` | ⬜ | Verified sender (default noreply@agentbio.net) |
 | `COMPANY_POSTAL_ADDRESS` | ✅ (marketing email) | CAN-SPAM postal address printed in every free-tool drip footer (US-447). Not a secret, but set on the same deployment. Unset = the footer has no address line |
+| `ACTIVATION_NUDGES_ENABLED` | ⬜ | `true` lets the hourly job send a new agent at most two setup emails, on days 3 and 7 after signup (US-702). Marketing email: nothing is sent unless `COMPANY_POSTAL_ADDRESS` is set too. Read the privacy policy's section 3.3 before switching it on: it promises tips by email only to people who opted in |
 | `PII_ENCRYPTION_KEY` | ✅ | At-rest encryption: lead email/phone, profile phone, MFA seeds. See §2.1 |
 | `SITE_URL` | ⬜ | Base URL for links in emails |
 

@@ -30,11 +30,18 @@
  */
 import { emailLookupHash } from './spam-guard.ts';
 
-export const UNSUBSCRIBE_LISTS = ['listing', 'bio'] as const;
+/**
+ * 'activation' is the setup emails to agents (US-702): its "capture" is the
+ * agent's own account, so the id in the link is their user id.
+ */
+export const UNSUBSCRIBE_LISTS = ['listing', 'bio', 'activation'] as const;
 export type UnsubscribeList = (typeof UNSUBSCRIBE_LISTS)[number];
 
-/** The capture table each list's drip reads. */
-export const CAPTURE_TABLE: Record<UnsubscribeList, 'listing_email_captures' | 'instagram_bio_email_captures'> = {
+/** The capture table each free tool's drip reads. */
+export const CAPTURE_TABLE: Record<
+  Exclude<UnsubscribeList, 'activation'>,
+  'listing_email_captures' | 'instagram_bio_email_captures'
+> = {
   listing: 'listing_email_captures',
   bio: 'instagram_bio_email_captures',
 };
@@ -173,16 +180,18 @@ function escapeHtml(value: string): string {
  * The footer for the HTML body: why they got it, the unsubscribe link and the
  * postal address. Every free-tool drip email ends with this, so the CAN-SPAM
  * parts are written once. The URL is ours (hex, uuid, fixed list); `reason` is
- * a constant from the caller, never visitor text.
+ * a constant from the caller, never visitor text, and so is `promise`, which
+ * says what unsubscribing stops.
  */
 export function unsubscribeFooterHtml(
   links: UnsubscribeLinks,
   reason: string,
-  address: string | undefined = postalAddress()
+  address: string | undefined = postalAddress(),
+  promise = 'and we will not email you again.'
 ): string {
   const href = links.pageUrl.replace(/&/g, '&amp;');
   const addressLine = address ? `<br>AgentBio, ${escapeHtml(address)}` : '';
-  return `<p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e5e7eb;color:#52606d;font-size:12px;line-height:1.5;">${reason} <a href="${href}" style="color:#52606d;">Unsubscribe</a> and we will not email you again.${addressLine}</p>`;
+  return `<p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e5e7eb;color:#52606d;font-size:12px;line-height:1.5;">${reason} <a href="${href}" style="color:#52606d;">Unsubscribe</a> ${promise}${addressLine}</p>`;
 }
 
 export function unsubscribeFooterText(
@@ -214,4 +223,50 @@ export async function isSuppressed(client: SuppressionClient, email: string, sec
   const { data, error } = await client.from('email_suppressions').select('email_hash').eq('email_hash', hash).maybeSingle();
   if (error) throw new Error(`email_suppressions lookup failed: ${error.message}`);
   return data !== null && data !== undefined;
+}
+
+/** The slice of the service-role client unsubscribeAgent needs. */
+export interface AgentUnsubscribeClient {
+  auth: {
+    admin: {
+      getUserById(id: string): PromiseLike<{
+        data: { user: { email?: string | null } | null } | null;
+        error: { message: string; status?: number } | null;
+      }>;
+    };
+  };
+  from(table: 'email_suppressions'): {
+    upsert(
+      row: { email_hash: string; source: string; method: string },
+      options: { onConflict: string; ignoreDuplicates: boolean }
+    ): PromiseLike<{ error: { message: string } | null }>;
+  };
+  rpc(fn: 'turn_off_setup_tips', args: { p_user_id: string }): PromiseLike<{ error: { message: string } | null }>;
+}
+
+/**
+ * Opts an agent out of setup emails (US-702): their address joins the same
+ * suppression list as every other marketing email, and the switch in Settings
+ * goes off so it shows what will happen. A deleted account has nothing left to
+ * email, so it counts as done. Throws on any other failure.
+ */
+export async function unsubscribeAgent(
+  client: AgentUnsubscribeClient,
+  userId: string,
+  secret: string,
+  method: 'one_click' | 'link'
+): Promise<void> {
+  const { data, error } = await client.auth.admin.getUserById(userId);
+  if (error && error.status !== 404) throw new Error(`reading the account: ${error.message}`);
+  const email = data?.user?.email;
+  if (!email) return;
+  const { error: suppressError } = await client
+    .from('email_suppressions')
+    .upsert(
+      { email_hash: await emailLookupHash(email, secret), source: 'activation', method },
+      { onConflict: 'email_hash', ignoreDuplicates: true }
+    );
+  if (suppressError) throw new Error(`recording the opt-out: ${suppressError.message}`);
+  const { error: settingError } = await client.rpc('turn_off_setup_tips', { p_user_id: userId });
+  if (settingError) throw new Error(`turning setup tips off: ${settingError.message}`);
 }

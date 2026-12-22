@@ -130,6 +130,7 @@ const AdminDashboard = lazy(() =>
 const SEODashboard = lazy(() => import('./pages/SEODashboard'));
 const AuditLogPage = lazy(() => import('./pages/admin/AuditLogPage'));
 const HealthDashboard = lazy(() => import('./pages/admin/HealthDashboard'));
+const ActivationPage = lazy(() => import('./pages/admin/ActivationPage'));
 const SearchAnalyticsPage = lazy(() => import('./pages/admin/SearchAnalyticsPage'));
 
 /**
@@ -463,6 +464,18 @@ function App() {
                     backLabel="Back to Admin"
                   >
                     <HealthDashboard />
+                  </RouteErrorBoundary>
+                }
+              />
+              <Route
+                path="/admin/activation"
+                element={
+                  <RouteErrorBoundary
+                    section="Activation"
+                    backPath="/admin"
+                    backLabel="Back to Admin"
+                  >
+                    <ActivationPage />
                   </RouteErrorBoundary>
                 }
               />

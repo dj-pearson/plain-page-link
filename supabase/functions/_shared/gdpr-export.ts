@@ -110,6 +110,8 @@ export const SECTIONS: readonly SectionSpec[] = [
   { key: 'gdprRequests', table: 'gdpr_data_requests',
     columns: 'id, request_type, status, created_at, processed_at, completed_at, scheduled_deletion_at, failed_reason, ip_address, user_agent',
     ownerColumn: 'user_id' },
+  { key: 'activationEvents', table: 'activation_events', columns: '*', ownerColumn: 'user_id', mayNotExist: true },
+  { key: 'activationNudges', table: 'activation_nudges', columns: '*', ownerColumn: 'user_id', mayNotExist: true },
 ];
 
 export interface CollectedSections {
@@ -345,6 +347,8 @@ export async function buildExportDocument(
       auditLogs: rows.auditLogs ?? [],
     },
     gdprRequests: rows.gdprRequests ?? [],
+    activationEvents: rows.activationEvents ?? [],
+    activationNudges: rows.activationNudges ?? [],
     meta: {
       counts: sectionCounts(collected),
       // Sections that hit the per-section ceiling. Named so a partial
@@ -420,6 +424,8 @@ const DOCUMENT_LAYOUT: LayoutNode = {
       },
     ],
     ['gdprRequests', section('gdprRequests')],
+    ['activationEvents', section('activationEvents')],
+    ['activationNudges', section('activationNudges')],
     ['meta', { computed: 'meta' }],
   ],
 };

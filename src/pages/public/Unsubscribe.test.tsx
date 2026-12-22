@@ -56,6 +56,19 @@ describe('Unsubscribe page', () => {
     expect(await screen.findByText(/unsubscribed/i)).toBeInTheDocument();
   });
 
+  it('tells an agent what stops and what does not (US-702)', async () => {
+    callMock.mockResolvedValue({ success: true });
+    renderAt(`?l=activation&c=${CAPTURE}&t=${TOKEN}`);
+    expect(
+      screen.getByText(/Emails about your leads and your account continue/)
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Unsubscribe' }));
+    expect(callMock).toHaveBeenCalledWith('email-unsubscribe', {
+      body: { list: 'activation', captureId: CAPTURE, token: TOKEN },
+      auth: false,
+    });
+  });
+
   it('says the link is not valid when parameters are missing, without calling anything', () => {
     renderAt('');
     expect(screen.getByText('This unsubscribe link is not valid')).toBeInTheDocument();

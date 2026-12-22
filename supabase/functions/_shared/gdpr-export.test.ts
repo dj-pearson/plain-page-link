@@ -507,3 +507,22 @@ describe('writeExportDocument (US-576)', () => {
     });
   });
 });
+
+describe('a table newer than the database (US-701)', () => {
+  const readerAnswering = (error: { code: string; message: string }) =>
+    supabaseExportReader({
+      from: () => ({ select: () => ({ eq: () => ({ order: () => ({ range: async () => ({ data: null, error }) }) }) }) }),
+    } as unknown as Parameters<typeof supabaseExportReader>[0]);
+  const spec = (table: string) => SECTIONS.find((s) => s.table === table)!;
+  const gone = { code: 'PGRST205', message: 'not in the schema cache' };
+
+  it('exports as empty, so a lagging database does not cost the agent their export', async () => {
+    expect(await readerAnswering(gone).page(spec('activation_events'), 'u', 0, 9)).toEqual({ data: [], error: null });
+  });
+
+  it('still fails for any other error, and for every other table', async () => {
+    const denied = { code: '42501', message: 'permission denied' };
+    expect((await readerAnswering(denied).page(spec('activation_events'), 'u', 0, 9)).error).toEqual(denied);
+    expect((await readerAnswering(gone).page(spec('leads'), 'u', 0, 9)).error).toEqual(gone);
+  });
+});

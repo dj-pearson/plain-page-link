@@ -13,6 +13,7 @@ import { dryRunReads, readOnlyFetch, runDryRun, withoutPeople, type DryRunOption
 import { CLEANUP_FUNCTIONS, parseMaintenanceRequest } from './request.ts';
 import { chaseOverdueLeads } from './overdue.ts';
 import { supabaseOverdueStore } from './overdue-store.ts';
+import { nudgeReadiness } from './nudges.ts';
 
 const NOW = new Date('2026-12-21T14:17:00Z');
 const HOUR = 3_600_000;
@@ -24,9 +25,12 @@ const OPTIONS: DryRunOptions = {
   digestTimes: { hourUtc: NaN, localHour: NaN, catchUpHours: NaN, force: false },
   stripeConfigured: true,
   hashKeyConfigured: true,
+  nudges: { ready: true, switchedOff: false, reason: '' },
 };
 
 type Row = Record<string, unknown>;
+/** An agent as the setup emails read them (US-702): only the signup, so every step is open. */
+const signup = (n: number, days: number): Row => ({ id: uuid(500 + n), user_id: uuid(n), occurred_at: ago(days * 24) });
 const lead = (n: number, agent: number, hours: number): Row => ({
   id: uuid(n), user_id: uuid(agent), name: `Jane Secret ${n}`, created_at: ago(hours), lead_type: 'buyer',
 });
@@ -57,6 +61,13 @@ const TABLES: Record<string, Row[]> = {
   contact_key_dates: [],
   analytics_views: [],
   analytics_events: [],
+  // At 14:17 UTC: agent 1 has no zone, so waits for the US daytime; 2 is asleep
+  // in Tokyo; 3 has no zone either.
+  activation_events: [signup(1, 4), signup(2, 4), signup(3, 8)],
+  activation_nudges: [],
+  listings: [],
+  testimonials: [],
+  links: [],
 };
 
 /**
@@ -123,6 +134,9 @@ describe('a dry run over the real stores', () => {
     expect(tasks.contact_lookup_hashes.counts).toEqual({ contacts_waiting: 2 });
     // Alice's edition is due (UTC, 13:00 plus catch-up); Bob's was this morning in Tokyo; Cy opted out.
     expect(tasks.digests.counts).toEqual({ digests_due_now: 1, digests_due_today: 2, agents: 3 });
+    expect(tasks.activation_nudges.counts).toEqual({
+      nudges_due_now: 0, first_nudges: 0, second_nudges: 0, waiting_for_daytime: 3, left_for_next_run: 0, recent_signups: 3,
+    });
     for (const fn of CLEANUP_FUNCTIONS) expect(tasks[fn]).toMatchObject({ ok: true, detail: expect.stringMatching(/^would run/) });
 
     expect(db.requests.length).toBeGreaterThan(10);
@@ -182,6 +196,39 @@ describe('a dry run over the real stores', () => {
   });
 });
 
+describe('setup emails in a dry run (US-702)', () => {
+  /** 18:17 UTC, daytime in the US, so the agents without a zone are due. */
+  const DAY: DryRunOptions = { ...OPTIONS, now: new Date(NOW.getTime() + 4 * HOUR) };
+  const nudges = async (opts: DryRunOptions, db = fakePostgrest()) =>
+    byTask(await runDryRun(readsOver(db.fetchImpl), opts)).activation_nudges;
+
+  it('counts first and second nudges with the real rules', async () => {
+    const task = await nudges(DAY);
+    expect(task).toMatchObject({ ok: true, counts: { nudges_due_now: 2, first_nudges: 1, second_nudges: 1, waiting_for_daytime: 1 } });
+    expect(task.detail).toMatch(/^would send up to 2 setup emails if run now \(1 first, 1 second\)/);
+  });
+
+  it('counts them while switched off, and says none would go', async () => {
+    const task = await nudges({ ...DAY, nudges: nudgeReadiness({ enabled: undefined, address: undefined, secret: 'k', resendKey: 'r' }) });
+    expect(task).toMatchObject({ ok: true, counts: { nudges_due_now: 2 } });
+    expect(task.detail).toMatch(/^would send nothing, because ACTIVATION_NUDGES_ENABLED is not 'true'/);
+  });
+
+  it('is marked for checking when switched on without a postal address', async () => {
+    const task = await nudges({ ...DAY, nudges: nudgeReadiness({ enabled: 'true', address: undefined, secret: 'k', resendKey: 'r' }) });
+    expect(task).toMatchObject({ ok: false, detail: expect.stringContaining('COMPANY_POSTAL_ADDRESS not set') });
+  });
+
+  it.each(['activation_events', 'activation_nudges'])('reports a missing %s and still counts the rest', async (table) => {
+    const db = fakePostgrest(TABLES, { [table]: `relation "public.${table}" does not exist` });
+    const report = await runDryRun(readsOver(db.fetchImpl), DAY);
+    expect(report.failed).toBe(1);
+    expect(byTask(report).activation_nudges).toMatchObject({
+      ok: false, detail: expect.stringMatching(new RegExp(`${table}.*is a migration missing`)),
+    });
+  });
+});
+
 describe('a dry run handed stores that can write', () => {
   /** A full store: the reads work, everything else throws and is recorded. */
   function armed<T extends object>(reads: T, touched: string[]): T {
@@ -203,6 +250,7 @@ describe('a dry run handed stores that can write', () => {
         digests: armed(real.digests, touched),
         deletions: armed(real.deletions, touched),
         exports: armed(real.exports, touched),
+        nudges: armed(real.nudges, touched),
       },
       { ...OPTIONS, digestTimes: { ...OPTIONS.digestTimes, force: true } }
     );
@@ -214,8 +262,8 @@ describe('a dry run handed stores that can write', () => {
 
   it('exposes no writing method on the real reads', () => {
     const reads = readsOver(fakePostgrest().fetchImpl);
-    const methods = [reads, reads.overdue, reads.digests, reads.deletions, reads.exports].flatMap((o) => Object.keys(o));
-    expect(methods.filter((m) => !/^(list|has|count|weeklyStats|due|live|agentSettings|overdue|digests|deletions|exports)/.test(m))).toEqual([]);
+    const methods = [reads, reads.overdue, reads.digests, reads.deletions, reads.exports, reads.nudges].flatMap((o) => Object.keys(o));
+    expect(methods.filter((m) => !/^(list|has|count|weeklyStats|due|live|agentSettings|overdue|digests|deletions|exports|nudges$)/.test(m))).toEqual([]);
   });
 });
 
