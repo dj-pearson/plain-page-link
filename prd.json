@@ -11664,8 +11664,8 @@
       "description": "The mark on public pages and flyers is a simplified drawing.",
       "acceptanceCriteria": ["The official file from HUD replaces it everywhere, screen and print"],
       "priority": 2,
-      "passes": false,
-      "notes": "Owner decision, 2026-12-22."
+      "passes": true,
+      "notes": "Owner decision, 2026-12-22.\n\nRound 23 (2026-12-22). HUD's own fheo400.tif, as PNG, on agent pages, the site footer and printed sheets."
     },
     {
       "id": "US-747",
@@ -11679,8 +11679,8 @@
         "Correcting or reopening the deal respects the choice"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Owner decision, 2026-12-22."
+      "passes": true,
+      "notes": "Owner decision, 2026-12-22.\n\nRound 23 (2026-12-22). Show the price publicly, ticked, when closing a seller's deal; Hide/Show price on sold listings. A hidden price is off the listings row (listing_private_prices, owner only). Needs migration 20261224000747; without it the choice is not offered."
     }
   ]
 }

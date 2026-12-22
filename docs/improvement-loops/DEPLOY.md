@@ -292,6 +292,7 @@ drift report (Part 1), not from here.
 20261223000736_routing_reads_price_ranges.sql
 20261223000738_merge_contacts.sql
 20261223000743_unlink_client_enquiry.sql
+20261224000747_private_sale_price.sql
 ```
 
 ## What changes for users the moment it ships
