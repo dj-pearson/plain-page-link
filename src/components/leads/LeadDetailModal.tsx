@@ -520,10 +520,10 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
                     <span
                       className={`text-lg font-bold ${
                         leadScore.priority === 'hot'
-                          ? 'text-red-600'
+                          ? 'text-red-600 dark:text-red-400'
                           : leadScore.priority === 'warm'
-                            ? 'text-amber-600'
-                            : 'text-slate-600'
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       {leadScore.priority === 'hot'
