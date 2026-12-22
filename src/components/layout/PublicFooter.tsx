@@ -22,7 +22,7 @@ export function PublicFooter() {
               className="flex items-center gap-2 mb-4"
               aria-label="AgentBio.net - Go to homepage"
             >
-              <Home className="h-6 w-6 text-blue-500" aria-hidden="true" />
+              <Home className="h-6 w-6 text-brand-500" aria-hidden="true" />
               <span className="text-xl font-bold text-white">AgentBio.net</span>
             </Link>
             <p className="text-sm text-gray-400 mb-4">
@@ -35,7 +35,7 @@ export function PublicFooter() {
                 href={profileUrl('Facebook')}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-gray-400 hover:text-blue-500 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                className="text-gray-400 hover:text-brand-500 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
                 aria-label="Facebook (opens in a new tab)"
                 role="listitem"
               >
@@ -63,7 +63,7 @@ export function PublicFooter() {
                 href={profileUrl('Instagram')}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-gray-400 hover:text-pink-500 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                className="text-gray-400 hover:text-brand-500 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
                 aria-label="Instagram (opens in a new tab)"
                 role="listitem"
               >
@@ -73,7 +73,7 @@ export function PublicFooter() {
                 href={profileUrl('LinkedIn')}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-gray-400 hover:text-blue-600 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                className="text-gray-400 hover:text-brand-600 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
                 aria-label="LinkedIn (opens in a new tab)"
                 role="listitem"
               >
@@ -353,15 +353,15 @@ export function PublicFooter() {
             </p>
             <p className="pt-2">
               For complete terms, please review our{' '}
-              <Link to="/terms" className="text-blue-300 underline hover:text-blue-200">
+              <Link to="/terms" className="text-brand-300 underline hover:text-brand-200">
                 Terms of Service
               </Link>
               ,{' '}
-              <Link to="/privacy" className="text-blue-300 underline hover:text-blue-200">
+              <Link to="/privacy" className="text-brand-300 underline hover:text-brand-200">
                 Privacy Policy
               </Link>
               , and{' '}
-              <Link to="/dmca" className="text-blue-300 underline hover:text-blue-200">
+              <Link to="/dmca" className="text-brand-300 underline hover:text-brand-200">
                 DMCA Policy
               </Link>
               .

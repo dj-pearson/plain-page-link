@@ -16,6 +16,7 @@ import {
   buildFirstListingInsert,
   firstListingState,
   initialOnboardingTimeZone,
+  initialTemplate,
   type FirstListing,
 } from './OnboardingWizard';
 import { DEFAULT_THEMES, getCurrentTheme } from '@/lib/themes';
@@ -47,6 +48,19 @@ describe('ONBOARDING_TEMPLATES', () => {
   it('offers a distinct choice per card', () => {
     const ids = ONBOARDING_TEMPLATES.map((t) => t.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('initialTemplate (US-161)', () => {
+  it.each([
+    ['a new account', { theme: 'street-sign', created_at: '2027-01-05T10:00:00Z' }, 'street-sign'],
+    ['a new account before the migration', { theme: 'default', created_at: '2027-01-05T10:00:00Z' }, 'street-sign'],
+    ['an older account that never finished', { theme: 'default', created_at: '2026-11-01T10:00:00Z' }, null],
+    ['an older account with no theme', { theme: null, created_at: '2026-11-01T10:00:00Z' }, null],
+    ['a new account that chose another theme', { theme: 'ocean', created_at: '2027-01-05T10:00:00Z' }, null],
+    ['no profile yet', null, null],
+  ])('%s', (_who, profile, expected) => {
+    expect(initialTemplate(profile)).toBe(expected);
   });
 });
 

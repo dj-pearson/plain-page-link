@@ -231,35 +231,12 @@ export default function Register() {
   return (
     <main id="main-content" tabIndex={-1} className="min-h-screen flex">
       {/* Left Panel - Branding & Features */}
-      <div className="hidden lg:flex lg:w-5/12 relative overflow-hidden bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
-        {/* Animated gradient orbs */}
-        <div className="absolute top-1/3 -left-16 w-72 h-72 bg-blue-500/20 rounded-full blur-3xl animate-pulse" />
-        <div
-          className="absolute bottom-1/3 right-0 w-80 h-80 bg-indigo-500/15 rounded-full blur-3xl animate-pulse"
-          style={{ animationDelay: '1s' }}
-        />
-        <div
-          className="absolute top-2/3 left-1/4 w-56 h-56 bg-cyan-500/10 rounded-full blur-3xl animate-pulse"
-          style={{ animationDelay: '2s' }}
-        />
-
-        {/* Grid pattern */}
-        <div
-          className="absolute inset-0 opacity-[0.03]"
-          style={{
-            backgroundImage:
-              'linear-gradient(rgba(255,255,255,.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.1) 1px, transparent 1px)',
-            backgroundSize: '60px 60px',
-          }}
-        />
-
-        <div className="relative z-10 flex flex-col justify-between p-12 w-full">
+      <div className="hidden bg-brand-600 p-5 lg:flex lg:w-5/12">
+        <div className="flex w-full flex-col justify-between rounded-2xl border-4 border-white p-10">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/25">
-              <Home className="h-5 w-5 text-white" />
-            </div>
-            <span className="text-xl font-bold text-white group-hover:text-blue-300 transition-colors">
+          <Link to="/" className="flex items-center gap-3">
+            <Home className="h-7 w-7 text-white" aria-hidden="true" />
+            <span className="text-xl font-bold text-white">
               AgentBio
             </span>
           </Link>
@@ -267,10 +244,10 @@ export default function Register() {
           {/* Feature highlights */}
           <div className="space-y-8">
             <div>
-              <h1 className="text-3xl xl:text-4xl font-bold text-white leading-tight">
-                Start closing more deals <span className="text-cyan-300">today</span>
+              <h1 className="text-3xl xl:text-4xl font-black text-white leading-tight">
+                Start closing more deals today
               </h1>
-              <p className="mt-3 text-base text-blue-100/60 max-w-sm leading-relaxed">
+              <p className="mt-3 text-base text-brand-100 max-w-sm leading-relaxed">
                 One link for your listings, your lead forms and the clients you follow up with.
               </p>
             </div>
@@ -300,14 +277,12 @@ export default function Register() {
               ].map((feature) => (
                 <div
                   key={feature.title}
-                  className="flex items-start gap-4 bg-white/5 backdrop-blur-sm rounded-xl p-4 border border-white/10"
+                  className="flex items-start gap-4"
                 >
-                  <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-400/20 to-blue-600/20 flex items-center justify-center flex-shrink-0">
-                    <feature.icon className="h-5 w-5 text-blue-400" />
-                  </div>
+                  <feature.icon className="mt-0.5 h-5 w-5 shrink-0 text-white" aria-hidden="true" />
                   <div>
                     <div className="text-sm font-semibold text-white">{feature.title}</div>
-                    <div className="text-xs text-blue-200/50 mt-0.5">{feature.desc}</div>
+                    <div className="text-sm text-brand-100 mt-0.5">{feature.desc}</div>
                   </div>
                 </div>
               ))}
@@ -319,18 +294,18 @@ export default function Register() {
                 {['JD', 'MK', 'AL', 'RS'].map((initials, i) => (
                   <div
                     key={initials}
-                    className="w-8 h-8 rounded-full border-2 border-slate-900 flex items-center justify-center text-[10px] font-bold text-white"
+                    className="w-8 h-8 rounded-full border-2 border-brand-600 flex items-center justify-center text-[10px] font-bold text-white"
                     style={{
                       // US-206: the 500-level shades gave white 10px bold text 2.42-4.23:1.
-                      // These are the 600/700 steps of the same hues, all >= 4.9:1.
-                      background: ['#2563EB', '#7C3AED', '#0E7490', '#047857'][i],
+                      // These are darker, all >= 7:1 (US-161).
+                      background: ['#073826', '#36433d', '#094a31', '#495850'][i],
                     }}
                   >
                     {initials}
                   </div>
                 ))}
               </div>
-              <div className="text-xs text-blue-200/50">
+              <div className="text-sm text-brand-100">
                 {/* Said "2,500+" while the landing page said
                                     "5,000+" — two invented numbers for the same
                                     thing, one click apart (US-111). */}
@@ -340,11 +315,11 @@ export default function Register() {
           </div>
 
           {/* Footer */}
-          <div className="flex items-center gap-6 text-xs text-blue-200/30">
-            <Link to="/privacy" className="hover:text-blue-200/60 transition-colors">
+          <div className="flex items-center gap-6 text-sm text-brand-100">
+            <Link to="/privacy" className="hover:text-white transition-colors">
               Privacy
             </Link>
-            <Link to="/terms" className="hover:text-blue-200/60 transition-colors">
+            <Link to="/terms" className="hover:text-white transition-colors">
               Terms
             </Link>
             <span>AgentBio Intelligence</span>
@@ -358,14 +333,14 @@ export default function Register() {
         <header className="lg:hidden bg-white border-b border-gray-100 sticky top-0 z-50">
           <div className="px-4 py-3 flex items-center justify-between">
             <Link to="/" className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-brand-600 flex items-center justify-center">
                 <Home className="h-4 w-4 text-white" />
               </div>
               <span className="text-lg font-bold text-gray-900">AgentBio</span>
             </Link>
             <Link
               to="/auth/login"
-              className="text-sm font-semibold text-blue-600 hover:text-blue-700"
+              className="text-sm font-semibold text-brand-600 hover:text-brand-700"
             >
               Log In
             </Link>
@@ -386,8 +361,8 @@ export default function Register() {
                 </button>
 
                 <div className="text-center mb-8">
-                  <div className="mx-auto w-16 h-16 bg-blue-50 rounded-2xl flex items-center justify-center mb-4">
-                    <Mail className="w-8 h-8 text-blue-600" />
+                  <div className="mx-auto w-16 h-16 bg-brand-50 rounded-2xl flex items-center justify-center mb-4">
+                    <Mail className="w-8 h-8 text-brand-600" />
                   </div>
                   <h2 className="text-2xl font-bold text-gray-900 mb-2">Check your email</h2>
                   <p className="text-sm text-gray-500 mb-1">
@@ -417,7 +392,7 @@ export default function Register() {
                   <button
                     type="submit"
                     disabled={isVerifyingOtp || otpCode.length !== 6}
-                    className="w-full bg-gradient-to-r from-blue-600 to-blue-700 text-white py-3 rounded-xl text-sm font-semibold hover:from-blue-700 hover:to-blue-800 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25"
+                    className="w-full bg-brand-600 text-white py-3 rounded-xl text-sm font-semibold hover:bg-brand-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg"
                   >
                     {isVerifyingOtp ? (
                       <>
@@ -435,15 +410,15 @@ export default function Register() {
                       type="button"
                       onClick={handleResendCode}
                       disabled={resendCooldown > 0}
-                      className="text-xs text-blue-600 hover:text-blue-700 font-semibold disabled:text-gray-400 disabled:cursor-not-allowed"
+                      className="text-xs text-brand-600 hover:text-brand-700 font-semibold disabled:text-gray-400 disabled:cursor-not-allowed"
                     >
                       {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Code'}
                     </button>
                   </div>
                 </form>
 
-                <div className="mt-6 p-4 bg-blue-50 border border-blue-100 rounded-xl">
-                  <p className="text-xs text-blue-700">
+                <div className="mt-6 p-4 bg-brand-50 border border-brand-100 rounded-xl">
+                  <p className="text-xs text-brand-700">
                     <strong>Tip:</strong> Check your spam folder if you don&apos;t see the email.
                     The code expires in 1 hour.
                   </p>
@@ -507,7 +482,7 @@ export default function Register() {
                     <div className="w-full border-t border-gray-200" />
                   </div>
                   <div className="relative flex justify-center text-xs">
-                    <span className="px-3 bg-white text-gray-500 uppercase tracking-wider">or</span>
+                    <span className="px-3 bg-white text-gray-500">or</span>
                   </div>
                 </div>
 
@@ -559,7 +534,7 @@ export default function Register() {
                         type="text"
                         placeholder="johndoe"
                         autoComplete="username"
-                        className={`w-full pl-10 pr-12 py-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all ${
+                        className={`w-full pl-10 pr-12 py-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all ${
                           errors.username || (usernameTouched && usernameError)
                             ? 'border-red-300'
                             : usernameTouched && isAvailable
@@ -569,7 +544,7 @@ export default function Register() {
                       />
                       <div className="absolute right-3.5 top-1/2 -translate-y-1/2">
                         {isChecking && (
-                          <UsernameLoader className="h-4 w-4 animate-spin text-blue-500" />
+                          <UsernameLoader className="h-4 w-4 animate-spin text-brand-500" />
                         )}
                         {!isChecking && usernameTouched && isAvailable && (
                           <Check className="h-4 w-4 text-green-500" />
@@ -617,7 +592,7 @@ export default function Register() {
                         type="text"
                         placeholder="John Doe"
                         autoComplete="name"
-                        className={`w-full pl-10 pr-4 py-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all ${
+                        className={`w-full pl-10 pr-4 py-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all ${
                           errors.name ? 'border-red-300' : 'border-gray-200'
                         }`}
                       />
@@ -647,7 +622,7 @@ export default function Register() {
                         type="email"
                         placeholder="you@example.com"
                         autoComplete="email"
-                        className={`w-full pl-10 pr-4 py-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all ${
+                        className={`w-full pl-10 pr-4 py-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all ${
                           errors.email ? 'border-red-300' : 'border-gray-200'
                         }`}
                       />
@@ -679,7 +654,7 @@ export default function Register() {
                         type={showPassword ? 'text' : 'password'}
                         placeholder="Create a strong password"
                         autoComplete="new-password"
-                        className={`w-full pl-10 pr-12 py-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all ${
+                        className={`w-full pl-10 pr-12 py-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all ${
                           errors.password ? 'border-red-300' : 'border-gray-200'
                         }`}
                       />
@@ -724,7 +699,7 @@ export default function Register() {
                         type={showConfirmPassword ? 'text' : 'password'}
                         placeholder="Confirm your password"
                         autoComplete="new-password"
-                        className={`w-full pl-10 pr-12 py-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all ${
+                        className={`w-full pl-10 pr-12 py-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all ${
                           errors.confirmPassword ? 'border-red-300' : 'border-gray-200'
                         }`}
                       />
@@ -756,7 +731,7 @@ export default function Register() {
                         type="checkbox"
                         aria-invalid={errors.agreedToTerms ? true : undefined}
                         aria-describedby={errors.agreedToTerms ? 'register-terms-error' : undefined}
-                        className="mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 flex-shrink-0"
+                        className="mt-0.5 rounded border-gray-300 text-brand-600 focus:ring-brand-500 flex-shrink-0"
                       />
                       <span className="ml-2.5 text-xs text-gray-600 leading-relaxed">
                         I agree to the{' '}
@@ -764,7 +739,7 @@ export default function Register() {
                           href="/terms"
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-blue-600 hover:text-blue-700 font-medium underline"
+                          className="text-brand-600 hover:text-brand-700 font-medium underline"
                         >
                           Terms of Service
                         </a>
@@ -773,7 +748,7 @@ export default function Register() {
                           href="/privacy"
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-blue-600 hover:text-blue-700 font-medium underline"
+                          className="text-brand-600 hover:text-brand-700 font-medium underline"
                         >
                           Privacy Policy
                         </a>
@@ -782,7 +757,7 @@ export default function Register() {
                           href="/acceptable-use"
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-blue-600 hover:text-blue-700 font-medium underline"
+                          className="text-brand-600 hover:text-brand-700 font-medium underline"
                         >
                           Acceptable Use Policy
                         </a>
@@ -805,7 +780,7 @@ export default function Register() {
                     <input
                       {...register('setupTips')}
                       type="checkbox"
-                      className="mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 flex-shrink-0"
+                      className="mt-0.5 rounded border-gray-300 text-brand-600 focus:ring-brand-500 flex-shrink-0"
                     />
                     <span className="ml-2.5 text-xs text-gray-600 leading-relaxed">
                       {SETUP_TIPS_WORDING} (Optional)
@@ -815,7 +790,7 @@ export default function Register() {
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full bg-gradient-to-r from-blue-600 to-blue-700 text-white py-3 rounded-xl text-sm font-semibold hover:from-blue-700 hover:to-blue-800 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25"
+                    className="w-full bg-brand-600 text-white py-3 rounded-xl text-sm font-semibold hover:bg-brand-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg"
                   >
                     {isLoading ? (
                       <>
@@ -833,7 +808,7 @@ export default function Register() {
                   Already have an account?{' '}
                   <Link
                     to="/auth/login"
-                    className="text-blue-600 hover:text-blue-700 font-semibold"
+                    className="text-brand-600 hover:text-brand-700 font-semibold"
                   >
                     Sign in
                   </Link>

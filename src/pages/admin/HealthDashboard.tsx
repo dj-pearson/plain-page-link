@@ -26,6 +26,7 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import { edgeFunctions } from '@/lib/edgeFunctions';
 import { PRICING_PLANS } from '@/config/pricing-plans';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { CHART_COLORS } from '@/lib/chartColors';
 
 const REFRESH_MS = 60_000;
 
@@ -327,7 +328,7 @@ export default function HealthDashboard() {
                 <Line
                   type="monotone"
                   dataKey="count"
-                  stroke="#6366f1"
+                  stroke={CHART_COLORS.first}
                   strokeWidth={2}
                   dot={false}
                 />
@@ -349,7 +350,7 @@ export default function HealthDashboard() {
                 <Line
                   type="monotone"
                   dataKey="count"
-                  stroke="#22c55e"
+                  stroke={CHART_COLORS.second}
                   strokeWidth={2}
                   dot={false}
                 />

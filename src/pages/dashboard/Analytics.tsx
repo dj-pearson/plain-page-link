@@ -41,6 +41,7 @@ import { LazyModal } from '@/components/profile/LazyModal';
 import { LazyLoadErrorBoundary } from '@/components/LazyLoadErrorBoundary';
 import { useMountOnFirstOpen } from '@/hooks/useMountOnFirstOpen';
 import { csvCell } from '@/lib/csv';
+import { CHART_COLORS } from '@/lib/chartColors';
 
 /**
  * The Funnel and Reports tabs and the upgrade dialog load when they are first
@@ -334,8 +335,8 @@ export default function Analytics() {
               title="Total Views"
               value={stats.totalViews.toLocaleString()}
               icon={Eye}
-              iconColor="text-blue-600"
-              iconBgColor="bg-blue-100"
+              iconColor="text-brand-600"
+              iconBgColor="bg-brand-100"
             />
             <StatsCard
               title="Unique Visitors"
@@ -348,8 +349,8 @@ export default function Analytics() {
               title="Total Leads"
               value={stats.totalLeads}
               icon={UserPlus}
-              iconColor="text-purple-600"
-              iconBgColor="bg-purple-100"
+              iconColor="text-brand-600"
+              iconBgColor="bg-brand-100"
             />
             <StatsCard
               title="Conversion Rate"
@@ -369,11 +370,11 @@ export default function Analytics() {
             description="Views and unique visitors over time"
             data={viewsData.length > 0 ? viewsData : [{ name: 'No data', views: 0, visitors: 0 }]}
             series={[
-              { dataKey: 'views', name: 'Total Views', color: '#3B82F6' },
+              { dataKey: 'views', name: 'Total Views', color: CHART_COLORS.first },
               {
                 dataKey: 'visitors',
                 name: 'Unique Visitors',
-                color: '#10B981',
+                color: CHART_COLORS.second,
               },
             ]}
             type="area"

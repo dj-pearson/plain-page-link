@@ -18,6 +18,7 @@ import { TrendingUp, TrendingDown, Minus, RefreshCw, Search, AlertCircle } from 
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { logger } from '@/lib/logger';
 import type { Database } from '@/integrations/supabase/types';
+import { CHART_COLORS } from '@/lib/chartColors';
 
 /**
  * A row from `seo_keywords`, exactly as stored.
@@ -351,7 +352,7 @@ export const KeywordsTracker = () => {
                   <Line
                     type="monotone"
                     dataKey="position"
-                    stroke="#2563eb"
+                    stroke={CHART_COLORS.first}
                     strokeWidth={2}
                     dot={{ r: 4 }}
                   />

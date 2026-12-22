@@ -427,7 +427,7 @@ export const CompetitorMatrix = () => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-blue-600">{opportunityKeywords.length}</div>
+            <div className="text-3xl font-bold text-brand-600">{opportunityKeywords.length}</div>
             <p className="text-xs text-muted-foreground mt-1">High-value targets</p>
           </CardContent>
         </Card>

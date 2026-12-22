@@ -44,7 +44,7 @@ export function SocialMediaManager() {
       case 'posted':
         return 'bg-green-500';
       case 'scheduled':
-        return 'bg-blue-500';
+        return 'bg-brand-500';
       case 'draft':
         return 'bg-gray-500';
       case 'archived':

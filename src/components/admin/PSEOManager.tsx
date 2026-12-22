@@ -93,10 +93,10 @@ function StatsOverview() {
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center gap-2 text-muted-foreground mb-1">
-              <BarChart3 className="h-4 w-4 text-blue-500" />
+              <BarChart3 className="h-4 w-4 text-brand-500" />
               <span className="text-sm">Avg Quality</span>
             </div>
-            <p className="text-3xl font-bold text-blue-600">{stats.avgQualityScore}/100</p>
+            <p className="text-3xl font-bold text-brand-600">{stats.avgQualityScore}/100</p>
           </CardContent>
         </Card>
         <Card>
@@ -456,7 +456,7 @@ function QueueTab() {
       case 'pending':
         return <Clock className="h-4 w-4 text-gray-500" />;
       case 'processing':
-        return <Loader2 className="h-4 w-4 text-blue-500 animate-spin" />;
+        return <Loader2 className="h-4 w-4 text-brand-500 animate-spin" />;
       case 'complete':
         return <CheckCircle className="h-4 w-4 text-green-500" />;
       case 'failed':
@@ -473,7 +473,7 @@ function QueueTab() {
       case 'pending':
         return 'bg-gray-500';
       case 'processing':
-        return 'bg-blue-500';
+        return 'bg-brand-500';
       case 'complete':
         return 'bg-green-500';
       case 'failed':
@@ -981,8 +981,8 @@ function ErrorsTab() {
     api_error: 'bg-red-500',
     validation_failed: 'bg-orange-500',
     quality_check_failed: 'bg-yellow-500',
-    timeout: 'bg-purple-500',
-    parse_error: 'bg-blue-500',
+    timeout: 'bg-brand-500',
+    parse_error: 'bg-brand-500',
   };
 
   return (

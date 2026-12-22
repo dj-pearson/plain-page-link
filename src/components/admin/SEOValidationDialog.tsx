@@ -292,7 +292,7 @@ export function SEOValidationDialog({
           {/* Suggestions */}
           {validation.suggestions.length > 0 && (
             <div className="space-y-2">
-              <div className="flex items-center gap-2 text-blue-600 font-medium">
+              <div className="flex items-center gap-2 text-brand-600 font-medium">
                 <Lightbulb className="h-4 w-4" />
                 Suggestions ({validation.suggestions.length})
               </div>
@@ -300,10 +300,10 @@ export function SEOValidationDialog({
                 {validation.suggestions.map((suggestion, idx) => (
                   <div
                     key={idx}
-                    className="flex items-start gap-2 p-3 bg-blue-50 border border-blue-200 rounded-lg text-sm"
+                    className="flex items-start gap-2 p-3 bg-brand-50 border border-brand-200 rounded-lg text-sm"
                   >
-                    <Lightbulb className="h-4 w-4 text-blue-500 flex-shrink-0 mt-0.5" />
-                    <span className="text-blue-800">{suggestion}</span>
+                    <Lightbulb className="h-4 w-4 text-brand-500 flex-shrink-0 mt-0.5" />
+                    <span className="text-brand-800">{suggestion}</span>
                   </div>
                 ))}
               </div>
