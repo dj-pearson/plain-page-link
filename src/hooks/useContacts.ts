@@ -90,12 +90,20 @@ const DETAIL_COLUMNS =
  * migration that adds it; the read then falls back to DETAIL_COLUMNS.
  */
 const DETAIL_COLUMNS_WITH_NEVER = `${DETAIL_COLUMNS}, touch_never` as const;
-const MISSING_COLUMN_CODE = '42703';
+/** And who referred them (US-724), by the same rule. */
+const DETAIL_COLUMNS_WITH_REFERRER =
+  `${DETAIL_COLUMNS_WITH_NEVER}, referred_by_contact_id` as const;
+export const MISSING_COLUMN_CODE = '42703';
 
 type ContactDetailRow = Omit<
   ContactRow,
-  'email_hash' | 'phone_hash' | 'lookup_hashed_at' | 'touch_never' | 'touch_spread_from'
-> & { touch_never?: boolean };
+  | 'email_hash'
+  | 'phone_hash'
+  | 'lookup_hashed_at'
+  | 'touch_never'
+  | 'touch_spread_from'
+  | 'referred_by_contact_id'
+> & { touch_never?: boolean; referred_by_contact_id?: string | null };
 
 export type ContactSummary = Pick<
   ContactRow,
@@ -126,9 +134,12 @@ export type Contact = Omit<
   | 'lookup_hashed_at'
   | 'touch_never'
   | 'touch_spread_from'
+  | 'referred_by_contact_id'
 > & {
   /** Undefined when the database does not have it yet. */
   touch_never?: boolean;
+  /** The client who referred them. Undefined as above. */
+  referred_by_contact_id?: string | null;
   email: string | null;
   phone: string | null;
   household: HouseholdMember[];
@@ -151,6 +162,8 @@ export interface ContactInput {
   occupation?: string | null;
   employer?: string | null;
   referred_by?: string | null;
+  /** One of the agent's clients. Left out unless it changes (US-724). */
+  referred_by_contact_id?: string | null;
   source?: string | null;
   household?: HouseholdMember[];
   interests?: string[];
@@ -361,7 +374,10 @@ export function useContact(contactId: string | null | undefined) {
           .eq('user_id', user.id)
           .maybeSingle();
       let { data, error }: { data: ContactDetailRow | null; error: { code?: string } | null } =
-        await read(DETAIL_COLUMNS_WITH_NEVER);
+        await read(DETAIL_COLUMNS_WITH_REFERRER);
+      if (error?.code === MISSING_COLUMN_CODE) {
+        ({ data, error } = await read(DETAIL_COLUMNS_WITH_NEVER));
+      }
       if (error?.code === MISSING_COLUMN_CODE) ({ data, error } = await read(DETAIL_COLUMNS));
       if (error) throw error;
       if (!data) return null;

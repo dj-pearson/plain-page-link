@@ -76,6 +76,7 @@ import { useTouchDefaults } from '@/hooks/useTouchDefaults';
 import { touchFrequencyLabel, type TouchDefaults } from '@/lib/touchDefaults';
 import { cn } from '@/lib/utils';
 import { KeyDateForm } from './KeyDateForm';
+import { ReferredBy, ReferredClients } from './Referrals';
 import { LazyModal } from '@/components/profile/LazyModal';
 import { useMountOnFirstOpen } from '@/hooks/useMountOnFirstOpen';
 
@@ -393,6 +394,8 @@ function ContactBody({
           )}
         </div>
       )}
+
+      <ReferredClients contactId={contact.id} />
 
       <Separator />
 
@@ -780,7 +783,9 @@ function DetailsPanel({ contact }: { contact: Contact }) {
         </Fact>
         <Fact label="Address">{address || '—'}</Fact>
         <Fact label="Work">{work || '—'}</Fact>
-        <Fact label="Referred by">{contact.referred_by || '—'}</Fact>
+        <Fact label="Referred by">
+          <ReferredBy contact={contact} />
+        </Fact>
         <Fact label="Source">{contact.source || '—'}</Fact>
         <Fact label="Client since">{formatDate(new Date(contact.created_at), 'MMM d, yyyy')}</Fact>
       </dl>

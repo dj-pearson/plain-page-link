@@ -10,7 +10,12 @@
  */
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
-import { relationshipLabel, toHousehold } from '@/hooks/useContacts';
+import {
+  contactName,
+  MISSING_COLUMN_CODE,
+  relationshipLabel,
+  toHousehold,
+} from '@/hooks/useContacts';
 import { downloadCsv, TEMPLATE_HEADERS } from '@/lib/contactCsvImport';
 import { toCsv } from '@/lib/csv';
 import { formatDate } from '@/lib/dateFormat';
@@ -28,6 +33,7 @@ import { useAuthStore } from '@/stores/useAuthStore';
 
 const COLUMNS =
   'id, first_name, last_name, encrypted_email, encrypted_phone, relationship, address, city, state, zip_code, occupation, employer, referred_by, source, household, interests, tags, notes, last_contacted_at, next_touch_at, created_at';
+const COLUMNS_WITH_REFERRER = `${COLUMNS}, referred_by_contact_id` as const;
 
 export interface ExportKeyDate {
   contact_id: string;
@@ -38,17 +44,27 @@ export interface ExportKeyDate {
   year_known: boolean;
 }
 
-const readContacts = (userId: string) =>
+const readContactColumns = (userId: string, columns: typeof COLUMNS_WITH_REFERRER) =>
   readAllRows((from, to, counted) =>
     supabase
       .from('contacts')
-      .select(COLUMNS, counted ? { count: 'exact' } : undefined)
+      .select(columns, counted ? { count: 'exact' } : undefined)
       .eq('user_id', userId)
       .order('first_name', { ascending: true })
       .order('id', { ascending: true })
       .range(from, to)
   );
-export type ExportContact = Awaited<ReturnType<typeof readContacts>>[number];
+export type ExportContact = Awaited<ReturnType<typeof readContactColumns>>[number];
+
+/** The app can go out before the database has the referrer column (US-724). */
+async function readContacts(userId: string): Promise<ExportContact[]> {
+  try {
+    return await readContactColumns(userId, COLUMNS_WITH_REFERRER);
+  } catch (error) {
+    if ((error as { code?: string }).code !== MISSING_COLUMN_CODE) throw error;
+    return readContactColumns(userId, COLUMNS as typeof COLUMNS_WITH_REFERRER);
+  }
+}
 
 const readKeyDates = (userId: string) =>
   readAllRows((from, to, counted) =>
@@ -95,7 +111,9 @@ const latest = (a: ExportKeyDate, b: ExportKeyDate) =>
 export function exportRow(
   c: ExportContact,
   details: DecryptedContactDetails | undefined,
-  dates: readonly ExportKeyDate[]
+  dates: readonly ExportKeyDate[],
+  /** The name of the client who referred them, if one did. */
+  referrer = ''
 ): string[] {
   const readable = (value: string | null | undefined) => (isEncryptedPII(value) ? '' : value) || '';
   // Their own birthday. A partner's or child's says whose it is.
@@ -130,7 +148,7 @@ export function exportRow(
       .join('; '),
     c.occupation ?? '',
     c.employer ?? '',
-    c.referred_by ?? '',
+    [...new Set([referrer, c.referred_by?.trim()])].filter(Boolean).join('; '),
     c.source ?? '',
     day(c.last_contacted_at),
     day(c.next_touch_at),
@@ -213,11 +231,19 @@ export async function exportContacts(options: {
     }
   }
 
+  const names = new Map(all.map((c) => [c.id, contactName(c)]));
   downloadCsv(
     `clients-${toCalendarDate(new Date())}.csv`,
     toCsv([
       EXPORT_HEADERS,
-      ...contacts.map((c) => exportRow(c, details.get(c.id), datesOf.get(c.id) ?? [])),
+      ...contacts.map((c) =>
+        exportRow(
+          c,
+          details.get(c.id),
+          datesOf.get(c.id) ?? [],
+          names.get(c.referred_by_contact_id ?? '')
+        )
+      ),
     ])
   );
   return {

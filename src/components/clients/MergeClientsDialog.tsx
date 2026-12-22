@@ -18,7 +18,13 @@ import {
 } from '@/components/ui/dialog';
 import { SectionLoadError } from '@/components/dashboard/SectionLoadError';
 import { ClientPicker } from '@/components/deals/ClientPicker';
-import { contactName, relationshipLabel, useContact, type Contact } from '@/hooks/useContacts';
+import {
+  contactName,
+  relationshipLabel,
+  useContact,
+  useContacts,
+  type Contact,
+} from '@/hooks/useContacts';
 import {
   mergeChoices,
   mergeErrorMessage,
@@ -44,6 +50,7 @@ const LABELS: Record<MergeField, string> = {
   occupation: 'Occupation',
   employer: 'Employer',
   referred_by: 'Referred by',
+  referred_by_contact_id: 'Client who referred them',
   source: 'Source',
   touch_frequency_days: 'Check in',
 };
@@ -188,6 +195,12 @@ function Compare({
 }) {
   const [take, setTake] = useState<MergeField[]>([]);
   const merge = useMergeContacts();
+  const { contacts } = useContacts();
+  const describe = (field: MergeField, value: string) => {
+    if (field !== 'referred_by_contact_id') return shown(field, value);
+    const referrer = contacts.find((c) => c.id === value);
+    return referrer ? contactName(referrer) : 'Another of your clients';
+  };
 
   // An address that could not be read cannot be compared, and one of the two
   // would be dropped without the agent having seen it.
@@ -260,7 +273,7 @@ function Compare({
                     className="h-5 w-5 shrink-0 accent-blue-600"
                   />
                   <span className="min-w-0 break-words text-foreground">
-                    {shown(field, option.value)}{' '}
+                    {describe(field, option.value)}{' '}
                     <span className="text-muted-foreground">({option.from})</span>
                   </span>
                 </label>
@@ -276,8 +289,8 @@ function Compare({
 
       <div className="max-w-prose space-y-2 text-sm text-foreground">
         <p>
-          Key dates, activity, deals and email history from the other record move to this one.
-          Family, tags, interests and notes from both are kept, and so is any request to stop
+          Key dates, activity, deals, referrals and email history from the other record move to this
+          one. Family, tags, interests and notes from both are kept, and so is any request to stop
           marketing email.
         </p>
         {keep.lead_id && remove.lead_id && keep.lead_id !== remove.lead_id && (

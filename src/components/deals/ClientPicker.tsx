@@ -21,6 +21,8 @@ interface ClientPickerProps {
   label?: string;
   /** Somebody not to offer, such as the client being merged into. */
   exclude?: string;
+  /** What to search for at first. */
+  initialQuery?: string;
 }
 
 export function ClientPicker({
@@ -29,10 +31,11 @@ export function ClientPicker({
   error,
   label = 'Client',
   exclude,
+  initialQuery = '',
 }: ClientPickerProps) {
   const { contacts: all, isLoading, error: loadError, refetch } = useContacts();
   const contacts = exclude ? all.filter((c) => c.id !== exclude) : all;
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
 
   if (loadError) {
     return <SectionLoadError message="Your clients did not load." onRetry={() => void refetch()} />;

@@ -6251,6 +6251,76 @@ check('US-717: imported clients come due by default, spread out, and "never" is 
 });
 
 // ---------------------------------------------------------------------------
+// US-724: contacts.referred_by_contact_id points at one of the same agent's
+//   clients, never at the client itself, goes when that client goes, and
+//   follows them through a merge.
+// ---------------------------------------------------------------------------
+check('US-724: a client can only be referred by another client of the same agent, and a merge keeps it', () => {
+  const out = [];
+  const id = (n) => `00000000-0000-4000-8000-0000007240${n}`;
+  const [a, b] = [id('0a'), id('0b')];
+  const [ann, bob, cat, dee, theirs] = ['c1', 'c2', 'c3', 'c4', 'c5'].map(id);
+  const setup = `
+    INSERT INTO auth.users (id, email) VALUES ('${a}', 'refer-a@example.test'), ('${b}', 'refer-b@example.test');
+    INSERT INTO public.contacts (id, user_id, first_name, referred_by) VALUES
+      ('${ann}', '${a}', 'Ann', 'met at church'), ('${bob}', '${a}', 'Bob', NULL), ('${cat}', '${a}', 'Cat', NULL),
+      ('${dee}', '${a}', 'Dee', NULL), ('${theirs}', '${b}', 'Not yours', NULL);
+    SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub = '${a}';`;
+  const refer = (client, by) =>
+    `UPDATE public.contacts SET referred_by_contact_id = ${by ? `'${by}'` : 'NULL'} WHERE id = '${client}';`;
+  const run = (sql) => q(`BEGIN; ${setup} ${sql} ROLLBACK;`);
+  /** "Bob<Ann": Bob was referred by Ann. */
+  const expectLinks = (what, sql, want) => {
+    let got;
+    try {
+      got = run(`${sql}
+        SELECT 'got:' || coalesce(string_agg(c.first_name || '<' || r.first_name, ',' ORDER BY c.first_name), '')
+          FROM public.contacts c JOIN public.contacts r ON r.id = c.referred_by_contact_id;`)
+        .find((line) => line.startsWith('got:'))
+        ?.slice(4);
+    } catch (e) {
+      got = String(e.stderr || e.message);
+    }
+    if (got !== want) out.push(`${what}: got "${got}", expected "${want}"`);
+  };
+  const merge = (keep, remove, take = '') => `SELECT public.merge_contacts('${keep}', '${remove}', '{${take}}');`;
+
+  expectLinks('two people Ann sent', refer(bob, ann) + refer(cat, ann), 'Bob<Ann,Cat<Ann');
+  expectLinks('one of them unlinked', refer(bob, ann) + refer(bob, null), '');
+  expectLinks('the referrer deleted', `${refer(bob, ann)} DELETE FROM public.contacts WHERE id = '${ann}';`, '');
+  for (const [what, sql] of [
+    ['a client was referred by themselves', refer(bob, bob)],
+    ["a client was referred by another agent's client", refer(bob, theirs)],
+    [
+      "a new client was referred by another agent's client",
+      `INSERT INTO public.contacts (user_id, first_name, referred_by_contact_id) VALUES ('${a}', 'New', '${theirs}');`,
+    ],
+  ]) {
+    try {
+      run(sql);
+      out.push(what);
+    } catch {
+      // Refused, as it should be.
+    }
+  }
+
+  expectLinks('those the removed record sent', refer(cat, bob) + merge(ann, bob), 'Cat<Ann');
+  expectLinks('who sent the removed record', refer(bob, dee) + merge(ann, bob), 'Ann<Dee');
+  expectLinks('the kept record wins', refer(ann, cat) + refer(bob, dee) + merge(ann, bob), 'Ann<Cat');
+  expectLinks(
+    'the other one chosen',
+    refer(ann, cat) + refer(bob, dee) + merge(ann, bob, 'referred_by_contact_id'),
+    'Ann<Dee'
+  );
+  expectLinks('the removed record sent the kept one', refer(ann, bob) + merge(ann, bob), '');
+  expectLinks('the kept record sent the removed one', refer(bob, ann) + merge(ann, bob, 'referred_by_contact_id'), '');
+  expectLinks('each sent the other', refer(ann, bob) + refer(bob, ann) + merge(ann, bob), '');
+  const text = run(`${refer(ann, cat)} SELECT 'got:' || referred_by FROM public.contacts WHERE id = '${ann}';`);
+  if (!text.includes('got:met at church')) out.push('linking a client lost what was typed under referred by');
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // 13. Every bucket named in storage.from() must be created by a migration.
 //     There are no storage.buckets rows and no storage.objects policies in the
 //     applied schema at all — bucket creation lives only in the unapplied

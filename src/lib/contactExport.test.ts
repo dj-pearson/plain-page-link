@@ -6,19 +6,24 @@ const h = vi.hoisted(() => ({
   dates: [] as Record<string, unknown>[],
   call: vi.fn(),
   file: '',
+  hasReferrer: true,
 }));
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
     from: (table: string) => {
       const rows = table === 'contacts' ? h.contacts : h.dates;
+      let missing = false;
       const chain: Record<string, unknown> = {
-        range: async (from: number, to: number) => ({
-          data: rows.slice(from, to + 1),
-          error: null,
-          count: rows.length,
-        }),
+        range: async (from: number, to: number) =>
+          missing
+            ? { data: null, error: { code: '42703' } }
+            : { data: rows.slice(from, to + 1), error: null, count: rows.length },
+        select: (columns: string) => {
+          missing = columns.includes('referred_by_contact_id') && !h.hasReferrer;
+          return chain;
+        },
       };
-      for (const step of ['select', 'eq', 'order']) chain[step] = () => chain;
+      for (const step of ['eq', 'order']) chain[step] = () => chain;
       return chain;
     },
   },
@@ -91,6 +96,7 @@ beforeEach(() => {
   h.contacts = [contact()];
   h.dates = [];
   h.file = '';
+  h.hasReferrer = true;
   sleep.mockClear();
   h.call.mockReset().mockImplementation(async (_fn: string, { body }: Ask) => ({
     contacts: body.contactIds.map(opened),
@@ -157,6 +163,22 @@ describe('the file', () => {
     expect(h.file).toContain(`"'=HYPERLINK(""http://x"")"`);
     expect(h.file).toContain(`,'@SUM(A1),`);
     expect(h.file).toContain(`,'+1 512 555 0142,`);
+  });
+
+  it('names the client who referred them, and still exports without the column (US-724)', async () => {
+    h.contacts = [
+      contact({ referred_by: 'church', referred_by_contact_id: 'c2' }),
+      contact({ id: 'c2', first_name: 'Sam', referred_by: 'an old friend' }),
+    ];
+    await run();
+    expect(readBack().cells.map((c) => c['Referred by'])).toEqual([
+      'Sam Lee; church',
+      'an old friend',
+    ]);
+    h.hasReferrer = false;
+    h.contacts = [contact({ referred_by: 'church' })];
+    await run();
+    expect(readBack().cells[0]['Referred by']).toBe('church');
   });
 
   it('holds only the people asked for', async () => {

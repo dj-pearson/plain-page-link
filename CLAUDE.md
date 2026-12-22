@@ -666,6 +666,7 @@ pii-crypto's `decrypt_contacts` op (`decryptContactDetails` in `src/lib/pii.ts`)
 id, user_id (NOT NULL), lead_id (the lead it came from), first_name (NOT NULL), last_name
 encrypted_email, encrypted_phone, relationship (NOT NULL, checked list), preferred_contact
 address, city, state, zip_code, occupation, employer, referred_by, source
+referred_by_contact_id (another of the agent's own contacts, US-724; referred_by text is kept)
 household (jsonb array of {name, relation, notes}), interests / tags (text[]), notes
 touch_frequency_days (int; NULL = the default for the relationship), touch_never (bool)
 last_contacted_at, next_touch_at / touch_spread_from (trigger-derived; do not write)

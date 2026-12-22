@@ -22,6 +22,7 @@ export type MergeField =
   | 'occupation'
   | 'employer'
   | 'referred_by'
+  | 'referred_by_contact_id'
   | 'source'
   | 'touch_frequency_days';
 
@@ -53,6 +54,7 @@ const FIELDS: MergeField[] = [
   'occupation',
   'employer',
   'referred_by',
+  'referred_by_contact_id',
   'source',
 ];
 
@@ -64,13 +66,20 @@ export interface MergeChoice {
 
 /** The fields where both records say something, and not the same thing. */
 export function mergeChoices(keep: Contact, remove: Contact): MergeChoice[] {
+  // One of the two having referred the other says nothing once they are one.
+  const isSelf = (field: MergeField, value: string) =>
+    field === 'referred_by_contact_id' && [keep.id, remove.id].includes(value);
   return FIELDS.map((field) => ({
     field,
     kept: valueOf(keep, field),
     removed: valueOf(remove, field),
   })).filter(
     ({ field, kept, removed }) =>
-      kept && removed && comparable(field, kept) !== comparable(field, removed)
+      kept &&
+      removed &&
+      !isSelf(field, kept) &&
+      !isSelf(field, removed) &&
+      comparable(field, kept) !== comparable(field, removed)
   );
 }
 

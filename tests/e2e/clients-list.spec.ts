@@ -57,6 +57,7 @@ function contactsRoute(route: Route) {
   if (one) {
     return route.fulfill(json(clients.filter((c) => c.id === one)));
   }
+  if (params.has('referred_by_contact_id')) return route.fulfill(json([]));
   const from = Number(params.get('offset') ?? 0);
   const rows = clients.slice(from, from + Math.min(1000, Number(params.get('limit') ?? 1000)));
   const total = /count=exact/.test(request.headers().prefer ?? '') ? String(TOTAL) : '*';
