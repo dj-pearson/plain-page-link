@@ -40,6 +40,7 @@ import { usePlanUsage } from '@/hooks/usePlanUsage';
 import { LazyModal } from '@/components/profile/LazyModal';
 import { LazyLoadErrorBoundary } from '@/components/LazyLoadErrorBoundary';
 import { useMountOnFirstOpen } from '@/hooks/useMountOnFirstOpen';
+import { csvCell } from '@/lib/csv';
 
 /**
  * The Funnel and Reports tabs and the upgrade dialog load when they are first
@@ -163,7 +164,7 @@ export default function Analytics() {
       lines.push('Views Over Time');
       lines.push('Date,Views,Visitors');
       viewsData.forEach((item) => {
-        lines.push(`${item.name},${item.views},${item.visitors}`);
+        lines.push(`${csvCell(item.name)},${item.views},${item.visitors}`);
       });
       lines.push('');
     }
@@ -175,7 +176,7 @@ export default function Analytics() {
       leadsData.forEach((item) => {
         const percentage =
           stats.totalLeads > 0 ? ((item.value / stats.totalLeads) * 100).toFixed(1) : '0';
-        lines.push(`${item.name},${item.value},${percentage}%`);
+        lines.push(`${csvCell(item.name)},${item.value},${percentage}%`);
       });
     }
 

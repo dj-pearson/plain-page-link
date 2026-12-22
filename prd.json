@@ -11313,8 +11313,8 @@
         "Closing a purchase offers to save the new home as the client's address"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "From the round 22 audit of older stories.",
+      "passes": true,
+      "notes": "From the round 22 audit of older stories.\n\nExport of everyone or the filtered list, without the details of locked leads' clients; search by a whole email or phone number; closing a purchase offers the new address, off by default.",
       "wave": 2,
       "dependsOn": ["US-713"]
     },
@@ -11344,8 +11344,8 @@
         "Existing text is kept"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "From the round 22 audit of older stories.",
+      "passes": true,
+      "notes": "From the round 22 audit of older stories.\n\ncontacts.referred_by_contact_id, held to the agent's own clients by trigger and moved by merge_contacts. OWNER ACTION: apply 20261223000724, then 20261223000738.",
       "wave": 2,
       "dependsOn": ["US-715"]
     },
@@ -11576,6 +11576,35 @@
         "A deal task due today is due the same day on the deal, the card, Overview and in the email"
       ],
       "priority": 3,
+      "passes": false,
+      "notes": "Found in round 22."
+    },
+    {
+      "id": "US-741",
+      "lane": "security",
+      "round": 22,
+      "title": "A lead's name cannot run as a formula in a downloaded spreadsheet",
+      "description": "The leads export, saved reports, the analytics download and the admin user list built CSV by hand. A visitor could put =HYPERLINK(...) in the name field and have it run in the agent's spreadsheet. Saved reports also escaped quotes wrongly and turned 0 into a blank.",
+      "acceptanceCriteria": [
+        "Every CSV download goes through src/lib/csv.ts",
+        "Numbers stay numbers, negative ones included",
+        "Tests cover the leads export and saved reports"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Done in round 22; found by the clients2 lane."
+    },
+    {
+      "id": "US-742",
+      "lane": "leads",
+      "round": 22,
+      "title": "The lead detail window is back inside its size budget",
+      "description": "With the leads and clients work combined, LeadDetailModal is 25.2 KB against a 25 KB budget. Measure again once the lanes that change it are in.",
+      "acceptanceCriteria": [
+        "dashboard-weight passes without a raised budget",
+        "What loads later does so only when it is opened"
+      ],
+      "priority": 1,
       "passes": false,
       "notes": "Found in round 22."
     }

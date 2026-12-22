@@ -17,6 +17,8 @@
 // Keep these imports inside the functions. A top-level import of either package
 // silently restores the regression.
 
+import { toCsv } from '@/lib/csv';
+
 export interface ExportData {
   headers: string[];
   rows: (string | number)[][];
@@ -45,29 +47,7 @@ export interface PDFReportOptions {
 export function exportToCSV(data: ExportData): void {
   const { headers, rows, title } = data;
 
-  // Create CSV content
-  let csvContent = '';
-
-  // Add title if provided
-  if (title) {
-    csvContent += `${title}\n\n`;
-  }
-
-  // Add headers
-  csvContent += headers.join(',') + '\n';
-
-  // Add rows
-  rows.forEach((row) => {
-    const escapedRow = row.map((cell) => {
-      // Escape cells containing commas or quotes
-      const cellStr = String(cell);
-      if (cellStr.includes(',') || cellStr.includes('"') || cellStr.includes('\n')) {
-        return `"${cellStr.replace(/"/g, '""')}"`;
-      }
-      return cellStr;
-    });
-    csvContent += escapedRow.join(',') + '\n';
-  });
+  const csvContent = toCsv([...(title ? [[title], []] : []), headers, ...rows]);
 
   // Create blob and download
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
