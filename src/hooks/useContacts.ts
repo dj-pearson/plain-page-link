@@ -184,7 +184,7 @@ export function contactName(c: { first_name: string; last_name?: string | null }
   return [c.first_name, c.last_name].filter(Boolean).join(' ');
 }
 
-function toHousehold(value: unknown): HouseholdMember[] {
+export function toHousehold(value: unknown): HouseholdMember[] {
   if (!Array.isArray(value)) return [];
   return value
     .filter((m): m is Record<string, unknown> => !!m && typeof m === 'object')

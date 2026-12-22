@@ -160,20 +160,33 @@ export async function decryptContactDetails(
   const ids = Array.from(new Set(contactIds.filter((id): id is string => !!id)));
   if (ids.length === 0) return out;
 
-  // pii-crypto takes at most 100 ids a call.
-  for (let i = 0; i < ids.length; i += 100) {
+  for (let i = 0; i < ids.length; i += DECRYPT_BATCH) {
     try {
-      const { data, error } = await invokePiiCrypto<{ contacts: DecryptedContactDetails[] }>({
-        op: 'decrypt_contacts',
-        contactIds: ids.slice(i, i + 100),
-      });
-      if (error || !data?.contacts) continue;
-      for (const contact of data.contacts) out.set(contact.id, contact);
+      for (const contact of await decryptContactBatch(ids.slice(i, i + DECRYPT_BATCH))) {
+        out.set(contact.id, contact);
+      }
     } catch {
       // Leave these rows without details rather than failing the list render.
     }
   }
   return out;
+}
+
+/** pii-crypto takes at most 100 ids a call. */
+export const DECRYPT_BATCH = 100;
+
+/**
+ * One call of decryptContactDetails that throws when it cannot answer, for a
+ * caller who must not mistake "could not be read" for "has none" (the export).
+ */
+export async function decryptContactBatch(ids: string[]): Promise<DecryptedContactDetails[]> {
+  const { data, error } = await invokePiiCrypto<{ contacts: DecryptedContactDetails[] }>({
+    op: 'decrypt_contacts',
+    contactIds: ids,
+  });
+  if (error) throw error;
+  if (!data?.contacts) throw new Error('pii-crypto returned an unexpected response');
+  return data.contacts;
 }
 
 /**
@@ -280,14 +293,28 @@ export async function findContactsMatchingDetails(details: {
   phone?: string | null;
   excludeContactId?: string | null;
 }): Promise<ContactMatchForDetails[]> {
+  return (await lookUpContactsByDetails(details)).matches;
+}
+
+/**
+ * The same lookup, also saying whether every client was compared. When
+ * `complete` is false some have no fingerprint yet, so no match does not mean
+ * there is no such client.
+ */
+export async function lookUpContactsByDetails(details: {
+  email?: string | null;
+  phone?: string | null;
+  excludeContactId?: string | null;
+}): Promise<{ matches: ContactMatchForDetails[]; complete: boolean }> {
   const email = details.email?.trim() || null;
   const phone = details.phone?.trim() || null;
-  if (!email && !phone) return [];
+  if (!email && !phone) return { matches: [], complete: true };
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DETAILS_BUDGET_MS);
   try {
     let matches: ContactMatchForDetails[] = [];
+    let complete = false;
     for (let round = 0; round < MAX_DETAILS_ROUNDS; round++) {
       const { data, error } = await invokePiiCrypto<{
         matches: ContactMatchForDetails[];
@@ -306,10 +333,11 @@ export async function findContactsMatchingDetails(details: {
         throw new Error('pii-crypto returned an unexpected response');
       }
       matches = data.matches;
+      complete = data.complete !== false;
       // A match found in an incomplete pass is already worth showing.
-      if (data.complete !== false || matches.length > 0) break;
+      if (complete || matches.length > 0) break;
     }
-    return matches;
+    return { matches, complete };
   } finally {
     clearTimeout(timer);
   }

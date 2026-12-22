@@ -679,6 +679,9 @@ interval for an import, a changed default and everyone who was there before.
 Spreadsheet imports go through the `import-contacts` edge function and
 `import_contacts()` (US-700), which skips people already there and applies the
 plan limit itself: the contacts limit trigger does not meter the service role.
+The export (`src/lib/contactExport.ts`, US-722) starts with the import template's
+columns, so a new import column goes in both. Search by email or phone asks
+pii-crypto for a whole value only (`useContactLookup`).
 Two records of one person are merged only by `merge_contacts(p_keep_id,
 p_remove_id, p_take)` (US-681, `useMergeContacts`), which carries an opt-out to
 the address kept. A new table that references `contacts` must be moved there;

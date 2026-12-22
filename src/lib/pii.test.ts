@@ -7,6 +7,7 @@ import {
   decryptOwnProfilePhone,
   findContactsMatchingLead,
   findContactsMatchingDetails,
+  lookUpContactsByDetails,
   indexOwnContacts,
 } from './pii';
 
@@ -302,6 +303,16 @@ describe('findContactsMatchingDetails (US-670)', () => {
   it('asks nothing when there is no email or phone', async () => {
     expect(await findContactsMatchingDetails({ email: ' ', phone: null })).toEqual([]);
     expect(invocations).toHaveLength(0);
+  });
+
+  it('says when some clients were not compared (US-722)', async () => {
+    matchReplies = [{ matches: [], complete: false }];
+    expect(await lookUpContactsByDetails({ phone: '5125550142' })).toEqual({
+      matches: [],
+      complete: false,
+    });
+    matchReplies = [{ matches: [], complete: true }];
+    expect((await lookUpContactsByDetails({ phone: '5125550142' })).complete).toBe(true);
   });
 
   it('asks again while fingerprinting, but stops at a match or after three rounds', async () => {

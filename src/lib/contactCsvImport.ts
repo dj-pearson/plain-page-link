@@ -428,21 +428,24 @@ export function buildRejectsCsv(file: ParsedFile, rejected: readonly RejectedRow
   ]);
 }
 
+/** Also the first columns of the client export (contactExport.ts), so it can be imported back. */
+export const TEMPLATE_HEADERS = [
+  'First name',
+  'Last name',
+  'Email',
+  'Phone',
+  'Birthday',
+  'Closing date',
+  'Tags',
+  'Address',
+  'City',
+  'State',
+  'ZIP',
+  'Notes',
+];
+
 export const TEMPLATE_CSV = toCsv([
-  [
-    'First name',
-    'Last name',
-    'Email',
-    'Phone',
-    'Birthday',
-    'Closing date',
-    'Tags',
-    'Address',
-    'City',
-    'State',
-    'ZIP',
-    'Notes',
-  ],
+  TEMPLATE_HEADERS,
   [
     'Dana',
     'Example',
