@@ -31,6 +31,21 @@ export const CLIENT_REPORTED_HINT =
 export const SERVER_FILTER_CAVEAT =
   'Browser reports stored before they were tagged (November 2026) still count as server-written.';
 
+/**
+ * The standing note on the admin page (US-668). The owner's decision was to
+ * leave the old rows as they are and say so. Two gaps let a signed-in person
+ * write rows that look like the server's:
+ *   - the audit-log function stored any action and risk level it was sent
+ *     (US-657), fixed by code that reached main on 2026-11-09 UTC;
+ *   - `log_audit_event` could be called straight from a browser until migration
+ *     20260930000001 took that right away (US-213). A database that got the
+ *     migration later was open until then, and the page cannot tell when.
+ */
+export const AUDIT_RELIABILITY_NOTE = {
+  title: 'Entries from before November 9, 2026 are less reliable',
+  body: 'Until then, someone signed in could add entries that look as if the server wrote them. Part of the fix is a database update (20260930000001). If it was applied after that date, entries up to the day it was applied are less reliable too. Older entries were left as they are.',
+};
+
 export function isAuditSourceFilter(value: string): value is AuditSourceFilter {
   return value === 'all' || value === 'server' || value === 'client';
 }
