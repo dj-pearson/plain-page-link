@@ -10937,9 +10937,9 @@
         "A template CSV can be downloaded and the empty Clients page leads with the import"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "parent": "US-129",
-      "notes": "From the 2026-12-21 deep dive (production checked read-only). Owns US-680's import half."
+      "notes": "From the 2026-12-21 deep dive (production checked read-only). Owns US-680's import half.\n\nClients page: upload a CSV, match columns, preview, import. import-contacts encrypts and hashes; import_contacts() skips people already there and holds the plan limit under a per-agent lock. A past closing date is stored as a yearly home anniversary. VERIFIED on the integrated branch: full vitest, both tsc, verify:schema, types check, build. NOT VERIFIED: the function against live Supabase auth and PostgREST. OWNER ACTIONS: apply 20261222000700_import_contacts.sql, rebuild the functions app, deploy the frontend, then try a 3-row file."
     },
     {
       "id": "US-701",
@@ -11150,6 +11150,21 @@
       "acceptanceCriteria": [
         "The button opens a working contact route",
         "Structured data marks a plan in stock only when it has a real price"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Follow-up found in round 21."
+    },
+    {
+      "id": "US-713",
+      "lane": "clients",
+      "round": 21,
+      "title": "The Clients page stops at 2,000 people",
+      "description": "The Clients list loads at most 2,000 rows while Professional allows 2,500 clients. Imports (US-700) make large lists likely, and the missing people are not mentioned.",
+      "acceptanceCriteria": [
+        "Every client the plan allows can be found by search and by scrolling",
+        "The count shown is the real total",
+        "The first load does not get slower for an agent with 50 clients"
       ],
       "priority": 2,
       "passes": false,
