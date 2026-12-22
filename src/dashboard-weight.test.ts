@@ -16,6 +16,7 @@ import {
   resolveKey,
   staticClosure,
   weighBeyond,
+  cssBeyond,
   bannedIn,
   type Manifest,
 } from '../scripts/check-dashboard-weight.mjs';
@@ -130,6 +131,24 @@ describe('dashboard-weight manifest helpers (US-535)', () => {
       'assets/LeadDetailModal-m.js',
       'assets/date-vendor-d.js',
     ]);
+  });
+
+  it('counts a stylesheet the route brings, its shared chunks included, and not one already loaded (US-548)', () => {
+    const styled: Manifest = {
+      ...manifest,
+      'index.html': { ...manifest['index.html'], css: ['assets/index.css'] },
+      'src/pages/dashboard/Overview.tsx': {
+        ...manifest['src/pages/dashboard/Overview.tsx'],
+        css: ['assets/index.css'],
+      },
+      '_date-vendor-d.js': { ...manifest['_date-vendor-d.js'], css: ['assets/calendar.css'] },
+    };
+    const base = ['index.html', 'src/components/layout/DashboardLayout.tsx'];
+    const size = () => 7;
+    expect(cssBeyond(styled, 'src/pages/dashboard/Overview.tsx', base, size)).toEqual([
+      { file: 'assets/calendar.css', bytes: 7 },
+    ]);
+    expect(cssBeyond(manifest, 'src/pages/dashboard/Overview.tsx', base, size)).toEqual([]);
   });
 
   it('flags a banned vendor chunk unless the route is allowed it', () => {
