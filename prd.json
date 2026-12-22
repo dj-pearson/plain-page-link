@@ -2139,8 +2139,8 @@
         "Tests cover the cadence trigger and the referral field; tsc, lint and test:run pass"
       ],
       "priority": 134,
-      "passes": false,
-      "notes": "Found by the 2026-09-03 product deep-dive (docs/reviews/PRODUCT_REVIEW_2026-09-03.md). Depends on US-128 and US-129. Keep the cadence defaults editable but not the stage list. Round 22: all done but US-731 (how did you hear about me), an owner decision."
+      "passes": true,
+      "notes": "Found by the 2026-09-03 product deep-dive (docs/reviews/PRODUCT_REVIEW_2026-09-03.md). Depends on US-128 and US-129. Keep the cadence defaults editable but not the stage list. Round 22: all done but US-731 (how did you hear about me), an owner decision.\n\nRound 23 (2026-12-22). Last part done as US-731; the owner chose step two, so the single-step contact form does not ask, and an open house sign-in keeps 'open house' as its source with the answer in the lead's details."
     },
     {
       "id": "US-135",
@@ -6440,8 +6440,8 @@
         "An agent with instant notifications learns the step-two answers without opening the dashboard, or the owner decides this is not wanted"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Needs an owner decision on whether a second email per lead is acceptable. (follow-up from US-409) OWNER DECISION 2026-12-22: yes, one short update."
+      "passes": true,
+      "notes": "Needs an owner decision on whether a second email per lead is acceptable. (follow-up from US-409) OWNER DECISION 2026-12-22: yes, one short update.\n\nRound 23 (2026-12-22). One short email per lead when step two adds details; follows the lead email setting and the plan lock."
     },
     {
       "id": "US-410",
@@ -6502,8 +6502,8 @@
         "Either accept refuses a second membership with a clear message, or TeamPage offers a team picker"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-411) OWNER DECISION 2026-12-22: one team each; leave existing doubles."
+      "passes": true,
+      "notes": "(follow-up from US-411) OWNER DECISION 2026-12-22: one team each; leave existing doubles.\n\nRound 23 (2026-12-22). A second team is refused on joining and creating; agents already on two keep both. Trigger in 20261224000420."
     },
     {
       "id": "US-412",
@@ -7318,8 +7318,8 @@
         "Transactional lead notifications are explicitly documented as not suppressed (or are, per owner decision)"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Needs an owner decision on which agent emails count as marketing. (follow-up from US-458) OWNER DECISION 2026-12-22: welcome and digest only; lead alerts keep going."
+      "passes": true,
+      "notes": "Needs an owner decision on which agent emails count as marketing. (follow-up from US-458) OWNER DECISION 2026-12-22: welcome and digest only; lead alerts keep going.\n\nRound 23 (2026-12-22). A bounced or spam-reporting agent address stops welcome and morning emails; lead alerts continue. Relies on the Resend webhook being set up."
     },
     {
       "id": "US-469",
@@ -11450,8 +11450,8 @@
         "The answer sets the lead's source"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "From the round 22 audit of older stories. OWNER DECISION 2026-12-22: optional, step two.",
+      "passes": true,
+      "notes": "From the round 22 audit of older stories. OWNER DECISION 2026-12-22: optional, step two.\n\nRound 23 (2026-12-22). Optional question on step two of buyer, seller and valuation forms; fills the lead source only when nothing was tracked.",
       "wave": 2,
       "dependsOn": []
     },
@@ -11653,8 +11653,8 @@
         "It can be changed in Settings"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Owner decision, 2026-12-22."
+      "passes": true,
+      "notes": "Owner decision, 2026-12-22.\n\nRound 23 (2026-12-22). Unticked optional box at signup (setup wizard for Google/Apple); date and wording stored; only agents who agreed are emailed. Needs 20261224000745; still off until ACTIVATION_NUDGES_ENABLED is true."
     },
     {
       "id": "US-746",
