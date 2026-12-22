@@ -196,8 +196,8 @@ describe('Clients page', () => {
           constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
             near = () => callback([{ isIntersecting: true }]);
           }
-          observe() {}
-          disconnect() {}
+          observe = vi.fn();
+          disconnect = vi.fn();
         }
       );
       renderWithProviders(<Clients />);

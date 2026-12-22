@@ -1,4 +1,4 @@
-import { lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { formatDistanceToNowWords } from '@/lib/relativeTime';
 import { AlertCircle, ChevronRight, Plus, RefreshCw, Search, Upload, Users } from 'lucide-react';
@@ -95,6 +95,47 @@ function NextTouch({ contact, now }: { contact: ContactSummary; now: Date }) {
   );
 }
 
+/** Memoised: drawing the next hundred must not draw the thousands above again. */
+const ClientRow = memo(function ClientRow({
+  contact: c,
+  now,
+  onOpen,
+}: {
+  contact: ContactSummary;
+  now: Date;
+  onOpen: (id: string) => void;
+}) {
+  const household = householdSummary(c.household);
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => onOpen(c.id)}
+        onPointerEnter={preloadContactDetail}
+        onFocus={preloadContactDetail}
+        className="flex min-h-[44px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
+      >
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium text-foreground">{contactName(c)}</span>
+            <Badge variant="secondary">{relationshipLabel(c.relationship)}</Badge>
+          </div>
+          {household && <p className="truncate text-sm text-muted-foreground">{household}</p>}
+          <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm">
+            <NextTouch contact={c} now={now} />
+            <span className="text-muted-foreground">
+              {c.last_contacted_at
+                ? `Last contacted ${formatDistanceToNowWords(new Date(c.last_contacted_at))} ago`
+                : 'Not contacted yet'}
+            </span>
+          </p>
+        </div>
+        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </button>
+    </li>
+  );
+});
+
 export default function Clients() {
   const { contacts, isLoading, error, refetch } = useContacts();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -123,11 +164,14 @@ export default function Clients() {
   // The open contact lives in the URL so the Overview widget can deep-link to it.
   const selectedId = searchParams.get('client');
 
-  const openContact = (id: string) => {
-    const next = new URLSearchParams(searchParams);
-    next.set('client', id);
-    setSearchParams(next);
-  };
+  const openContact = useCallback(
+    (id: string) => {
+      const next = new URLSearchParams(searchParams);
+      next.set('client', id);
+      setSearchParams(next);
+    },
+    [searchParams, setSearchParams]
+  );
 
   const closeContact = () => {
     const next = new URLSearchParams(searchParams);
@@ -344,42 +388,9 @@ export default function Clients() {
               className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card"
               aria-label="Clients"
             >
-              {filtered.slice(0, drawnCount).map((c) => {
-                const household = householdSummary(c.household);
-                return (
-                  <li key={c.id}>
-                    <button
-                      type="button"
-                      onClick={() => openContact(c.id)}
-                      onPointerEnter={preloadContactDetail}
-                      onFocus={preloadContactDetail}
-                      className="flex min-h-[44px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
-                    >
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-medium text-foreground">{contactName(c)}</span>
-                          <Badge variant="secondary">{relationshipLabel(c.relationship)}</Badge>
-                        </div>
-                        {household && (
-                          <p className="truncate text-sm text-muted-foreground">{household}</p>
-                        )}
-                        <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm">
-                          <NextTouch contact={c} now={now} />
-                          <span className="text-muted-foreground">
-                            {c.last_contacted_at
-                              ? `Last contacted ${formatDistanceToNowWords(new Date(c.last_contacted_at))} ago`
-                              : 'Not contacted yet'}
-                          </span>
-                        </p>
-                      </div>
-                      <ChevronRight
-                        className="h-5 w-5 shrink-0 text-muted-foreground"
-                        aria-hidden="true"
-                      />
-                    </button>
-                  </li>
-                );
-              })}
+              {filtered.slice(0, drawnCount).map((c) => (
+                <ClientRow key={c.id} contact={c} now={now} onOpen={openContact} />
+              ))}
             </ul>
           )}
           {notDrawn > 0 && (
