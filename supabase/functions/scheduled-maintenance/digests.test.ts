@@ -469,8 +469,9 @@ describe('scheduled-maintenance wiring (US-331)', () => {
   });
 
   it('agents with a zone get their own local edition (US-433)', () => {
-    expect(index).toMatch(/scheduleFor: \(timeZone, hour\) =>\s*digestSchedule\(now, \{ hour: hour \?\? localHour,[^}]*timeZone \}\)/);
-    expect(index).toMatch(/DIGEST_LOCAL_HOUR/);
+    expect(index).toMatch(/scheduleFor: \(timeZone, hour\) =>\s*digestSchedule\(now, \{ hour,[^}]*timeZone \}\)/);
+    // US-528: Settings shows the shared default, so nothing else may set it.
+    expect(index).not.toMatch(/DIGEST_LOCAL_HOUR/);
     expect(index).not.toMatch(/outside the digest window/);
     expect(store).toMatch(/notification_preferences, timezone/);
     expect(store).toMatch(/onConflict: 'digest_date,slot'/);

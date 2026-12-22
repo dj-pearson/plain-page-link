@@ -83,7 +83,6 @@ serve(async (req) => {
 
     const digestTimes = {
       hourUtc: Number.parseInt(Deno.env.get('DIGEST_HOUR_UTC') ?? '', 10),
-      localHour: Number.parseInt(Deno.env.get('DIGEST_LOCAL_HOUR') ?? '', 10),
       catchUpHours: Number.parseInt(Deno.env.get('DIGEST_CATCHUP_HOURS') ?? '', 10),
       force: asked.forceDigest,
     };
@@ -250,7 +249,7 @@ serve(async (req) => {
     //    DIGEST_CATCHUP_HOURS later make up a missed run (US-331); digest_log
     //    keeps it to one per agent per day. POST {"force_digest": true} runs
     //    it now (still once per agent per day). US-433: an agent with a time
-    //    zone gets it at DIGEST_LOCAL_HOUR on their own clock instead, so some
+    //    zone gets it at 7am (_shared/digest-hour.ts) on their own clock instead, so some
     //    agent's edition is due in most hours and every run pages through
     //    the profiles. US-518: an agent may choose that hour (5 to 10) in
     //    notification_preferences.digest_hour.
@@ -258,7 +257,7 @@ serve(async (req) => {
     results.push(
       await run('digests', async () => {
         const now = new Date();
-        const { hourUtc, localHour, catchUpHours, force } = digestTimes;
+        const { hourUtc, catchUpHours, force } = digestTimes;
         const schedule = digestSchedule(now, { hour: hourUtc, catchUpHours, force });
         // Editions an earlier clean pass completed today are skipped without
         // reading their agents' leads (digest_runs, US-354); a forced run
@@ -266,7 +265,7 @@ serve(async (req) => {
         const report = await runDigests(supabaseDigestStore(supabase), {
           schedule,
           scheduleFor: (timeZone, hour) =>
-            digestSchedule(now, { hour: hour ?? localHour, catchUpHours, force, timeZone }),
+            digestSchedule(now, { hour, catchUpHours, force, timeZone }),
           siteUrl: getSiteUrl(),
           useRunMarker: !force,
         });
