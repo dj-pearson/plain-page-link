@@ -1262,6 +1262,7 @@ export type Database = {
         Row: {
           contact_id: string;
           created_at: string;
+          deal_id: string | null;
           event_date: string;
           id: string;
           kind: string;
@@ -1277,6 +1278,7 @@ export type Database = {
         Insert: {
           contact_id: string;
           created_at?: string;
+          deal_id?: string | null;
           event_date: string;
           id?: string;
           kind?: string;
@@ -1292,6 +1294,7 @@ export type Database = {
         Update: {
           contact_id?: string;
           created_at?: string;
+          deal_id?: string | null;
           event_date?: string;
           id?: string;
           kind?: string;
@@ -1310,6 +1313,13 @@ export type Database = {
             columns: ['contact_id'];
             isOneToOne: false;
             referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'contact_key_dates_deal_id_fkey';
+            columns: ['deal_id'];
+            isOneToOne: false;
+            referencedRelation: 'deals';
             referencedColumns: ['id'];
           },
           {
@@ -1593,6 +1603,7 @@ export type Database = {
       deals: {
         Row: {
           actual_close_date: string | null;
+          before_close: Json | null;
           commission_type: string | null;
           commission_value: number | null;
           contact_id: string | null;
@@ -1621,6 +1632,7 @@ export type Database = {
         };
         Insert: {
           actual_close_date?: string | null;
+          before_close?: Json | null;
           commission_type?: string | null;
           commission_value?: number | null;
           contact_id?: string | null;
@@ -1649,6 +1661,7 @@ export type Database = {
         };
         Update: {
           actual_close_date?: string | null;
+          before_close?: Json | null;
           commission_type?: string | null;
           commission_value?: number | null;
           contact_id?: string | null;
@@ -3053,11 +3066,13 @@ export type Database = {
           call_outcome: string | null;
           content: string | null;
           created_at: string | null;
+          deal_id: string | null;
+          deal_task: string | null;
           email_recipient: string | null;
           email_subject: string | null;
           id: string;
           is_internal: boolean | null;
-          lead_id: string;
+          lead_id: string | null;
           meeting_location: string | null;
           meeting_scheduled_at: string | null;
           meeting_type: string | null;
@@ -3078,11 +3093,13 @@ export type Database = {
           call_outcome?: string | null;
           content?: string | null;
           created_at?: string | null;
+          deal_id?: string | null;
+          deal_task?: string | null;
           email_recipient?: string | null;
           email_subject?: string | null;
           id?: string;
           is_internal?: boolean | null;
-          lead_id: string;
+          lead_id?: string | null;
           meeting_location?: string | null;
           meeting_scheduled_at?: string | null;
           meeting_type?: string | null;
@@ -3103,11 +3120,13 @@ export type Database = {
           call_outcome?: string | null;
           content?: string | null;
           created_at?: string | null;
+          deal_id?: string | null;
+          deal_task?: string | null;
           email_recipient?: string | null;
           email_subject?: string | null;
           id?: string;
           is_internal?: boolean | null;
-          lead_id?: string;
+          lead_id?: string | null;
           meeting_location?: string | null;
           meeting_scheduled_at?: string | null;
           meeting_type?: string | null;
@@ -3122,6 +3141,13 @@ export type Database = {
           user_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: 'lead_activities_deal_id_fkey';
+            columns: ['deal_id'];
+            isOneToOne: false;
+            referencedRelation: 'deals';
+            referencedColumns: ['id'];
+          },
           {
             foreignKeyName: 'lead_activities_lead_id_fkey';
             columns: ['lead_id'];
@@ -9616,6 +9642,10 @@ export type Database = {
         Args: { p_weeks?: number };
         Returns: Record<string, unknown>[];
       };
+      add_deal_review_task: {
+        Args: { _deal_id: string; _time_zone: string };
+        Returns: boolean;
+      };
       analytics_summary: {
         Args: { p_since: string; p_tz?: string; p_until?: string };
         Returns: Json;
@@ -9726,6 +9756,19 @@ export type Database = {
         Args: { _agent_email_hash: string; _email_hash: string; _user_id: string };
         Returns: Json;
       };
+      close_deal: {
+        Args: {
+          p_close_date: string;
+          p_deal_id: string;
+          p_final_price: number;
+          p_listing_id?: string;
+          p_mark_listing_sold?: boolean;
+          p_property_address: string;
+          p_time_zone?: string;
+        };
+        Returns: Json;
+      };
+      complete_deal_task: { Args: { p_task_id: string }; Returns: boolean };
       complete_workflow_execution: {
         Args: {
           p_error_message?: string;
@@ -9739,6 +9782,15 @@ export type Database = {
       consume_plan_quota: {
         Args: { _count?: number; _key: string; _user_id: string };
         Returns: Json;
+      };
+      deal_anniversary_label: {
+        Args: { _address: string; _closed_on: string; _side: string };
+        Returns: string;
+      };
+      deal_listing_price: { Args: { _price: number }; Returns: string };
+      deal_review_due: {
+        Args: { _closed_on: string; _time_zone: string };
+        Returns: string;
       };
       decrement_profile_leads: {
         Args: { _profile_id: string };
@@ -10184,6 +10236,10 @@ export type Database = {
       refresh_unified_analytics: {
         Args: { p_end_date: string; p_start_date: string; p_user_id: string };
         Returns: number;
+      };
+      reopen_deal: {
+        Args: { p_deal_id: string; p_restore_listing?: boolean };
+        Returns: undefined;
       };
       request_account_deletion: {
         Args: {

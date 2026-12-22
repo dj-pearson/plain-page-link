@@ -25,6 +25,7 @@ import { SectionLoadError } from '@/components/dashboard/SectionLoadError';
 import { dealClientName, useDealHistory, useDeals, type Deal } from '@/hooks/useDeals';
 import { formatDate } from '@/lib/dateFormat';
 import { dealStageLabel, describeDealChange } from '@/lib/deals';
+import { DealOutcome } from './DealOutcome';
 import { DealForm, toDealInput, valuesFromDeal, type DealFormValues } from './DealForm';
 import { MatchingListings } from './MatchingListings';
 
@@ -75,6 +76,7 @@ export function DealDetailDialog({ deal, onClose }: { deal: Deal; onClose(): voi
               )}
             </DialogDescription>
           </DialogHeader>
+          <DealOutcome deal={deal} onDone={onClose} />
           <DealForm defaults={valuesFromDeal(deal)} isEditing onSubmit={save} onCancel={onClose} />
           {deal.side === 'buy' && deal.contact_id && <MatchingListings dealId={deal.id} />}
           <History deal={deal} />

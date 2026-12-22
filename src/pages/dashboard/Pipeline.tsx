@@ -20,6 +20,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { LazyModal } from '@/components/profile/LazyModal';
+import { ClosedDeals } from '@/components/deals/ClosedDeals';
 import {
   DEALS_LIMIT,
   dealClientName,
@@ -193,6 +194,8 @@ export default function Pipeline() {
           ))}
         </Tabs>
       )}
+
+      {!isLoading && !error && <ClosedDeals />}
 
       {isStarting && (
         <LazyModal onClose={close}>
