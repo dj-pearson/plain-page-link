@@ -138,6 +138,7 @@ describe('SECTIONS (US-269)', () => {
       'deals',
       'deal_stage_history',
       'appointments',
+      'listing_private_prices',
     ]) {
       expect(tables).toContain(t);
     }
@@ -164,7 +165,7 @@ describe('supabaseExportReader (US-704)', () => {
 
   it('exports deals and appointments as empty while the database has no such table', async () => {
     const reader = answering(missing);
-    for (const key of ['deals', 'dealStageHistory', 'appointments']) {
+    for (const key of ['deals', 'dealStageHistory', 'appointments', 'hiddenSalePrices']) {
       expect(await reader.page(spec(key), 'u', 0, 9)).toEqual({ data: [], error: null });
     }
   });

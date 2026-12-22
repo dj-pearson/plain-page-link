@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -26,6 +27,7 @@ import {
 import { useListings } from '@/hooks/useListings';
 import { dealClientName, type Deal } from '@/hooks/useDeals';
 import { dealErrorMessage, useCloseDeal, type CloseDealResult } from '@/hooks/useCloseDeal';
+import { useSalePricePrivacy } from '@/hooks/useSalePricePrivacy';
 import { formatDate } from '@/lib/dateFormat';
 import { parseAmount } from '@/lib/deals';
 import { calendarDateInDays, parseCalendarDate, todayCalendarDate } from '@/lib/localDate';
@@ -104,6 +106,15 @@ export function CloseDealDialog({
   const marksSold = isSale && !isCorrection && (!!deal.listing_id || listingId !== NONE);
   const day = reviewDay(closeDate);
 
+  // Asked only where it can be kept: the listing is or becomes sold, and the
+  // database can hide a price (US-747). Ticked unless it is hidden already.
+  const privacy = useSalePricePrivacy();
+  const [showPriceEdit, setShowPriceEdit] = useState<boolean | null>(null);
+  const listing = linked ?? candidates.find((l) => l.id === listingId);
+  const asksShowPrice =
+    privacy.isAvailable && (marksSold || (isSale && isCorrection && linked?.status === 'sold'));
+  const showPrice = showPriceEdit ?? !listing?.price_private;
+
   const chooseListing = (id: string) => {
     setListingId(id);
     const listing = candidates.find((l) => l.id === id);
@@ -133,6 +144,7 @@ export function CloseDealDialog({
         address: address.trim(),
         listingId: listingId === NONE ? undefined : listingId,
         markListingSold,
+        ...(asksShowPrice && { showPrice }),
       });
       if (savesHome && deal.contact_id) {
         try {
@@ -245,6 +257,25 @@ export function CloseDealDialog({
             {errorText('address')}
           </div>
 
+          {asksShowPrice && (
+            <div className="flex items-start gap-3">
+              <Checkbox
+                id="close-show-price"
+                checked={showPrice}
+                onCheckedChange={(checked) => setShowPriceEdit(checked === true)}
+                aria-describedby="close-show-price-help"
+                className="mt-0.5"
+              />
+              <div className="space-y-1">
+                <Label htmlFor="close-show-price">Show the price publicly</Label>
+                <p id="close-show-price-help" className="text-sm text-muted-foreground">
+                  Untick it if sale prices are private in your state or your client asked. Visitors
+                  then see the home as sold, with no sale price and no asking price.
+                </p>
+              </div>
+            </div>
+          )}
+
           {!isSale && !isCorrection && deal.contact_id && (
             <NewHomeAddress
               contactId={deal.contact_id}
@@ -276,7 +307,9 @@ export function CloseDealDialog({
                   {marksSold && (
                     <li>
                       marks {linked ? linked.address : 'your listing'} sold, so your public page
-                      shows it as sold for this price
+                      {asksShowPrice && !showPrice
+                        ? 'shows it as sold, with no price'
+                        : 'shows it as sold for this price'}
                     </li>
                   )}
                   {day && <li>adds a follow-up to ask for a review on {day}</li>}
@@ -319,7 +352,12 @@ export function CloseDealDialog({
             >
               Cancel
             </Button>
-            <Button type="submit" className="min-h-[44px]" disabled={isPending}>
+            <Button
+              type="submit"
+              className="min-h-[44px]"
+              // A seller's closing waits until the price question can be asked.
+              disabled={isPending || (isSale && privacy.isLoading)}
+            >
               {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
               {isCorrection ? 'Save corrections' : 'Mark closed'}
             </Button>
