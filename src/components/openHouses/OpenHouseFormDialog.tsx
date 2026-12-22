@@ -45,6 +45,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { OPEN_HOUSE_LISTING_STATUSES } from '@/lib/listingStatus';
 import { useListings } from '@/hooks/useListings';
 import { formatOpenHouseAddress, useOpenHouses, type OpenHouse } from '@/hooks/useOpenHouses';
 
@@ -54,9 +55,6 @@ interface OpenHouseFormDialogProps {
   openHouse?: OpenHouse | null;
   defaultListingId?: string;
 }
-
-/** A listing can host an open house while it is still on the market. */
-const SCHEDULABLE_STATUSES = new Set(['active', 'pending', 'under_contract']);
 
 const baseSchema = z
   .object({
@@ -161,7 +159,7 @@ export function OpenHouseFormDialog({
       listings
         .filter(
           (l) =>
-            SCHEDULABLE_STATUSES.has(l.status ?? '') ||
+            OPEN_HOUSE_LISTING_STATUSES.has(l.status ?? '') ||
             // Keep the current listing selectable when editing, even if it has
             // since sold.
             l.id === openHouse?.listing_id

@@ -9,6 +9,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 
 const h = vi.hoisted(() => ({ result: {} as Record<string, unknown> }));
 
+vi.mock('@/hooks/useOpenHouseBadges', () => ({ useOpenHouseBadges: () => ({}) }));
 vi.mock('@/hooks/usePublicProfile', () => ({ usePublicProfile: () => h.result }));
 vi.mock('@/hooks/useProfileTracking', () => ({
   useProfileTracking: vi.fn(),

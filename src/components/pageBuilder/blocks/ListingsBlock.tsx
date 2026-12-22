@@ -7,7 +7,8 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ListingsBlockConfig } from '@/types/pageBuilder';
 import { Badge } from '@/components/ui/badge';
-import { Bed, Bath, Square, MapPin } from 'lucide-react';
+import { Bed, Bath, CalendarDays, Square, MapPin } from 'lucide-react';
+import { useOpenHouseBadges } from '@/hooks/useOpenHouseBadges';
 import { supabase } from '@/integrations/supabase/client';
 import { logger } from '@/lib/logger';
 import { LISTINGS_BLOCK_COLUMNS, type ListingsBlockRow } from '@/lib/listingColumns';
@@ -97,6 +98,7 @@ export function ListingsBlock({
 }: ListingsBlockProps) {
   const [listings, setListings] = useState<Listing[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const openHouses = useOpenHouseBadges(userId);
 
   useEffect(() => {
     async function fetchListings() {
@@ -210,6 +212,12 @@ export function ListingsBlock({
 
               {/* Content */}
               <div className="p-4 space-y-2">
+                {openHouses[listing.id] && (
+                  <p className="mb-0 flex items-start gap-1.5 rounded-md bg-amber-100 px-2.5 py-1.5 text-xs font-semibold text-amber-950">
+                    <CalendarDays className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    Open house {openHouses[listing.id]}
+                  </p>
+                )}
                 {/* Price */}
                 {config.showPrices && (
                   <p className="text-2xl font-bold text-primary">

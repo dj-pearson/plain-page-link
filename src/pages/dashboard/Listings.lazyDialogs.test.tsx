@@ -49,6 +49,21 @@ vi.mock('@/components/UpgradeModal', () => {
   };
 });
 
+vi.mock('@/components/openHouses/OpenHouseFormDialog', () => {
+  loaded.add('open-house');
+  return {
+    OpenHouseFormDialog: ({ defaultListingId }: { defaultListingId?: string }) => (
+      <div role="dialog" aria-label={`Schedule form for ${defaultListingId}`} />
+    ),
+  };
+});
+vi.mock('@/hooks/usePlanUsage', () => ({
+  usePlanUsage: () => ({
+    planName: 'Free',
+    status: () => ({ level: canAdd.value ? 'ok' : 'locked' }),
+  }),
+}));
+
 vi.mock('@/hooks/useListingViewStats', () => ({
   useListingViewStats: () => ({ stats: {}, isReady: true, isLoading: false, isError: false }),
 }));
@@ -131,6 +146,22 @@ describe('Listings dialogs load on first open (US-412)', () => {
     renderWithProviders(<Listings />);
     await user.click(screen.getByRole('button', { name: 'Edit 1 First St' }));
     expect(await screen.findByRole('dialog', { name: 'Edit listing' })).toBeInTheDocument();
+  });
+
+  it('schedules an open house with the listing already chosen (US-720)', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Listings />);
+    await user.click(screen.getByRole('button', { name: 'Schedule open house at 1 First St' }));
+    expect(await screen.findByRole('dialog', { name: 'Schedule form for a' })).toBeInTheDocument();
+  });
+
+  it('offers an upgrade instead when the plan has no open houses (US-720)', async () => {
+    canAdd.value = false;
+    const user = userEvent.setup();
+    renderWithProviders(<Listings />);
+    await user.click(screen.getByRole('button', { name: 'Schedule open house at 1 First St' }));
+    expect(await screen.findByRole('dialog', { name: 'Upgrade' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /Schedule form/ })).not.toBeInTheDocument();
   });
 
   it('opens the upgrade dialog when the plan is full', async () => {

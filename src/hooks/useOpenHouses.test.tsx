@@ -12,13 +12,13 @@ vi.mock('@/integrations/supabase/client', () => ({
 import { usePublicOpenHouse } from './useOpenHouses';
 
 const read = async () => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
   const { result } = renderHook(() => usePublicOpenHouse('oh1'), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     ),
   });
-  await waitFor(() => expect(result.current.isLoading).toBe(false));
+  await waitFor(() => expect(result.current.isPending).toBe(false));
   return result.current;
 };
 
@@ -31,6 +31,7 @@ describe('usePublicOpenHouse (US-661)', () => {
         Promise.resolve({ data: null, error: null, ...answers[name] })
       );
     answers.get_public_open_house = { data: [] };
+    localStorage.clear();
   });
 
   it('gives the open house, asking nothing more', async () => {
@@ -51,5 +52,32 @@ describe('usePublicOpenHouse (US-661)', () => {
     const { data, isError } = await read();
     expect(data).toBeNull();
     expect(isError).toBe(false);
+  });
+
+  // US-719: a tablet reloaded where there is no signal.
+  it('goes on with the open house it last read when there is no connection', async () => {
+    const endsAt = new Date(Date.now() + 3_600_000).toISOString();
+    answers.get_public_open_house = { data: [{ id: 'oh1', ends_at: endsAt }] };
+    await read();
+    answers.get_public_open_house = {
+      data: null,
+      error: { message: 'TypeError: Failed to fetch' },
+    };
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    expect((await read()).data).toEqual({ id: 'oh1', ends_at: endsAt });
+    vi.restoreAllMocks();
+  });
+
+  it('forgets it once the server says it is not taking sign-ins', async () => {
+    const endsAt = new Date(Date.now() + 3_600_000).toISOString();
+    answers.get_public_open_house = { data: [{ id: 'oh1', ends_at: endsAt }] };
+    await read();
+    answers.get_public_open_house = { data: [] };
+    await read();
+    answers.get_public_open_house = {
+      data: null,
+      error: { message: 'TypeError: Failed to fetch' },
+    };
+    expect((await read()).isError).toBe(true);
   });
 });

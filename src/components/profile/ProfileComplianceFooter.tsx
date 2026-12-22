@@ -5,6 +5,7 @@
  * disclosure the profile carries.
  */
 import { poweredByUrl } from '@/lib/signupIntent';
+import { EqualHousingMark } from './EqualHousingMark';
 
 interface ProfileComplianceFooterProps {
   profile: {
@@ -25,27 +26,7 @@ export function ProfileComplianceFooter({ profile, showBranding }: ProfileCompli
       <div className="text-center px-3 sm:px-4">
         {/* Equal Housing Opportunity Logo */}
         <div className="flex justify-center mb-2 sm:mb-3">
-          <svg
-            className="h-8 w-8 sm:h-10 sm:w-10 text-blue-600"
-            viewBox="0 0 100 100"
-            fill="currentColor"
-            role="img"
-            aria-label="Equal Housing Opportunity"
-          >
-            {/* Simple Equal Housing symbol */}
-            <circle cx="50" cy="50" r="45" stroke="currentColor" strokeWidth="3" fill="none" />
-            <rect
-              x="30"
-              y="20"
-              width="40"
-              height="60"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="3"
-            />
-            <line x1="35" y1="45" x2="65" y2="45" stroke="currentColor" strokeWidth="3" />
-            <line x1="35" y1="55" x2="65" y2="55" stroke="currentColor" strokeWidth="3" />
-          </svg>
+          <EqualHousingMark className="h-8 w-8 sm:h-10 sm:w-10 text-blue-600" />
         </div>
 
         {/* Equal Housing Statement */}

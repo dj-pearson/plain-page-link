@@ -736,6 +736,13 @@ Kiosk sign-ins are leads (`lead_type = 'open_house'`, `leads.open_house_id`)
 submitted through `submit-lead`, which refuses them from 12 hours after `ends_at`
 (US-661, `_shared/open-house-sign-in.ts`). `listings.open_house_date` /
 `open_house_end_date` are superseded and no longer written.
+A sign-in taken without a signal waits on the tablet (US-719,
+`src/lib/openHouseSignInQueue.ts`) and is judged by when the guest signed in:
+`held_ms`, at most 72 hours, so the link still closes for good at end + 12h + 72h.
+`submission_id` makes the lead's own id, so a resend can never add a second lead.
+The flyer and sign (US-720) print from `/dashboard/open-houses/:id/print`, which
+names its columns and never selects `private_notes`. Listing cards say when the
+next one is through `useOpenHouseBadges`, public open houses only.
 
 **workflows** — follow-up sequences (US-705). `nodes` / `edges` (jsonb) hold one
 trigger and a straight line of steps; what may be in them, the words a message

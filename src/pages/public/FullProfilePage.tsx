@@ -15,6 +15,7 @@ import { StickyActionBar } from '@/components/profile/StickyActionBar';
 import { STICKY_BAR_CONTENT_CLEARANCE } from '@/components/profile/stickyActionBarLayout';
 import { QuickNav } from '@/components/profile/QuickNav';
 import CustomLinks from '@/components/profile/CustomLinks';
+import { useOpenHouseBadges } from '@/hooks/useOpenHouseBadges';
 import { UpcomingOpenHouses } from '@/components/profile/UpcomingOpenHouses';
 import { useProfileTracking, trackLinkClick } from '@/hooks/useProfileTracking';
 import { trackContactTap } from '@/lib/analyticsEvents';
@@ -127,6 +128,9 @@ export default function FullProfilePage() {
   useProfileTracking(profileId, slug || '');
   // Plans with removeBranding hide "Powered by AgentBio" (20260923000002).
   const showBranding = useProfileShowsBranding(data?.profile?.id);
+  const openHouseBadges = useOpenHouseBadges(
+    data?.settings?.show_listings === false ? null : data?.profile?.id
+  );
   // The agent's custom CSS, sanitised and scoped (US-514); '' for none.
   const customCss = useProfileCustomCss(data?.profile?.id);
 
@@ -514,6 +518,7 @@ export default function FullProfilePage() {
                 <section className="pt-4 sm:pt-6">
                   <FeaturedListingsCarousel
                     listings={activeListings}
+                    openHouses={openHouseBadges}
                     listingHref={listingHref}
                     autoRotate={true}
                     interval={4000}
@@ -526,6 +531,7 @@ export default function FullProfilePage() {
                 <section id="listings" className="pt-4 sm:pt-6 scroll-mt-16 sm:scroll-mt-20">
                   <ListingGallery
                     listings={activeListings}
+                    openHouses={openHouseBadges}
                     title="All Properties"
                     listingHref={listingHref}
                   />

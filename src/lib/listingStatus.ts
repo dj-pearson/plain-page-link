@@ -79,6 +79,9 @@ export const LISTING_STATUSES: ListingStatus[] = [
 /** Statuses that close a listing out, and so record a sold/closed date. */
 export const CLOSED_LISTING_STATUSES = new Set(['sold']);
 
+/** A listing can host an open house while it is still on the market. */
+export const OPEN_HOUSE_LISTING_STATUSES = new Set(['active', 'pending', 'under_contract']);
+
 export function listingStatusLabel(value: string | null | undefined): string {
   return LISTING_STATUSES.find((s) => s.value === value)?.label ?? 'Active';
 }

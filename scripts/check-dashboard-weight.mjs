@@ -86,6 +86,8 @@ export const DASHBOARD_ROUTES = [
   { src: 'src/pages/dashboard/Clients.tsx', maxKb: 18 },
   { src: 'src/pages/dashboard/Pipeline.tsx', maxKb: 13 },
   { src: 'src/pages/dashboard/OpenHouses.tsx', maxKb: 33 },
+  // The printable flyer and sign (US-720): 17.4 measured, qrcode.react 5.5 of it.
+  { src: 'src/pages/dashboard/OpenHousePrint.tsx', maxKb: 20 },
   { src: 'src/pages/dashboard/Profile.tsx', maxKb: 18 },
   { src: 'src/pages/dashboard/Theme.tsx', maxKb: 23 },
   { src: 'src/pages/dashboard/Links.tsx', maxKb: 18 },
@@ -174,7 +176,9 @@ export function resolveKey(manifest, src) {
   }
   if (candidates.size === 1) return [...candidates][0];
   if (candidates.size > 1) {
-    throw new Error(`${src}: ${candidates.size} dynamic chunks named ${name} (${[...candidates].join(', ')})`);
+    throw new Error(
+      `${src}: ${candidates.size} dynamic chunks named ${name} (${[...candidates].join(', ')})`
+    );
   }
   throw new Error(`${src}: not in the manifest and no dynamically imported chunk is named ${name}`);
 }
@@ -256,7 +260,11 @@ function main() {
 
   for (const route of DASHBOARD_ROUTES) {
     const key = resolveKey(manifest, route.src);
-    const base = [entry, ...(route.isLayout ? [] : [layout]), ...(route.beyond ?? []).map((src) => resolveKey(manifest, src))];
+    const base = [
+      entry,
+      ...(route.isLayout ? [] : [layout]),
+      ...(route.beyond ?? []).map((src) => resolveKey(manifest, src)),
+    ];
     const files = weighBeyond(manifest, key, base, sizeOf).filter((f) => f.file.endsWith('.js'));
     const bytes = files.reduce((total, f) => total + f.bytes, 0);
     const label = basename(route.src, extname(route.src));
@@ -281,7 +289,9 @@ function main() {
         .slice(0, 6)
         .map((f) => `${basename(f.file)} ${kb(f.bytes)}`)
         .join(', ');
-      failures.push(`${label}: ${kb(bytes)} KB, over its ${route.maxKb} KB budget. Heaviest: ${top}`);
+      failures.push(
+        `${label}: ${kb(bytes)} KB, over its ${route.maxKb} KB budget. Heaviest: ${top}`
+      );
     }
     if (cssOver) {
       const names = css.map((f) => `${basename(f.file)} ${kb(f.bytes)}`).join(', ');

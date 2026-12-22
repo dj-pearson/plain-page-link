@@ -34,6 +34,12 @@ vi.mock('@/hooks/useOpenHouses', () => ({
     [l.address, l.city, [l.state, l.zip_code].filter(Boolean).join(' ')].filter(Boolean).join(', '),
 }));
 
+const holdMock = vi.fn();
+let waiting = 0;
+vi.mock('@/hooks/useHeldSignIns', () => ({
+  useHeldSignIns: () => ({ waiting, lost: 0, hold: holdMock, clearLost: vi.fn() }),
+}));
+
 // The tablet's own zone (US-669): left on Denver, an hour behind the agent.
 let deviceZone: string | null = 'America/Denver';
 vi.mock('@/lib/timeZone', async (importOriginal) => ({
@@ -90,6 +96,8 @@ describe('OpenHouseSignIn', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-03T19:00:00Z') });
     submitMock.mockReset();
     submitMock.mockResolvedValue(undefined);
+    holdMock.mockReset().mockResolvedValue(undefined);
+    waiting = 0;
     hookResult = { data: openHouseRow, isLoading: false, isError: false };
   });
 
@@ -152,19 +160,22 @@ describe('OpenHouseSignIn', () => {
     await user.click(screen.getByRole('button', { name: /^sign in$/i }));
 
     await waitFor(() => expect(submitMock).toHaveBeenCalledTimes(1));
-    expect(submitMock).toHaveBeenCalledWith({
-      agentId: AGENT_ID,
-      openHouseId: OPEN_HOUSE_ID,
-      name: 'Dana Rivers',
-      email: 'dana@example.com',
-      phone: '555-123-4567',
-      hasAgent: false,
-      preapproved: true,
-      timeline: '0-3 months',
-      heardFrom: 'Sign',
-      // US-220: an empty honeypot and the time the form was open.
-      spam: { _hp: '', _elapsed_ms: expect.any(Number) },
-    });
+    expect(submitMock).toHaveBeenCalledWith(
+      {
+        agentId: AGENT_ID,
+        openHouseId: OPEN_HOUSE_ID,
+        name: 'Dana Rivers',
+        email: 'dana@example.com',
+        phone: '555-123-4567',
+        hasAgent: false,
+        preapproved: true,
+        timeline: '0-3 months',
+        heardFrom: 'Sign',
+        // US-220: an empty honeypot and the time the form was open.
+        spam: { _hp: '', _elapsed_ms: expect.any(Number) },
+      },
+      { submissionId: expect.any(String) }
+    );
   });
 
   it('maps "Not yet" to preapproved false and leaves unanswered questions out', async () => {
@@ -295,5 +306,75 @@ describe('OpenHouseSignIn', () => {
     expect(
       await screen.findByRole('heading', { name: 'This open house has ended' })
     ).toBeInTheDocument();
+  });
+
+  describe('without a signal (US-719)', () => {
+    const signIn = () => fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
+
+    it('keeps the sign-in on the device, thanks the visitor and clears the form', async () => {
+      submitMock.mockRejectedValue(new TypeError('Failed to fetch'));
+      renderPage();
+      fillRequired();
+      signIn();
+      fireEvent.click(await screen.findByRole('button', { name: /next visitor/i }));
+
+      expect(holdMock).toHaveBeenCalledTimes(1);
+      const held = holdMock.mock.calls[0][0];
+      expect(held.signIn).toEqual(submitMock.mock.calls[0][0]);
+      // The same id as the attempt that got no answer: it may have arrived.
+      expect(held.id).toBe(submitMock.mock.calls[0][1].submissionId);
+      expect(held.takenAt).toBe(Date.now());
+      expect(screen.getByLabelText(/^email/i)).toHaveValue('');
+    });
+
+    it('never keeps one that was refused, and sends a second try under the same id', async () => {
+      submitMock.mockRejectedValue(new Error('Something else'));
+      renderPage();
+      fillRequired();
+      signIn();
+      await screen.findByRole('alert');
+      signIn();
+      await waitFor(() => expect(submitMock).toHaveBeenCalledTimes(2));
+      expect(holdMock).not.toHaveBeenCalled();
+      const [first, second] = submitMock.mock.calls.map((c) => c[1].submissionId);
+      expect(second).toBe(first);
+
+      // Different details are a different sign-in.
+      await waitFor(() => expect(screen.getByRole('button', { name: /^sign in$/i })).toBeEnabled());
+      fillRequired('Dana Rivers', 'dana@example.org');
+      signIn();
+      await waitFor(() => expect(submitMock).toHaveBeenCalledTimes(3));
+      expect(submitMock.mock.calls[2][1].submissionId).not.toBe(first);
+    });
+
+    it('says so when the device cannot keep it, and leaves the details in place', async () => {
+      submitMock.mockRejectedValue(new TypeError('Failed to fetch'));
+      holdMock.mockRejectedValue(new Error('no storage'));
+      renderPage();
+      fillRequired();
+      signIn();
+      expect(await screen.findByRole('alert')).toHaveTextContent(/let the agent know/i);
+      expect(screen.getByLabelText(/^email/i)).toHaveValue('dana@example.com');
+    });
+
+    it('refuses a phone number submit-lead would refuse later, when the visitor is gone', () => {
+      renderPage();
+      fillRequired();
+      fireEvent.change(screen.getByLabelText(/^phone/i), { target: { value: '12' } });
+      signIn();
+      expect(screen.getByText(/valid phone number/i)).toBeInTheDocument();
+      expect(submitMock).not.toHaveBeenCalled();
+    });
+
+    it('shows how many are waiting, on the ended page too', () => {
+      waiting = 2;
+      const { unmount } = renderPage();
+      expect(screen.getByText(/^2 sign-ins are waiting for a connection/)).toBeInTheDocument();
+      unmount();
+      waiting = 1;
+      hookResult = { data: 'ended', isLoading: false, isError: false };
+      renderPage();
+      expect(screen.getByText(/^1 sign-in is waiting/)).toBeInTheDocument();
+    });
   });
 });
