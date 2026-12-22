@@ -26,6 +26,9 @@ const CLAIM_MODULES = [
   'src/config/competitors.ts',
   'src/config/marketing-claims.ts',
   'src/lib/planCardCopy.ts',
+  // US-585.
+  'src/config/pricing-plans.ts',
+  'src/lib/seo.ts',
 ];
 
 /** Deleted claim modules that must stay deleted. */
@@ -62,9 +65,16 @@ function wordRe(name: string, flags = ''): RegExp {
   return new RegExp(`\\b${name.replace(/\$/g, '\\$')}\\b`, flags);
 }
 
+/**
+ * Used by a file that imports the module. The name alone is not enough:
+ * Pricing.tsx has its own generatePricingSchema, which hid that seo.ts's was
+ * called by nothing (US-585).
+ */
 function usedOutside(name: string, self: string): boolean {
   const word = wordRe(name);
-  return sources.some(({ path, text }) => path !== self && word.test(text));
+  const module = self.replace(/^.*\//, '').replace(/\.ts$/, '');
+  const importsIt = new RegExp(`['"][^'"]*/${module.replace(/\./g, '\\.')}(?:\\.ts)?['"]`);
+  return sources.some(({ path, text }) => path !== self && importsIt.test(text) && word.test(text));
 }
 
 const stripComments = (text: string): string =>
@@ -128,6 +138,8 @@ describe('marketing-claim modules carry no dead exports', () => {
     ]);
     expect(usedOutside('NO_SUCH_EXPORT_ANYWHERE_US577', 'src/x.ts')).toBe(false);
     expect(usedOutside('PRICING_PLANS', 'src/config/pricing-plans.ts')).toBe(true);
+    // A name used by a file that never imports the module is not a use of it.
+    expect(usedOutside('interceptArticleAuthors', 'src/lib/seo.ts')).toBe(false);
     expect(usedInside('A', 'export const A = 1;\nexport const B = A + 1;')).toBe(true);
     expect(usedInside('A', 'export const A = 1;\n/** see {@link A} */\n// A again')).toBe(false);
   });

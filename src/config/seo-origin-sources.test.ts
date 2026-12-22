@@ -25,6 +25,7 @@ const SEO_LAYER = [
   'src/components/blog/Breadcrumbs.tsx',
   'src/components/seo',
   'src/config/seo.config.ts',
+  'src/lib/seo.ts',
   'src/pages/Blog.tsx',
   'src/pages/BlogArticle.tsx',
   'src/pages/BlogCategory.tsx',
@@ -47,17 +48,8 @@ const SEO_LAYER = [
  * it reads as checked.
  */
 
-/**
- * Where the visitor's host is the right answer.
- *
- * A tenant's page-builder page may be served from that agent's own
- * custom_domain, and there a self-referencing canonical on the
- * visitor's host is correct rather than wrong.
- */
-const ALLOWED = new Map([
-  ['src/lib/seo.ts', 'the /p/{slug} builders: a tenant page can live on a custom domain'],
-  ['src/lib/utils.ts', 'defines getSafeOrigin itself'],
-]);
+/** Where the visitor's host is the right answer. */
+const ALLOWED = new Map([['src/lib/utils.ts', 'defines getSafeOrigin itself']]);
 
 function walk(target: string, files: string[] = []): string[] {
   const full = join(ROOT, target);
