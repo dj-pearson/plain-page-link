@@ -61,8 +61,16 @@ export interface PrerenderRoute {
  *   - /:username, /p/:slug, /:username/review — one page per tenant. These are
  *     served by the existing Cloudflare Pages Function in functions/[username].ts
  *     (US-114), which injects real tags per profile at request time.
- *   - /features (no trailing segment) — has no route in App.tsx at all. It is in
- *     the sitemap and returns the 404 page under a 200. US-149 removes it.
+ *   - /features (no trailing segment) — not a page, on purpose (US-171). It has
+ *     no route; public/_redirects sends it to the homepage. A hub for the five
+ *     /features/* pages would only repeat the homepage's features section, the
+ *     kind of thin page US-153 took 23 city pages out of the index for. /tools
+ *     has a hub because someone must choose between tools that do different
+ *     jobs. The parent the five share in practice is the footer's Product
+ *     column, on every public page, which links all of them
+ *     (feature-pages-parent.test.ts). So a feature page's breadcrumb goes
+ *     straight from Home. Build the hub only with something to say that the
+ *     homepage does not.
  */
 export const STATIC_ROUTES: readonly PrerenderRoute[] = [
   { path: '/', kind: 'marketing' },
