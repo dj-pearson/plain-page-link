@@ -3856,6 +3856,88 @@ check('begin_client_email_send refuses for free, charges once, and never sends o
 });
 
 // ---------------------------------------------------------------------------
+// US-709: one listing goes to one address once, even when the person is two
+//   client records or was deleted and added again with a new id.
+// ---------------------------------------------------------------------------
+check('a listing is emailed to one address once, whichever client record it is on', () => {
+  const out = [];
+  const agent = '00000000-dead-beef-0000-000000709a01';
+  const [ann, bob, back] = ['b01', 'b02', 'b03'].map((n) => `00000000-dead-beef-0000-000000709${n}`);
+  const [oak, elm] = ['c01', 'c02'].map((n) => `00000000-dead-beef-0000-000000709${n}`);
+  const starterLimits = q(`SELECT limits::text FROM public.subscription_plans WHERE name = 'starter';`)[0] ?? '{}';
+  const begin = (listing, contact, o = {}) => {
+    const a = { key: `listing:${listing}:${contact}`, hash: 'h709', dry: false, purpose: 'listing_match', ...o };
+    const r = JSON.parse(
+      q(`SET ROLE service_role; SELECT public.begin_client_email_send('${agent}', '${a.key}', '${contact}', NULL,
+           'enc:v1:${contact}', '${a.hash}', 'ha709', 'marketing', '${a.purpose}', NULL, 'Subject', ${a.dry})::text;`)[0]
+    );
+    return { ...r, short: r.reason ?? r.state };
+  };
+  const finish = (r, outcome) =>
+    q(`SET ROLE service_role; SELECT public.finish_client_email_send('${r.send_id}', ${r.attempt}, '${outcome}');`);
+  const add = (id) =>
+    q(`INSERT INTO public.contacts (id, user_id, first_name, relationship, encrypted_email)
+         VALUES ('${id}', '${agent}', 'C', 'active_buyer', 'enc:v1:${id}');`);
+  const expect = (label, got, want) => {
+    if (String(got) !== String(want)) out.push(`${label}: got "${got}", expected "${want}"`);
+  };
+  try {
+    q(`INSERT INTO auth.users (id, email) VALUES ('${agent}', 'us709@example.test') ON CONFLICT (id) DO NOTHING;
+       INSERT INTO public.client_email_settings (user_id, street, city, region, postal_code)
+         VALUES ('${agent}', '1 Main St', 'Austin', 'TX', '78701');
+       INSERT INTO public.user_subscriptions (user_id, plan_id, status, current_period_end)
+         SELECT '${agent}', id, 'active', now() + interval '30 days' FROM public.subscription_plans WHERE name = 'starter';
+       UPDATE public.subscription_plans SET limits = limits || '{"emails_per_month": 50}' WHERE name = 'starter';`);
+    add(ann);
+    add(bob);
+    expect('no consent comes first', begin(oak, ann).short, 'no_consent');
+    q(`INSERT INTO public.client_email_consents (user_id, email_hash, source, origin, wording_version, wording, agreed_at)
+         SELECT '${agent}', h, 'agent', 'in_person', 'v', 'w', now() FROM unnest(ARRAY['h709', 'h709b']) h;`);
+    expect('a key that names no listing', begin(oak, ann, { key: 'listing:oak' }).short, 'invalid_request');
+
+    const first = begin(oak, ann);
+    expect('the first', first.short, 'claimed');
+    expect('the same address while it is being sent', begin(oak, bob).short, 'same_address');
+    finish(first, 'failed');
+    const second = begin(oak, bob);
+    expect('once the first has failed', second.short, 'claimed');
+    expect('then the first again', begin(oak, ann).short, 'same_address');
+    finish(second, 'unknown');
+    expect('when it may have been sent', begin(oak, ann).short, 'same_address');
+    expect('its own retry', begin(oak, bob).short, 'claimed');
+    finish(second, 'sent');
+    expect('its own key', begin(oak, bob).short, 'sent');
+    expect('on asking', begin(oak, ann, { dry: true }).short, 'same_address');
+    expect('a different address', begin(oak, ann, { hash: 'h709b', dry: true }).short, 'allowed');
+    expect('another listing', begin(elm, ann, { dry: true }).short, 'allowed');
+    expect('another kind of email', begin(oak, ann, { key: 'check-in-709', purpose: 'check_in', dry: true }).short, 'allowed');
+    q(`DELETE FROM public.contacts WHERE id = '${bob}';`);
+    add(back);
+    expect('after the client is deleted and added again', begin(oak, back).short, 'same_address');
+    expect('charged once', q(`SELECT public.plan_usage('${agent}', 'emails_per_month');`)[0], 1);
+
+    let stopped = false;
+    try {
+      q(`INSERT INTO public.client_email_sends (user_id, idempotency_key, email_hash, agent_email_hash, category, purpose, subject)
+           VALUES ('${agent}', 'listing:${oak}:${back}', 'h709', 'ha709', 'marketing', 'listing_match', 'S');`);
+    } catch {
+      stopped = true;
+    }
+    if (!stopped) out.push('the table itself accepted a second send of one listing to one address');
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+  } finally {
+    try {
+      q(`UPDATE public.subscription_plans SET limits = '${starterLimits}'::jsonb WHERE name = 'starter';
+         DELETE FROM auth.users WHERE id = '${agent}';`);
+    } catch {
+      /* best effort */
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // US-322: an agent marks their own notifications read, and changes nothing else.
 //   "Users update own notifications" checked only the row, and UPDATE was
 //   granted table-wide, so the owner could rewrite a system-written row —

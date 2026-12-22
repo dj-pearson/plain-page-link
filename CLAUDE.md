@@ -728,6 +728,11 @@ People are matched by the keyed email hash. The agent reads the last three and
 writes none; the hashes are not browser-readable. Consent is never backfilled or
 assumed, and the words agreed to live in `_shared/email-consent.ts`, where a
 published version is never edited.
+Sending a listing to its matching buyers is the `send-listing` function (US-709):
+it recomputes the matches as the agent, only `is_match` rows are sendable, and
+the listing must be active on a published page. With purpose `listing_match` the
+key must be `listing:<listing id>:<contact id>`, and one address gets one listing
+once whichever client record it is on (`same_address`, 20261222000709).
 
 **articles** — the blog. This is the table; `blog_posts` does not exist.
 ```

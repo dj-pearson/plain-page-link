@@ -21,6 +21,11 @@ describe('MarketingEmailConsent', () => {
     call.mockResolvedValueOnce({ state: 'none' });
     renderWithProviders(<MarketingEmailConsent contactId="c-1" />);
     await user.click(await screen.findByRole('button', { name: 'Record their agreement' }));
+    // The function answers nobody without a sign-in.
+    expect(call).toHaveBeenLastCalledWith('client-consent', {
+      auth: true,
+      body: { action: 'status', contact_id: 'c-1' },
+    });
 
     const statement = screen.getByRole('checkbox', { name: AGENT_CONSENT_WORDING });
     expect(statement).not.toBeChecked();
@@ -40,6 +45,7 @@ describe('MarketingEmailConsent', () => {
       await screen.findByText('Agreed on Jan 5, 2026, in person. You recorded this.')
     ).toBeInTheDocument();
     expect(call).toHaveBeenLastCalledWith('client-consent', {
+      auth: true,
       body: {
         action: 'record',
         contact_id: 'c-1',
