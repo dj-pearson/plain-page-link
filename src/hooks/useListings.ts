@@ -8,11 +8,7 @@ import { LISTING_PHOTO_BUCKET } from '@/lib/images';
 import { listingPhotoUrls, orphanedListingPhotoPaths } from '@/lib/listingPhotoCleanup';
 import { logger } from '@/lib/logger';
 import { OWNER_LISTING_COLUMNS } from '@/lib/listingColumns';
-import {
-  importCsvListings,
-  type CsvImportListing,
-  type CsvImportResult,
-} from '@/lib/listingCsvImport';
+import type { CsvImportListing, CsvImportResult } from '@/lib/listingCsvImport';
 import type { Database } from '@/integrations/supabase/types';
 
 type ListingRow = Database['public']['Tables']['listings']['Row'];
@@ -309,6 +305,9 @@ export function useListings() {
           details: { count: ids.length, listing_ids: ids, source: 'csv' },
         });
       };
+      // The import dialog's own chunk, so already loaded by the time it is
+      // needed; every other page that lists homes does without the CSV reader.
+      const { importCsvListings } = await import('@/lib/listingCsvImport');
       return importCsvListings(rows, {
         insertMany: insertRows,
         insert: (payload) => insertRows([payload]),
