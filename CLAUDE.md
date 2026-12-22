@@ -687,6 +687,13 @@ The stage lists are the `deals_stage_for_side` CHECK and `DEAL_STAGES` in
 **deal_stage_history** is written only by trigger and is read-only to its owner.
 A lead has at most one contact per agent (`contacts_one_per_lead`); make a
 client from a lead through `useLeadClient`, which handles that collision.
+Close and reopen a deal only through `close_deal()` / `reopen_deal()` (US-707,
+`useCloseDeal`): one transaction that also writes the past client, the
+`home_anniversary` key date (`contact_key_dates.deal_id`), the sold listing
+(sell side only) and the review task. Calling `close_deal` on a closed deal
+corrects it and adds nothing. `before_close` is what reopening restores.
+**lead_activities** holds tasks for deals too: such a row has `deal_id` and
+`deal_task` and a NULL `lead_id`, and only the deal's owner sees it.
 
 **open_houses** — per listing: `starts_at`, `ends_at`, `status`
 ('scheduled' | 'completed' | 'cancelled'), `is_public`, `public_notes`,

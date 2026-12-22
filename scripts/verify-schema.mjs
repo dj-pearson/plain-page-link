@@ -1885,6 +1885,203 @@ check('deals are owner-only, keep their history and outlive what they point at',
 });
 
 // ---------------------------------------------------------------------------
+// 7c-2. Closing a deal (US-707, 20261222000707).
+//
+//     close_deal() writes to five tables. What is asserted: all of it or none
+//     (a plan-limit refusal leaves the deal open); called again, or eight times
+//     at once, it adds nothing; a correction moves what the close wrote and
+//     leaves what the agent wrote; reopening puts things back; another agent
+//     can neither call it on this deal nor see its task; and a deal with no
+//     client or listing still closes.
+// ---------------------------------------------------------------------------
+check('closing a deal is all or nothing, once, and can be corrected and reopened', () => {
+  const out = [];
+  const id = (n) => `00000000-dead-beef-0000-0000000707${n}`;
+  const [a, b] = [id('a1'), id('b1')];
+  const as = (who, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${who}'; ${sql}`);
+  const error = (fn) => {
+    try {
+      fn();
+      return '';
+    } catch (e) {
+      return String(e.stderr || e.message);
+    }
+  };
+  const expect = (what, got, want) => {
+    if (got !== want) out.push(`${what}: got "${got}", expected "${want}"`);
+  };
+  const close = (deal, { date = '2026-03-05', price = 500000, address = '1 Close Way', extra = '' } = {}) =>
+    `SELECT public.close_deal('${deal}', '${date}', ${price}, '${address}', p_time_zone => 'America/Los_Angeles'${extra});`;
+  let n = 0;
+  /** A client, an active listing and a deal, all agent A's. */
+  const start = (side, { contact = null } = {}) => {
+    n += 1;
+    const d = { deal: id(`d${n}`), contact: contact ?? id(`c${n}`), listing: id(`e${n}`) };
+    q(`
+      INSERT INTO public.contacts (id, user_id, first_name, relationship) VALUES ('${d.contact}', '${a}', 'Pat', 'active_seller')
+        ON CONFLICT (id) DO NOTHING;
+      INSERT INTO public.listings (id, user_id, address, city, price, status)
+        VALUES ('${d.listing}', '${a}', '1 Close Way', 'Testville', '$525,000', 'active');
+      INSERT INTO public.deals (id, user_id, contact_id, listing_id, side, stage)
+        VALUES ('${d.deal}', '${a}', '${d.contact}', '${d.listing}', '${side}', 'under_contract');`);
+    return d;
+  };
+  /** Everything a close touches, on one line. */
+  const state = (d) =>
+    q(`
+      SELECT concat_ws(' / ',
+        (SELECT concat_ws(',', status, actual_close_date, final_price) FROM public.deals WHERE id = '${d.deal}'),
+        (SELECT relationship FROM public.contacts WHERE id = '${d.contact}'),
+        (SELECT concat_ws(',', status, price, sold_date) FROM public.listings WHERE id = '${d.listing}'),
+        (SELECT string_agg(concat_ws(',', kind, label, event_date, recurs_annually, year_known), ';' ORDER BY event_date, label)
+           FROM public.contact_key_dates WHERE contact_id = '${d.contact}'),
+        (SELECT string_agg(concat_ws(',', title, task_due_date AT TIME ZONE 'America/Los_Angeles',
+                (task_completed_at IS NOT NULL)::text), ';')
+           FROM public.lead_activities WHERE deal_id = '${d.deal}'));`)[0];
+  const cleanUp = `RESET ROLE; DELETE FROM auth.users WHERE id IN ('${a}', '${b}');`;
+  try {
+    q(cleanUp);
+    q(`
+      INSERT INTO auth.users (id, email) VALUES ('${a}', 'close-a@example.test'), ('${b}', 'close-b@example.test');
+      INSERT INTO public.profiles (id, username) VALUES ('${a}', 'verifyclose-a'), ('${b}', 'verifyclose-b')
+        ON CONFLICT (id) DO UPDATE SET username = excluded.username;`);
+
+    // Sell side, eight calls at once. 7 days after 5 March is 12 March, across
+    // no clock change; the correction below goes across one (8 March).
+    const sale = start('sell');
+    const openSale = 'open / active_seller / active,$525,000';
+    expect('before the close', state(sale), openSale);
+    execFileSync(
+      'bash',
+      ['-c', 'for i in 1 2 3 4 5 6 7 8; do psql "$1" -tAq -c "$2" >/dev/null 2>&1 & done; wait', '_', DB_URL,
+        `SET ROLE authenticated; SET request.jwt.claim.sub = '${a}'; ${close(sale.deal)}`],
+      { stdio: 'ignore' }
+    );
+    const closedSale =
+      'won,2026-03-05,500000.00 / past_client / sold,500000,2026-03-05 / ' +
+      'home_anniversary,Sold 1 Close Way in 2026,2026-03-05,t,f / Ask for a review: 1 Close Way,2026-03-12 23:59:59.999,false';
+    expect('after eight closes at once', state(sale), closedSale);
+    expect('a repeat', as(a, close(sale.deal))[0], '{"outcome": "unchanged"}');
+    expect('after a repeat', state(sale), closedSale);
+    const [link] = q(`SELECT content FROM public.lead_activities WHERE deal_id = '${sale.deal}';`);
+    if (!link?.includes('/verifyclose-a/review')) out.push(`the review task does not hold the agent's review link: ${link}`);
+
+    // The keys, not only the function, refuse a second.
+    for (const sql of [
+      `INSERT INTO public.contact_key_dates (user_id, contact_id, deal_id, kind, label, event_date) VALUES ('${a}', '${sale.contact}', '${sale.deal}', 'home_anniversary', 'x', '2026-03-06');`,
+      `INSERT INTO public.lead_activities (user_id, deal_id, deal_task, activity_type, title) VALUES ('${a}', '${sale.deal}', 'review_request', 'task', 'x');`,
+    ]) {
+      if (!/duplicate key/.test(error(() => q(sql)))) out.push(`a second row was accepted: ${sql.slice(0, 50)}`);
+    }
+    if (!error(() => q(`INSERT INTO public.lead_activities (user_id, activity_type, title) VALUES ('${a}', 'task', 'x');`))) {
+      out.push('a task with neither a lead nor a deal was accepted');
+    }
+
+    // Another agent.
+    if (!/no longer exists/.test(error(() => as(b, close(sale.deal, { price: 1 }))))) out.push("another agent could close or correct this agent's deal");
+    if (!/no longer exists/.test(error(() => as(b, `SELECT public.reopen_deal('${sale.deal}');`)))) out.push("another agent could reopen this agent's deal");
+    expect('deal tasks another agent can read', as(b, `SELECT count(*) FROM public.lead_activities WHERE deal_id IS NOT NULL;`)[0], '0');
+    const taskOf = (d) => q(`SELECT id FROM public.lead_activities WHERE deal_id = '${d.deal}';`)[0];
+    expect('another agent completing the task', as(b, `SELECT public.complete_deal_task('${taskOf(sale)}');`)[0], 'f');
+    as(b, `SELECT public.add_deal_review_task('${sale.deal}', NULL); UPDATE public.lead_activities SET task_completed_at = now() WHERE deal_id = '${sale.deal}'; DELETE FROM public.lead_activities WHERE deal_id = '${sale.deal}';`);
+    if (!error(() => as(b, `INSERT INTO public.lead_activities (user_id, deal_id, deal_task, activity_type) VALUES ('${b}', '${sale.deal}', 'review_request', 'task');`))) {
+      out.push("another agent could put a task on this agent's deal");
+    }
+    for (const fn of ['close_deal(uuid,date,numeric,text,uuid,boolean,text)', 'reopen_deal(uuid,boolean)', 'complete_deal_task(uuid)', 'add_deal_review_task(uuid,text)']) {
+      expect(`anon may run ${fn}`, q(`SELECT has_function_privilege('anon', 'public.${fn}', 'EXECUTE')::text;`)[0], 'false');
+    }
+    expect('after another agent tried', state(sale), closedSale);
+
+    // A correction moves all of it; reopening puts all of it back.
+    as(a, close(sale.deal, { date: '2026-03-02', price: 510000.5, address: '1 Close Way, Testville' }));
+    expect(
+      'after a correction',
+      state(sale),
+      'won,2026-03-02,510000.50 / past_client / sold,510000.50,2026-03-02 / ' +
+        'home_anniversary,Sold 1 Close Way, Testville in 2026,2026-03-02,t,f / Ask for a review: 1 Close Way, Testville,2026-03-09 23:59:59.999,false'
+    );
+    as(a, `SELECT public.reopen_deal('${sale.deal}'); SELECT public.reopen_deal('${sale.deal}');`);
+    expect('after reopening twice', state(sale), openSale);
+    as(a, close(sale.deal));
+    expect('after closing again', state(sale), closedSale);
+
+    // What the agent finished or changed is theirs: no second review task, and
+    // the edited anniversary survives a reopen.
+    as(a, `SELECT public.complete_deal_task('${taskOf(sale)}');
+           UPDATE public.contact_key_dates SET notes = 'loves tulips' WHERE deal_id = '${sale.deal}';
+           SELECT public.reopen_deal('${sale.deal}');`);
+    as(a, close(sale.deal));
+    expect('after a finished review, a reopen and a close', state(sale), closedSale.replace(',false', ',true'));
+
+    // Buy side: the listing is the agent's own and is not theirs to mark sold,
+    // and the agent's own anniversary for the day is the only one.
+    const purchase = start('buy');
+    as(a, `INSERT INTO public.contact_key_dates (user_id, contact_id, kind, label, event_date)
+             VALUES ('${a}', '${purchase.contact}', 'home_anniversary', 'Mine', '2026-03-05');`);
+    as(a, close(purchase.deal));
+    const task = 'Ask for a review: 1 Close Way,2026-03-12 23:59:59.999,false';
+    expect(
+      'a purchase with an anniversary already entered',
+      state(purchase),
+      `won,2026-03-05,500000.00 / past_client / active,$525,000 / home_anniversary,Mine,2026-03-05,t,t / ${task}`
+    );
+    const typo = start('buy');
+    as(a, `INSERT INTO public.contact_key_dates (user_id, contact_id, kind, label, event_date)
+             VALUES ('${a}', '${typo.contact}', 'home_anniversary', 'Mine', '2026-03-05');`);
+    as(a, close(typo.deal, { date: '2026-02-05' }));
+    as(a, close(typo.deal));
+    expect(
+      'a date corrected onto one the agent had entered',
+      state(typo),
+      `won,2026-03-05,500000.00 / past_client / active,$525,000 / home_anniversary,Mine,2026-03-05,t,t / ${task}`
+    );
+
+    // No client, no listing.
+    const bare = start('sell');
+    as(a, `DELETE FROM public.contacts WHERE id = '${bare.contact}'; DELETE FROM public.listings WHERE id = '${bare.listing}';`);
+    as(a, close(bare.deal));
+    expect('a deal with no client or listing', state(bare), `won,2026-03-05,500000.00 / ${task}`);
+
+    // Refused by the plan (3 sold on Free: one above, two here): nothing moves.
+    q(`INSERT INTO public.listings (user_id, address, city, price, status)
+         SELECT '${a}', 'Filler ' || i, 'Testville', '1', 'sold' FROM generate_series(1, 2) i;`);
+    const full = start('sell');
+    const refusal = error(() => as(a, close(full.deal)));
+    if (!/plan allows/.test(refusal)) out.push(`a close past the sold limit was not refused as one: "${refusal.slice(0, 120)}"`);
+    expect('after a plan refusal', state(full), openSale);
+    as(a, close(full.deal, { extra: ', p_mark_listing_sold => false' }));
+    expect(
+      'closed without the listing',
+      state(full),
+      `won,2026-03-05,500000.00 / past_client / active,$525,000 / home_anniversary,Sold 1 Close Way in 2026,2026-03-05,t,f / ${task}`
+    );
+
+    // Refused input, and a lost deal.
+    const lost = start('buy');
+    for (const [what, args] of Object.entries({
+      'a future date': { date: '2199-01-01' },
+      'no price': { price: 'NULL' },
+      'no address': { address: ' ' },
+    })) {
+      if (!error(() => as(a, close(lost.deal, args)))) out.push(`a deal closed with ${what}`);
+    }
+    as(a, `UPDATE public.deals SET status = 'lost', lost_reason = 'Moved away' WHERE id = '${lost.deal}';`);
+    if (!/marked lost/.test(error(() => as(a, close(lost.deal))))) out.push('a lost deal could be closed without reopening it');
+    as(a, `SELECT public.reopen_deal('${lost.deal}');`);
+    expect('a lost deal reopened', state(lost), 'open / active_seller / active,$525,000');
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').filter((l) => l.includes('ERROR')).join('; ') || String(e.message));
+  } finally {
+    try {
+      q(cleanUp);
+    } catch {
+      /* cleanup is best effort */
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // 7b2. Unpublishing a page hides everything on it (US-308).
 //
 //      The profile row has been gated on is_published since 20260808000002,
@@ -2343,6 +2540,8 @@ const DEFINER_CALLABLE = new Map([
   ['top_slow_queries', { why: 'assert_caller_is_admin' }],
   ['get_system_health_summary', { why: 'assert_caller_is_admin' }],
   ['activation_funnel', { why: 'assert_caller_is_admin; counts only (US-701)' }],
+  ['add_deal_review_task', { why: 'own won deal only (auth.uid()); one task per deal, all values from the deal (US-707)' }],
+  ['complete_deal_task', { why: 'own deal task only (auth.uid()); sets the completion time (US-707)' }],
   ['record_first_link_copied', { why: 'no argument; one fixed step for auth.uid() (US-701)' }],
 ]);
 

@@ -27,7 +27,8 @@ export interface DigestLead {
 }
 
 export interface DigestTask {
-  lead_id: string;
+  /** Null for a task on a deal (US-707). */
+  lead_id: string | null;
   title: string | null;
   task_due_date: string;
 }
@@ -93,7 +94,7 @@ export function buildDigest(input: DigestInput): EmailOptions | null {
   );
   section(
     `Follow-ups due (${input.dueTasks.length})`,
-    tasks.map((t) => ({ text: t.title || 'Follow up', href: `${dash}/leads?lead=${t.lead_id}` }))
+    tasks.map((t) => ({ text: t.title || 'Follow up', href: t.lead_id ? `${dash}/leads?lead=${t.lead_id}` : dash }))
   );
   section(
     'Coming up with your clients',

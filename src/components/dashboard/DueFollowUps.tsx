@@ -13,16 +13,29 @@ import { Link } from 'react-router-dom';
 import { CheckSquare, CalendarClock } from 'lucide-react';
 import { isPast } from '@/lib/dateFormat';
 import { formatDistanceToNowWithSuffix } from '@/lib/relativeTime';
-import { useDueLeadTasks, useLeadActivities } from '@/hooks/useLeadActivities';
+import { useDueLeadTasks, useLeadActivities, type DueLeadTask } from '@/hooks/useLeadActivities';
 import { taskDueAt } from '@/lib/localDate';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { SectionLoadError } from './SectionLoadError';
+import { CopyReviewLink } from './CopyReviewLink';
+
+/** Where a task's person is, and what to call them. A review task belongs to a deal. */
+function subjectOf(task: DueLeadTask): { to: string; name: string } {
+  if (!task.deal_id) {
+    return { to: `/dashboard/leads?lead=${task.lead_id}`, name: task.leads?.name ?? 'Lead' };
+  }
+  const client = task.deals?.contacts;
+  return {
+    to: client ? `/dashboard/clients?client=${task.deals?.contact_id}` : '/dashboard/pipeline',
+    name: client ? [client.first_name, client.last_name].filter(Boolean).join(' ') : 'Closed deal',
+  };
+}
 
 export function DueFollowUps() {
   const { data: tasks = [], isLoading, isError, refetch } = useDueLeadTasks();
-  const { completeTask, completingTaskId } = useLeadActivities(undefined);
+  const { completeTask, completeDealTask, completingTaskId } = useLeadActivities(undefined);
 
   // US-590: a failed query is not "nothing due". Rendering nothing here told
   // an agent with overdue follow-ups that they had none.
@@ -72,6 +85,7 @@ export function DueFollowUps() {
           const due = taskDueAt(task.task_due_date);
           const late = due ? isPast(due) : false;
           const title = task.title || 'Follow up';
+          const subject = subjectOf(task);
           const completing = completingTaskId === task.id;
           return (
             <div
@@ -80,13 +94,13 @@ export function DueFollowUps() {
             >
               <div className="min-w-0 flex-1">
                 <Link
-                  to={`/dashboard/leads?lead=${task.lead_id}`}
+                  to={subject.to}
                   className="block truncate text-sm font-medium hover:text-primary"
                 >
                   {title}
                 </Link>
                 <p className="truncate text-xs text-muted-foreground">
-                  {task.leads?.name ?? 'Lead'}
+                  {subject.name}
                   {due && (
                     <span className={late ? 'text-red-600' : undefined}>
                       {' · '}
@@ -95,6 +109,7 @@ export function DueFollowUps() {
                     </span>
                   )}
                 </p>
+                {task.deal_task === 'review_request' && <CopyReviewLink />}
               </div>
               {/* US-618: this was h-8 (32px) on a phone, under the 44px touch
                   target, with no pending state, so a double tap sent the
@@ -102,7 +117,7 @@ export function DueFollowUps() {
               <Button
                 variant="outline"
                 className="flex-shrink-0 gap-1 px-3 text-xs sm:text-xs"
-                onClick={() => completeTask(task.id)}
+                onClick={() => (task.deal_id ? completeDealTask : completeTask)(task.id)}
                 disabled={completing}
                 aria-busy={completing || undefined}
                 aria-label={`Mark "${title}" done`}

@@ -357,6 +357,22 @@ export function useLeadActivities(leadId?: string) {
     },
   });
 
+  /** A task on a deal (US-707). No policy lets the browser update one, so it is a call. */
+  const completeDealTaskMutation = useMutation({
+    mutationFn: async (taskId: string) => {
+      const { data, error } = await supabase.rpc('complete_deal_task', { p_task_id: taskId });
+      if (error) throw error;
+      if (!data) throw new Error('This follow-up has been replaced or removed');
+    },
+    onSuccess: () => toast.success('Follow-up completed'),
+    onError: (error) => {
+      logger.error('Failed to complete deal task', error as Error);
+      toast.error('Failed to complete the follow-up');
+    },
+    // On a failure too: a corrected closing replaces the task shown.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['lead-tasks'] }),
+  });
+
   // Delete an activity
   const deleteActivityMutation = useMutation({
     mutationFn: async (activityId: string) => {
@@ -389,6 +405,7 @@ export function useLeadActivities(leadId?: string) {
     logMeeting: logMeetingMutation.mutate,
     createTask: createTaskMutation.mutate,
     completeTask: completeTaskMutation.mutate,
+    completeDealTask: completeDealTaskMutation.mutate,
     deleteActivity: deleteActivityMutation.mutate,
 
     // Loading states
@@ -400,7 +417,11 @@ export function useLeadActivities(leadId?: string) {
     isCreatingTask: createTaskMutation.isPending,
     isCompletingTask: completeTaskMutation.isPending,
     // Which task is being completed, so a list can disable just that row.
-    completingTaskId: completeTaskMutation.isPending ? completeTaskMutation.variables : undefined,
+    completingTaskId: completeTaskMutation.isPending
+      ? completeTaskMutation.variables
+      : completeDealTaskMutation.isPending
+        ? completeDealTaskMutation.variables
+        : undefined,
     isDeletingActivity: deleteActivityMutation.isPending,
 
     // Refetch
@@ -445,24 +466,44 @@ export function useDueLeadTasks(dueBefore?: Date) {
     queryKey: ['lead-tasks', 'due', userId, cutoff.slice(0, 10)],
     enabled: !!userId,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('lead_activities')
-        .select('id, lead_id, title, content, task_due_date, task_priority, leads(name)')
-        .eq('activity_type', 'task')
-        .is('task_completed_at', null)
-        .lte('task_due_date', cutoff)
-        .order('task_due_date', { ascending: true })
-        .limit(50);
+      const read = (columns: string) =>
+        supabase
+          .from('lead_activities')
+          .select(columns)
+          .eq('activity_type', 'task')
+          .is('task_completed_at', null)
+          .lte('task_due_date', cutoff)
+          .order('task_due_date', { ascending: true })
+          .limit(50);
 
+      let { data, error } = await read(`${LEAD_TASK_COLUMNS}, ${DEAL_TASK_COLUMNS}`);
+      // The app can go out before the migration that gives a task a deal
+      // (20261222000707). An agent's lead follow-ups must not vanish meanwhile.
+      if (error && NO_DEAL_TASKS_CODES.has(error.code)) {
+        ({ data, error } = await read(LEAD_TASK_COLUMNS));
+      }
       if (error) throw error;
       return (data ?? []) as unknown as DueLeadTask[];
     },
   });
 }
 
+const LEAD_TASK_COLUMNS = 'id, lead_id, title, content, task_due_date, task_priority, leads(name)';
+const DEAL_TASK_COLUMNS = 'deal_id, deal_task, deals(contact_id, contacts(first_name, last_name))';
+/** Unknown column, unknown relationship: the database has no deal tasks yet. */
+const NO_DEAL_TASKS_CODES = new Set(['42703', 'PGRST200', 'PGRST204']);
+
+/** A follow-up on a lead or, since US-707, on a deal. */
 export interface DueLeadTask {
   id: string;
-  lead_id: string;
+  lead_id: string | null;
+  deal_id?: string | null;
+  deal_task?: string | null;
+  deals?: {
+    /** Null once the client has been deleted. */
+    contact_id: string | null;
+    contacts: { first_name: string; last_name: string | null } | null;
+  } | null;
   title: string | null;
   content: string | null;
   task_due_date: string | null;
