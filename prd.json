@@ -2021,8 +2021,8 @@
         "The Testimonials page shows each stat once, the empty-state button opens the add modal, client photos upload, and edit can toggle featured"
       ],
       "priority": 127,
-      "passes": false,
-      "notes": "Found by the 2026-09 review (content and onboarding slices). REFINED 2026-09-03: the QR code component built here is shared with the open-house flyer and yard sign in US-137 — build it once (qrcode.react, a download-as-PNG helper, the profile URL or any URL passed in). The custom-domain removal stays here; the wider copy reconciliation is US-143, so this story removes only the Zillow import mode and the domain bullet. The setup checklist should also include “Import your past clients” once US-129 lands, because an imported list is what makes the reminders (US-133) useful in week one. New observation for the checklist: profiles.is_published has no UI at all (US-142), so “publish your page” cannot be a checklist step until that lands.\n\nSlices US-721 and US-723 done; US-720 carries the last one."
+      "passes": true,
+      "notes": "Found by the 2026-09 review (content and onboarding slices). REFINED 2026-09-03: the QR code component built here is shared with the open-house flyer and yard sign in US-137 — build it once (qrcode.react, a download-as-PNG helper, the profile URL or any URL passed in). The custom-domain removal stays here; the wider copy reconciliation is US-143, so this story removes only the Zillow import mode and the domain bullet. The setup checklist should also include “Import your past clients” once US-129 lands, because an imported list is what makes the reminders (US-133) useful in week one. New observation for the checklist: profiles.is_published has no UI at all (US-142), so “publish your page” cannot be a checklist step until that lands.\n\nSlices US-721 and US-723 done; US-720 carries the last one.\n\nDone by US-720, US-721 and US-723."
     },
     {
       "id": "US-128",
@@ -2189,8 +2189,8 @@
         "Tests cover the code generator, the badge date formatting and the plan guard; verify:schema, tsc, lint and test:run pass"
       ],
       "priority": 137,
-      "passes": false,
-      "notes": "Found by the 2026-09-03 product deep-dive (docs/reviews/PRODUCT_REVIEW_2026-09-03.md). Independent of the contacts work; the sign-in itself is US-138. The status field is derived (scheduled/live/ended) from the times except for cancelled."
+      "passes": true,
+      "notes": "Found by the 2026-09-03 product deep-dive (docs/reviews/PRODUCT_REVIEW_2026-09-03.md). Independent of the contacts work; the sign-in itself is US-138. The status field is derived (scheduled/live/ended) from the times except for cancelled.\n\nDone by US-669, US-679 and US-720. DECISION: no Event structured data; public open houses show as text."
     },
     {
       "id": "US-138",
@@ -11264,8 +11264,8 @@
         "A Playwright test covers offline sign-in and recovery"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "From the round 22 audit of older stories.",
+      "passes": true,
+      "notes": "From the round 22 audit of older stories.\n\nHeld in IndexedDB only after a network failure, shown as a count, deleted once sent, refused or after 72 hours. The kiosk's id becomes the lead's id, so a resend is one lead. A late one is judged by when the guest signed in. OWNER ACTION: deploy submit-lead.",
       "wave": 2,
       "dependsOn": []
     },
@@ -11281,8 +11281,8 @@
         "A listing with an upcoming public open house says so on its card on the public page"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "From the round 22 audit of older stories.",
+      "passes": true,
+      "notes": "From the round 22 audit of older stories.\n\nFlyer and sign-in sign as print pages, page QR with a PNG, schedule from a listing, and the time on public cards in the agent's zone. The Equal Housing mark is the site's simplified drawing.",
       "wave": 2,
       "dependsOn": []
     },
