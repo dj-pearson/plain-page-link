@@ -2,7 +2,7 @@
  * The Instagram Bio Analyzer drip, emails 2-7 (US-415).
  *
  * send-bio-analyzer-email writes the subjects into instagram_bio_email_sequences
- * when a visitor captures their results; send-scheduled-bio-emails sends the
+ * when a visitor captures their results; scheduled-maintenance sends the
  * emails. The subjects used to be typed out in both functions, and the copy
  * lived in the sender. What it said, before this file:
  *

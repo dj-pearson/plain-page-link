@@ -26,6 +26,8 @@
  *   valuation  propertyType, condition, bedrooms, bathrooms, squareFeet,
  *              yearBuilt
  *   open_house hasAgent (boolean), heardFrom (free text from a fixed list)
+ *   buyer, seller and valuation also: heardFrom (a lead source, or 'other') and
+ *              referrer_name
  *   contact    nothing — name, contact details and message are all columns
  *
  * Columns read alongside: price_range, timeline, preapproved.
@@ -46,6 +48,44 @@ export interface QualifierField {
   kind: 'select' | 'text' | 'number' | 'textarea';
   options?: [value: string, label: string][];
   placeholder?: string;
+  /** Only asked once another question has this answer. */
+  showWhen?: { key: string; value: string };
+}
+
+/**
+ * How the visitor heard about the agent (US-731), last on step two and never on
+ * step one. The values are leads.source values, the ones lead scoring and the
+ * channel breakdown read: heardFromSource() says which of them become one.
+ */
+export const HEARD_FROM_QUALIFIERS: QualifierField[] = [
+  {
+    key: 'heardFrom',
+    label: 'How did you hear about me?',
+    kind: 'select',
+    options: [
+      ['instagram', 'Instagram'],
+      ['facebook', 'Facebook'],
+      ['google', 'Google'],
+      ['zillow', 'Zillow'],
+      ['realtor', 'Realtor.com'],
+      ['referral', 'Someone referred me'],
+      ['open_house', 'Open house'],
+      ['yard_sign', 'Yard sign'],
+      ['other', 'Other'],
+    ],
+  },
+  {
+    key: 'referrer_name',
+    label: 'Who referred you?',
+    kind: 'text',
+    showWhen: { key: 'heardFrom', value: 'referral' },
+  },
+];
+
+/** The lead source an answer names, or null: "Other" and unknown text name none. */
+export function heardFromSource(answer: unknown): string | null {
+  const known = HEARD_FROM_QUALIFIERS[0].options!.some(([value]) => value === answer);
+  return known && answer !== 'other' ? (answer as string) : null;
 }
 
 /** Buyer enquiry, step two (US-228). */
@@ -116,6 +156,7 @@ export const BUYER_QUALIFIERS: QualifierField[] = [
     kind: 'textarea',
     placeholder: 'Tell us about your ideal home…',
   },
+  ...HEARD_FROM_QUALIFIERS,
 ];
 
 /** Seller enquiry, step two (US-228). */
@@ -189,6 +230,7 @@ export const SELLER_QUALIFIERS: QualifierField[] = [
     kind: 'textarea',
     placeholder: 'Recent updates, questions…',
   },
+  ...HEARD_FROM_QUALIFIERS,
 ];
 
 /** Home valuation, step two (US-228). */
@@ -247,6 +289,7 @@ export const VALUATION_QUALIFIERS: QualifierField[] = [
   },
   { key: 'squareFeet', label: 'Square feet', kind: 'number', placeholder: '2000' },
   { key: 'yearBuilt', label: 'Year built', kind: 'number', placeholder: '1995' },
+  ...HEARD_FROM_QUALIFIERS,
 ];
 
 const QUALIFIERS_BY_TYPE: Record<string, QualifierField[]> = {
@@ -273,6 +316,7 @@ const AGENT_LABELS: Record<string, string> = {
   yearBuilt: 'Year built',
   hasAgent: 'Working with an agent',
   heardFrom: 'Heard about it from',
+  referrer_name: 'Referred by',
   budget: 'Budget',
 };
 

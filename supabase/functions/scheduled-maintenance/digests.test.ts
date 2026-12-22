@@ -121,6 +121,7 @@ function memoryStore(opts: {
   failMarkerRead?: boolean;
   failMarkerWrite?: boolean;
   failAgentsRead?: boolean;
+  refused?: string[];
 }) {
   const log = [...(opts.log ?? [])];
   const runs = new Map<string, { profiles: number; sent: number }>();
@@ -182,6 +183,9 @@ function memoryStore(opts: {
         if (email !== undefined) found.set(userId, { email, fullName: null });
       }
       return found;
+    },
+    async isRefused(email) {
+      return (opts.refused ?? []).includes(email);
     },
     async claim(userId, day, kind) {
       if (log.some((r) => r.user_id === userId && r.digest_date === day && r.kind === kind)) return 'duplicate';
@@ -354,6 +358,18 @@ describe('runDigests (US-331)', () => {
     expect(report.nothingToSend).toBe(1);
     expect(report.off).toBe(1);
     expect(env.calls.getAgents).toBe(0);
+  });
+
+  it('leaves out an address that bounced or reported us, and nobody else (US-468)', async () => {
+    const env = memoryStore({
+      profiles: [profile(1), profile(2)],
+      leads: [leadFor(1), leadFor(2)],
+      emails: { [profile(1).id]: 'gone@example.com', [profile(2).id]: 'ok@example.com' },
+      refused: ['gone@example.com'],
+    });
+    const report = await runDigests(env.store, { schedule: SCHEDULE, siteUrl: SITE });
+    expect(env.sent.map((m) => m.to)).toEqual(['ok@example.com']);
+    expect(report).toMatchObject({ sent: 1, refused: 1, failed: 0 });
   });
 
   it('one page’s failed read is an error, and later pages still send', async () => {

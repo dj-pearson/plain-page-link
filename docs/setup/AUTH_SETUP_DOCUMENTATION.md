@@ -265,7 +265,7 @@ Categories:
 - **Auth:** `send-auth-email`, `oauth-token-refresh`
 - **Payments:** `create-checkout`, `stripe-webhook`, `manage-subscription`
 - **Email:** `send-emails`, `process-email-sequences`
-- **Blog:** `generate-blog-content`, `publish-scheduled-posts`
+- **Blog:** `generate-article`, `publish-article-to-social`
 - **SEO:** `generate-sitemap`, `seo-audit`, `check-core-web-vitals`
 - **Grocery:** `process-delivery-order`, `parse-recipe-grocery`
 

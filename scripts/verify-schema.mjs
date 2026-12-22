@@ -2337,7 +2337,7 @@ check('closing a deal is all or nothing, once, and can be corrected and reopened
     if (!error(() => as(b, `INSERT INTO public.lead_activities (user_id, deal_id, deal_task, activity_type) VALUES ('${b}', '${sale.deal}', 'review_request', 'task');`))) {
       out.push("another agent could put a task on this agent's deal");
     }
-    for (const fn of ['close_deal(uuid,date,numeric,text,uuid,boolean,text)', 'reopen_deal(uuid,boolean)', 'complete_deal_task(uuid)', 'add_deal_review_task(uuid,text)']) {
+    for (const fn of ['close_deal(uuid,date,numeric,text,uuid,boolean,text,boolean)', 'reopen_deal(uuid,boolean)', 'complete_deal_task(uuid)', 'add_deal_review_task(uuid,text)']) {
       expect(`anon may run ${fn}`, q(`SELECT has_function_privilege('anon', 'public.${fn}', 'EXECUTE')::text;`)[0], 'false');
     }
     expect('after another agent tried', state(sale), closedSale);
@@ -2427,6 +2427,132 @@ check('closing a deal is all or nothing, once, and can be corrected and reopened
     } catch {
       /* cleanup is best effort */
     }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
+// 7c-3. A sale price the agent keeps private (US-747, 20261224000747).
+//
+//     The anon key reads listings directly, so everything a visitor can ask for
+//     is asked here as anon after each step, and searched for the number. Then:
+//     no write puts it back, a relisting shows the asking price, another agent
+//     can neither read nor change it, and its owner still can.
+// ---------------------------------------------------------------------------
+check('a sale price an agent keeps private reaches no visitor, and comes back when shown', () => {
+  const out = [];
+  const id = (n) => `00000000-dead-beef-0000-0000000747${n}`;
+  const [a, b, contact, listing, deal, plain] = [id('a1'), id('b1'), id('c1'), id('e1'), id('d1'), id('e2')];
+  const as = (who, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${who}'; ${sql}`);
+  const expect = (what, got, want) => {
+    if (got !== want) out.push(`${what}: got "${got}", expected "${want}"`);
+  };
+  const refused = (fn) => {
+    try {
+      fn();
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  /** Everything about the listing that a visitor, or another agent, can read. */
+  const PUBLIC = `
+    SELECT coalesce((SELECT to_jsonb(l)::text FROM public.listings l WHERE l.id = '${listing}'), 'no listing')
+        || coalesce(public.get_public_profile_page('verifyprivate-a')::text, 'no page')
+        || coalesce((SELECT string_agg(to_jsonb(o)::text, '') FROM public.list_public_open_houses('${a}') o), '')
+        || coalesce((SELECT string_agg(to_jsonb(o)::text, '') FROM public.get_public_open_house('${id('f1')}') o), '');`;
+  const visible = (what, { shows = [], hides = [] }) => {
+    for (const [who, text] of [
+      ['a visitor', q(`SET ROLE anon; ${PUBLIC}`).join('')],
+      ['another agent', as(b, PUBLIC).join('')],
+    ]) {
+      if (!text.includes('9 Quiet Way')) out.push(`${what}: ${who} cannot see the listing, so this proves nothing`);
+      for (const price of shows) if (!text.includes(price)) out.push(`${what}: ${who} does not see ${price}`);
+      for (const price of hides) if (text.includes(price)) out.push(`${what}: ${who} can read ${price}`);
+    }
+  };
+  const mine = () =>
+    as(a, `SELECT concat_ws(',', l.status, l.price, p.price) FROM public.listings l
+             LEFT JOIN public.listing_private_prices p ON p.listing_id = l.id WHERE l.id = '${listing}';`)[0];
+  const close = (price, extra = '') =>
+    as(a, `SELECT public.close_deal('${deal}', '2026-03-05', ${price}, '9 Quiet Way'${extra});`)[0];
+  const [HIDE, SHOW] = [', p_show_price => false', ', p_show_price => true'];
+  const set = (values) => as(a, `UPDATE public.listings SET ${values} WHERE id = '${listing}';`);
+  const all = ['612345', '698765', '587654', '641234'];
+  const cleanUp = `RESET ROLE; DELETE FROM auth.users WHERE id IN ('${a}', '${b}');`;
+  try {
+    q(cleanUp);
+    q(`
+      INSERT INTO auth.users (id, email) VALUES ('${a}', 'private-a@example.test'), ('${b}', 'private-b@example.test');
+      INSERT INTO public.profiles (id, username, is_published) VALUES ('${a}', 'verifyprivate-a', true), ('${b}', 'verifyprivate-b', true)
+        ON CONFLICT (id) DO UPDATE SET username = excluded.username, is_published = true;
+      INSERT INTO public.contacts (id, user_id, first_name, relationship) VALUES ('${contact}', '${a}', 'Pat', 'active_seller');
+      INSERT INTO public.listings (id, user_id, address, city, price, status) VALUES
+        ('${listing}', '${a}', '9 Quiet Way', 'Testville', '698765', 'active'),
+        ('${plain}', '${a}', '10 Quiet Way', 'Testville', '555111', 'sold');
+      INSERT INTO public.open_houses (id, user_id, listing_id, starts_at, ends_at)
+        VALUES ('${id('f1')}', '${a}', '${listing}', now() + interval '1 day', now() + interval '26 hours');
+      INSERT INTO public.deals (id, user_id, contact_id, listing_id, side, stage)
+        VALUES ('${deal}', '${a}', '${contact}', '${listing}', 'sell', 'under_contract');`);
+    visible('while it is for sale', { shows: ['698765'] });
+
+    close(612345, HIDE);
+    visible('closed with the price hidden', { hides: all });
+    expect('its owner', mine(), 'sold,,612345');
+    expect('the deal keeps its price', as(a, `SELECT final_price FROM public.deals WHERE id = '${deal}';`)[0], '612345.00');
+    expect('the plain listing beside it', q(`SELECT price FROM public.listings WHERE id = '${plain}';`)[0], '555111');
+
+    // Corrected by a page that does not know about the choice, and by one that does.
+    expect('a repeat', close(612345), '{"outcome": "unchanged"}');
+    close(587654);
+    visible('corrected without saying', { hides: all });
+    expect('after that correction', mine(), 'sold,,587654');
+    expect('the choice changed alone', close(587654, SHOW), '{"outcome": "corrected"}');
+    visible('then shown', { shows: ['587654'] });
+    close(612345, HIDE);
+    visible('corrected and hidden in one save', { hides: all });
+
+    // Any other write to the listing: the edit form, a bulk change, a service.
+    set("price = '641234', description = 'x'");
+    visible('after the edit form', { hides: all });
+    q(`UPDATE public.listings SET price = '612345', status = 'sold' WHERE id = '${listing}';`);
+    visible('after a service write', { hides: all });
+    expect('the edits are kept for the owner', mine(), 'sold,,612345');
+
+    // Relisted: the asking price, even if the form sent the hidden one back.
+    set("status = 'active', price = '612345'");
+    visible('relisted', { shows: ['698765'], hides: ['612345'] });
+    set("status = 'sold'");
+    visible('and sold again', { hides: all });
+    expect('a status put back keeps the hidden price', mine(), 'sold,,612345');
+
+    as(a, `SELECT public.reopen_deal('${deal}');`);
+    visible('reopened', { shows: ['698765'], hides: ['612345'] });
+    close(698765);
+    visible('closed again, at the asking price', { hides: all });
+    expect('at the asking price', mine(), 'sold,,698765');
+    as(a, `SELECT public.reopen_deal('${deal}');`);
+    close(612345, SHOW);
+    visible('closed again and shown', { shows: ['612345'] });
+    expect('nothing is left hidden', mine(), 'sold,612345');
+
+    // From the listing itself, which was sold without a deal.
+    const toggle = (hidden) => as(a, `SELECT public.set_listing_price_private('${listing}', ${hidden});`)[0];
+    expect('hidden from the listing', toggle(true) + toggle(true), 'tf');
+    visible('hidden from the listing', { hides: all });
+    if (!refused(() => as(b, `SELECT public.set_listing_price_private('${listing}', false);`))) out.push('another agent could show the price');
+    expect('hidden prices another agent can read', as(b, 'SELECT count(*) FROM public.listing_private_prices;')[0], '0');
+    if (!refused(() => q('SET ROLE anon; SELECT count(*) FROM public.listing_private_prices;'))) out.push('anon can query the hidden prices');
+    for (const sql of [
+      `DELETE FROM public.listing_private_prices WHERE listing_id = '${listing}';`,
+      `INSERT INTO public.listing_private_prices (listing_id, user_id, price) VALUES ('${plain}', '${a}', '1');`,
+    ]) {
+      if (!refused(() => as(a, sql))) out.push(`a browser could write a hidden price: ${sql.slice(0, 40)}`);
+    }
+    expect('shown from the listing', toggle(false), 't');
+    expect('and back on it', mine(), 'sold,612345');
+  } finally {
+    q(cleanUp);
   }
   return out;
 });
@@ -3498,6 +3624,7 @@ check('SECURITY DEFINER functions pin search_path', () =>
 const DEFINER_CALLABLE = new Map([
   // Not applied yet (supabase/migrations/pending); here for the day it is.
   ['mfa_satisfied', { why: 'RLS policies; answers for auth.uid() only (US-085)' }],
+  ['set_setup_tips', { why: 'writes the caller\'s own row, from auth.uid() (US-745)' }],
   // anon + authenticated: public by design, or used by RLS policies that are
   // evaluated for visitors.
   ['has_role', { anon: true, why: 'RLS policies' }],
@@ -3533,6 +3660,7 @@ const DEFINER_CALLABLE = new Map([
   ['carry_client_email_records', { why: 'both contacts must be the caller\'s (auth.uid()); moves their email records and can only add an opt-out (US-681)' }],
   ['add_deal_task', { why: 'own deal only (auth.uid()); adds one task to it (US-718)' }],
   ['has_copied_link', { why: 'takes no argument; answers for auth.uid() only (US-723)' }],
+  ['set_listing_price_private', { why: 'own listing only (auth.uid()); hides or shows its sale price (US-747)' }],
   ['complete_deal_task', { why: 'own deal task only (auth.uid()); sets the completion time (US-707)' }],
   ['record_first_link_copied', { why: 'no argument; one fixed step for auth.uid() (US-701)' }],
 ]);
@@ -3944,6 +4072,80 @@ check('leads.status holds only the one vocabulary (US-428)', () => {
       q(`DELETE FROM public.leads WHERE user_id = '${me}';
          DELETE FROM public.profiles WHERE id = '${me}';
          DELETE FROM auth.users WHERE id = '${me}';`);
+    } catch {
+      /* best effort */
+    }
+  }
+  return out;
+});
+
+// US-420: an agent is on one team. An owner is on the team they own, a pending
+// invitation is nothing, and whoever was on two before keeps both.
+check('US-420: an agent joins one team, whichever way they try', () => {
+  const out = [];
+  const id = (n) => `00000000-dead-beef-0000-00000420a00${n}`;
+  const [ann, bob, cat, dan] = [1, 2, 3, 4].map(id);
+  const [annTeam, bobTeam] = [6, 7].map(id);
+  const refused = (what, sql) => {
+    try {
+      q(sql);
+      out.push(`${what} was allowed`);
+    } catch (e) {
+      if (!String(e.stderr || e.message).includes('already_on_a_team')) {
+        out.push(`${what} failed for another reason: ${String(e.stderr || e.message).split('\n')[0]}`);
+      }
+    }
+  };
+  const allowed = (what, sql) => {
+    try {
+      q(sql);
+    } catch (e) {
+      out.push(`${what} was refused: ${String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR'))}`);
+    }
+  };
+  const row = (team, user, accepted = 'now()') =>
+    `INSERT INTO public.team_members (team_id, user_id, email, role, accepted_at)
+       VALUES ('${team}', ${user ? `'${user}'` : 'NULL'}, 'x@example.test', 'member', ${accepted});`;
+  try {
+    q(`INSERT INTO auth.users (id, email) VALUES ${[ann, bob, cat, dan]
+      .map((u) => `('${u}', '${u.slice(-3)}@example.test')`)
+      .join(', ')} ON CONFLICT (id) DO NOTHING;`);
+    for (const [team, owner] of [[annTeam, ann], [bobTeam, bob]]) {
+      allowed('creating a first team', `INSERT INTO public.teams (id, owner_id, name) VALUES ('${team}', '${owner}', 'T');`);
+      allowed("the owner's own row", row(team, owner));
+    }
+    allowed('joining a first team', row(annTeam, cat));
+    allowed('an invitation nobody has accepted', row(bobTeam, null, 'NULL'));
+    refused('accepting a second invitation',
+      `UPDATE public.team_members SET user_id = '${cat}', accepted_at = now() WHERE team_id = '${bobTeam}' AND user_id IS NULL;`);
+    refused('an owner joining another team', row(bobTeam, ann));
+    refused('a member creating a team', `INSERT INTO public.teams (owner_id, name) VALUES ('${cat}', 'T');`);
+    refused('making a member of one team the owner of another',
+      `UPDATE public.teams SET owner_id = '${cat}' WHERE id = '${bobTeam}';`);
+
+    // On two since before the rule: both stay, and stay editable.
+    q(`SET session_replication_role = replica;
+       ${row(annTeam, dan)} ${row(bobTeam, dan)}
+       SET session_replication_role = origin;`);
+    allowed('changing the role of someone already on two teams',
+      `UPDATE public.team_members SET role = 'admin', accepted_at = accepted_at WHERE user_id = '${dan}';`);
+    allowed('leaving one of two', `DELETE FROM public.team_members WHERE user_id = '${dan}' AND team_id = '${bobTeam}';`);
+
+    // Leaving makes room for the next.
+    q(`DELETE FROM public.team_members WHERE user_id = '${cat}';`);
+    allowed('joining after leaving',
+      `UPDATE public.team_members SET user_id = '${cat}', accepted_at = now() WHERE team_id = '${bobTeam}' AND user_id IS NULL;`);
+    const [locks] = q(`SELECT count(*)::text FROM pg_proc WHERE proname = 'assert_no_other_team'
+      AND prosrc LIKE '%pg_advisory_xact_lock%';`);
+    if (locks !== '1') out.push('two invitations accepted at the same moment are not serialised');
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+  } finally {
+    try {
+      q(`DELETE FROM public.team_members WHERE team_id IN ('${annTeam}', '${bobTeam}');
+         DELETE FROM public.teams WHERE id IN ('${annTeam}', '${bobTeam}') OR owner_id = '${cat}';
+         DELETE FROM public.profiles WHERE id IN ('${ann}', '${bob}', '${cat}', '${dan}');
+         DELETE FROM auth.users WHERE id IN ('${ann}', '${bob}', '${cat}', '${dan}');`);
     } catch {
       /* best effort */
     }
@@ -6762,6 +6964,53 @@ check('US-702: a setup email is claimed at most once, and unsubscribing switches
 });
 
 // ---------------------------------------------------------------------------
+// US-745: an agreement to setup emails is recorded only when it was given.
+// ---------------------------------------------------------------------------
+check('US-745: only an agent who agreed to setup emails is recorded as having done so', () => {
+  const [a, b, c] = ['a1', 'b1', 'c1'].map((s) => `00000000-dead-beef-0745-0000000000${s}`);
+  const out = [];
+  const setup = `
+    INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+      ('${a}', 'us745-a@example.test', '{"setup_tips_wording": " Email me tips. "}'),
+      ('${b}', 'us745-b@example.test', '{}'),
+      ('${c}', 'us745-c@example.test', jsonb_build_object('setup_tips_wording', repeat('x', 501)));`;
+  const as = (id) => `SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub = '${id}';`;
+  const see = (id) => `RESET ROLE; SELECT 'got:' || coalesce(setup_tips_wording, '-') || ':' ||
+    (setup_tips_agreed_at IS NOT NULL) || ':' || coalesce(notification_preferences ->> 'setup_tips', '-') || ':' ||
+    coalesce(notification_preferences ->> 'leads', '-') FROM public.profiles WHERE id = '${id}';`;
+  const expectRow = (what, sql, want) => {
+    try {
+      const got = q(`BEGIN; ${setup} ${sql} ROLLBACK;`).find((r) => r.startsWith('got:'));
+      if (got !== `got:${want}`) out.push(`${what}: ${got ?? 'nothing'}, expected ${want}`);
+    } catch (e) {
+      out.push(`${what}: ${String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'raised'}`);
+    }
+  };
+  expectRow('ticked at signup', see(a), 'Email me tips.:true:-:instant');
+  expectRow('not ticked at signup', see(b), '-:false:-:instant');
+  expectRow('an unusable answer', see(c), '-:false:-:instant');
+  expectRow('switched on in Settings',
+    `UPDATE public.profiles SET notification_preferences = '{"leads": "off"}' WHERE id = '${b}';
+     ${as(b)} SELECT public.set_setup_tips(true, 'Yes please'); ${see(b)}`, 'Yes please:true:on:off');
+  expectRow('switched off keeps the record', `${as(a)} SELECT public.set_setup_tips(false); ${see(a)}`, 'Email me tips.:true:off:instant');
+  expectRow('written directly', `${as(b)} UPDATE public.profiles SET setup_tips_agreed_at = now(), setup_tips_wording = 'x' WHERE id = '${b}'; ${see(b)}`, '-:false:-:instant');
+  expectRow("another agent's", `${as(b)} SELECT public.set_setup_tips(false); ${see(a)}`, 'Email me tips.:true:-:instant');
+  for (const [what, sql] of [
+    ['agreeing without the words was accepted', `${as(b)} SELECT public.set_setup_tips(true);`],
+    ['a visitor could call set_setup_tips', `SET LOCAL ROLE anon; SELECT public.set_setup_tips(false);`],
+    ['another agent could read the agreement', `${as(b)} SELECT setup_tips_agreed_at FROM public.profiles;`],
+  ]) {
+    try {
+      q(`BEGIN; ${setup} ${sql} ROLLBACK;`);
+      out.push(what);
+    } catch {
+      // Refused, as it should be.
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // US-717: a client with no reminder interval of their own follows the agent's
 // default for the relationship, an import is spread out, and defaults are
 // private to their agent.
@@ -7201,6 +7450,11 @@ check('US-161: a new agent starts on Street Sign, and an existing theme is not r
   if (rows.join() !== 'r:default,r:street-sign') out.push(`got ${rows.join()}`);
   return out;
 });
+
+// US-124: nothing read the feature flags, so the table went with their panel.
+check('The feature flags table is gone', () =>
+  q("SELECT 'public.feature_flags still exists' WHERE to_regclass('public.feature_flags') IS NOT NULL;")
+);
 
 // ---------------------------------------------------------------------------
 // 13. Every bucket named in storage.from() must be created by a migration.

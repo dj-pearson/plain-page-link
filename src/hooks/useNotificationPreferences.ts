@@ -13,12 +13,14 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { fetchOwnProfile } from '@/lib/ownProfile';
+import { saveSetupTips } from '@/lib/setupTips';
 import type { Json } from '@/integrations/supabase/types';
 import { agentTimeZoneKey, useAgentTimeZone } from '@/hooks/useAgentTimeZone';
 import {
   DEFAULT_DIGEST_LOCAL_HOUR,
   DIGEST_HOUR_CHOICES,
 } from '../../supabase/functions/_shared/digest-hour';
+import { wantsSetupTips } from '../../supabase/functions/_shared/setup-tips-consent';
 
 export type LeadNotificationMode = 'instant' | 'daily_digest' | 'off';
 
@@ -37,7 +39,11 @@ export interface NotificationPreferences {
   digest: DigestMode;
   /** The morning email's local hour (US-518); absent = DEFAULT_DIGEST_LOCAL_HOUR. */
   digest_hour?: number;
-  /** Setup emails in the first two weeks (US-702); only 'off' stops them. */
+  /**
+   * Setup emails in the first two weeks (US-702). 'off' stops them; what allows
+   * them is the agreement in profiles.setup_tips_agreed_at (US-745). Written
+   * through set_setup_tips, never by update.
+   */
   setup_tips?: 'on' | 'off';
   [key: string]: Json | undefined;
 }
@@ -55,7 +61,7 @@ export function useNotificationPreferences() {
   const query = useQuery({
     queryKey: ['notification-preferences', user?.id],
     enabled: !!user?.id,
-    queryFn: async (): Promise<NotificationPreferences> => {
+    queryFn: async (): Promise<{ stored: NotificationPreferences; setupTips: boolean | null }> => {
       // US-235: notification_preferences is a private column, readable by its
       // owner only through get_own_profile.
       const { data, error } = await fetchOwnProfile();
@@ -63,15 +69,19 @@ export function useNotificationPreferences() {
 
       const stored = (data?.notification_preferences ?? {}) as Record<string, unknown>;
       return {
-        ...(stored as NotificationPreferences),
-        leads: (stored.leads as LeadNotificationMode) ?? DEFAULTS.leads,
-        sla_hours: typeof stored.sla_hours === 'number' ? stored.sla_hours : DEFAULTS.sla_hours,
-        digest:
-          stored.digest === 'weekly' || stored.digest === 'off' ? stored.digest : DEFAULTS.digest,
+        stored: {
+          ...(stored as NotificationPreferences),
+          leads: (stored.leads as LeadNotificationMode) ?? DEFAULTS.leads,
+          sla_hours: typeof stored.sla_hours === 'number' ? stored.sla_hours : DEFAULTS.sla_hours,
+          digest:
+            stored.digest === 'weekly' || stored.digest === 'off' ? stored.digest : DEFAULTS.digest,
+        },
+        // Undefined, not null, when this database has no column for it yet.
+        setupTips: data?.setup_tips_agreed_at === undefined ? null : wantsSetupTips(data),
       };
     },
   });
-  const preferences = query.data ?? DEFAULTS;
+  const preferences = query.data?.stored ?? DEFAULTS;
   // US-612: whether `preferences` is what is stored, or only the defaults
   // standing in for a read that has not succeeded.
   const loaded = query.data !== undefined;
@@ -120,13 +130,28 @@ export function useNotificationPreferences() {
     },
   });
 
+  // US-745. The agreement is written with the setting, so it has its own writer.
+  // It stays pending until the row is read again: `update` writes the whole
+  // column, and from the old copy it would put the old answer back.
+  const updateSetupTips = useMutation({
+    mutationFn: async (on: boolean) => {
+      if (!(await saveSetupTips(on))) {
+        throw new Error('Your setup tips setting was not saved. Try again.');
+      }
+    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['notification-preferences', user?.id] }),
+  });
+
   return {
     preferences,
     slaHours: preferences.sla_hours,
     leadMode: preferences.leads,
     digestMode: preferences.digest,
     digestHour: digestHourOf(preferences),
-    setupTips: preferences.setup_tips !== 'off',
+    /** null: this database cannot record an agreement yet, so nobody is emailed. */
+    setupTips: query.data?.setupTips ?? null,
+    updateSetupTips,
     isLoading: query.isLoading,
     isError: query.isError,
     refetch: query.refetch,

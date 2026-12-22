@@ -53,6 +53,8 @@ import {
   useListingMatchCounts,
 } from '@/hooks/useListingMatches';
 import { ListingMatchCount } from '@/components/listings/ListingMatchCount';
+import { SalePricePrivacy } from '@/components/listings/SalePricePrivacy';
+import { useSalePricePrivacy } from '@/hooks/useSalePricePrivacy';
 import { describeListingViews, formatListingViews } from '@/lib/listingViews';
 import type { ImportedListingData } from '@/components/listings/URLImportDialog';
 import type { SharedListing } from '@/components/listings/SocialShareDialog';
@@ -161,6 +163,7 @@ export default function Listings() {
   const { stats: viewStats, isReady: viewStatsReady } = useListingViewStats();
   // How many of the agent's open buyers each active listing suits (US-708).
   const { counts: matchCounts, refetch: refetchMatchCounts } = useListingMatchCounts();
+  const pricePrivacy = useSalePricePrivacy();
   const [buyersFor, setBuyersFor] = useState<Listing | null>(null);
   const [openHouseFor, setOpenHouseFor] = useState<string | null>(null);
   const { uploadListingImages } = useListingImageUpload();
@@ -871,6 +874,7 @@ export default function Listings() {
                     {listing.city}
                     {listing.state ? `, ${listing.state}` : ''}
                   </div>
+                  <SalePricePrivacy listing={listing} privacy={pricePrivacy} />
                 </div>
                 <div className="flex items-center gap-3 text-xs text-muted-foreground mb-3">
                   <span>{listing.beds || listing.bedrooms || 0} beds</span>
@@ -1042,6 +1046,11 @@ export default function Listings() {
                   </td>
                   <td className="px-4 py-3 text-right font-semibold text-sm">
                     {listingPriceText(listing.price)}
+                    <SalePricePrivacy
+                      listing={listing}
+                      privacy={pricePrivacy}
+                      className="justify-end font-normal"
+                    />
                   </td>
                   <td className="px-4 py-3 text-center text-sm hidden sm:table-cell">
                     {listing.beds || listing.bedrooms || '-'}

@@ -1,8 +1,8 @@
 /**
  * SSRF guard for the functions that fetch a caller-supplied URL (US-077).
  *
- * crawl-site, check-broken-links, check-security-headers, detect-redirect-chains,
- * analyze-images, check-core-web-vitals and check-mobile-first all took a URL
+ * check-broken-links, check-security-headers, analyze-images,
+ * check-core-web-vitals and three crawlers since deleted all took a URL
  * from the request body, passed it through `new URL()` — which parses, it does
  * not validate — and fetched it. From a process holding the service-role key,
  * with the response body returned to the caller. `http://169.254.169.254/` and
@@ -199,9 +199,8 @@ export interface UrlGuardResult {
 /**
  * Check a caller-supplied URL before fetching it.
  *
- * Call this on EVERY hop, not just the first: crawl-site follows links and
- * detect-redirect-chains follows Location headers, so a public URL that
- * redirects to 127.0.0.1 defeats a single up-front check.
+ * Call this on EVERY hop, not just the first: a public URL that redirects to
+ * 127.0.0.1 defeats a single up-front check.
  */
 export async function assertFetchableUrl(input: string): Promise<UrlGuardResult> {
   let url: URL;
@@ -258,8 +257,7 @@ export async function assertFetchableUrl(input: string): Promise<UrlGuardResult>
  * Use this instead of bare fetch() for any caller-supplied URL.
  *
  * A caller that passes `redirect: 'manual'` is following the chain itself
- * (detect-redirect-chains reports every hop, which is the whole point of that
- * function), so this guards the URL and returns the single response without
+ * (for example to report every hop), so this guards the URL and returns the single response without
  * consuming the redirect. Per-hop safety still holds, because such a caller
  * comes back through here for the next hop.
  */

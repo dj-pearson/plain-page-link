@@ -75,6 +75,9 @@ export function TwoStepLeadForm({
   const { honeypotRef, signals } = useSpamGuard();
   useFormOpenTracking(agentId, formType);
 
+  const isAsked = ({ showWhen }: QualifierField) =>
+    !showWhen || answers[showWhen.key] === showWhen.value;
+
   const finish = () => {
     setStep('done');
     setTimeout(() => onSuccess?.(), 3000);
@@ -127,7 +130,10 @@ export function TwoStepLeadForm({
   const submitDetails = async (e: FormEvent) => {
     e.preventDefault();
     if (!lead) return finish();
-    const filled = Object.fromEntries(Object.entries(answers).filter(([, v]) => v.trim() !== ''));
+    const asked = new Set(qualifiers.filter(isAsked).map((field) => field.key));
+    const filled = Object.fromEntries(
+      Object.entries(answers).filter(([key, v]) => asked.has(key) && v.trim() !== '')
+    );
     if (Object.keys(filled).length === 0) return finish();
     setBusy(true);
     const result = await enrichLead(lead.id, lead.token, filled);
@@ -238,7 +244,7 @@ export function TwoStepLeadForm({
         ) : (
           <form onSubmit={submitDetails} className="space-y-4">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {qualifiers.map((field) => {
+              {qualifiers.filter(isAsked).map((field) => {
                 const id = `${formType}-${field.key}`;
                 const value = answers[field.key] ?? '';
                 const set = (v: string) => setAnswers({ ...answers, [field.key]: v });

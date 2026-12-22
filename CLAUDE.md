@@ -734,6 +734,14 @@ Close and reopen a deal only through `close_deal()` / `reopen_deal()` (US-707,
 `home_anniversary` key date (`contact_key_dates.deal_id`), the sold listing
 (sell side only) and the review task. Calling `close_deal` on a closed deal
 corrects it and adds nothing. `before_close` is what reopening restores.
+
+**listing_private_prices** — a final sale price the agent hides (US-747). A row
+means hidden: while the listing is sold, `listings.price` is `''` and the number
+is only here, readable by its owner. Visitors read `listings` directly, so never
+copy it back onto the row or into anything public. Written by
+`set_listing_price_private()`, `close_deal(p_show_price)` and the trigger
+`keep_sale_price_private`; `useListings` puts the price back for the dashboard
+and sets `price_private`.
 **lead_activities** holds tasks for deals too: such a row has `deal_id` and a
 NULL `lead_id`, and only the deal's owner sees it. `deal_task` names an automatic
 one (`review_request`, one per deal, replaced or removed by a correction or a
@@ -816,11 +824,21 @@ step is proven but its time is not. Sample listings and leads do not count.
 
 **activation_nudges** — the claim for the setup emails scheduled-maintenance
 sends new agents (US-702): at most two, days 3 and 7 after signup, never to an
-agent older than 14 days, off unless `ACTIVATION_NUDGES_ENABLED` is `true`. The
+agent older than 14 days, off unless `ACTIVATION_NUDGES_ENABLED` is `true`, and
+only to an agent with `profiles.setup_tips_agreed_at` (US-745), which signup and
+`set_setup_tips()` write and nothing may assume. The
 step named comes from `_shared/profile-completion.ts`, which the dashboard
 checklist uses too; a new step there needs words in `STEP_WORDS`, and a fact that
 may not be readable yet is `null`, which leaves its step out (US-723). Rules in
 `scheduled-maintenance/nudges.ts`.
+
+**instagram_bio_email_\* / listing_email_\*** — people who gave a free tool their
+address, and the emails they were sent. Follow-ups go out only from
+scheduled-maintenance (`drips.ts`, US-126), on once `COMPANY_POSTAL_ADDRESS` is
+set: a series starts within 3 days of using the tool or never, one a day, one
+series per address, claimed on the `_sequences` row before the send. A visitor
+can insert a capture with any values, so only a `_sequences` row (service role)
+proves a first email went.
 
 **client_email_settings / _consents / _optouts / _sends** — email to a client in
 the agent's name (US-703). Anything that sends one calls `sendClientEmail()` in
@@ -836,6 +854,11 @@ it recomputes the matches as the agent, only `is_match` rows are sendable, and
 the listing must be active on a published page. With purpose `listing_match` the
 key must be `listing:<listing id>:<contact id>`, and one address gets one listing
 once whichever client record it is on (`same_address`, 20261222000709).
+
+**teams / team_members** — an agent is on one team (US-420), and an owner is on
+the team they own. A trigger on both tables settles it (`assert_no_other_team`); a
+pending invitation (`accepted_at` NULL) does not count, and agents on two from
+before the rule keep both.
 
 **articles** — the blog. This is the table; `blog_posts` does not exist.
 ```

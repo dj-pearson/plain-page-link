@@ -152,7 +152,7 @@ serve(async (req) => {
         sent_at: new Date().toISOString()
       })
 
-    // Schedule remaining emails (will be picked up by cron job)
+    // Schedule remaining emails (will be picked up by scheduled-maintenance)
     await scheduleEmailSequence(supabase, captureId, capture.email, plainData.firstName, plainData.market, score)
 
     return json(200, { success: true, message: 'Initial email sent and sequence scheduled' })
@@ -173,7 +173,7 @@ async function scheduleEmailSequence(
 ) {
   const now = new Date()
 
-  // Schedule emails 2-7 (sent by send-scheduled-bio-emails). The subjects come
+  // Schedule emails 2-7 (sent by scheduled-maintenance). The subjects come
   // from the module that writes the emails, so what is recorded here is what
   // is sent (US-415).
   const schedules = BIO_DRIP_SEQUENCE_NUMBERS.map((sequence) => ({
@@ -188,7 +188,7 @@ async function scheduleEmailSequence(
         email_capture_id: captureId,
         sequence_number: schedule.sequence,
         email_subject: schedule.subject,
-        sent_at: null // Will be set when sent by cron
+        sent_at: null // Will be set when sent
       })
   }
 }

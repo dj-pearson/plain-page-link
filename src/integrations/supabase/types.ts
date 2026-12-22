@@ -2291,39 +2291,6 @@ export type Database = {
         };
         Relationships: [];
       };
-      feature_flags: {
-        Row: {
-          created_at: string;
-          description: string | null;
-          enabled: boolean;
-          id: string;
-          name: string;
-          rollout_percentage: number;
-          updated_at: string;
-          user_ids: string[];
-        };
-        Insert: {
-          created_at?: string;
-          description?: string | null;
-          enabled?: boolean;
-          id?: string;
-          name: string;
-          rollout_percentage?: number;
-          updated_at?: string;
-          user_ids?: string[];
-        };
-        Update: {
-          created_at?: string;
-          description?: string | null;
-          enabled?: boolean;
-          id?: string;
-          name?: string;
-          rollout_percentage?: number;
-          updated_at?: string;
-          user_ids?: string[];
-        };
-        Relationships: [];
-      };
       feature_usage: {
         Row: {
           billed_count: number | null;
@@ -3855,6 +3822,48 @@ export type Database = {
           },
         ];
       };
+      listing_private_prices: {
+        Row: {
+          asking_price: string | null;
+          created_at: string;
+          id: string;
+          listing_id: string;
+          price: string;
+          user_id: string;
+        };
+        Insert: {
+          asking_price?: string | null;
+          created_at?: string;
+          id?: string;
+          listing_id: string;
+          price: string;
+          user_id: string;
+        };
+        Update: {
+          asking_price?: string | null;
+          created_at?: string;
+          id?: string;
+          listing_id?: string;
+          price?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'listing_private_prices_listing_id_fkey';
+            columns: ['listing_id'];
+            isOneToOne: true;
+            referencedRelation: 'listings';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'listing_private_prices_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       listings: {
         Row: {
           address: string;
@@ -4577,6 +4586,8 @@ export type Database = {
           seo_title: string | null;
           service_cities: Json | null;
           service_zip_codes: Json | null;
+          setup_tips_agreed_at: string | null;
+          setup_tips_wording: string | null;
           signup_source: string | null;
           sms_enabled: boolean | null;
           specialties: Json | null;
@@ -4624,6 +4635,8 @@ export type Database = {
           seo_title?: string | null;
           service_cities?: Json | null;
           service_zip_codes?: Json | null;
+          setup_tips_agreed_at?: string | null;
+          setup_tips_wording?: string | null;
           signup_source?: string | null;
           sms_enabled?: boolean | null;
           specialties?: Json | null;
@@ -4671,6 +4684,8 @@ export type Database = {
           seo_title?: string | null;
           service_cities?: Json | null;
           service_zip_codes?: Json | null;
+          setup_tips_agreed_at?: string | null;
+          setup_tips_wording?: string | null;
           signup_source?: string | null;
           sms_enabled?: boolean | null;
           specialties?: Json | null;
@@ -9899,6 +9914,10 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: undefined;
       };
+      assert_no_other_team: {
+        Args: { p_team_id: string; p_user_id: string };
+        Returns: undefined;
+      };
       assert_within_plan: {
         Args: { _at?: string; _key: string; _user_id: string };
         Returns: undefined;
@@ -10009,6 +10028,7 @@ export type Database = {
           p_listing_id?: string;
           p_mark_listing_sold?: boolean;
           p_property_address: string;
+          p_show_price?: boolean;
           p_time_zone?: string;
         };
         Returns: Json;
@@ -10158,6 +10178,8 @@ export type Database = {
           seo_title: string;
           service_cities: Json;
           service_zip_codes: Json;
+          setup_tips_agreed_at: string;
+          setup_tips_wording: string;
           signup_source: string;
           sms_enabled: boolean;
           specialties: Json;
@@ -10547,6 +10569,14 @@ export type Database = {
       revoke_user_session: {
         Args: { p_reason?: string; p_session_id: string; p_user_id: string };
         Returns: boolean;
+      };
+      set_listing_price_private: {
+        Args: { p_listing_id: string; p_private: boolean };
+        Returns: boolean;
+      };
+      set_setup_tips: {
+        Args: { p_on: boolean; p_wording?: string };
+        Returns: undefined;
       };
       stop_ended_workflow_runs: {
         Args: Record<PropertyKey, never>;

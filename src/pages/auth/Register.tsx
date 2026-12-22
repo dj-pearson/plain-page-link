@@ -28,6 +28,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { logger } from '@/lib/logger';
 import { capturePlanIntent } from '@/lib/signupIntent';
+import { saveSetupTips } from '@/lib/setupTips';
+import { SETUP_TIPS_WORDING } from '../../../supabase/functions/_shared/setup-tips-consent';
 
 const registerSchema = z
   .object({
@@ -39,6 +41,7 @@ const registerSchema = z
     agreedToTerms: z.boolean().refine((val) => val === true, {
       message: 'You must agree to the terms to create an account',
     }),
+    setupTips: z.boolean().optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords don't match",
@@ -58,6 +61,7 @@ export default function Register() {
   const [usernameTouched, setUsernameTouched] = useState(false);
   const [emailVerificationSent, setEmailVerificationSent] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState('');
+  const [wantsSetupTips, setWantsSetupTips] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [otpError, setOtpError] = useState('');
@@ -112,7 +116,7 @@ export default function Register() {
 
   const onSubmit = async (data: RegisterFormData) => {
     try {
-      await signUp(data.email, data.password, data.username, data.name);
+      await signUp(data.email, data.password, data.username, data.name, data.setupTips === true);
 
       const currentSession = await import('@/integrations/supabase/client').then((m) =>
         m.supabase.auth.getSession()
@@ -121,6 +125,7 @@ export default function Register() {
       if (!currentSession.data.session) {
         setEmailVerificationSent(true);
         setRegisteredEmail(data.email);
+        setWantsSetupTips(data.setupTips === true);
         setResendCooldown(60);
       }
     } catch (error) {
@@ -151,6 +156,10 @@ export default function Register() {
         setIsVerifyingOtp(false);
         return;
       }
+
+      // US-745: an address that signed up twice before confirming keeps the
+      // first answer in the database. The one on this page is the one meant.
+      void saveSetupTips(wantsSetupTips);
 
       toast({
         title: 'Email Verified!',
@@ -790,6 +799,18 @@ export default function Register() {
                       </p>
                     )}
                   </div>
+
+                  {/* US-745: optional, never ticked for them. */}
+                  <label className="flex min-h-[44px] items-start cursor-pointer px-4">
+                    <input
+                      {...register('setupTips')}
+                      type="checkbox"
+                      className="mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 flex-shrink-0"
+                    />
+                    <span className="ml-2.5 text-xs text-gray-600 leading-relaxed">
+                      {SETUP_TIPS_WORDING} (Optional)
+                    </span>
+                  </label>
 
                   <button
                     type="submit"

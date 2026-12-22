@@ -12,6 +12,8 @@ import { chaseOverdueLeads, summarizeOverdueReport } from './overdue.ts';
 import { supabaseOverdueStore } from './overdue-store.ts';
 import { nudgeReadiness, sendNudges, summarizeNudgeReport } from './nudges.ts';
 import { supabaseNudgeStore } from './nudge-store.ts';
+import { dripReadiness, sendDrips, summarizeDripReport } from './drips.ts';
+import { supabaseDripStore } from './drip-store.ts';
 import { runDueWorkflowSteps, summarizeWorkflowReport } from './workflows.ts';
 import { supabaseWorkflowStore } from './workflow-store.ts';
 import { clientEmailDeps, sendClientEmail } from '../_shared/client-email.ts';
@@ -103,6 +105,12 @@ serve(async (req) => {
       resendKey: Deno.env.get('RESEND_API_KEY'),
     });
 
+    const drips = dripReadiness({
+      address: nudgeAddress,
+      secret: nudgeSecret,
+      resendKey: Deno.env.get('RESEND_API_KEY'),
+    });
+
     if (asked.dryRun) {
       const readOnly = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
         auth: { persistSession: false, autoRefreshToken: false },
@@ -115,6 +123,7 @@ serve(async (req) => {
         stripeConfigured: !!Deno.env.get('STRIPE_SECRET_KEY'),
         hashKeyConfigured: !!hashSecret,
         nudges,
+        drips,
         clientEmailConfigured: !!hashSecret && !!Deno.env.get('RESEND_API_KEY'),
       });
       return successResponse(report, req, report.failed ? 207 : 200);
@@ -329,6 +338,32 @@ serve(async (req) => {
           { now: () => new Date(), sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) }
         );
         const summary = summarizeWorkflowReport(report);
+        if (report.errors.length > 0) {
+          throw new Error(`${summary}: ${report.errors.slice(0, 10).join('; ').slice(0, 500)}`);
+        }
+        return summary;
+      })
+    );
+
+    // ---------------------------------------------------------------------
+    // 7. The free tools' follow-up emails (US-126), once a postal address is
+    //    set. A series starts within 3 days of using the tool or never, and
+    //    sends one email a day. See drips.ts.
+    // ---------------------------------------------------------------------
+    results.push(
+      await run('free_tool_emails', async () => {
+        if (!drips.ready) {
+          if (drips.switchedOff) return `skipped: ${drips.reason}`;
+          throw new Error(`nothing can be sent: ${drips.reason}`);
+        }
+        const store = supabaseDripStore(supabase, {
+          siteUrl: getSiteUrl(),
+          functionsUrl: getFunctionsUrl(),
+          secret: nudgeSecret!,
+          address: nudgeAddress!,
+        });
+        const report = await sendDrips(store, { now: new Date() });
+        const summary = summarizeDripReport(report);
         if (report.errors.length > 0) {
           throw new Error(`${summary}: ${report.errors.slice(0, 10).join('; ').slice(0, 500)}`);
         }

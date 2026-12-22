@@ -56,7 +56,7 @@ serve(async (req) => {
         .single();
       
       if (listing) {
-        prompt += `\n\nProperty Details:\n- Address: ${listing.address}\n- Price: ${listing.price}\n- Beds: ${listing.beds}\n- Baths: ${listing.baths}\n- Description: ${listing.description}`;
+        prompt += `\n\nProperty Details:\n- Address: ${listing.address}${listing.price ? `\n- Price: ${listing.price}` : ''}\n- Beds: ${listing.beds}\n- Baths: ${listing.baths}\n- Description: ${listing.description}`;
       }
     }
 

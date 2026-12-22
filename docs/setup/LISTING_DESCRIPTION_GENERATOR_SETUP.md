@@ -45,7 +45,7 @@ supabase/
 ├── functions/
 │   ├── generate-listing-description/      # OpenAI integration
 │   ├── send-listing-generator-email/      # Welcome email
-│   └── send-scheduled-listing-emails/     # 7-day sequence
+│   └── scheduled-maintenance/             # Hourly job; drips.ts sends the follow-ups
 └── migrations/
     ├── 20250110_listing_description_generator.sql    # Tables
     └── 20250110_listing_description_triggers.sql    # Automation
@@ -137,9 +137,6 @@ supabase functions deploy generate-listing-description
 
 # Deploy immediate email function
 supabase functions deploy send-listing-generator-email
-
-# Deploy scheduled email cron function
-supabase functions deploy send-scheduled-listing-emails
 ```
 
 Verify deployment:
@@ -147,31 +144,13 @@ Verify deployment:
 supabase functions list
 ```
 
-### 3. Set Up Cron Job
+### 3. Switch the Follow-ups On
 
-**Option A: Supabase pg_cron (Recommended)**
-
-Run this SQL in Supabase SQL Editor:
-
-```sql
-SELECT cron.schedule(
-  'send-listing-generator-emails',
-  '0 9 * * *',  -- Daily at 9 AM UTC
-  $$
-  SELECT net.http_post(
-    url:='https://functions.agentbio.net/send-scheduled-listing-emails',
-    headers:=jsonb_build_object(
-      'Authorization', 'Bearer YOUR_ANON_KEY',
-      'Content-Type', 'application/json'
-    )
-  );
-  $$
-);
-```
-
-**Option B: External Cron (e.g., GitHub Actions, Vercel Cron)**
-
-Create a workflow that hits the edge function endpoint daily.
+The follow-ups are sent by the hourly `scheduled-maintenance` job
+(`scheduled-maintenance/drips.ts`, US-126). There is nothing else to schedule. It
+sends nothing until `COMPANY_POSTAL_ADDRESS` is set on the functions deployment;
+then a series starts within 3 days of someone using the tool or never, one email
+a day, between 17:00 and 23:00 UTC. A dry run of the job says how many are due.
 
 ### 4. Verify Resend Domain
 
@@ -213,10 +192,6 @@ curl -X POST https://functions.agentbio.net/send-listing-generator-email \
     "descriptions": [...],
     "listingId": "test-uuid"
   }'
-
-# Test scheduled emails
-curl -X POST https://functions.agentbio.net/send-scheduled-listing-emails \
-  -H "Authorization: Bearer YOUR_ANON_KEY"
 ```
 
 ## SEO Optimization
@@ -326,7 +301,7 @@ HAVING COUNT(les.sent_at) < 6;
 # View logs for each function
 supabase functions logs generate-listing-description
 supabase functions logs send-listing-generator-email
-supabase functions logs send-scheduled-listing-emails
+supabase functions logs scheduled-maintenance
 ```
 
 ## Troubleshooting

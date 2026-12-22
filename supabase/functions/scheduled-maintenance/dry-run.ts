@@ -39,6 +39,8 @@ import { chaseOverdueLeads, type OverdueStore } from './overdue.ts';
 import { supabaseOverdueStore } from './overdue-store.ts';
 import { sendNudges, type NudgeReadiness, type NudgeStore } from './nudges.ts';
 import { supabaseNudgeStore } from './nudge-store.ts';
+import { previewDrips, type DripReadiness, type DripReads } from './drips.ts';
+import { supabaseDripReads } from './drip-store.ts';
 import { supabaseDueStepReads } from './workflow-store.ts';
 import { previewDueSteps, type DueStepReads } from './workflow-preview.ts';
 import { CLEANUP_FUNCTIONS, type TaskResult } from './request.ts';
@@ -71,6 +73,7 @@ export interface DryRunReads {
   exports: Pick<ExportQueueStore, 'listQueued' | 'listExpired'>;
   nudges: Pick<NudgeStore, (typeof NUDGE_READS)[number]>;
   workflows: DueStepReads;
+  drips: DripReads;
   /** Notification settings and zone, without the address. */
   agentSettings(userIds: string[]): Promise<Map<string, AgentSettings>>;
   countUnhashedContacts(): Promise<number>;
@@ -83,6 +86,7 @@ export interface DryRunOptions {
   stripeConfigured: boolean;
   hashKeyConfigured: boolean;
   nudges: NudgeReadiness;
+  drips: DripReadiness;
   /** RESEND_API_KEY and PII_ENCRYPTION_KEY are both set. */
   clientEmailConfigured: boolean;
 }
@@ -149,6 +153,7 @@ export function dryRunReads(db: SupabaseClient): DryRunReads {
       NUDGE_READS
     ),
     workflows: supabaseDueStepReads(db),
+    drips: supabaseDripReads(db, { addresses: false }),
     async agentSettings(userIds) {
       const read = (columns: string) => db.from('profiles').select(columns).in('id', userIds);
       let result = hasTimezone ? await read('id, notification_preferences, timezone') : null;
@@ -305,6 +310,8 @@ async function digests(reads: DryRunReads, opts: DryRunOptions): Promise<Outcome
         ...pick(reads.digests, DIGEST_READS),
         getAgents: (userIds) =>
           Promise.resolve(new Map(userIds.map((id) => [id, { email: PLACEHOLDER, fullName: null }]))),
+        // Asking needs the addresses, so it is not checked.
+        isRefused: () => Promise.resolve(false),
         claim: () => Promise.resolve('claimed'),
         release: () => Promise.resolve(),
         markRunCompleted: () => Promise.resolve(),
@@ -325,7 +332,7 @@ async function digests(reads: DryRunReads, opts: DryRunOptions): Promise<Outcome
   return {
     detail:
       `would send ${plural(now.sent, 'morning email')} if run now, and ${today.sent} over the whole day ` +
-      `(${plural(today.profiles, 'agent')} in total)`,
+      `(${plural(today.profiles, 'agent')} in total). A real run also leaves out bounced addresses and spam complaints`,
     counts: { digests_due_now: now.sent, digests_due_today: today.sent, agents: today.profiles },
     errors: [...new Set([...now.errors, ...today.errors])],
   };
@@ -350,13 +357,15 @@ async function activationNudges(reads: DryRunReads, opts: DryRunOptions): Promis
   return {
     detail:
       `${start} up to ${plural(due, 'setup email')} if run now (${r.first} first, ${r.second} second), ` +
-      `with ${r.waitingForDaytime} waiting for the agent's daytime and ${r.leftForNextRun} for the next run. ` +
+      `with ${r.waitingForDaytime} waiting for the agent's daytime and ${r.leftForNextRun} for the next run, ` +
+      `and ${plural(r.notAgreed, 'agent')} left out for not agreeing to them. ` +
       'A real run also leaves out unsubscribed, bounced and unconfirmed addresses',
     counts: {
       nudges_due_now: due,
       first_nudges: r.first,
       second_nudges: r.second,
       waiting_for_daytime: r.waitingForDaytime,
+      not_agreed: r.notAgreed,
       left_for_next_run: r.leftForNextRun,
       recent_signups: r.recentSignups,
     },
@@ -416,6 +425,7 @@ export async function runDryRun(reads: DryRunReads, opts: DryRunOptions): Promis
     await dryTask('digests', () => digests(reads, opts)),
     await dryTask('activation_nudges', () => activationNudges(reads, opts)),
     await dryTask('workflow_steps', () => workflowSteps(reads, opts)),
+    await dryTask('free_tool_emails', () => previewDrips(reads.drips, { now: opts.now, readiness: opts.drips })),
   ];
   return { dry_run: true, results, failed: results.filter((r) => !r.ok).length };
 }

@@ -65,6 +65,8 @@ export const mockProfile: Profile = {
   referred_by: null,
   signup_source: null,
   timezone: null,
+  setup_tips_agreed_at: null,
+  setup_tips_wording: null,
 };
 
 export const mockAdminProfile: Profile = {

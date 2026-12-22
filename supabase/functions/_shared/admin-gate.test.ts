@@ -3,7 +3,7 @@
  *
  * The SEO functions called requireAuth inside a try/catch that logged the
  * failure and carried on, then fetched the caller's URL with the service role
- * (SSRF) — optimize-page-content also spent LLM credit on it. trigger-rebuild
+ * (SSRF). Four of them were deleted in US-126, called by nothing. trigger-rebuild
  * accepted any header that began with "Bearer ", the anon key included.
  *
  * These are Deno modules importing from esm.sh, which vitest cannot load, so
@@ -26,13 +26,6 @@ const GATED: Record<string, { gate: 'requireAdmin' | 'requireAdminOrServiceRole'
   // run-scheduled-audit calls these two with the service-role key.
   'seo-audit': { gate: 'requireAdminOrServiceRole', bareFetch: [] },
   'analyze-content': { gate: 'requireAdminOrServiceRole', bareFetch: [] },
-  'analyze-internal-links': { gate: 'requireAdmin', bareFetch: [] },
-  'analyze-semantic-keywords': { gate: 'requireAdmin', bareFetch: [] },
-  'optimize-page-content': {
-    gate: 'requireAdmin',
-    bareFetch: [/^fetch\('https:\/\/api\.openai\.com\//, /^fetch\('https:\/\/api\.anthropic\.com\//],
-  },
-  'apply-seo-fixes': { gate: 'requireAdmin', bareFetch: [] },
   // The deploy hook comes from the function's own environment, not the caller.
   'trigger-rebuild': { gate: 'requireAdmin', bareFetch: [/^fetch\(hookUrl,/] },
   // US-248: took the webhook URL from the body, fetched it bare, and spent

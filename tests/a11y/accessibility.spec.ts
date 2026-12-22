@@ -232,6 +232,8 @@ async function signIn(page: Page) {
  * passes axe, so the suite reports a clean result for a page it never saw.
  */
 const REDIRECTS_BY_DESIGN: Record<string, RegExp> = {
+  // The SEO tools are a tab of /admin (US-126), and it is the open one.
+  '/admin/seo': /^\/admin$/,
   // Both are handoff endpoints: they read the provider's response and send the
   // visitor onwards. There is no page to measure.
   '/auth/callback': /^\/(auth\/login|dashboard|onboarding)/,

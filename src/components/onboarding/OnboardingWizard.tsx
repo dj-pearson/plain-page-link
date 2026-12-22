@@ -20,6 +20,7 @@ import {
   listTimeZones,
   timeZoneLabel,
 } from '@/lib/timeZone';
+import { SETUP_TIPS_WORDING } from '../../../supabase/functions/_shared/setup-tips-consent';
 
 /**
  * OnboardingWizard Component
@@ -111,6 +112,8 @@ export interface OnboardingWizardData {
   profileBasics: ProfileBasics;
   firstListing: FirstListing;
   importOption: 'scratch' | 'linktree' | null;
+  /** US-745: ticked the box for setup emails. Never ticked for them. */
+  setupTips: boolean;
 }
 
 /**
@@ -177,6 +180,8 @@ interface OnboardingWizardProps {
   onFinish: () => void;
   /** True while onComplete is in flight; the page draws the overlay. */
   isSaving?: boolean;
+  /** Show the setup-emails box: this agent's signup had no form to ask on (US-745). */
+  askSetupTips?: boolean;
   /** Why the last save failed, shown inline next to the button that retries it. */
   saveError?: string | null;
   userProfile?: {
@@ -191,6 +196,7 @@ export function OnboardingWizard({
   onFinish,
   isSaving = false,
   saveError = null,
+  askSetupTips = false,
   userProfile,
 }: OnboardingWizardProps) {
   const [currentStep, setCurrentStep] = useState(1);
@@ -222,6 +228,7 @@ export function OnboardingWizard({
       status: 'active' as 'active' | 'sold',
     },
     importOption: null as 'scratch' | 'linktree' | null,
+    setupTips: false,
   });
 
   const totalSteps = 5;
@@ -344,10 +351,23 @@ export function OnboardingWizard({
           )}
 
           {currentStep === 2 && (
-            <StepProfileBasics
-              data={wizardData.profileBasics}
-              onChange={(data) => setWizardData({ ...wizardData, profileBasics: data })}
-            />
+            <>
+              <StepProfileBasics
+                data={wizardData.profileBasics}
+                onChange={(data) => setWizardData({ ...wizardData, profileBasics: data })}
+              />
+              {askSetupTips && (
+                <label className="mt-6 flex min-h-[44px] cursor-pointer items-start gap-3 text-sm text-gray-700">
+                  <input
+                    type="checkbox"
+                    checked={wizardData.setupTips}
+                    onChange={(e) => setWizardData({ ...wizardData, setupTips: e.target.checked })}
+                    className="mt-1 flex-shrink-0 rounded border-gray-300"
+                  />
+                  <span>{SETUP_TIPS_WORDING} (Optional)</span>
+                </label>
+              )}
+            </>
           )}
 
           {currentStep === 3 && (

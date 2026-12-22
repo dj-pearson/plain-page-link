@@ -433,7 +433,7 @@ export default function Analytics() {
               <CardHeader className="pb-3 sm:pb-4">
                 <CardTitle className="text-base sm:text-lg">Where leads came from</CardTitle>
                 <CardDescription className="text-xs sm:text-sm">
-                  Campaign, referral or direct, for the selected period
+                  Campaign, referral, what they told you, or direct, for the selected period
                 </CardDescription>
               </CardHeader>
               <CardContent>

@@ -20,14 +20,13 @@ Successfully wired up the Resend API for automated email delivery in the Instagr
   - AgentBio trial CTA
 - **Template**: Professional HTML with purple/pink gradient branding
 
-#### **send-scheduled-bio-emails**
-- **Purpose**: Sends scheduled emails days 2-7 via cron job
-- **Triggers**: Daily cron job (recommended 9 AM UTC)
-- **Emails Sent**: Days 1, 2, 3, 5, 6, 7 of nurture sequence
-- **Logic**:
-  - Checks days since email capture
-  - Only sends if scheduled day reached and email not already sent
-  - Marks sequence complete after email 7
+#### **Emails 2 to 7**
+
+The follow-ups are sent by the hourly `scheduled-maintenance` job
+(`scheduled-maintenance/drips.ts`, US-126). There is nothing else to schedule. It
+sends nothing until `COMPANY_POSTAL_ADDRESS` is set on the functions deployment;
+then a series starts within 3 days of someone using the tool or never, one email
+a day, between 17:00 and 23:00 UTC. A dry run of the job says how many are due.
 
 ### 2. Client Integration
 
@@ -107,21 +106,8 @@ SUPABASE_SERVICE_ROLE_KEY=eyJhbGc...  # For privileged operations
 - [ ] Deploy edge functions:
   ```bash
   supabase functions deploy send-bio-analyzer-email
-  supabase functions deploy send-scheduled-bio-emails
   ```
-- [ ] Set up cron job (daily at 9 AM UTC):
-  ```sql
-  SELECT cron.schedule(
-    'send-bio-analyzer-emails',
-    '0 9 * * *',
-    $$
-    SELECT net.http_post(
-      url:='https://functions.agentbio.net/send-scheduled-bio-emails',
-      headers:='{"Authorization": "Bearer YOUR_ANON_KEY"}'::jsonb
-    );
-    $$
-  );
-  ```
+- [ ] Set `COMPANY_POSTAL_ADDRESS`, which switches the follow-ups on
 - [ ] Verify Resend domain (agentbio.net)
 - [ ] Test with real email address
 - [ ] Monitor first 24 hours of emails
@@ -146,13 +132,10 @@ curl -X POST https://functions.agentbio.net/send-bio-analyzer-email \
   }'
 ```
 
-### Test Scheduled Emails
+### Check the Follow-ups
 
-```bash
-# Trigger the cron job manually
-curl -X POST https://functions.agentbio.net/send-scheduled-bio-emails \
-  -H "Authorization: Bearer YOUR_ANON_KEY"
-```
+Run the Scheduled maintenance workflow on GitHub with the dry run box ticked and
+read its `free_tool_emails` line.
 
 ### Monitor Results
 

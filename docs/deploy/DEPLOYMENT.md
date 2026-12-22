@@ -50,9 +50,9 @@ variables lives in **`.env.example`** — treat it as the source of truth. Summa
 | `STRIPE_WEBHOOK_SECRET` | ✅ (billing) | `whsec_…` from the webhook endpoint |
 | `RESEND_API_KEY` | ✅ (email) | https://resend.com/api-keys |
 | `FROM_EMAIL` | ⬜ | Verified sender (default noreply@agentbio.net) |
-| `COMPANY_POSTAL_ADDRESS` | ✅ (marketing email) | CAN-SPAM postal address printed in the footer of every free-tool drip and of the welcome email (US-447, US-689). Not a secret, but set on the same deployment. Unset = the footer has no address line |
+| `COMPANY_POSTAL_ADDRESS` | ✅ (marketing email) | CAN-SPAM postal address printed in the footer of every free-tool drip and of the welcome email (US-447, US-689). Not a secret, but set on the same deployment. Setting it also switches on the free tools' follow-up emails 2 to 7, sent by the hourly job to people who used a tool in the last 3 days (US-126). Unset = the footer has no address line and no follow-up goes |
 | `LISTING_PHOTO_SWEEP_LIVE` | ⬜ | `true` lets `sweep-listing-photos` remove unused listing photos (US-462). See "Unused listing photos" in `edge-functions.md` |
-| `ACTIVATION_NUDGES_ENABLED` | ⬜ | `true` lets the hourly job send a new agent at most two setup emails, on days 3 and 7 after signup (US-702). Marketing email: nothing is sent unless `COMPANY_POSTAL_ADDRESS` is set too. Read the privacy policy's section 3.3 before switching it on: it promises tips by email only to people who opted in |
+| `ACTIVATION_NUDGES_ENABLED` | ⬜ | `true` lets the hourly job send a new agent at most two setup emails, on days 3 and 7 after signup (US-702). Marketing email: nothing is sent unless `COMPANY_POSTAL_ADDRESS` is set too. They go only to agents who agreed, by the box at signup or in Settings (US-745) |
 | `PII_ENCRYPTION_KEY` | ✅ | At-rest encryption: lead email/phone, profile phone, MFA seeds. See §2.1 |
 | `SITE_URL` | ⬜ | Base URL for links in emails |
 
@@ -200,7 +200,10 @@ Resend webhook endpoint (US-448): in Resend → Webhooks add
 `<functions-url>/resend-webhook` for the `email.bounced` and
 `email.complained` events and copy its signing secret (`whsec_...`) into
 `RESEND_WEBHOOK_SECRET`. Hard bounces and spam complaints then go into
-`email_suppressions`, and the drips stop mailing those addresses.
+`email_suppressions`, and the drips stop mailing those addresses. When the
+address is an agent's own, their welcome email and morning email stop too
+(US-468). Their lead alerts do not: the new-lead email, its update and the
+overdue reminder are sent whatever this table says.
 
 `PII_ENCRYPTION_KEY` also keys the hashes that opt-outs and suppressions are
 matched on (US-425, US-703). Replacing it makes every stored opt-out stop

@@ -81,7 +81,7 @@ describe('listing generator emails (US-690)', () => {
     expect(footer).toContain('AgentBio, 123 Main St');
   });
 
-  it.each(['send-listing-generator-email', 'send-scheduled-listing-emails'])('%s sends through sendEmail', (name) => {
+  it.each(['send-listing-generator-email'])('%s sends through sendEmail', (name) => {
     const src = readFileSync(join(process.cwd(), 'supabase/functions', name, 'index.ts'), 'utf8');
     expect(src).not.toMatch(/api\.resend\.com|RESEND_API_KEY|FROM_EMAIL/);
     expect(src).toContain('await sendEmail({');

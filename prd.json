@@ -1976,8 +1976,8 @@
         "Items claimed by US-130, US-136, US-140, US-141, US-142 and US-143 (listed in the notes) are left in place or handled by those stories; everything else knip reports is deleted or wired"
       ],
       "priority": 124,
-      "passes": false,
-      "notes": "Found by the 2026-09 review (architecture and content slices). Do after US-102 and US-116 so those decisions are not undone here. REFINED 2026-09-03 by the product deep-dive: more dead code found, and several items are now CLAIMED by new stories, so the sweep must not delete them — exportUtils.formatLeadsForExport (zero callers; delete), src/lib/mortgageCalculator.ts (claimed by US-141), src/pages/Sitemap.tsx (unrouted; generate-sitemap is the live one; delete), the LegacyLead/LeadFormType/LeadStatus/LeadPriority/ContactMethod types in src/types/lead.ts (claimed by US-130), MLLeadScoringDashboard and useMLLeadScoring.recordLeadConversion (no route, no caller), useLeadActivities.logMeeting and deleteActivity (claimed by US-130 and US-140), _shared/email.ts createAutoResponseEmail (claimed by US-138 or delete), run-scheduled-audit and schedule-seo-audit (no caller anywhere; US-126), workflow_templates/workflow_node_templates with zero rows (claimed by US-136), check_feature_limit/feature_catalog/feature_usage/monthly_usage_summary (claimed by US-143), and profiles.custom_css (claimed by US-142). Run knip after those land and treat their claims as the allowlist. Round 22: 48 files and 14 dependencies removed; knip gates CI. Left for the owner: feature flags that nothing reads, and the unmounted SSO screens. OWNER DECISION 2026-12-22: remove feature flags (panel, hook, table); leave SSO parked."
+      "passes": true,
+      "notes": "Found by the 2026-09 review (architecture and content slices). Do after US-102 and US-116 so those decisions are not undone here. REFINED 2026-09-03 by the product deep-dive: more dead code found, and several items are now CLAIMED by new stories, so the sweep must not delete them — exportUtils.formatLeadsForExport (zero callers; delete), src/lib/mortgageCalculator.ts (claimed by US-141), src/pages/Sitemap.tsx (unrouted; generate-sitemap is the live one; delete), the LegacyLead/LeadFormType/LeadStatus/LeadPriority/ContactMethod types in src/types/lead.ts (claimed by US-130), MLLeadScoringDashboard and useMLLeadScoring.recordLeadConversion (no route, no caller), useLeadActivities.logMeeting and deleteActivity (claimed by US-130 and US-140), _shared/email.ts createAutoResponseEmail (claimed by US-138 or delete), run-scheduled-audit and schedule-seo-audit (no caller anywhere; US-126), workflow_templates/workflow_node_templates with zero rows (claimed by US-136), check_feature_limit/feature_catalog/feature_usage/monthly_usage_summary (claimed by US-143), and profiles.custom_css (claimed by US-142). Run knip after those land and treat their claims as the allowlist. Round 22: 48 files and 14 dependencies removed; knip gates CI. Left for the owner: feature flags that nothing reads, and the unmounted SSO screens. OWNER DECISION 2026-12-22: remove feature flags (panel, hook, table); leave SSO parked.\n\nRound 23 (2026-12-22). Feature flags removed: panel, hook and table (20261224000124, apply after the functions deploy)."
     },
     {
       "id": "US-125",
@@ -2007,8 +2007,8 @@
         "The two free-tool email sequences are either driven from the scheduled-maintenance queue task (US-136) so emails 2-7 send, or the sequence functions and tables are removed and the tool pages send a single email; the decision is recorded here"
       ],
       "priority": 126,
-      "passes": false,
-      "notes": "Found by the 2026-09 architecture review. A decision story like US-057; the work that follows is a separate batch. The free-tool drips are platform marketing, not an agent feature, so they belong to this decision rather than to US-136. OWNER DECISION 2026-12-22: delete functions and screens nothing calls; keep all tables and data; schedule the free-tool drips once an address is set."
+      "passes": true,
+      "notes": "Found by the 2026-09 architecture review. A decision story like US-057; the work that follows is a separate batch. The free-tool drips are platform marketing, not an agent feature, so they belong to this decision rather than to US-136. OWNER DECISION 2026-12-22: delete functions and screens nothing calls; keep all tables and data; schedule the free-tool drips once an address is set.\n\nRound 23 (2026-12-22). Removed the SEO functions and screens nothing calls (docs/architecture/SEO_TOOLING.md); every table and its data stays. Free-tool emails 2-7 go from the hourly job, only once COMPANY_POSTAL_ADDRESS is set."
     },
     {
       "id": "US-127",
@@ -2139,8 +2139,8 @@
         "Tests cover the cadence trigger and the referral field; tsc, lint and test:run pass"
       ],
       "priority": 134,
-      "passes": false,
-      "notes": "Found by the 2026-09-03 product deep-dive (docs/reviews/PRODUCT_REVIEW_2026-09-03.md). Depends on US-128 and US-129. Keep the cadence defaults editable but not the stage list. Round 22: all done but US-731 (how did you hear about me), an owner decision."
+      "passes": true,
+      "notes": "Found by the 2026-09-03 product deep-dive (docs/reviews/PRODUCT_REVIEW_2026-09-03.md). Depends on US-128 and US-129. Keep the cadence defaults editable but not the stage list. Round 22: all done but US-731 (how did you hear about me), an owner decision.\n\nRound 23 (2026-12-22). Last part done as US-731; the owner chose step two, so the single-step contact form does not ask, and an open house sign-in keeps 'open house' as its source with the answer in the lead's details."
     },
     {
       "id": "US-135",
@@ -6440,8 +6440,8 @@
         "An agent with instant notifications learns the step-two answers without opening the dashboard, or the owner decides this is not wanted"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Needs an owner decision on whether a second email per lead is acceptable. (follow-up from US-409) OWNER DECISION 2026-12-22: yes, one short update."
+      "passes": true,
+      "notes": "Needs an owner decision on whether a second email per lead is acceptable. (follow-up from US-409) OWNER DECISION 2026-12-22: yes, one short update.\n\nRound 23 (2026-12-22). One short email per lead when step two adds details; follows the lead email setting and the plan lock."
     },
     {
       "id": "US-410",
@@ -6502,8 +6502,8 @@
         "Either accept refuses a second membership with a clear message, or TeamPage offers a team picker"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-411) OWNER DECISION 2026-12-22: one team each; leave existing doubles."
+      "passes": true,
+      "notes": "(follow-up from US-411) OWNER DECISION 2026-12-22: one team each; leave existing doubles.\n\nRound 23 (2026-12-22). A second team is refused on joining and creating; agents already on two keep both. Trigger in 20261224000420."
     },
     {
       "id": "US-412",
@@ -6902,8 +6902,8 @@
         "Or the doc no longer claims API-key access"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Needs an owner decision on which endpoints should be programmable. (follow-up from US-432) OWNER DECISION 2026-12-22: correct the doc."
+      "passes": true,
+      "notes": "Needs an owner decision on which endpoints should be programmable. (follow-up from US-432) OWNER DECISION 2026-12-22: correct the doc.\n\nRound 23 (2026-12-22). Guide rewritten to what works: AgentBio sends to Make.com; Make.com cannot call AgentBio."
     },
     {
       "id": "US-433",
@@ -7318,8 +7318,8 @@
         "Transactional lead notifications are explicitly documented as not suppressed (or are, per owner decision)"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Needs an owner decision on which agent emails count as marketing. (follow-up from US-458) OWNER DECISION 2026-12-22: welcome and digest only; lead alerts keep going."
+      "passes": true,
+      "notes": "Needs an owner decision on which agent emails count as marketing. (follow-up from US-458) OWNER DECISION 2026-12-22: welcome and digest only; lead alerts keep going.\n\nRound 23 (2026-12-22). A bounced or spam-reporting agent address stops welcome and morning emails; lead alerts continue. Relies on the Resend webhook being set up."
     },
     {
       "id": "US-469",
@@ -10385,8 +10385,8 @@
         "If flagged, a migration tags them in details without deleting"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Needs an owner call; audit rows should not be rewritten lightly. (follow-up from US-657) OWNER DECISION 2026-12-22: leave the rows; add a note to the admin page."
+      "passes": true,
+      "notes": "Needs an owner call; audit rows should not be rewritten lightly. (follow-up from US-657) OWNER DECISION 2026-12-22: leave the rows; add a note to the admin page.\n\nRound 23 (2026-12-22). Old rows untouched; the audit log page says entries before 9 Nov 2026 are less reliable."
     },
     {
       "id": "US-658",
@@ -11450,8 +11450,8 @@
         "The answer sets the lead's source"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "From the round 22 audit of older stories. OWNER DECISION 2026-12-22: optional, step two.",
+      "passes": true,
+      "notes": "From the round 22 audit of older stories. OWNER DECISION 2026-12-22: optional, step two.\n\nRound 23 (2026-12-22). Optional question on step two of buyer, seller and valuation forms; fills the lead source only when nothing was tracked.",
       "wave": 2,
       "dependsOn": []
     },
@@ -11653,8 +11653,8 @@
         "It can be changed in Settings"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Owner decision, 2026-12-22."
+      "passes": true,
+      "notes": "Owner decision, 2026-12-22.\n\nRound 23 (2026-12-22). Unticked optional box at signup (setup wizard for Google/Apple); date and wording stored; only agents who agreed are emailed. Needs 20261224000745; still off until ACTIVATION_NUDGES_ENABLED is true."
     },
     {
       "id": "US-746",
@@ -11664,8 +11664,8 @@
       "description": "The mark on public pages and flyers is a simplified drawing.",
       "acceptanceCriteria": ["The official file from HUD replaces it everywhere, screen and print"],
       "priority": 2,
-      "passes": false,
-      "notes": "Owner decision, 2026-12-22."
+      "passes": true,
+      "notes": "Owner decision, 2026-12-22.\n\nRound 23 (2026-12-22). HUD's own fheo400.tif, as PNG, on agent pages, the site footer and printed sheets."
     },
     {
       "id": "US-747",
@@ -11679,8 +11679,8 @@
         "Correcting or reopening the deal respects the choice"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Owner decision, 2026-12-22."
+      "passes": true,
+      "notes": "Owner decision, 2026-12-22.\n\nRound 23 (2026-12-22). Show the price publicly, ticked, when closing a seller's deal; Hide/Show price on sold listings. A hidden price is off the listings row (listing_private_prices, owner only). Needs migration 20261224000747; without it the choice is not offered."
     }
   ]
 }

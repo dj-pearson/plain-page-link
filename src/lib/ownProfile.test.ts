@@ -30,6 +30,8 @@ const PRIVATE_COLUMNS = [
   'onboarding_completed_at',
   'referred_by',
   'signup_source',
+  'setup_tips_agreed_at',
+  'setup_tips_wording',
 ];
 
 const SRC = join(__dirname, '..');

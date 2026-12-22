@@ -26,7 +26,7 @@ export function ProfileComplianceFooter({ profile, showBranding }: ProfileCompli
       <div className="text-center px-3 sm:px-4">
         {/* Equal Housing Opportunity Logo */}
         <div className="flex justify-center mb-2 sm:mb-3">
-          <EqualHousingMark className="h-8 w-8 sm:h-10 sm:w-10 text-blue-600" />
+          <EqualHousingMark className="h-14 w-14 sm:h-16 sm:w-16" />
         </div>
 
         {/* Equal Housing Statement */}

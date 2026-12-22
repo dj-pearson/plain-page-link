@@ -80,8 +80,6 @@ const { data, error } = await edgeFunctions.invoke('function-name', {
 ### Email & Notifications
 - `send-listing-generator-email` - Send listing generator results
 - `send-bio-analyzer-email` - Send bio analyzer results
-- `send-scheduled-listing-emails` - Scheduled listing emails
-- `send-scheduled-bio-emails` - Scheduled bio analysis emails
 
 ### Payments
 - `create-checkout-session` - Create Stripe checkout session

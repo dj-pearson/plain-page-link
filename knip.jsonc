@@ -28,9 +28,6 @@
     // SSO login and settings screens, mounted nowhere. Whether to finish or
     // drop SSO is the owner's decision.
     "src/components/auth/sso/index.ts!",
-    // /admin edits feature flags, but nothing in the app reads one. Gate
-    // something with them, or remove hook, panel and table together.
-    "src/hooks/useFeatureFlag.ts!",
     // Client-side permission, ownership and input checks that no screen uses
     // (row level security does the enforcing). An unused safeguard: decide,
     // do not sweep. verify:schema reads ownership.ts.
@@ -42,9 +39,8 @@
     // Holds the envelope that _shared/encryption.ts must stay compatible with
     // (US-066); the reason is in the file.
     "src/lib/encryption.ts!",
-    // For the monthly-payment line on a listing page (US-141, open).
-    "src/lib/mortgageCalculator.ts!",
-    // Edge-function helpers. Unused functions and helpers are US-126.
+    // Edge-function helpers. webhook-auth.ts is how a function would accept an
+    // agent's API key; none does yet (docs/setup/MAKE_COM_INTEGRATION.md).
     "supabase/functions/_shared/db-monitor.ts!",
     "supabase/functions/_shared/webhook-auth.ts!",
   ],

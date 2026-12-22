@@ -1,4 +1,5 @@
-import { Navigate, Link } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
+import { Navigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserManagementPanel } from '@/components/admin/UserManagementPanel';
@@ -18,19 +19,24 @@ import {
   Activity,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { LazyLoadErrorBoundary } from '@/components/LazyLoadErrorBoundary';
 import { AIConfigurationManager } from '@/components/admin/AIConfigurationManager';
 import { SocialMediaManager } from '@/components/admin/SocialMediaManager';
 import { ArticlesManager } from '@/components/admin/ArticlesManager';
 import { KeywordImportDialog } from '@/components/admin/KeywordImportDialog';
-import { SEOManager } from '@/components/admin/SEOManager';
 import { SearchAnalyticsDashboard } from '@/components/admin/SearchAnalyticsDashboard';
 import { SampleDataManager } from '@/components/admin/SampleDataManager';
 import { PSEOManager } from '@/components/admin/PSEOManager';
-import { FeatureFlagsManager } from '@/components/admin/FeatureFlagsManager';
 import { SlowQueriesWidget } from '@/components/admin/SlowQueriesWidget';
+
+// Its keyword chart brings the charts library, which the other tabs do not need.
+const SEOManager = lazy(() =>
+  import('@/components/admin/SEOManager').then((m) => ({ default: m.SEOManager }))
+);
 
 export function AdminDashboard() {
   const { user, role } = useAuthStore();
+  const [searchParams] = useSearchParams();
 
   // Redirect if not admin
   if (!user || role !== 'admin') {
@@ -83,7 +89,7 @@ export function AdminDashboard() {
         {/* US-231: the operator landed on pSEO tooling, and the Users tab said
             "User role management interface coming soon...". Users come first
             now, with the real panel. */}
-        <Tabs defaultValue="users" className="space-y-6">
+        <Tabs defaultValue={searchParams.get('tab') ?? 'users'} className="space-y-6">
           <TabsList className="grid w-full grid-cols-10 lg:w-auto">
             <TabsTrigger value="users" className="gap-2">
               <Users className="h-4 w-4" />
@@ -160,7 +166,17 @@ export function AdminDashboard() {
           </TabsContent>
 
           <TabsContent value="seo" className="space-y-6">
-            <SEOManager />
+            <LazyLoadErrorBoundary>
+              <Suspense
+                fallback={
+                  <p role="status" className="text-sm text-muted-foreground">
+                    Loading the SEO tools…
+                  </p>
+                }
+              >
+                <SEOManager />
+              </Suspense>
+            </LazyLoadErrorBoundary>
           </TabsContent>
 
           <TabsContent value="analytics" className="space-y-6">
@@ -183,7 +199,6 @@ export function AdminDashboard() {
           </TabsContent>
 
           <TabsContent value="settings" className="space-y-6">
-            <FeatureFlagsManager />
             <SlowQueriesWidget />
           </TabsContent>
         </Tabs>

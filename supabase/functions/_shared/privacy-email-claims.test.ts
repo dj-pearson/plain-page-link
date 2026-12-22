@@ -26,9 +26,8 @@ const read = (rel: string) => readFileSync(join(process.cwd(), rel), 'utf8');
 /** Everything that sends marketing email, and where its message is built. */
 const SENDERS = [
   'supabase/functions/send-listing-generator-email/index.ts',
-  'supabase/functions/send-scheduled-listing-emails/index.ts',
   'supabase/functions/send-bio-analyzer-email/index.ts',
-  'supabase/functions/send-scheduled-bio-emails/index.ts',
+  'supabase/functions/_shared/free-tool-drip.ts',
   'supabase/functions/_shared/activation-email.ts',
 ];
 
@@ -72,7 +71,10 @@ const INCLUDES: Record<string, () => void> = {
 const OPT_OUTS: Record<string, () => void> = {
   'Clicking the "Unsubscribe" link in any marketing email': () => {
     expect(read('src/App.tsx')).toContain('path="/unsubscribe"');
-    for (const sender of SENDERS.slice(0, 4)) {
+    for (const sender of [
+      ...SENDERS.slice(0, 2),
+      'supabase/functions/scheduled-maintenance/drip-store.ts',
+    ]) {
       expect(read(sender), sender).toContain('await isSuppressed(');
     }
     expect(read('supabase/functions/scheduled-maintenance/nudges.ts')).toContain(
@@ -144,6 +146,16 @@ describe('privacy policy: who sends the email', () => {
 });
 
 describe('privacy policy, section 3.3: marketing email needs an opt-in', () => {
+  it('setup emails go only to agents who ticked a box nobody ticks for them (US-745)', () => {
+    const form = read('src/pages/auth/Register.tsx');
+    expect(form).toContain("register('setupTips')");
+    expect(form).not.toMatch(/defaultValues[^}]*setupTips: true/);
+    expect(read('src/components/onboarding/OnboardingWizard.tsx')).toContain('setupTips: false');
+    expect(read('supabase/functions/scheduled-maintenance/nudges.ts')).toContain(
+      'if (!profile.setup_tips_agreed_at)'
+    );
+  });
+
   it('the free-tool forms say so beside the button that signs people up', () => {
     for (const tool of ['listing-description-generator', 'instagram-bio-analyzer']) {
       expect(read(`src/components/tools/${tool}/EmailCaptureModal.tsx`), tool).toMatch(

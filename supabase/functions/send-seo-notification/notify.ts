@@ -65,7 +65,7 @@ export function alertEmail(alert: SeoAlert, siteUrl: string, customMessage?: str
     body: [
       customMessage || alert.message,
       alert.affected_url ? `Page: ${alert.affected_url}` : null,
-      `See it in the SEO dashboard: ${siteUrl}/admin/seo`,
+      `See it in the SEO dashboard: ${siteUrl}/admin?tab=seo`,
     ]
       .filter(Boolean)
       .join('\n\n'),

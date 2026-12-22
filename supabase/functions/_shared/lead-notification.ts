@@ -70,3 +70,37 @@ export function buildLeadNotificationDetails(
     dashboardUrl: `${siteUrl}/dashboard/leads?lead=${encodeURIComponent(lead.id)}`,
   };
 }
+
+/**
+ * The second email about a lead (US-418): only what step two of the form
+ * added, picked from the lead as it is stored now. `added` comes from
+ * addedAnswers(). Null when none of it is anything to show.
+ */
+export function buildLeadUpdateDetails(
+  lead: NotifiableLead & { message?: string | null },
+  added: readonly string[]
+): { answers: LeadAnswer[]; message?: string } | null {
+  const answers = buildLeadNotificationDetails(lead, null, '').answers.filter((a) => added.includes(a.key));
+  const address = clean(lead.property_address);
+  if (address && added.includes('property_address')) {
+    answers.push({ key: 'property_address', label: 'Property address', value: address });
+  }
+  const message = added.includes('message') ? clean(lead.message) : undefined;
+  return answers.length > 0 || message ? { answers, message } : null;
+}
+
+/**
+ * The timeline row that records the update email, and is also the claim on it:
+ * one id per lead, taken before sending, so a lead gets at most one however
+ * often step two arrives. No column or table of its own, so it holds on a
+ * database that is behind the code.
+ */
+export async function leadUpdateClaimId(leadId: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`lead-update-email:v1:${leadId}`));
+  const bytes = new Uint8Array(digest).slice(0, 16);
+  // Marked as a version 8 (custom) UUID.
+  bytes[6] = (bytes[6] & 0x0f) | 0x80;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+}

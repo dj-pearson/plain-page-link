@@ -2,6 +2,11 @@
 
 ## Overview
 
+> **2026-12 (US-126):** most of the SEO edge functions were deleted because
+> nothing called them. What is left, and why, is in
+> [`docs/architecture/SEO_TOOLING.md`](../architecture/SEO_TOOLING.md). The
+> screens and function counts below describe the earlier, larger version.
+
 This guide provides **step-by-step instructions** to duplicate the entire SEO Management system to your other platforms. By following this guide, you'll have a fully functional, enterprise-grade SEO management system with 22 UI tabs, 45+ Edge Functions, and comprehensive automation.
 
 **Estimated Setup Time:** 2-4 hours (depending on your platform)
@@ -184,65 +189,30 @@ Copy all SEO-related Edge Functions:
 ```bash
 # Core SEO Functions
 cp -r supabase/functions/seo-audit /path/to/new-project/supabase/functions/
-cp -r supabase/functions/apply-seo-fixes /path/to/new-project/supabase/functions/
 
 # Crawling & Analysis
-cp -r supabase/functions/crawl-site /path/to/new-project/supabase/functions/
 cp -r supabase/functions/analyze-content /path/to/new-project/supabase/functions/
 cp -r supabase/functions/analyze-images /path/to/new-project/supabase/functions/
-cp -r supabase/functions/analyze-internal-links /path/to/new-project/supabase/functions/
-cp -r supabase/functions/analyze-semantic-keywords /path/to/new-project/supabase/functions/
-cp -r supabase/functions/analyze-blog-posts-seo /path/to/new-project/supabase/functions/
 
 # Technical Checks
 cp -r supabase/functions/check-broken-links /path/to/new-project/supabase/functions/
 cp -r supabase/functions/check-core-web-vitals /path/to/new-project/supabase/functions/
 cp -r supabase/functions/check-keyword-positions /path/to/new-project/supabase/functions/
-cp -r supabase/functions/check-mobile-first /path/to/new-project/supabase/functions/
 cp -r supabase/functions/check-security-headers /path/to/new-project/supabase/functions/
-
-# Advanced Analysis
-cp -r supabase/functions/detect-redirect-chains /path/to/new-project/supabase/functions/
-cp -r supabase/functions/detect-duplicate-content /path/to/new-project/supabase/functions/
-cp -r supabase/functions/validate-structured-data /path/to/new-project/supabase/functions/
-cp -r supabase/functions/monitor-performance-budget /path/to/new-project/supabase/functions/
-
-# Google Search Console
-cp -r supabase/functions/gsc-oauth /path/to/new-project/supabase/functions/
-cp -r supabase/functions/gsc-fetch-properties /path/to/new-project/supabase/functions/
-cp -r supabase/functions/gsc-sync-data /path/to/new-project/supabase/functions/
-cp -r supabase/functions/gsc-fetch-core-web-vitals /path/to/new-project/supabase/functions/
-
-# Content Optimization
-cp -r supabase/functions/optimize-page-content /path/to/new-project/supabase/functions/
-cp -r supabase/functions/generate-blog-content /path/to/new-project/supabase/functions/
-cp -r supabase/functions/manage-blog-titles /path/to/new-project/supabase/functions/
 
 # Monitoring & Notifications
 cp -r supabase/functions/send-seo-notification /path/to/new-project/supabase/functions/
 cp -r supabase/functions/run-scheduled-audit /path/to/new-project/supabase/functions/
 
-# Backlinks & SERP
-cp -r supabase/functions/sync-backlinks /path/to/new-project/supabase/functions/
-cp -r supabase/functions/track-serp-positions /path/to/new-project/supabase/functions/
-
-# Sitemaps
-cp -r supabase/functions/generate-sitemap /path/to/new-project/supabase/functions/
 ```
 
 **Quick Copy All SEO Functions:**
 
 ```bash
 cd /path/to/this-project
-for func in seo-audit apply-seo-fixes crawl-site analyze-content analyze-images \
-            analyze-internal-links analyze-semantic-keywords analyze-blog-posts-seo \
-            check-broken-links check-core-web-vitals check-keyword-positions \
-            check-mobile-first check-security-headers detect-redirect-chains \
-            detect-duplicate-content validate-structured-data monitor-performance-budget \
-            gsc-oauth gsc-fetch-properties gsc-sync-data gsc-fetch-core-web-vitals \
-            optimize-page-content generate-blog-content manage-blog-titles \
-            send-seo-notification run-scheduled-audit sync-backlinks \
-            track-serp-positions generate-sitemap; do
+for func in seo-audit analyze-content analyze-images check-broken-links \
+            check-core-web-vitals check-keyword-positions check-security-headers \
+            send-seo-notification run-scheduled-audit; do
   cp -r supabase/functions/$func /path/to/new-project/supabase/functions/
 done
 ```
@@ -257,7 +227,6 @@ supabase functions deploy
 
 # OR deploy individually
 supabase functions deploy seo-audit
-supabase functions deploy crawl-site
 # ... etc
 ```
 
@@ -267,7 +236,7 @@ supabase functions deploy crawl-site
 supabase functions list
 ```
 
-You should see all 45+ functions listed.
+You should see every function you copied.
 
 ---
 
@@ -583,8 +552,8 @@ SELECT cron.schedule(
   $$
   SELECT net.http_post(
     url := 'https://functions.agentbio.net/run-scheduled-audit',
-    headers := '{"Content-Type": "application/json", "Authorization": "Bearer YOUR_ANON_KEY"}'::jsonb,
-    body := '{"url": "https://agentbio.net"}'::jsonb
+    headers := '{"Content-Type": "application/json", "Authorization": "Bearer YOUR_SERVICE_ROLE_KEY"}'::jsonb,
+    body := '{"scheduleId": "ID_OF_A_ROW_IN_seo_monitoring_schedules"}'::jsonb
   ) AS request_id;
   $$
 );
@@ -632,7 +601,6 @@ npm install --force
 ```bash
 # Redeploy functions
 supabase functions deploy seo-audit
-supabase functions deploy crawl-site
 # ... etc
 ```
 

@@ -61,13 +61,6 @@ describe('bio drip window (US-449)', () => {
     expect(days).toBeLessThan(dripLookbackDays(BIO_DRIP_DAY));
     expect(nextDueDripEmail(BIO_DRIP_DAY, days, [2, 3, 4, 5, 6])).toBe(7);
   });
-
-  it('the sender uses the shared window, not a hard-coded 7 days', () => {
-    const src = read('supabase/functions/send-scheduled-bio-emails/index.ts');
-    expect(src).toContain('dripLookbackDays(BIO_DRIP_DAY)');
-    expect(src).toContain('nextDueDripEmail(');
-    expect(src).not.toMatch(/getDate\(\)\s*-\s*7/);
-  });
 });
 
 describe('wholeDaysSince', () => {
@@ -100,13 +93,10 @@ describe('listing drip schedule (US-479)', () => {
     expect(Object.fromEntries(rules)).toEqual(LISTING_DRIP_DAY);
   });
 
-  it('has HTML for every scheduled email, and the sender no longer looks up by exact day', () => {
-    const src = read('supabase/functions/send-scheduled-listing-emails/index.ts');
+  it('has HTML for every scheduled email', () => {
     const templates = read('supabase/functions/_shared/listing-drip-emails.ts');
     const htmlKeys = [...templates.matchAll(/^ {4}(\d+): `<!-- Email/gm)].map((m) => Number(m[1]));
     expect(htmlKeys).toEqual(dripOrder(LISTING_DRIP_DAY));
-    expect(src).toContain('nextDueDripEmail(');
-    expect(src).not.toContain('EMAIL_SCHEDULE[');
     for (const n of dripOrder(LISTING_DRIP_DAY)) {
       expect(LISTING_DRIP[n].subject.length).toBeGreaterThan(0);
     }
@@ -127,13 +117,5 @@ describe('listing drip window (US-479 review)', () => {
     const days = wholeDaysSince('2025-03-01T12:00:00Z', now);
     expect(nextDueDripEmail(LISTING_DRIP_DAY, days, [])).toBe(1);
     expect(isPastDripWindow(LISTING_DRIP_DAY, days)).toBe(true);
-  });
-
-  it('the listing sender skips and completes captures past the shared window', () => {
-    const src = read('supabase/functions/send-scheduled-listing-emails/index.ts');
-    const guard = src.indexOf('isPastDripWindow(LISTING_DRIP_DAY, daysSinceCapture)');
-    expect(guard).toBeGreaterThan(-1);
-    expect(guard).toBeLessThan(src.indexOf('nextDueDripEmail('));
-    expect(src.slice(guard, guard + 600)).toMatch(/email_sequence_completed: true[\s\S]*continue;/);
   });
 });

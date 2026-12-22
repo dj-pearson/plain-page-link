@@ -1,6 +1,8 @@
+import { useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useSalePricePrivacy } from '@/hooks/useSalePricePrivacy';
 import { logAuditEvent } from '@/lib/audit';
 import { toStringList } from '@/types/profile';
 import { applySortOrderChanges, type SortOrderChange } from '@/lib/listingOrder';
@@ -25,7 +27,13 @@ type ListingRow = Database['public']['Tables']['listings']['Row'];
  * `photos` is jsonb; every consumer treats it as a URL list, so it is narrowed
  * at the read boundary the same way usePublicProfile does.
  */
-export type Listing = Omit<ListingRow, 'photos'> & { photos: string[] | null };
+export type Listing = Omit<ListingRow, 'photos'> & {
+  photos: string[] | null;
+  /** Visitors see no price once it is sold (US-747). `price` is still the real one here. */
+  price_private?: boolean;
+};
+
+const NO_ROWS: Listing[] = [];
 
 /**
  * The columns a caller may supply when creating a listing.
@@ -65,11 +73,11 @@ export function useListings() {
   const queryClient = useQueryClient();
 
   const {
-    data: listings = [],
+    data: rows = NO_ROWS,
     isLoading,
     isError,
     error,
-    refetch,
+    refetch: refetchRows,
   } = useQuery({
     queryKey: ['listings', user?.id],
     queryFn: async () => {
@@ -98,6 +106,25 @@ export function useListings() {
     staleTime: 5 * 60 * 1000, // 5 minutes - data considered fresh
     gcTime: 10 * 60 * 1000, // 10 minutes - cache retention
   });
+
+  // A hidden sale price is not on the row; its owner still sees and edits it.
+  const { hiddenPrices, refetch: refetchHidden } = useSalePricePrivacy();
+  const listings = useMemo(
+    () =>
+      !hiddenPrices?.size
+        ? rows
+        : rows.map((row): Listing => {
+            const hidden = hiddenPrices.get(row.id);
+            if (hidden === undefined) return row;
+            const isOffRow = row.status === 'sold' && !row.price;
+            return { ...row, price: isOffRow ? hidden : row.price, price_private: true };
+          }),
+    [rows, hiddenPrices]
+  );
+  const refetch = () => {
+    void refetchHidden();
+    return refetchRows();
+  };
 
   /**
    * Remove photos uploaded in a dialog that never reached a saved row (US-461).
