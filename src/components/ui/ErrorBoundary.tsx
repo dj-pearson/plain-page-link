@@ -141,35 +141,3 @@ export default class ErrorBoundary extends Component<Props, State> {
     return this.props.children;
   }
 }
-
-// Functional component for API errors
-export function ErrorMessage({
-  title = 'Something went wrong',
-  message,
-  onRetry,
-}: {
-  title?: string;
-  message: string;
-  onRetry?: () => void;
-}) {
-  return (
-    <div className="p-6 bg-red-50 border border-red-200 rounded-lg">
-      <div className="flex items-start gap-3">
-        <AlertCircle className="h-6 w-6 text-red-600 flex-shrink-0 mt-0.5" />
-        <div className="flex-1">
-          <h3 className="text-lg font-semibold text-red-800 mb-1">{title}</h3>
-          <p className="text-red-600">{message}</p>
-          {onRetry && (
-            <button
-              onClick={onRetry}
-              className="mt-3 flex items-center gap-2 text-red-700 hover:text-red-800 font-medium"
-            >
-              <RefreshCcw className="h-4 w-4" />
-              Try Again
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}

@@ -191,39 +191,3 @@ export function BioRewriteDisplay({ rewrites, isLocked = false, onUnlock }: BioR
     </div>
   );
 }
-
-/**
- * Bio Comparison Component
- * Shows before/after comparison
- */
-export function BioComparison({ before, after }: { before: string; after: string }) {
-  return (
-    <div className="grid md:grid-cols-2 gap-6">
-      {/* Before */}
-      <div className="space-y-3">
-        <div className="flex items-center gap-2">
-          <div className="w-3 h-3 bg-red-500 rounded-full" />
-          <h3 className="font-bold text-gray-900">Before</h3>
-        </div>
-        <div className="bg-red-50 border-2 border-red-200 rounded-lg p-4">
-          <div className="font-mono text-sm text-gray-900 whitespace-pre-wrap">
-            {before}
-          </div>
-        </div>
-      </div>
-
-      {/* After */}
-      <div className="space-y-3">
-        <div className="flex items-center gap-2">
-          <div className="w-3 h-3 bg-green-500 rounded-full" />
-          <h3 className="font-bold text-gray-900">After</h3>
-        </div>
-        <div className="bg-green-50 border-2 border-green-200 rounded-lg p-4">
-          <div className="font-mono text-sm text-gray-900 whitespace-pre-wrap">
-            {after}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}

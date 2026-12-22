@@ -213,22 +213,3 @@ export function KeyboardShortcutsHelper({ shortcuts, className }: KeyboardShortc
     </Dialog>
   );
 }
-
-// Hook to manage keyboard shortcuts
-export function useKeyboardShortcuts(shortcuts: Shortcut[]) {
-  useEffect(() => {
-    const handleKeyPress = (e: KeyboardEvent) => {
-      if (shouldIgnoreShortcut(e)) return;
-
-      const shortcut = findShortcut(shortcuts, e.key);
-      if (!shortcut) return;
-      if (isSingleCharacterKey(shortcut.key) && !readSingleKeyShortcutsEnabled()) return;
-
-      e.preventDefault();
-      shortcut.action();
-    };
-
-    window.addEventListener('keydown', handleKeyPress);
-    return () => window.removeEventListener('keydown', handleKeyPress);
-  }, [shortcuts]);
-}

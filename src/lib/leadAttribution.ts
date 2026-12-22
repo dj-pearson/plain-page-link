@@ -15,8 +15,6 @@
  * lie.
  */
 
-import type { Lead } from '@/types/lead';
-
 /** The lead fields this module reads. Loose so an analytics row works too. */
 export interface LeadOriginFields {
   utm_source?: string | null;
@@ -210,12 +208,4 @@ export function groupLeadsByChannel(
   }
 
   return [...buckets.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
-}
-
-/** One line for a CSV cell or a table row. */
-export function formatOrigin(lead: Lead | LeadOriginFields, selfHost?: string): string {
-  const origin = describeLeadOrigin(lead, selfHost);
-  const parts = [origin.label];
-  if (origin.campaign) parts.push(origin.campaign);
-  return parts.join(' · ');
 }

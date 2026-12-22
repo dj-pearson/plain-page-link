@@ -675,59 +675,9 @@ export const getLocationBySlug = (slug: string): LocationData | undefined => {
 };
 
 /**
- * Get all location slugs for sitemap generation
- */
-export const getAllLocationSlugs = (): string[] => {
-  return LOCATIONS.map((loc) => loc.slug);
-};
-
-/**
- * Get locations by state
- */
-export const getLocationsByState = (stateAbbr: string): LocationData[] => {
-  return LOCATIONS.filter((loc) => loc.stateAbbr === stateAbbr);
-};
-
-/**
  * Get featured locations (for internal linking)
  */
 export const getFeaturedLocations = (excludeSlug?: string, limit = 5): LocationData[] => {
   const filtered = excludeSlug ? LOCATIONS.filter((loc) => loc.slug !== excludeSlug) : LOCATIONS;
   return filtered.slice(0, limit);
-};
-
-/**
- * Get nearby locations (same state or neighboring)
- */
-export const getNearbyLocations = (slug: string, limit = 3): LocationData[] => {
-  const current = getLocationBySlug(slug);
-  if (!current) return LOCATIONS.slice(0, limit);
-
-  // First get same-state locations
-  const sameState = LOCATIONS.filter(
-    (loc) => loc.stateAbbr === current.stateAbbr && loc.slug !== slug
-  );
-
-  // If not enough, add others
-  const others = LOCATIONS.filter(
-    (loc) => loc.stateAbbr !== current.stateAbbr && loc.slug !== slug
-  );
-
-  return [...sameState, ...others].slice(0, limit);
-};
-
-/**
- * Group locations by state for sitemap/navigation
- */
-export const getLocationsByStateGrouped = (): Record<string, LocationData[]> => {
-  return LOCATIONS.reduce(
-    (acc, loc) => {
-      if (!acc[loc.state]) {
-        acc[loc.state] = [];
-      }
-      acc[loc.state].push(loc);
-      return acc;
-    },
-    {} as Record<string, LocationData[]>
-  );
 };

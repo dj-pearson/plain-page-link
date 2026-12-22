@@ -24,7 +24,7 @@ const EMOJI_MAP = {
   dollar: '💰',
   trophy: '🏆',
   crown: '👑',
-  rocket: '🚀'
+  rocket: '🚀',
 };
 
 interface BioTemplate {
@@ -59,7 +59,7 @@ const PROFESSIONAL_TEMPLATE: BioTemplate = {
     parts.push(`${EMOJI_MAP.point_down} ${cta}`);
 
     return parts.join(' | ');
-  }
+  },
 };
 
 const FRIENDLY_TEMPLATE: BioTemplate = {
@@ -74,14 +74,16 @@ const FRIENDLY_TEMPLATE: BioTemplate = {
 
     // Personal touch
     const focus = input.primaryFocus[0] || 'families';
-    parts.push(`${EMOJI_MAP.handshake} Helping ${getFocusAudience(focus)} since ${getYearStarted(input.yearsExperience)}`);
+    parts.push(
+      `${EMOJI_MAP.handshake} Helping ${getFocusAudience(focus)} since ${getYearStarted(input.yearsExperience)}`
+    );
 
     // CTA
     const cta = getFriendlyCTA(input.primaryGoal);
     parts.push(`${EMOJI_MAP.sparkles} ${cta}`);
 
     return parts.join('\n');
-  }
+  },
 };
 
 const PROBLEM_SOLVER_TEMPLATE: BioTemplate = {
@@ -108,7 +110,7 @@ const PROBLEM_SOLVER_TEMPLATE: BioTemplate = {
     parts.push(`${EMOJI_MAP.point_down} ${getDirectCTA(input.primaryGoal)}`);
 
     return parts.join('\n');
-  }
+  },
 };
 
 function getExperienceText(years: string): string {
@@ -148,12 +150,12 @@ function getYearStarted(years: string): string {
 
 function getFocusAudience(focus: string): string {
   const audienceMap: Record<string, string> = {
-    'buyers': 'first-time buyers',
-    'sellers': 'home sellers',
-    'rentals': 'renters & landlords',
-    'luxury': 'luxury clients',
+    buyers: 'first-time buyers',
+    sellers: 'home sellers',
+    rentals: 'renters & landlords',
+    luxury: 'luxury clients',
     'first-time-buyers': 'first-time buyers',
-    'investment': 'investors'
+    investment: 'investors',
   };
   return audienceMap[focus.toLowerCase()] || 'families';
 }
@@ -162,9 +164,9 @@ function getCallToAction(goal: string): string {
   const ctaMap: Record<string, string> = {
     'seller-leads': 'Free home valuation below',
     'buyer-leads': "Buyer's guide in link",
-    'brand': 'Market insights & tips below',
-    'following': 'Follow for daily tips',
-    'referrals': 'Trusted by 500+ families'
+    brand: 'Market insights & tips below',
+    following: 'Follow for daily tips',
+    referrals: 'Trusted by 500+ families',
   };
   return ctaMap[goal] || 'Click link for listings';
 }
@@ -173,20 +175,20 @@ function getFriendlyCTA(goal: string): string {
   const ctaMap: Record<string, string> = {
     'seller-leads': "DM 'VALUE' for instant home estimate",
     'buyer-leads': "Let's find your perfect home!",
-    'brand': 'Follow for local market insights',
-    'following': 'Join our community of homeowners',
-    'referrals': "Let's make your real estate goals happen"
+    brand: 'Follow for local market insights',
+    following: 'Join our community of homeowners',
+    referrals: "Let's make your real estate goals happen",
   };
-  return ctaMap[goal] || "DM me to get started";
+  return ctaMap[goal] || 'DM me to get started';
 }
 
 function getDirectCTA(goal: string): string {
   const ctaMap: Record<string, string> = {
-    'seller-leads': "Get your free home value",
-    'buyer-leads': "Find homes in your budget",
-    'brand': 'Weekly market updates',
-    'following': 'Daily real estate tips',
-    'referrals': 'Book a free consultation'
+    'seller-leads': 'Get your free home value',
+    'buyer-leads': 'Find homes in your budget',
+    brand: 'Weekly market updates',
+    following: 'Daily real estate tips',
+    referrals: 'Book a free consultation',
   };
   return ctaMap[goal] || 'Link to listings below';
 }
@@ -195,9 +197,9 @@ function getProblemStatement(goal: string): string {
   const problemMap: Record<string, string> = {
     'seller-leads': `${EMOJI_MAP.house} Want to know what your home is worth?`,
     'buyer-leads': `${EMOJI_MAP.key} Tired of losing out on homes?`,
-    'brand': `${EMOJI_MAP.chart} Want insider market knowledge?`,
-    'following': `${EMOJI_MAP.sparkles} Want expert real estate advice?`,
-    'referrals': `${EMOJI_MAP.handshake} Need a trusted real estate advisor?`
+    brand: `${EMOJI_MAP.chart} Want insider market knowledge?`,
+    following: `${EMOJI_MAP.sparkles} Want expert real estate advice?`,
+    referrals: `${EMOJI_MAP.handshake} Need a trusted real estate advisor?`,
   };
   return problemMap[goal] || `${EMOJI_MAP.home} Looking for expert real estate help?`;
 }
@@ -229,7 +231,7 @@ function getProofStatement(years: string, focus: string[]): string {
 export function generateBioRewrites(input: BioAnalysisInput): BioRewrite[] {
   const templates = [PROFESSIONAL_TEMPLATE, FRIENDLY_TEMPLATE, PROBLEM_SOLVER_TEMPLATE];
 
-  return templates.map(template => {
+  return templates.map((template) => {
     const bioText = template.structure(input);
     const emojis = extractEmojis(bioText);
 
@@ -239,100 +241,13 @@ export function generateBioRewrites(input: BioAnalysisInput): BioRewrite[] {
       bio: bioText,
       characterCount: bioText.length,
       emojis,
-      reasoning: template.description
+      reasoning: template.description,
     };
   });
 }
 
-/**
- * Generate a custom bio based on specific parameters
- */
-export function generateCustomBio(input: BioAnalysisInput, preferences: {
-  includeEmojis: boolean;
-  includeStats: boolean;
-  tone: 'formal' | 'casual' | 'balanced';
-}): string {
-  const parts: string[] = [];
-
-  // Build custom bio based on preferences
-  const emojiPrefix = preferences.includeEmojis ? EMOJI_MAP.home + ' ' : '';
-
-  if (preferences.tone === 'formal') {
-    parts.push(`${emojiPrefix}${input.primaryFocus[0] || 'Real Estate'} Professional`);
-    parts.push(`${input.city}, ${input.state}`);
-    if (preferences.includeStats) {
-      parts.push(getExperienceText(input.yearsExperience));
-    }
-  } else if (preferences.tone === 'casual') {
-    parts.push(`${emojiPrefix}Your ${input.city} real estate friend`);
-    parts.push(`Making home ${input.primaryGoal === 'buyer-leads' ? 'buying' : 'selling'} easy`);
-  } else {
-    // Balanced
-    parts.push(`${emojiPrefix}${input.city} Real Estate Agent`);
-    parts.push(`${input.primaryFocus[0] || 'Residential'} Specialist`);
-    if (preferences.includeStats) {
-      parts.push(getExperienceText(input.yearsExperience));
-    }
-  }
-
-  // Add CTA
-  const ctaEmoji = preferences.includeEmojis ? EMOJI_MAP.point_down + ' ' : '';
-  parts.push(`${ctaEmoji}${getCallToAction(input.primaryGoal)}`);
-
-  return parts.join(' | ');
-}
-
 function extractEmojis(text: string): string[] {
-  const emojiRegex = /[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F1E0}-\u{1F1FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu;
+  const emojiRegex =
+    /[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F1E0}-\u{1F1FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu;
   return text.match(emojiRegex) || [];
-}
-
-/**
- * Optimize bio length to fit Instagram's 150 character limit
- */
-export function optimizeBioLength(bio: string, maxLength: number = 150): string {
-  if (bio.length <= maxLength) {
-    return bio;
-  }
-
-  // Try to trim intelligently at sentence/phrase boundaries
-  const parts = bio.split('|').map(p => p.trim());
-
-  let optimized = '';
-  for (const part of parts) {
-    if ((optimized + ' | ' + part).length <= maxLength) {
-      optimized += (optimized ? ' | ' : '') + part;
-    } else {
-      break;
-    }
-  }
-
-  // If still too long, hard truncate
-  if (optimized.length > maxLength) {
-    optimized = optimized.substring(0, maxLength - 3) + '...';
-  }
-
-  return optimized;
-}
-
-/**
- * Get emoji suggestions for bio enhancement
- */
-export function getEmojiSuggestions(input: BioAnalysisInput): Record<string, string[]> {
-  const suggestions: Record<string, string[]> = {
-    essential: ['🏡', '📍', '🔑'],
-    attention: ['👇', '⬇️', '✨'],
-    trust: ['⭐', '🏆', '💎'],
-    action: ['📱', '📧', '🤝'],
-  };
-
-  // Add specialty-specific emojis
-  if (input.primaryFocus.includes('luxury')) {
-    suggestions.luxury = ['👑', '💎', '🌟'];
-  }
-  if (input.primaryFocus.includes('investment')) {
-    suggestions.investment = ['📈', '💰', '🏢'];
-  }
-
-  return suggestions;
 }

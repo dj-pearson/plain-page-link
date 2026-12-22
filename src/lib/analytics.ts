@@ -24,7 +24,6 @@ function eachDay(start: Date, end: Date): Date[] {
   }
   return reversed ? days.reverse() : days;
 }
-import { logger } from '@/lib/logger';
 import { toCsv } from '@/lib/csv';
 
 // Types
@@ -450,16 +449,6 @@ export class AnalyticsEngine {
     document.body.removeChild(link);
   }
 }
-
-// Track page views (client-side analytics)
-export const trackPageView = (path: string) => {
-  // Log page view
-  logger.info('[Analytics] Page view:', { path });
-
-  // Future: Send to analytics service
-  // Example: Google Analytics, PostHog, etc.
-  // gtag('event', 'page_view', { page_path: path });
-};
 
 // Export helper functions (bound to preserve `this` context)
 export const calculateKPIs = AnalyticsEngine.calculateKPIs.bind(AnalyticsEngine);

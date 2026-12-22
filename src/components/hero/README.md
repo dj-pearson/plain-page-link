@@ -23,7 +23,7 @@ The core 3D visual component that renders interactive geometric shapes, particle
 
 **Example:**
 ```tsx
-import { Hero3D } from '@/components/hero';
+import { Hero3D } from '@/components/hero/Hero3DLazy';
 
 function MyComponent() {
   return <Hero3D height="500px" className="shadow-2xl" />;

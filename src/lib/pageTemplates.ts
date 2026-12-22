@@ -727,13 +727,6 @@ export const pageTemplates: PageTemplate[] = [
 ];
 
 /**
- * Get a template by ID
- */
-export function getTemplateById(id: string): PageTemplate | undefined {
-  return pageTemplates.find((t) => t.id === id);
-}
-
-/**
  * Apply a template to create a new page
  * Assigns proper IDs and order to blocks
  */

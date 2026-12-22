@@ -273,36 +273,3 @@ export function EmailCaptureModal({ isOpen, onClose, onSubmit, listingId }: Emai
     </Dialog>
   );
 }
-
-/**
- * Unlock CTA Component
- * Shows when content is locked
- */
-export function UnlockCTA({ onUnlock }: { onUnlock: () => void }) {
-  return (
-    <div className="bg-gradient-to-r from-blue-500 to-teal-500 rounded-lg p-8 text-center text-white">
-      <Sparkles className="w-16 h-16 mx-auto mb-4 opacity-90" />
-      <h3 className="text-2xl font-bold mb-2">Want All 3 Styles?</h3>
-      <p className="text-blue-100 mb-6 max-w-md mx-auto">
-        Unlock all description variations (Luxury, Family-Friendly, Investment-Focused) plus bonus resources.
-        100% free, no credit card required.
-      </p>
-
-      <Button
-        onClick={onUnlock}
-        size="lg"
-        className="bg-white text-blue-600 hover:bg-gray-100 gap-2 text-lg px-8"
-      >
-        <Unlock className="w-5 h-5" />
-        Unlock Now - It's Free
-      </Button>
-
-      <div className="mt-4 flex items-center justify-center gap-6 text-sm">
-        <div className="flex items-center gap-1">
-          <CheckCircle className="w-4 h-4" />
-          <span>No spam. Unsubscribe anytime.</span>
-        </div>
-      </div>
-    </div>
-  );
-}
