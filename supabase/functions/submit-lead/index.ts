@@ -16,6 +16,7 @@ import {
 import { getCorsHeaders } from '../_shared/cors.ts'
 import { mergeRepeatEnquiry } from '../_shared/lead-repeat.ts'
 import { resolveOwnedListing, type OwnedListing } from '../_shared/lead-listing.ts'
+import { openHouseSignInRefusal } from '../_shared/open-house-sign-in.ts'
 import { RATE_LIMITS } from '../_shared/rate-limiter.ts'
 import {
   checkLeadLock,
@@ -287,14 +288,13 @@ serve(async (req) => {
     if (leadData.open_house_id) {
       const { data: openHouse, error: openHouseError } = await supabase
         .from('open_houses')
-        .select('id, user_id, listing_id, status')
+        .select('id, user_id, listing_id, status, ends_at')
         .eq('id', leadData.open_house_id)
         .maybeSingle()
 
       if (openHouseError) throw openHouseError
-      if (!openHouse || openHouse.user_id !== leadData.user_id || openHouse.status === 'cancelled') {
-        return validationError(['That open house is not taking sign-ins'], req)
-      }
+      const refusal = openHouseSignInRefusal(openHouse, leadData.user_id)
+      if (refusal) return validationError([refusal], req)
       leadData.listing_id = openHouse.listing_id
       leadData.source = 'open_house'
     }

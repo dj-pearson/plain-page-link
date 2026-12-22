@@ -1718,6 +1718,25 @@ check('client sphere is per-agent and open houses hide private notes', () => {
       out.push(`open-house time_zone for visitors (list|kiosk|page) was "${zones}"; expected the agent's America/Chicago in all three`);
     }
 
+    // US-661: the kiosk is told an open house has ended from the moment
+    // get_public_open_house stops serving it, and never for a cancelled one or
+    // an unpublished agent's.
+    const kiosk = () =>
+      q(`SET ROLE anon; SELECT (SELECT count(*) FROM public.get_public_open_house('${oh}')) || '|' || public.open_house_sign_in_ended('${oh}');`)[0];
+    for (const [set, want] of [
+      [`starts_at = now() - interval '14 hours', ends_at = now() - interval '11 hours'`, '1|false'],
+      [`ends_at = now() - interval '13 hours'`, '0|true'],
+      [`status = 'cancelled'`, '0|false'],
+      [`status = 'completed'`, '0|true'],
+    ]) {
+      q(`UPDATE public.open_houses SET ${set} WHERE id = '${oh}';`);
+      const got = kiosk();
+      if (got !== want) out.push(`open house with ${set}: kiosk row | has ended was ${got}; expected ${want}`);
+    }
+    q(`UPDATE public.profiles SET is_published = false WHERE id = '${a}';`);
+    if (kiosk() !== '0|false') out.push("open_house_sign_in_ended answers for an unpublished agent's open house");
+    q(`UPDATE public.profiles SET is_published = true WHERE id = '${a}';`);
+
     q(`UPDATE public.open_houses SET status = 'cancelled' WHERE id = '${oh}';`);
     const [cancelled] = q(`SET ROLE anon; SELECT count(*) FROM public.get_public_open_house('${oh}');`);
     if (cancelled !== '0') out.push('get_public_open_house still serves a cancelled open house');
@@ -2898,6 +2917,7 @@ const DEFINER_CALLABLE = new Map([
   ['check_username_available', { anon: true, why: 'signup form; returns a boolean' }],
   ['list_public_open_houses', { anon: true, why: 'public profile; omits private_notes' }],
   ['get_public_open_house', { anon: true, why: 'open house kiosk; omits private_notes' }],
+  ['open_house_sign_in_ended', { anon: true, why: 'open house kiosk; returns a boolean, published-or-owner (US-661)' }],
   ['increment_link_clicks', { anon: true, why: 'the only writer of links.click_count; throttled' }],
   ['increment_article_view', { anon: true, why: 'blog view counter; published rows only, throttled (US-262)' }],
   ['profile_shows_branding',{ anon: true, why: 'public profile; returns a boolean' }],

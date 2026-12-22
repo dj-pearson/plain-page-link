@@ -8,7 +8,9 @@
  * Leads with the open house attached.
  *
  * Only the public columns reach this page: get_public_open_house returns no
- * private notes, and null for an open house that is not taking sign-ins.
+ * private notes, and nothing for an open house that is not taking sign-ins.
+ * Twelve hours after the end the page says it has ended (US-661), on a tablet
+ * left open at the door too.
  */
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -34,6 +36,10 @@ import { cn } from '@/lib/utils';
 import { useSpamGuard } from '@/hooks/useSpamGuard';
 import { EmailConsentField } from '@/components/forms/EmailConsentField';
 import { formConsent } from '../../../supabase/functions/_shared/email-consent';
+import {
+  OPEN_HOUSE_ENDED_MESSAGE,
+  openHouseSignInClosesAt,
+} from '../../../supabase/functions/_shared/open-house-sign-in';
 import { HoneypotField } from '@/components/forms/HoneypotField';
 import { AvatarImage } from '@/components/profile/AvatarImage';
 
@@ -215,7 +221,10 @@ const inputClass =
 export default function OpenHouseSignIn() {
   const { openHouseId } = useParams<{ openHouseId: string }>();
   const { data, isLoading, isError } = usePublicOpenHouse(openHouseId);
-  const openHouse = data ? toKioskOpenHouse(data) : null;
+  const openHouse = data && data !== 'ended' ? toKioskOpenHouse(data) : null;
+  const closesAt = openHouse ? openHouseSignInClosesAt(openHouse.endsAt) : null;
+  const [closed, setClosed] = useState(false);
+  const hasEnded = data === 'ended' || closed || (closesAt !== null && Date.now() >= closesAt);
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -238,6 +247,15 @@ export default function OpenHouseSignIn() {
     const timer = setTimeout(reset, KIOSK_RESET_MS);
     return () => clearTimeout(timer);
   }, [submittedName, reset]);
+
+  // A tablet left open past the end stops taking names. An end further off than
+  // setTimeout can count (24 days) is left to submit-lead.
+  useEffect(() => {
+    const wait = closesAt === null ? 0 : closesAt - Date.now();
+    if (wait <= 0 || wait > 2 ** 31 - 1) return;
+    const timer = setTimeout(() => setClosed(true), wait);
+    return () => clearTimeout(timer);
+  }, [closesAt]);
 
   useEffect(() => {
     if (submittedName === null) nameRef.current?.focus();
@@ -287,7 +305,11 @@ export default function OpenHouseSignIn() {
       });
       setSubmittedName(parsed.data.name.split(/\s+/)[0] ?? parsed.data.name);
     } catch (error) {
-      setSubmitError(friendlyError(error));
+      if (error instanceof Error && error.message.includes(OPEN_HOUSE_ENDED_MESSAGE)) {
+        setClosed(true);
+      } else {
+        setSubmitError(friendlyError(error));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -312,15 +334,18 @@ export default function OpenHouseSignIn() {
     );
   }
 
-  if (isError || !openHouse) {
+  if (isError || hasEnded || !openHouse) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background px-6 text-foreground">
         {seo}
         <div className="max-w-md text-center">
-          <h1 className="text-2xl font-semibold">This open house isn’t taking sign-ins</h1>
+          <h1 className="text-2xl font-semibold">
+            {hasEnded ? 'This open house has ended' : 'This open house isn’t taking sign-ins'}
+          </h1>
           <p className="mt-3 text-muted-foreground">
-            It may have ended, been cancelled, or the link may be mistyped. If you’re at the door,
-            please let the agent know.
+            {hasEnded
+              ? 'It is no longer taking sign-ins. If you’re at the door, please let the agent know.'
+              : 'It may have ended, been cancelled, or the link may be mistyped. If you’re at the door, please let the agent know.'}
           </p>
           <Link
             to="/"
