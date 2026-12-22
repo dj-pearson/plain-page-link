@@ -309,7 +309,9 @@ export default function Testimonials() {
               </div>
 
               {/* Review */}
-              <p className="text-foreground mb-6 leading-relaxed">"{testimonial.review}"</p>
+              <p className="text-foreground mb-6 leading-relaxed">
+                &quot;{testimonial.review}&quot;
+              </p>
 
               {/* Rating */}
               <div className="mb-4">{renderStars(testimonial.rating)}</div>
