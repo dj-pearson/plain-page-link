@@ -128,17 +128,13 @@ if (url.includes('/storage')) return true;
 
 **Functions using LOVABLE_API_KEY:**
 - `generate-article`
-- `generate-blog-content`
 - `generate-content-suggestions`
 - `generate-social-post`
-- `manage-blog-titles`
 - `publish-article-to-social`
 - `test-ai-model`
 
 **Functions using OPENAI_API_KEY:**
-- `apply-seo-autofix`
 - `generate-listing-description`
-- `optimize-page-content`
 
 **Functions using CLAUDE_API_KEY:**
 - `generate-marketing-post`
@@ -168,17 +164,11 @@ if (url.includes('/storage')) return true;
 |----------|----------|-------------|---------|
 | `GOOGLE_CLIENT_ID` | For GSC/GA | Google OAuth client ID | 4 functions |
 | `GOOGLE_CLIENT_SECRET` | For GSC/GA | Google OAuth secret | 4 functions |
-| `GOOGLE_REDIRECT_URI` | For GSC | GSC OAuth redirect | `gsc-oauth` |
 | `GOOGLE_ANALYTICS_REDIRECT_URI` | For GA | GA OAuth redirect | `google-analytics-oauth-callback` |
 | `PAGESPEED_INSIGHTS_API_KEY` | For SEO | PageSpeed API key | 2 functions |
 | `PAGESPEED_API_KEY` | For SEO | Alternative name | 2 functions |
-| `CHROME_UX_API_KEY` | For CWV | Chrome UX Report API | 1 function |
 
 **Functions using Google OAuth:**
-- `gsc-oauth`
-- `gsc-sync-data`
-- `gsc-fetch-properties`
-- `gsc-fetch-core-web-vitals`
 - `google-analytics-oauth-callback`
 - `google-analytics-sync`
 
@@ -395,7 +385,6 @@ VITE_APP_URL=https://agentbio.net
 # Google Services
 # GOOGLE_CLIENT_ID=your-google-client-id
 # GOOGLE_CLIENT_SECRET=your-google-client-secret
-# GOOGLE_REDIRECT_URI=https://agentbio.net/auth/google/callback
 # PAGESPEED_INSIGHTS_API_KEY=your-pagespeed-key
 
 # Microsoft/Bing

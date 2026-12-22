@@ -335,7 +335,6 @@ const PAGES: { name: string; path: string; authenticated?: boolean }[] = [
   // session but no user_roles row, so ProtectedRoute redirected and a green
   // result would have meant nothing. setupMocks grants the role now.
   { name: 'admin dashboard', path: '/admin', authenticated: true },
-  { name: 'admin seo', path: '/admin/seo', authenticated: true },
   { name: 'admin audit log', path: '/admin/audit-log', authenticated: true },
   { name: 'admin health', path: '/admin/health', authenticated: true },
   { name: 'admin activation', path: '/admin/activation', authenticated: true },

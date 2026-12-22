@@ -1,5 +1,8 @@
 # SEO Management System - Implementation Summary
 
+> A record of 2025. Many of the functions named here were deleted in US-126; what
+> exists now is in [`docs/architecture/SEO_TOOLING.md`](../architecture/SEO_TOOLING.md).
+
 ## 📋 Overview
 
 This document summarizes the implementation of the SEO Management System based on the `SEO_DUPLICATION_GUIDE.md`. The system has been built to provide comprehensive SEO management capabilities duplicated from the blog management system.

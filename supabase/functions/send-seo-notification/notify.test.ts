@@ -33,7 +33,7 @@ describe('an SEO alert by email', () => {
       expect.objectContaining({
         to: 'admin@example.test',
         subject: 'SEO alert (high): Score fell',
-        body: 'Alert triggered: Score fell\n\nPage: https://agentbio.net/pricing\n\nSee it in the SEO dashboard: https://agentbio.net/admin/seo',
+        body: 'Alert triggered: Score fell\n\nPage: https://agentbio.net/pricing\n\nSee it in the SEO dashboard: https://agentbio.net/admin?tab=seo',
       })
     );
     expect(result).toMatchObject({ channel: 'email', sent: true, error: null });

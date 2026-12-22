@@ -1,4 +1,4 @@
-import { Navigate, Link } from 'react-router-dom';
+import { Navigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserManagementPanel } from '@/components/admin/UserManagementPanel';
@@ -31,6 +31,7 @@ import { SlowQueriesWidget } from '@/components/admin/SlowQueriesWidget';
 
 export function AdminDashboard() {
   const { user, role } = useAuthStore();
+  const [searchParams] = useSearchParams();
 
   // Redirect if not admin
   if (!user || role !== 'admin') {
@@ -83,7 +84,7 @@ export function AdminDashboard() {
         {/* US-231: the operator landed on pSEO tooling, and the Users tab said
             "User role management interface coming soon...". Users come first
             now, with the real panel. */}
-        <Tabs defaultValue="users" className="space-y-6">
+        <Tabs defaultValue={searchParams.get('tab') ?? 'users'} className="space-y-6">
           <TabsList className="grid w-full grid-cols-10 lg:w-auto">
             <TabsTrigger value="users" className="gap-2">
               <Users className="h-4 w-4" />

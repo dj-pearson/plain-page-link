@@ -4,7 +4,7 @@
  * Before US-123 the same value had four spellings. The site URL was read as
  * `SITE_URL` (20 uses), `APP_URL` (sso-initiate, sso-callback, and as a
  * fallback in sitemap and publish-article-to-social), `FRONTEND_URL`
- * (oauth-proxy) and `PUBLIC_SITE_URL` (schedule-seo-audit); the functions
+ * (oauth-proxy) and `PUBLIC_SITE_URL` (a scheduler since deleted); the functions
  * origin was `FUNCTIONS_URL` in oauth-proxy and `EDGE_FUNCTIONS_URL` in
  * generate-article; the PageSpeed key was `PAGESPEED_API_KEY` in one function
  * and `PAGESPEED_INSIGHTS_API_KEY` in two others. Every one of them fell back
@@ -48,9 +48,7 @@ export function getFunctionsUrl(): string {
 }
 
 /**
- * The Google API key used for PageSpeed Insights and, unless CHROME_UX_API_KEY
- * is set separately, the CrUX API. Undefined when unset — the callers differ on
- * whether that is fatal.
+ * The Google API key used for PageSpeed Insights. Undefined when unset.
  */
 export function getPagespeedApiKey(): string | undefined {
   return read('PAGESPEED_API_KEY');
