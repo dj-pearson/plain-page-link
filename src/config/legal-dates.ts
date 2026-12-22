@@ -16,8 +16,9 @@
  * history, because local clones are shallow). Commits that only changed markup,
  * quote style, contrast or link underlines do not count as a change of text:
  *
- * - privacy: created 2025-10-30 (8343829); text last changed 2026-07-23
- *   (6dfe838, CCPA rights no longer gated on thresholds).
+ * - privacy: created 2025-10-30 (8343829); text changed 2026-07-23 (6dfe838,
+ *   CCPA rights no longer gated on thresholds) and 2026-12-22 (US-469, the
+ *   email section says what the emails do and names the provider we use).
  * - terms: created 2025-10-30 (8343829); text last changed 2025-11-05
  *   (eb374a4, rewritten for a national platform).
  * - dmca: created 2025-11-05 (a332054); text last changed 2025-11-05 (eb374a4).
@@ -42,7 +43,7 @@ export interface LegalPageDates {
 }
 
 export const LEGAL_PAGE_DATES = {
-  privacy: { path: '/privacy', published: '2025-10-30', modified: '2026-07-23' },
+  privacy: { path: '/privacy', published: '2025-10-30', modified: '2026-12-22' },
   terms: { path: '/terms', published: '2025-10-30', modified: '2025-11-05' },
   dmca: { path: '/dmca', published: '2025-11-05', modified: '2025-11-05' },
   acceptableUse: { path: '/acceptable-use', published: '2025-11-05', modified: '2025-11-05' },

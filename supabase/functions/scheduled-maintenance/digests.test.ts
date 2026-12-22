@@ -17,6 +17,7 @@ import {
   type DigestProfile,
   type DigestStore,
 } from './digests.ts';
+import { digestHourOf } from '@/hooks/useNotificationPreferences';
 
 describe('digestKindFor (US-230)', () => {
   const monday = new Date('2026-10-05T13:00:00Z');
@@ -469,8 +470,9 @@ describe('scheduled-maintenance wiring (US-331)', () => {
   });
 
   it('agents with a zone get their own local edition (US-433)', () => {
-    expect(index).toMatch(/scheduleFor: \(timeZone, hour\) =>\s*digestSchedule\(now, \{ hour: hour \?\? localHour,[^}]*timeZone \}\)/);
-    expect(index).toMatch(/DIGEST_LOCAL_HOUR/);
+    expect(index).toMatch(/scheduleFor: \(timeZone, hour\) =>\s*digestSchedule\(now, \{ hour,[^}]*timeZone \}\)/);
+    // US-528: Settings shows the shared default, so nothing else may set it.
+    expect(index).not.toMatch(/DIGEST_LOCAL_HOUR/);
     expect(index).not.toMatch(/outside the digest window/);
     expect(store).toMatch(/notification_preferences, timezone/);
     expect(store).toMatch(/onConflict: 'digest_date,slot'/);
@@ -720,5 +722,19 @@ describe('runDigests at the hour the agent chose (US-518)', () => {
   it('editionSlot names a chosen hour', () => {
     expect(editionSlot({ ...SCHEDULE, timeZone: 'Europe/London', chosenHour: 9 })).toBe('Europe/London@9');
     expect(editionSlot({ ...SCHEDULE, chosenHour: 9 })).toBe('');
+  });
+});
+
+describe('the hour Settings shows (US-528)', () => {
+  it('is the hour the job sends at when none is chosen', () => {
+    // 7am in Denver is 14:00 UTC in winter; an hour earlier nothing is due.
+    const at = (iso: string) => digestSchedule(new Date(iso), { timeZone: 'America/Denver' });
+    expect(at('2026-12-22T13:59:00Z')).toBeNull();
+    const local = new Intl.DateTimeFormat('en-US', {
+      hour: 'numeric',
+      hourCycle: 'h23',
+      timeZone: 'America/Denver',
+    }).format(at('2026-12-22T14:00:00Z')!.anchor);
+    expect(digestHourOf({})).toBe(Number(local));
   });
 });

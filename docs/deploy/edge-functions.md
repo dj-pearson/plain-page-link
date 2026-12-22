@@ -175,3 +175,21 @@ and `cf-connecting-ip` are whatever the client sent while
 | --- | --- | --- |
 | `TRUSTED_PROXY_HOPS` | `1` | another proxy we run sits between Traefik and the server |
 | `TRUST_CF_CONNECTING_IP` | unset | the functions host is moved behind Cloudflare (orange cloud) |
+
+## Unused listing photos
+
+`sweep-listing-photos` finds photos in the public `listing-photos` bucket that
+no listing, page, post or workflow uses, left behind before deleting a listing
+removed its photos, or by an erased account. Nothing schedules it. It takes the
+service-role key, and reports without removing anything:
+
+```bash
+curl -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+  "$FUNCTIONS_URL/sweep-listing-photos"
+```
+
+`removable` is how many files, and how many bytes, a real run would remove;
+`in_use`, `too_new` (under 7 days old) and `not_ours` are kept. If the numbers
+look right, set `LISTING_PHOTO_SWEEP_LIVE=true` on the functions app and send
+`-X POST -d '{"delete": true}'` to the same address. **Removed photos cannot be
+brought back** except from a storage backup. Unset the switch afterwards.

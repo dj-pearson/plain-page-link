@@ -91,6 +91,24 @@ describe('sendEmail', () => {
   });
 });
 
+describe('sendEmail from name (US-690)', () => {
+  const sentFrom = async (fromName?: string) => {
+    env.RESEND_API_KEY = 're_test';
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ id: 'm1' }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await sendEmail({ ...message, fromName });
+    vi.unstubAllGlobals();
+    return JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string).from;
+  };
+
+  it('puts the name beside the address, and leaves a FROM_EMAIL that has one alone', async () => {
+    expect(await sentFrom()).toBe('noreply@agentbio.net');
+    expect(await sentFrom('AgentBio')).toBe('AgentBio <noreply@agentbio.net>');
+    env.FROM_EMAIL = 'Team <hi@agentbio.net>';
+    expect(await sentFrom('AgentBio')).toBe('Team <hi@agentbio.net>');
+  });
+});
+
 describe('escapeHtml', () => {
   it('neutralises markup from a public intake form', () => {
     expect(escapeHtml('<script>alert(1)</script>')).toBe(

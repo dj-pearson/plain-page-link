@@ -22,7 +22,7 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0
 const OPTIONS: DryRunOptions = {
   now: NOW,
   siteUrl: 'https://agentbio.net',
-  digestTimes: { hourUtc: NaN, localHour: NaN, catchUpHours: NaN, force: false },
+  digestTimes: { hourUtc: NaN, catchUpHours: NaN, force: false },
   stripeConfigured: true,
   hashKeyConfigured: true,
   nudges: { ready: true, switchedOff: false, reason: '' },

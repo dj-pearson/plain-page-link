@@ -238,8 +238,7 @@ export default function PrivacyPolicy() {
                   management, fraud detection)
                 </li>
                 <li>
-                  <strong>Email Services:</strong> SendGrid or similar (transactional and marketing
-                  emails)
+                  <strong>Email Services:</strong> Resend (transactional and marketing emails)
                 </li>
                 <li>
                   <strong>Cloud Hosting:</strong> AWS, Google Cloud, or similar (data storage and
@@ -299,7 +298,7 @@ export default function PrivacyPolicy() {
                 communications. All marketing emails include:
               </p>
               <ul className="list-disc pl-6 mb-4 space-y-2">
-                <li>Clear identification as an advertisement</li>
+                <li>The reason you are receiving it</li>
                 <li>Our valid physical postal address</li>
                 <li>A clear and conspicuous unsubscribe mechanism</li>
                 <li>Accurate "From" and subject line information</li>
@@ -307,7 +306,10 @@ export default function PrivacyPolicy() {
               <p className="mb-4">You may opt out of marketing emails at any time by:</p>
               <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li>Clicking the "Unsubscribe" link in any marketing email</li>
-                <li>Updating your preferences in your account settings</li>
+                <li>
+                  Turning off &quot;Setup tips&quot; in your account settings, which stops our
+                  emails about setting up your page
+                </li>
                 <li>Emailing privacy@agentbio.net with "Unsubscribe" in the subject line</li>
               </ul>
               <p className="mb-4">
@@ -816,9 +818,7 @@ export default function PrivacyPolicy() {
               <ul className="list-disc pl-6 space-y-1 text-blue-900 dark:text-blue-100">
                 <li>We do NOT sell your personal information</li>
                 <li>Your profile is publicly displayed to showcase your professional services</li>
-                <li>
-                  We use trusted service providers (Stripe, SendGrid) bound by confidentiality
-                </li>
+                <li>We use trusted service providers (Stripe, Resend) bound by confidentiality</li>
                 <li>You can opt out of marketing emails and SMS at any time</li>
                 <li>
                   We comply with CCPA, Iowa CDPA, CAN-SPAM, TCPA, and data breach notification laws

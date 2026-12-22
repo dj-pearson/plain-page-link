@@ -74,7 +74,7 @@ export interface DryRunReads {
 export interface DryRunOptions {
   now: Date;
   siteUrl: string;
-  digestTimes: { hourUtc: number; localHour: number; catchUpHours: number; force: boolean };
+  digestTimes: { hourUtc: number; catchUpHours: number; force: boolean };
   stripeConfigured: boolean;
   hashKeyConfigured: boolean;
   nudges: NudgeReadiness;
@@ -258,7 +258,7 @@ async function contactHashes(reads: DryRunReads, opts: DryRunOptions): Promise<O
 }
 
 async function digests(reads: DryRunReads, opts: DryRunOptions): Promise<Outcome> {
-  const { hourUtc, localHour, catchUpHours } = opts.digestTimes;
+  const { hourUtc, catchUpHours } = opts.digestTimes;
   const count = async (force: boolean) =>
     await runDigests(
       {
@@ -273,7 +273,7 @@ async function digests(reads: DryRunReads, opts: DryRunOptions): Promise<Outcome
       {
         schedule: digestSchedule(opts.now, { hour: hourUtc, catchUpHours, force }),
         scheduleFor: (timeZone, hour) =>
-          digestSchedule(opts.now, { hour: hour ?? localHour, catchUpHours, force, timeZone }),
+          digestSchedule(opts.now, { hour, catchUpHours, force, timeZone }),
         siteUrl: opts.siteUrl,
         useRunMarker: !force,
       }

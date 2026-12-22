@@ -2,8 +2,11 @@
  * US-397 (US-291 slice 1): a POSTed data export is built, stored privately,
  * emailed as an expiring link, and closed — or retried, or failed with a reason.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { createClient } from '@supabase/supabase-js';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import {
   exportObjectPath,
@@ -19,9 +22,10 @@ import {
   type ExportQueueStore,
   type ExportResendStore,
   type HeldExport,
+  supabaseExportQueueStore,
   type QueuedExport,
 } from './gdpr-export-queue.ts';
-import type { ExportReader, ReadResult, Row, SectionSpec } from './gdpr-export.ts';
+import { writeExportDocument, type ExportReader, type ReadResult, type Row, type SectionSpec } from './gdpr-export.ts';
 
 const NOW = new Date('2026-11-07T12:00:00.000Z');
 const SITE = 'https://agentbio.net';
@@ -60,6 +64,7 @@ function tableReader(fail: (spec: SectionSpec, userId: string) => string | null 
 
 function fakeStore(queued: QueuedExport[], overrides: Partial<ExportQueueStore> = {}) {
   const uploads = new Map<string, string>();
+  const sizes = new Map<string, number>();
   const store = {
     listQueued: vi.fn(async () => queued),
     claim: vi.fn(async () => true),
@@ -67,6 +72,12 @@ function fakeStore(queued: QueuedExport[], overrides: Partial<ExportQueueStore> 
     reader: tableReader(),
     decrypt: vi.fn(async (v: string | null) => (v ? v.replace('enc:v1:', 'plain:') : v)),
     upload: vi.fn(async (path: string, chunks: string[]) => void uploads.set(path, chunks.join(''))),
+    uploadStream: vi.fn(async (path: string, body: ReadableStream<Uint8Array>) => {
+      const bytes = new Uint8Array(await new Response(body).arrayBuffer());
+      uploads.set(path, new TextDecoder().decode(bytes));
+      sizes.set(path, bytes.byteLength);
+    }),
+    storedSize: vi.fn(async (path: string) => sizes.get(path) ?? null),
     signedUrl: vi.fn(async (path: string) => `https://api.example/storage/v1/object/sign/gdpr-exports/${path}?token=t`),
     complete: vi.fn(async () => undefined),
     release: vi.fn(async () => undefined),
@@ -188,6 +199,143 @@ describe('processExportQueue', () => {
     });
     const report = await processExportQueue(store, { now: NOW, siteUrl: SITE });
     expect(report.errors).toEqual(['listing queued exports: db down']);
+  });
+});
+
+describe('streaming a large export to storage (US-583)', () => {
+  const PATH = 'user-1/req-1.json';
+  const SUBJECT = { id: 'user-1', email: 'ann@example.com', created_at: '2026-01-01T00:00:00Z' };
+  const opts = { now: NOW, siteUrl: SITE, streamAfter: 200 };
+  let warn: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(() => warn.mockRestore());
+
+  const wholeFile = async (store: ExportQueueStore) =>
+    (await writeExportDocument(store.reader, SUBJECT, store.decrypt, NOW)).chunks.join('');
+
+  it('sends a large export as a stream, byte-identical to the whole file', async () => {
+    const { store, uploads } = fakeStore([request()]);
+    const report = await processExportQueue(store, opts);
+    expect(report).toMatchObject({ completed: 1, errors: [] });
+    expect(store.uploadStream).toHaveBeenCalledTimes(1);
+    expect(store.upload).not.toHaveBeenCalled();
+    expect(uploads.get(PATH)).toBe(await wholeFile(store));
+    expect(store.audit).toHaveBeenCalledWith(
+      'user-1',
+      'success',
+      expect.objectContaining({ records_exported: expect.objectContaining({ leads: 1, listings: 1 }) })
+    );
+  });
+
+  it('uploads a small export whole, as before', async () => {
+    const { store } = fakeStore([request()]);
+    await processExportQueue(store, { now: NOW, siteUrl: SITE });
+    expect(store.uploadStream).not.toHaveBeenCalled();
+    expect(store.upload).toHaveBeenCalledTimes(1);
+  });
+
+  const refusals: [string, Partial<ExportQueueStore>][] = [
+    ['refuses a streamed body', { uploadStream: async () => { throw new Error('411 Length Required'); } }],
+    ['answers without reading the file', { uploadStream: async () => undefined, storedSize: async () => 0 }],
+    ['holds a different number of bytes', { storedSize: async () => 12 }],
+    ['does not say how much it holds', { storedSize: async () => null }],
+    ['never answers', { uploadStream: () => new Promise<void>(() => undefined) }],
+  ];
+  it.each(refusals)('uploads the file whole when storage %s', async (_name, overrides) => {
+    const { store, uploads } = fakeStore([request()], overrides);
+    const report = await processExportQueue(store, { ...opts, streamTimeoutMs: 20 });
+    expect(report).toMatchObject({ completed: 1, retried: 0, errors: [] });
+    expect(store.upload).toHaveBeenCalledTimes(1);
+    expect(uploads.get(PATH)).toBe(await wholeFile(store));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('uploading the file whole'));
+  });
+
+  it('releases the request for retry when the upload fails both ways', async () => {
+    const down = async () => {
+      throw new Error('storage is down');
+    };
+    const { store } = fakeStore([request()], { uploadStream: down, upload: vi.fn(down) });
+    const report = await processExportQueue(store, opts);
+    expect(report).toMatchObject({ completed: 0, retried: 1 });
+    expect(store.release).toHaveBeenCalledWith('req-1', expect.stringContaining('storage is down'));
+    expect(store.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('releases the request, naming the section, when a read fails after sending began', async () => {
+    const { store } = fakeStore([request()], {
+      reader: tableReader((spec) => (spec.key === 'auditLogs' ? 'timeout' : null)),
+    });
+    const report = await processExportQueue(store, opts);
+    expect(report).toMatchObject({ completed: 0, retried: 1 });
+    expect(store.release).toHaveBeenCalledWith('req-1', 'Could not read: auditLogs');
+    expect(store.upload).not.toHaveBeenCalled();
+    expect(store.complete).not.toHaveBeenCalled();
+  });
+
+  describe('over HTTP, through the real storage client', () => {
+    /** Stands in for the storage API: reads slowly, keeps count, lists what it holds. */
+    async function withStorage(
+      run: (url: string, seen: { bytes: number; encoding?: string; type?: string }) => Promise<void>
+    ) {
+      const seen: { bytes: number; encoding?: string; type?: string } = { bytes: 0 };
+      const server = createServer((req: IncomingMessage, res: ServerResponse) => {
+        void (async () => {
+          const isList = req.url!.includes('/object/list/');
+          if (!isList) {
+            seen.encoding = req.headers['transfer-encoding'];
+            seen.type = req.headers['content-type'];
+          }
+          for await (const part of req) if (!isList) seen.bytes += (part as Buffer).length;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(
+            JSON.stringify(
+              isList ? [{ name: 'req-1.json', metadata: { size: seen.bytes } }] : { Id: '1', Key: `gdpr-exports/${PATH}` }
+            )
+          );
+        })();
+      });
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      try {
+        await run(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, seen);
+      } finally {
+        server.closeAllConnections();
+        await new Promise((resolve) => server.close(resolve));
+      }
+    }
+
+    it('holds a few pages at most, however large the export', async () => {
+      await withStorage(async (url, seen) => {
+        const PAGES = 40;
+        const page = Array.from({ length: 1000 }, (_, i) => ({ id: String(i), text: 'x'.repeat(1000) }));
+        let produced = 0;
+        let mostHeld = 0;
+        const reader: ExportReader = {
+          async page(spec, _user, from) {
+            if (spec.key !== 'analyticsEvents' || from >= PAGES * 1000) return { data: [], error: null };
+            produced += 1_000_000;
+            mostHeld = Math.max(mostHeld, produced - seen.bytes);
+            return { data: page, error: null };
+          },
+          one: async () => ({ data: null, error: null }),
+        };
+        const client = createClient(url, 'test-key', { auth: { persistSession: false } });
+        const real = supabaseExportQueueStore(client as never, { decrypt: async (v) => v, sendEmail: async () => ({ ok: true }) });
+        const { store } = fakeStore([request()], {
+          reader,
+          uploadStream: real.uploadStream,
+          storedSize: real.storedSize,
+        });
+        const report = await processExportQueue(store, { now: NOW, siteUrl: SITE });
+        expect(report).toMatchObject({ completed: 1, errors: [] });
+        expect(store.upload).not.toHaveBeenCalled();
+        expect(seen.encoding).toBe('chunked');
+        expect(seen.type).toBe('application/json');
+        expect(seen.bytes).toBeGreaterThan(40_000_000);
+        expect(mostHeld).toBeLessThan(15_000_000);
+      });
+    }, 30_000);
   });
 });
 

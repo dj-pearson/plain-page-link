@@ -102,7 +102,8 @@ describe('listing drip schedule (US-479)', () => {
 
   it('has HTML for every scheduled email, and the sender no longer looks up by exact day', () => {
     const src = read('supabase/functions/send-scheduled-listing-emails/index.ts');
-    const htmlKeys = [...src.matchAll(/^ {4}(\d+): `<!-- Email/gm)].map((m) => Number(m[1]));
+    const templates = read('supabase/functions/_shared/listing-drip-emails.ts');
+    const htmlKeys = [...templates.matchAll(/^ {4}(\d+): `<!-- Email/gm)].map((m) => Number(m[1]));
     expect(htmlKeys).toEqual(dripOrder(LISTING_DRIP_DAY));
     expect(src).toContain('nextDueDripEmail(');
     expect(src).not.toContain('EMAIL_SCHEDULE[');

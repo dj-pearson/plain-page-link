@@ -36,7 +36,7 @@
  * tomorrow's edition — the same as a run exactly on the hour always meant.
  *
  * US-433 (US-343): an agent with profiles.timezone set gets the edition at
- * DIGEST_LOCAL_HOUR on their own wall clock, dated by their own calendar day,
+ * DEFAULT_DIGEST_LOCAL_HOUR on their own wall clock, dated by their own calendar day,
  * with "due today" measured to the end of that local day. Agents without one
  * keep the UTC edition at DIGEST_HOUR_UTC. Each (local date, zone) is its own
  * edition with its own digest_runs marker (slot = the zone, '' for UTC), so the
@@ -47,7 +47,7 @@
  * US-518 (US-445): an agent with a time zone may choose the hour, 5am to
  * 10am, in notification_preferences.digest_hour. Each chosen hour is its own
  * edition with its own marker (slot `zone@hour`); an agent who has not chosen
- * keeps the DIGEST_LOCAL_HOUR edition under the bare zone slot, so markers
+ * keeps the DEFAULT_DIGEST_LOCAL_HOUR edition under the bare zone slot, so markers
  * written before this mean what they meant. The hour is ignored for an agent
  * with no zone: a "7am" in UTC would be nobody's morning. Changing the hour
  * on a day the edition already went out does not send a second one
@@ -65,6 +65,7 @@ import {
   type DigestTask,
   type WeeklyStats,
 } from '../_shared/digest.ts';
+import { DEFAULT_DIGEST_LOCAL_HOUR, DIGEST_HOUR_CHOICES } from '../_shared/digest-hour.ts';
 import type { EmailOptions } from '../_shared/email.ts';
 import { addDays, localDateIn, normalizeTimeZone, zonedTimeToUtc } from '../_shared/timeZone.ts';
 
@@ -72,10 +73,6 @@ export type DigestPreference = 'daily' | 'weekly' | 'off';
 export type DigestKind = 'daily' | 'weekly';
 
 export const DEFAULT_DIGEST_HOUR_UTC = 13;
-/** The local hour an agent with a time zone gets the edition (US-433). */
-export const DEFAULT_DIGEST_LOCAL_HOUR = 7;
-/** The local hours an agent may choose for the edition (US-518). */
-export const DIGEST_HOUR_CHOICES = [5, 6, 7, 8, 9, 10] as const;
 /** How many hourly runs after the digest hour may still send a missed edition. */
 export const DEFAULT_CATCHUP_HOURS = 6;
 /** Profiles per page; each page's related rows are read for its agents only. */
