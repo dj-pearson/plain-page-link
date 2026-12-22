@@ -824,7 +824,9 @@ step is proven but its time is not. Sample listings and leads do not count.
 
 **activation_nudges** — the claim for the setup emails scheduled-maintenance
 sends new agents (US-702): at most two, days 3 and 7 after signup, never to an
-agent older than 14 days, off unless `ACTIVATION_NUDGES_ENABLED` is `true`. The
+agent older than 14 days, off unless `ACTIVATION_NUDGES_ENABLED` is `true`, and
+only to an agent with `profiles.setup_tips_agreed_at` (US-745), which signup and
+`set_setup_tips()` write and nothing may assume. The
 step named comes from `_shared/profile-completion.ts`, which the dashboard
 checklist uses too; a new step there needs words in `STEP_WORDS`, and a fact that
 may not be readable yet is `null`, which leaves its step out (US-723). Rules in
@@ -852,6 +854,11 @@ it recomputes the matches as the agent, only `is_match` rows are sendable, and
 the listing must be active on a published page. With purpose `listing_match` the
 key must be `listing:<listing id>:<contact id>`, and one address gets one listing
 once whichever client record it is on (`same_address`, 20261222000709).
+
+**teams / team_members** — an agent is on one team (US-420), and an owner is on
+the team they own. A trigger on both tables settles it (`assert_no_other_team`); a
+pending invitation (`accepted_at` NULL) does not count, and agents on two from
+before the rule keep both.
 
 **articles** — the blog. This is the table; `blog_posts` does not exist.
 ```

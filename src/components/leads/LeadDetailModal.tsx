@@ -701,6 +701,11 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
                       inferred
                     </Badge>
                   )}
+                  {origin.confidence === 'stated' && lead.lead_type !== 'open_house' && (
+                    <Badge variant="outline" className="text-xs">
+                      they told you
+                    </Badge>
+                  )}
                 </div>
                 {origin.campaign && (
                   <div className="flex items-center gap-2">

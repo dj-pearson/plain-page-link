@@ -12,6 +12,9 @@
  *    bringing the job back after an outage, never reaches a long-standing
  *    agent. Age comes from the `signed_up` row in activation_events, which
  *    agents cannot write and which the backfill dated from the account itself.
+ *  - anyone who did not agree to these emails, at signup or in Settings (US-745,
+ *    profiles.setup_tips_agreed_at). Nobody is assumed to have: a database
+ *    without that column emails nobody.
  *  - anyone who finished every step, turned the tips off in Settings, asked for
  *    their account to be deleted, never confirmed their address, or whose
  *    address is in email_suppressions (unsubscribed, bounced, complained).
@@ -40,6 +43,7 @@ import {
   type CompletionProfile,
   type CompletionStep,
 } from '../_shared/profile-completion.ts';
+import { wantsSetupTips } from '../_shared/setup-tips-consent.ts';
 import { normalizeTimeZone } from '../_shared/timeZone.ts';
 import { inQuietHours } from './overdue.ts';
 
@@ -74,6 +78,8 @@ export interface NudgeProfile extends CompletionProfile {
   full_name: string | null;
   notification_preferences: Record<string, unknown> | null;
   timezone?: string | null;
+  /** When they agreed to these emails (US-745); null or absent = they did not. */
+  setup_tips_agreed_at?: string | null;
 }
 
 export interface ClaimedNudge {
@@ -112,6 +118,8 @@ export interface NudgeReport {
   first: number;
   second: number;
   waitingForDaytime: number;
+  /** Never agreed to setup emails (US-745). */
+  notAgreed: number;
   /** Turned off in Settings, leaving, or an address we may not or cannot email. */
   optedOut: number;
   finished: number;
@@ -169,7 +177,7 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 
 export async function sendNudges(store: NudgeStore, { now }: { now: Date }): Promise<NudgeReport> {
   const report: NudgeReport = {
-    recentSignups: 0, first: 0, second: 0, waitingForDaytime: 0, optedOut: 0, finished: 0, leftForNextRun: 0, errors: [],
+    recentSignups: 0, first: 0, second: 0, waitingForDaytime: 0, notAgreed: 0, optedOut: 0, finished: 0, leftForNextRun: 0, errors: [],
   };
   const from = new Date(now.getTime() - MAX_AGE_DAYS * DAY_MS).toISOString();
   const to = new Date(now.getTime() - NUDGE_WINDOWS[1][0] * DAY_MS).toISOString();
@@ -199,7 +207,11 @@ export async function sendNudges(store: NudgeStore, { now }: { now: Date }): Pro
       const profile = profileOf.get(userId);
       // No profile: the account went between the two reads.
       if (!nudge || !profile) continue;
-      if (profile.notification_preferences?.setup_tips === 'off' || leaving.has(userId)) {
+      if (!profile.setup_tips_agreed_at) {
+        report.notAgreed++;
+        continue;
+      }
+      if (!wantsSetupTips(profile) || leaving.has(userId)) {
         report.optedOut++;
         continue;
       }
@@ -248,6 +260,6 @@ export async function sendNudges(store: NudgeStore, { now }: { now: Date }): Pro
 export function summarizeNudgeReport(r: NudgeReport): string {
   return (
     `sent ${r.first} first and ${r.second} second setup emails; ${r.waitingForDaytime} waiting for daytime, ` +
-    `${r.finished} finished setting up, ${r.optedOut} not emailable, ${r.leftForNextRun} left for the next run`
+    `${r.notAgreed} did not agree to them, ${r.finished} finished setting up, ${r.optedOut} not emailable, ${r.leftForNextRun} left for the next run`
   );
 }

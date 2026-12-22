@@ -12,7 +12,7 @@ import type { ClaimedNudge, NudgeProfile, NudgeStore, Signup } from './nudges.ts
 
 const PROFILE_COLUMNS = [
   'id', 'full_name', 'notification_preferences', 'timezone', 'avatar_url', 'bio', 'theme', 'brokerage_logo',
-  'service_cities', 'service_zip_codes', 'is_published',
+  'service_cities', 'service_zip_codes', 'is_published', 'setup_tips_agreed_at',
 ];
 
 function fail(what: string, error: { message: string; code?: string | null }): never {
@@ -79,10 +79,11 @@ export function supabaseNudgeStore(
 
     async listProfiles(userIds) {
       // profiles.timezone came late (20261107000433); without it, no zone.
+      // Without setup_tips_agreed_at (20261224000745) nobody has agreed.
       const { result } = await withoutMissingColumns<{ data: unknown; error: DbError | null }>({
         table: 'profiles',
         columns: PROFILE_COLUMNS,
-        optional: ['timezone'],
+        optional: ['timezone', 'setup_tips_agreed_at'],
         run: (columns) => supabase.from('profiles').select(columns.join(', ')).in('id', userIds),
       });
       if (result.error) fail('reading profiles', result.error);

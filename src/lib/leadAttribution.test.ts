@@ -1,5 +1,11 @@
+import { HEARD_FROM_QUALIFIERS, heardFromSource } from './leadFormSchema';
 import { describe, expect, it } from 'vitest';
-import { describeLeadOrigin, groupLeadsByChannel, referrerHost } from './leadAttribution';
+import {
+  describeLeadOrigin,
+  groupLeadsByChannel,
+  referrerHost,
+  STATED_SOURCES,
+} from './leadAttribution';
 
 const SELF = 'agentbio.net';
 
@@ -101,5 +107,48 @@ describe('groupLeadsByChannel', () => {
     const first = groupLeadsByChannel([{ utm_source: 'zeta' }, { utm_source: 'alpha' }], SELF);
     const second = groupLeadsByChannel([{ utm_source: 'alpha' }, { utm_source: 'zeta' }], SELF);
     expect(first.map((r) => r.label)).toEqual(second.map((r) => r.label));
+  });
+});
+
+describe('what the visitor said (US-731)', () => {
+  it('knows every answer the forms offer that names a source', () => {
+    const offered = HEARD_FROM_QUALIFIERS[0].options!.filter(([value]) => heardFromSource(value));
+    expect(Object.keys(STATED_SOURCES)).toEqual(offered.map(([value]) => value));
+    for (const [value, label] of offered) {
+      if (value !== 'referral') expect(STATED_SOURCES[value]).toBe(label);
+    }
+  });
+
+  it('is the channel only when nothing was tracked', () => {
+    expect(describeLeadOrigin({ source: 'yard_sign', device: 'mobile' }, SELF)).toMatchObject({
+      channel: 'yard_sign',
+      label: 'Yard sign',
+      confidence: 'stated',
+    });
+    expect(
+      describeLeadOrigin({ source: 'referral', utm_source: 'instagram', device: 'mobile' }, SELF)
+    ).toMatchObject({ label: 'Instagram', confidence: 'campaign' });
+    expect(
+      describeLeadOrigin({ source: 'referral', referrer_url: 'https://www.zillow.com/x' }, SELF)
+    ).toMatchObject({ label: 'Zillow', confidence: 'referral' });
+  });
+
+  it('a source that only names the form is still no channel', () => {
+    for (const source of ['website', 'contact_form', 'other', 'constructor']) {
+      expect(describeLeadOrigin({ source, device: 'mobile' }, SELF).label).toBe('Direct');
+    }
+  });
+
+  it('counts one channel once, however it was learned', () => {
+    expect(
+      groupLeadsByChannel(
+        [
+          { utm_source: 'instagram' },
+          { referrer_url: 'https://l.instagram.com/x' },
+          { source: 'instagram', device: 'mobile' },
+        ],
+        SELF
+      )
+    ).toEqual([{ channel: 'instagram', label: 'Instagram', count: 3 }]);
   });
 });

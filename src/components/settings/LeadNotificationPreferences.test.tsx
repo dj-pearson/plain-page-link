@@ -8,6 +8,8 @@ import userEvent from '@testing-library/user-event';
 import { digestHourOf } from '@/hooks/useNotificationPreferences';
 
 const mutate = vi.fn();
+const mutateTips = vi.fn();
+let setupTips: boolean | null = true;
 let prefs: { digestMode: 'daily' | 'weekly' | 'off'; digestHour: number };
 let zone: { timeZone: string | null; detected: string | null };
 let failed = false;
@@ -18,7 +20,8 @@ vi.mock('@/hooks/useNotificationPreferences', async (importOriginal) => ({
   useNotificationPreferences: () => ({
     leadMode: 'instant',
     slaHours: 2,
-    setupTips: true,
+    setupTips,
+    updateSetupTips: { mutate: mutateTips, isPending: false },
     ...prefs,
     isLoading: false,
     isError: failed,
@@ -32,6 +35,7 @@ vi.mock('@/hooks/useAgentTimeZone', () => ({
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
 
 import { LeadNotificationPreferences } from './LeadNotificationPreferences';
+import { SETUP_TIPS_WORDING } from '../../../supabase/functions/_shared/setup-tips-consent';
 
 const hourControl = () => screen.queryByRole('combobox', { name: 'Send it at' });
 
@@ -105,11 +109,29 @@ describe('setup tips (US-702)', () => {
   it('can be switched off', async () => {
     failed = false;
     prefs = { digestMode: 'daily', digestHour: 7 };
-    mutate.mockClear();
+    mutateTips.mockClear();
+    setupTips = true;
     render(<LeadNotificationPreferences />);
     const tips = screen.getByRole('switch', { name: /Setup tips/ });
     expect(tips).toBeChecked();
     await userEvent.click(tips);
-    expect(mutate.mock.calls[0][0]).toEqual({ setup_tips: 'off' });
+    expect(mutateTips.mock.calls[0][0]).toBe(false);
+  });
+
+  it('is off until the agent agrees, and shows the words they agree to (US-745)', async () => {
+    mutateTips.mockClear();
+    setupTips = false;
+    render(<LeadNotificationPreferences />);
+    const tips = screen.getByRole('switch', { name: /Setup tips/ });
+    expect(tips).not.toBeChecked();
+    expect(screen.getByText(new RegExp(SETUP_TIPS_WORDING.slice(0, 40)))).toBeInTheDocument();
+    await userEvent.click(tips);
+    expect(mutateTips.mock.calls[0][0]).toBe(true);
+  });
+
+  it('is not offered while the database cannot record it', () => {
+    setupTips = null;
+    render(<LeadNotificationPreferences />);
+    expect(screen.queryByRole('switch', { name: /Setup tips/ })).toBeNull();
   });
 });

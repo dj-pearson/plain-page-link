@@ -148,6 +148,8 @@ export class FeatureExtractor {
     referral: 1.0,
     zillow: 0.7,
     realtor: 0.7,
+    // Neutral: saying so must not move a lead below one that did not answer.
+    yard_sign: 0.5,
     google: 0.6,
     direct: 0.5,
     facebook: 0.4,

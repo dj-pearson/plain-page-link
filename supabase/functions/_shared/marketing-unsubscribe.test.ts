@@ -11,6 +11,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  hasBouncedOrComplained,
   isSuppressed,
   parseUnsubscribeRequest,
   postalAddress,
@@ -228,6 +229,43 @@ describe('isSuppressed', () => {
   it('throws rather than answering false when the lookup fails', async () => {
     const { client } = fakeClient([], { message: 'connection refused' });
     await expect(isSuppressed(client, 'sam@example.com', SECRET)).rejects.toThrow(/email_suppressions/);
+  });
+});
+
+describe("an agent's own address that bounced or reported us (US-468)", () => {
+  const answering = (data: unknown, error: { message: string; code?: string } | null = null) =>
+    ({
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data, error }) }) }) }),
+    }) as unknown as SuppressionClient;
+  const refused = (data: unknown, error?: { message: string; code?: string }) =>
+    hasBouncedOrComplained(answering(data, error), 'a@example.com', SECRET);
+
+  it('is a bounce or a complaint, never an unsubscribe', async () => {
+    expect(await refused({ method: 'bounce' })).toBe(true);
+    expect(await refused({ method: 'complaint' })).toBe(true);
+    expect(await refused({ method: 'link' })).toBe(false);
+    expect(await refused({ method: 'one_click' })).toBe(false);
+    expect(await refused(null)).toBe(false);
+  });
+
+  it('changes nothing without the table or the key, and does not guess on another error', async () => {
+    expect(await refused(null, { message: 'missing', code: '42P01' })).toBe(false);
+    expect(await refused(null, { message: 'missing', code: 'PGRST205' })).toBe(false);
+    expect(await hasBouncedOrComplained(answering({ method: 'bounce' }), 'a@example.com', undefined)).toBe(false);
+    await expect(refused(null, { message: 'timeout', code: '57014' })).rejects.toThrow(/timeout/);
+  });
+
+  it('stops the welcome and morning emails; lead alerts never depend on it', () => {
+    const read = (path: string) => readFileSync(join(process.cwd(), 'supabase/functions', path), 'utf-8');
+    expect(read('send-welcome-email/index.ts')).toContain('hasBouncedOrComplained(');
+    expect(read('scheduled-maintenance/digest-store.ts')).toContain('hasBouncedOrComplained(');
+    for (const file of ['overdue.ts', 'overdue-store.ts']) {
+      expect(read(`scheduled-maintenance/${file}`)).not.toMatch(/hasBouncedOrComplained|isSuppressed/);
+    }
+    // notify-lead asks one thing only: whether the morning email will carry the lead.
+    const notify = read('notify-lead/index.ts');
+    expect(notify.match(/hasBouncedOrComplained\(/g)).toHaveLength(1);
+    expect(notify).toContain("digestPref === 'daily' && !(await digestStopped())");
   });
 });
 

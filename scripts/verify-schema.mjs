@@ -3624,6 +3624,7 @@ check('SECURITY DEFINER functions pin search_path', () =>
 const DEFINER_CALLABLE = new Map([
   // Not applied yet (supabase/migrations/pending); here for the day it is.
   ['mfa_satisfied', { why: 'RLS policies; answers for auth.uid() only (US-085)' }],
+  ['set_setup_tips', { why: 'writes the caller\'s own row, from auth.uid() (US-745)' }],
   // anon + authenticated: public by design, or used by RLS policies that are
   // evaluated for visitors.
   ['has_role', { anon: true, why: 'RLS policies' }],
@@ -4071,6 +4072,80 @@ check('leads.status holds only the one vocabulary (US-428)', () => {
       q(`DELETE FROM public.leads WHERE user_id = '${me}';
          DELETE FROM public.profiles WHERE id = '${me}';
          DELETE FROM auth.users WHERE id = '${me}';`);
+    } catch {
+      /* best effort */
+    }
+  }
+  return out;
+});
+
+// US-420: an agent is on one team. An owner is on the team they own, a pending
+// invitation is nothing, and whoever was on two before keeps both.
+check('US-420: an agent joins one team, whichever way they try', () => {
+  const out = [];
+  const id = (n) => `00000000-dead-beef-0000-00000420a00${n}`;
+  const [ann, bob, cat, dan] = [1, 2, 3, 4].map(id);
+  const [annTeam, bobTeam] = [6, 7].map(id);
+  const refused = (what, sql) => {
+    try {
+      q(sql);
+      out.push(`${what} was allowed`);
+    } catch (e) {
+      if (!String(e.stderr || e.message).includes('already_on_a_team')) {
+        out.push(`${what} failed for another reason: ${String(e.stderr || e.message).split('\n')[0]}`);
+      }
+    }
+  };
+  const allowed = (what, sql) => {
+    try {
+      q(sql);
+    } catch (e) {
+      out.push(`${what} was refused: ${String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR'))}`);
+    }
+  };
+  const row = (team, user, accepted = 'now()') =>
+    `INSERT INTO public.team_members (team_id, user_id, email, role, accepted_at)
+       VALUES ('${team}', ${user ? `'${user}'` : 'NULL'}, 'x@example.test', 'member', ${accepted});`;
+  try {
+    q(`INSERT INTO auth.users (id, email) VALUES ${[ann, bob, cat, dan]
+      .map((u) => `('${u}', '${u.slice(-3)}@example.test')`)
+      .join(', ')} ON CONFLICT (id) DO NOTHING;`);
+    for (const [team, owner] of [[annTeam, ann], [bobTeam, bob]]) {
+      allowed('creating a first team', `INSERT INTO public.teams (id, owner_id, name) VALUES ('${team}', '${owner}', 'T');`);
+      allowed("the owner's own row", row(team, owner));
+    }
+    allowed('joining a first team', row(annTeam, cat));
+    allowed('an invitation nobody has accepted', row(bobTeam, null, 'NULL'));
+    refused('accepting a second invitation',
+      `UPDATE public.team_members SET user_id = '${cat}', accepted_at = now() WHERE team_id = '${bobTeam}' AND user_id IS NULL;`);
+    refused('an owner joining another team', row(bobTeam, ann));
+    refused('a member creating a team', `INSERT INTO public.teams (owner_id, name) VALUES ('${cat}', 'T');`);
+    refused('making a member of one team the owner of another',
+      `UPDATE public.teams SET owner_id = '${cat}' WHERE id = '${bobTeam}';`);
+
+    // On two since before the rule: both stay, and stay editable.
+    q(`SET session_replication_role = replica;
+       ${row(annTeam, dan)} ${row(bobTeam, dan)}
+       SET session_replication_role = origin;`);
+    allowed('changing the role of someone already on two teams',
+      `UPDATE public.team_members SET role = 'admin', accepted_at = accepted_at WHERE user_id = '${dan}';`);
+    allowed('leaving one of two', `DELETE FROM public.team_members WHERE user_id = '${dan}' AND team_id = '${bobTeam}';`);
+
+    // Leaving makes room for the next.
+    q(`DELETE FROM public.team_members WHERE user_id = '${cat}';`);
+    allowed('joining after leaving',
+      `UPDATE public.team_members SET user_id = '${cat}', accepted_at = now() WHERE team_id = '${bobTeam}' AND user_id IS NULL;`);
+    const [locks] = q(`SELECT count(*)::text FROM pg_proc WHERE proname = 'assert_no_other_team'
+      AND prosrc LIKE '%pg_advisory_xact_lock%';`);
+    if (locks !== '1') out.push('two invitations accepted at the same moment are not serialised');
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+  } finally {
+    try {
+      q(`DELETE FROM public.team_members WHERE team_id IN ('${annTeam}', '${bobTeam}');
+         DELETE FROM public.teams WHERE id IN ('${annTeam}', '${bobTeam}') OR owner_id = '${cat}';
+         DELETE FROM public.profiles WHERE id IN ('${ann}', '${bob}', '${cat}', '${dan}');
+         DELETE FROM auth.users WHERE id IN ('${ann}', '${bob}', '${cat}', '${dan}');`);
     } catch {
       /* best effort */
     }
@@ -6884,6 +6959,53 @@ check('US-702: a setup email is claimed at most once, and unsubscribing switches
     if (row !== 'row:off:off') out.push(`after unsubscribing the settings were ${row}`);
   } catch (e) {
     out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
+// US-745: an agreement to setup emails is recorded only when it was given.
+// ---------------------------------------------------------------------------
+check('US-745: only an agent who agreed to setup emails is recorded as having done so', () => {
+  const [a, b, c] = ['a1', 'b1', 'c1'].map((s) => `00000000-dead-beef-0745-0000000000${s}`);
+  const out = [];
+  const setup = `
+    INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+      ('${a}', 'us745-a@example.test', '{"setup_tips_wording": " Email me tips. "}'),
+      ('${b}', 'us745-b@example.test', '{}'),
+      ('${c}', 'us745-c@example.test', jsonb_build_object('setup_tips_wording', repeat('x', 501)));`;
+  const as = (id) => `SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub = '${id}';`;
+  const see = (id) => `RESET ROLE; SELECT 'got:' || coalesce(setup_tips_wording, '-') || ':' ||
+    (setup_tips_agreed_at IS NOT NULL) || ':' || coalesce(notification_preferences ->> 'setup_tips', '-') || ':' ||
+    coalesce(notification_preferences ->> 'leads', '-') FROM public.profiles WHERE id = '${id}';`;
+  const expectRow = (what, sql, want) => {
+    try {
+      const got = q(`BEGIN; ${setup} ${sql} ROLLBACK;`).find((r) => r.startsWith('got:'));
+      if (got !== `got:${want}`) out.push(`${what}: ${got ?? 'nothing'}, expected ${want}`);
+    } catch (e) {
+      out.push(`${what}: ${String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'raised'}`);
+    }
+  };
+  expectRow('ticked at signup', see(a), 'Email me tips.:true:-:instant');
+  expectRow('not ticked at signup', see(b), '-:false:-:instant');
+  expectRow('an unusable answer', see(c), '-:false:-:instant');
+  expectRow('switched on in Settings',
+    `UPDATE public.profiles SET notification_preferences = '{"leads": "off"}' WHERE id = '${b}';
+     ${as(b)} SELECT public.set_setup_tips(true, 'Yes please'); ${see(b)}`, 'Yes please:true:on:off');
+  expectRow('switched off keeps the record', `${as(a)} SELECT public.set_setup_tips(false); ${see(a)}`, 'Email me tips.:true:off:instant');
+  expectRow('written directly', `${as(b)} UPDATE public.profiles SET setup_tips_agreed_at = now(), setup_tips_wording = 'x' WHERE id = '${b}'; ${see(b)}`, '-:false:-:instant');
+  expectRow("another agent's", `${as(b)} SELECT public.set_setup_tips(false); ${see(a)}`, 'Email me tips.:true:-:instant');
+  for (const [what, sql] of [
+    ['agreeing without the words was accepted', `${as(b)} SELECT public.set_setup_tips(true);`],
+    ['a visitor could call set_setup_tips', `SET LOCAL ROLE anon; SELECT public.set_setup_tips(false);`],
+    ['another agent could read the agreement', `${as(b)} SELECT setup_tips_agreed_at FROM public.profiles;`],
+  ]) {
+    try {
+      q(`BEGIN; ${setup} ${sql} ROLLBACK;`);
+      out.push(what);
+    } catch {
+      // Refused, as it should be.
+    }
   }
   return out;
 });

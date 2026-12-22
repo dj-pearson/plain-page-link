@@ -15,6 +15,7 @@ const USER_ID = '00000000-0000-0000-0000-000000000001';
 let ownRow: MockQueryResult;
 let updateResults: MockQueryResult[];
 const updatePayloads: Record<string, unknown>[] = [];
+const setTips = vi.fn();
 
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
@@ -26,7 +27,8 @@ vi.mock('@/integrations/supabase/client', () => ({
       });
       return builder;
     },
-    rpc: () => createQueryBuilder(ownRow),
+    rpc: (fn: string, args?: unknown) =>
+      fn === 'set_setup_tips' ? setTips(args) : createQueryBuilder(ownRow),
   },
 }));
 
@@ -41,6 +43,7 @@ vi.mock('@/lib/timeZone', async (importOriginal) => ({
 }));
 
 import { useNotificationPreferences } from './useNotificationPreferences';
+import { SETUP_TIPS_WORDING } from '../../supabase/functions/_shared/setup-tips-consent';
 
 const wrapper = ({ children }: { children: ReactNode }) =>
   createElement(QueryClientProvider, { client: createTestQueryClient() }, children);
@@ -110,5 +113,41 @@ describe('useNotificationPreferences failed read (US-612)', () => {
       );
     });
     expect(updatePayloads).toHaveLength(0);
+  });
+});
+
+describe('setup tips (US-745)', () => {
+  const read = async (row: Record<string, unknown>) => {
+    ownRow = { data: { id: USER_ID, timezone: 'UTC', ...row }, error: null };
+    const { result } = renderHook(() => useNotificationPreferences(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    return result;
+  };
+
+  it('are on only for an agent who agreed and did not turn them off', async () => {
+    const at = '2026-12-24T00:00:00Z';
+    const on = { setup_tips: 'on' };
+    expect((await read({ setup_tips_agreed_at: at })).current.setupTips).toBe(true);
+    expect((await read({ setup_tips_agreed_at: null })).current.setupTips).toBe(false);
+    expect(
+      (await read({ setup_tips_agreed_at: null, notification_preferences: on })).current.setupTips
+    ).toBe(false);
+    expect(
+      (await read({ setup_tips_agreed_at: at, notification_preferences: { setup_tips: 'off' } }))
+        .current.setupTips
+    ).toBe(false);
+    // The database has no such column yet.
+    expect((await read({ notification_preferences: on })).current.setupTips).toBeNull();
+  });
+
+  it('sends the words shown when switched on, and says when it was not saved', async () => {
+    const result = await read({ setup_tips_agreed_at: null });
+    setTips.mockReset().mockResolvedValue({ error: null });
+    await act(() => result.current.updateSetupTips.mutateAsync(true));
+    expect(setTips).toHaveBeenCalledWith({ p_on: true, p_wording: SETUP_TIPS_WORDING });
+    setTips.mockResolvedValue({ error: { code: 'PGRST202', message: 'no function' } });
+    await act(() =>
+      expect(result.current.updateSetupTips.mutateAsync(false)).rejects.toThrow(/was not saved/)
+    );
   });
 });

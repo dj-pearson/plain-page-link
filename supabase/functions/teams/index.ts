@@ -15,9 +15,12 @@ import {
   INVITE_LIMITS,
   MAX_TEAMS_PER_OWNER,
   isInvitableEmail,
+  isSecondTeamError,
   leaveTeamRefusal,
   normaliseTeamName,
+  secondTeamRefusal,
   teamNameForEmail,
+  type TeamStanding,
 } from './invites.ts';
 
 /**
@@ -58,6 +61,29 @@ serve(async (req) => {
       return data === true;
     };
 
+    // US-420: one team each. Asked first for a clear answer, and on a database
+    // without the trigger; the trigger settles two requests at once.
+    const standing = async (exceptTeamId?: string): Promise<TeamStanding | null> => {
+      let owned = service.from('teams').select('id').eq('owner_id', user.id);
+      let joined = service
+        .from('team_members')
+        .select('id')
+        .eq('user_id', user.id)
+        .not('accepted_at', 'is', null);
+      if (exceptTeamId) {
+        owned = owned.neq('id', exceptTeamId);
+        joined = joined.neq('team_id', exceptTeamId);
+      }
+      const [own, member] = await Promise.all([owned.limit(1), joined.limit(1)]);
+      if (own.error) throw own.error;
+      if (member.error) throw member.error;
+      return own.data.length > 0 ? 'owner' : member.data.length > 0 ? 'member' : null;
+    };
+    const refuseSecondTeam = (on: TeamStanding | null, doing: 'join' | 'create') => {
+      const { message, code, status } = secondTeamRefusal(on, doing);
+      return errorResponse(message, code, req, status);
+    };
+
     if (action === 'create') {
       const name = normaliseTeamName(body.name);
       if (!name) return errorResponse('Team name is required', 'REQUEST_VALIDATION_FAILED', req);
@@ -72,12 +98,15 @@ serve(async (req) => {
       if ((owned ?? 0) >= MAX_TEAMS_PER_OWNER) {
         return errorResponse('You already have a team', 'TEAM_ALREADY_EXISTS', req, 409);
       }
+      const on = await standing();
+      if (on) return refuseSecondTeam(on, 'create');
 
       const { data: team, error } = await service
         .from('teams')
         .insert({ name, owner_id: user.id })
         .select('*')
         .single();
+      if (isSecondTeamError(error)) return refuseSecondTeam(null, 'create');
       if (error) throw error;
 
       // Owner is a member automatically (accepted).
@@ -181,6 +210,9 @@ serve(async (req) => {
       if (!teamId || typeof token !== 'string' || !INVITE_TOKEN_RE.test(token)) {
         return errorResponse('teamId and token are required', 'REQUEST_VALIDATION_FAILED', req);
       }
+      const on = await standing(teamId);
+      if (on) return refuseSecondTeam(on, 'join');
+
       const { data: accepted, error } = await service
         .from('team_members')
         .update({ user_id: user.id, accepted_at: new Date().toISOString(), invite_token_hash: null })
@@ -189,6 +221,8 @@ serve(async (req) => {
         .is('accepted_at', null)
         .select('id')
         .maybeSingle();
+      // The invitation is still unused either way, so it works once they leave.
+      if (isSecondTeamError(error)) return refuseSecondTeam(null, 'join');
       if (error) throw error;
       if (!accepted) {
         return errorResponse('This invitation is invalid or has already been used', 'NOT_FOUND', req, 404);

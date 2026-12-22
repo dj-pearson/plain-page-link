@@ -11,6 +11,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderWithProviders, screen, userEvent, waitFor } from '@/test/test-utils';
 
 const updateProfile = vi.fn();
+const rpc = vi.fn();
+const signup: { provider: string; profile: Record<string, unknown> } = {
+  provider: 'email',
+  profile: { setup_tips_agreed_at: null },
+};
 const listingInsert = vi.fn();
 const upload = vi.fn();
 const invoke = vi.fn();
@@ -21,8 +26,8 @@ const profileUpdateEq = vi.fn();
 
 vi.mock('@/stores/useAuthStore', () => ({
   useAuthStore: () => ({
-    user: { id: 'user-1' },
-    profile: { full_name: '', username: 'sarah' },
+    user: { id: 'user-1', app_metadata: { provider: signup.provider } },
+    profile: { full_name: '', username: 'sarah', ...signup.profile },
     updateProfile,
   }),
 }));
@@ -51,6 +56,7 @@ vi.mock('@/lib/signupIntent', () => ({
 
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
+    rpc: (...args: unknown[]) => rpc(...args),
     storage: {
       from: () => ({
         upload: (...args: unknown[]) => upload(...args),
@@ -175,6 +181,8 @@ describe('OnboardingWizardPage', () => {
       { data: null, error: new Error('The welcome email could not be sent') },
       /Your dashboard shows/,
     ],
+    // US-468: the address bounced or reported us, so nothing was sent.
+    [{ data: { success: true, data: { sent: false } }, error: null }, /Your dashboard shows/],
   ])(
     'tells the agent about the welcome email only when it was sent (%#)',
     async (result, description) => {
@@ -368,5 +376,52 @@ describe('OnboardingWizardPage', () => {
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Your time zone was not saved' })
     );
+  });
+
+  describe('the setup-emails box (US-745)', () => {
+    const box = () => screen.queryByRole('checkbox', { name: /^Email me up to two tips/ });
+    const toStepTwo = async () => {
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: /Luxury/ }));
+      await user.click(screen.getByRole('button', { name: /Next/ }));
+      return user;
+    };
+    beforeEach(() => {
+      rpc.mockReset().mockResolvedValue({ error: null });
+      updateProfile.mockResolvedValue(undefined);
+      signup.provider = 'google';
+      signup.profile = { setup_tips_agreed_at: null };
+    });
+
+    it('is shown unticked after a Google signup, and saves the answer', async () => {
+      renderWithProviders(<OnboardingWizardPage />);
+      const user = await toStepTwo();
+      expect(box()).not.toBeChecked();
+      await user.click(box()!);
+      await user.click(screen.getByRole('button', { name: 'Skip Setup' }));
+      await waitFor(() =>
+        expect(rpc).toHaveBeenCalledWith('set_setup_tips', expect.objectContaining({ p_on: true }))
+      );
+    });
+
+    it('left empty, agrees to nothing', async () => {
+      renderWithProviders(<OnboardingWizardPage />);
+      const user = await toStepTwo();
+      await user.click(screen.getByRole('button', { name: 'Skip Setup' }));
+      await waitFor(() => expect(updateProfile).toHaveBeenCalled());
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['an email signup, which was asked on the form', 'email', { setup_tips_agreed_at: null }],
+      ['a database that cannot record it', 'google', {}],
+      ['someone who already agreed', 'apple', { setup_tips_agreed_at: '2026-12-24' }],
+    ])('is not shown to %s', async (_who, provider, profile) => {
+      signup.provider = provider;
+      signup.profile = profile;
+      renderWithProviders(<OnboardingWizardPage />);
+      await toStepTwo();
+      expect(box()).toBeNull();
+    });
   });
 });

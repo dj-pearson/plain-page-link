@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import {
   generateInviteToken,
@@ -8,8 +10,10 @@ import {
   MAX_TEAMS_PER_OWNER,
   MAX_TEAM_NAME_LENGTH,
   isInvitableEmail,
+  isSecondTeamError,
   leaveTeamRefusal,
   normaliseTeamName,
+  secondTeamRefusal,
   teamNameForEmail,
 } from './invites.ts';
 
@@ -99,5 +103,29 @@ describe('leaveTeamRefusal (US-430)', () => {
       code: 'NOT_FOUND',
       status: 404,
     });
+  });
+});
+
+describe('one team each (US-420)', () => {
+  it('tells a member how to switch, and an owner why they cannot', () => {
+    expect(secondTeamRefusal('member', 'join')).toMatchObject({ status: 409, code: 'ALREADY_ON_A_TEAM' });
+    expect(secondTeamRefusal('member', 'join').message).toMatch(/Leave it on the Team page first/);
+    expect(secondTeamRefusal('owner', 'join').message).toMatch(/your own team.*support@agentbio\.net/);
+    expect(secondTeamRefusal('member', 'create').message).toMatch(/Leave it before you create/);
+    // Caught by the database only: the same advice as a member's.
+    expect(secondTeamRefusal(null, 'join')).toEqual(secondTeamRefusal('member', 'join'));
+  });
+
+  it("knows the trigger's refusal from any other failed check", () => {
+    expect(isSecondTeamError({ code: '23514', details: 'already_on_a_team' })).toBe(true);
+    expect(isSecondTeamError({ code: '23514', details: 'Failing row contains' })).toBe(false);
+    expect(isSecondTeamError(null)).toBe(false);
+  });
+
+  it('refuses before the invitation is used up', () => {
+    const src = readFileSync(join(process.cwd(), 'supabase/functions/teams/index.ts'), 'utf8');
+    const accept = src.slice(src.indexOf("action === 'accept'"), src.indexOf("action === 'remove'"));
+    expect(accept.indexOf('await standing(teamId)')).toBeGreaterThan(-1);
+    expect(accept.indexOf('await standing(teamId)')).toBeLessThan(accept.indexOf('.update('));
   });
 });

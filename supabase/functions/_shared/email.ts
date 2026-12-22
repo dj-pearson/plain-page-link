@@ -267,6 +267,72 @@ export function createLeadNotificationEmail(data: {
   }
 }
 
+/**
+ * The short second email about a lead, when the visitor filled in step two of
+ * the form after the first one had gone (US-418). Same rules as the first: a
+ * locked lead's contact details and message stay out, and so does Reply.
+ */
+export function createLeadUpdateEmail(data: {
+  agentEmail: string
+  name: string
+  email?: string
+  answers: Array<{ label: string; value: string }>
+  message?: string
+  dashboardUrl: string
+  locked?: boolean
+  contactWithheld?: boolean
+}): EmailOptions {
+  const withheld = data.locked || data.contactWithheld
+  const message = withheld ? undefined : data.message
+  const replyTo = !withheld && data.email && REPLY_TO_RE.test(data.email) ? data.email : undefined
+  const headline = `${data.name} added details to their enquiry`
+  const notes = [
+    withheld && data.message ? 'They also wrote a message. Open the lead to see it.' : '',
+    replyTo ? `Reply to this email to answer ${data.name} directly.` : '',
+  ].filter(Boolean)
+
+  return {
+    to: data.agentEmail,
+    subject: headline,
+    body: [
+      `${headline}:`,
+      '',
+      ...data.answers.map(({ label, value }) => `${label}: ${value}`),
+      ...(message ? [`\nTheir message:\n${message}`] : []),
+      '',
+      ...notes,
+      `View this lead: ${data.dashboardUrl}`,
+      '',
+      '— AgentBio',
+    ].join('\n'),
+    replyTo,
+    html: `<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin:0;padding:24px;background:#f6f5f2;font-family:Arial,Helvetica,sans-serif;color:#1f2933;">
+  <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;">
+    <h1 style="margin:0 0 20px;font-size:20px;line-height:1.3;font-weight:700;">${escapeHtml(headline)}</h1>
+    <table role="presentation" style="width:100%;border-collapse:collapse;">${data.answers
+      .map(
+        ({ label, value }) =>
+          `<tr><td style="padding:6px 12px 6px 0;color:#52606d;font-size:14px;width:140px;vertical-align:top;">${escapeHtml(label)}</td><td style="padding:6px 0;color:#1f2933;font-size:14px;font-weight:600;">${escapeHtml(value)}</td></tr>`
+      )
+      .join('')}</table>
+    ${
+      message
+        ? `<div style="margin:20px 0;padding:16px;background:#f6f5f2;border-radius:8px;"><p style="margin:0 0 6px;color:#52606d;font-size:13px;font-weight:600;">Their message</p><p style="margin:0;color:#1f2933;font-size:15px;line-height:1.6;white-space:pre-wrap;">${escapeHtml(message)}</p></div>`
+        : ''
+    }
+    <p style="margin:24px 0 0;">
+      <a href="${escapeHtml(data.dashboardUrl)}" style="display:inline-block;background:#1f2933;color:#ffffff;padding:12px 24px;text-decoration:none;border-radius:8px;font-weight:600;font-size:15px;">Open this lead</a>
+    </p>
+    ${notes.map((note) => `<p style="margin:16px 0 0;color:#52606d;font-size:14px;">${escapeHtml(note)}</p>`).join('')}
+  </div>
+</body>
+</html>`,
+  }
+}
+
 export interface LeadAutoReplyData {
   to: string
   leadName: string

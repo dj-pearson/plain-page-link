@@ -6,8 +6,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildLeadNotificationDetails } from './lead-notification.ts';
-import { createLeadNotificationEmail } from './email.ts';
+import { buildLeadNotificationDetails, buildLeadUpdateDetails, leadUpdateClaimId } from './lead-notification.ts';
+import { createLeadNotificationEmail, createLeadUpdateEmail } from './email.ts';
 
 const SITE = 'https://agentbio.net';
 
@@ -181,5 +181,67 @@ describe('createLeadNotificationEmail (US-409)', () => {
     expect(mail.html).not.toContain('<img src=x');
     expect(mail.html).not.toContain('linear-gradient');
     expect(mail.html).not.toContain('border-left');
+  });
+});
+
+describe('the short update when step two adds details (US-418)', () => {
+  const lead = {
+    id: 'lead-1',
+    lead_type: 'buyer',
+    message: 'A big yard',
+    price_range: '750k-1m',
+    timeline: 'immediate',
+    form_data: { bedrooms: '4', heardFrom: 'referral' },
+  };
+
+  it('carries only what was added', () => {
+    const update = buildLeadUpdateDetails(lead, ['priceRange', 'heardFrom']);
+    expect(update?.answers.map((a) => a.label)).toEqual(['Price range', 'Heard about it from']);
+    expect(update?.message).toBeUndefined();
+    expect(buildLeadUpdateDetails(lead, ['message'])?.message).toBe('A big yard');
+    expect(buildLeadUpdateDetails(lead, [])).toBeNull();
+    expect(buildLeadUpdateDetails(lead, ['utm_source'])).toBeNull();
+  });
+
+  const base = {
+    agentEmail: 'jane@realty.example',
+    name: 'Dana <b>Buyer</b>',
+    email: 'dana@example.com',
+    answers: [{ label: 'Timeline', value: 'ASAP' }],
+    message: 'Call me on 555-0100',
+    dashboardUrl: `${SITE}/dashboard/leads?lead=lead-1`,
+  };
+
+  it('is escaped, answers the visitor on Reply and opens the lead', () => {
+    const mail = createLeadUpdateEmail(base);
+    expect(mail.replyTo).toBe('dana@example.com');
+    expect(mail.html).not.toContain('<b>Buyer');
+    for (const text of [mail.body, mail.html ?? '']) {
+      expect(text).toContain('ASAP');
+      expect(text).toContain('Call me on 555-0100');
+      expect(text).toContain('lead=lead-1');
+    }
+  });
+
+  it("leaves a locked or unchecked lead's contact details and message out", () => {
+    for (const flag of [{ locked: true }, { contactWithheld: true }]) {
+      const mail = createLeadUpdateEmail({ ...base, ...flag });
+      expect(mail.replyTo).toBeUndefined();
+      expect(JSON.stringify(mail)).not.toMatch(/555-0100|dana@example/);
+      expect(mail.body).toContain('ASAP');
+    }
+  });
+
+  it('is claimed once per lead, before it is sent', async () => {
+    expect(await leadUpdateClaimId('a')).toBe(await leadUpdateClaimId('a'));
+    expect(await leadUpdateClaimId('a')).not.toBe(await leadUpdateClaimId('b'));
+    expect(await leadUpdateClaimId('a')).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+
+    const src = readFileSync(join(process.cwd(), 'supabase/functions/notify-lead/index.ts'), 'utf8');
+    const branch = src.slice(src.indexOf('Array.isArray(payload.added)'));
+    expect(branch.indexOf("'23505'")).toBeGreaterThan(-1);
+    expect(branch.indexOf("'23505'")).toBeLessThan(branch.indexOf('await sendEmail(updateEmail)'));
+    // The agent's own setting is read before either email.
+    expect(src.indexOf("leadPref === 'off'")).toBeLessThan(src.indexOf('Array.isArray(payload.added)'));
   });
 });

@@ -10,6 +10,10 @@ import type { Profile, AppRole } from '@/types/database';
 import { toProfile } from '@/types/profile';
 import type { ProfileRow } from '@/types/profile';
 import { fetchOwnProfile } from '@/lib/ownProfile';
+import {
+  SETUP_TIPS_METADATA_KEY,
+  SETUP_TIPS_WORDING,
+} from '../../supabase/functions/_shared/setup-tips-consent';
 
 // Auth store with Google Sign-In support and Single Sign-Out (SLO)
 
@@ -82,7 +86,14 @@ interface AuthState {
 
   // Actions
   initialize: () => Promise<void>;
-  signUp: (email: string, password: string, username: string, fullName?: string) => Promise<void>;
+  signUp: (
+    email: string,
+    password: string,
+    username: string,
+    fullName?: string,
+    /** US-745: the setup-emails box was ticked. */
+    setupTips?: boolean
+  ) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: (options?: { global?: boolean }) => Promise<void>;
   signOutAllDevices: () => Promise<void>;
@@ -321,7 +332,7 @@ export const useAuthStore = create<AuthState>()(
         });
       },
 
-      signUp: async (email: string, password: string, username: string, fullName?: string) => {
+      signUp: async (email, password, username, fullName, setupTips) => {
         set({ isLoading: true, error: null });
         const referral = readReferral();
         const signupSource = getAttribution()?.utm_source;
@@ -340,6 +351,8 @@ export const useAuthStore = create<AuthState>()(
                 ...(referral?.source || signupSource
                   ? { signup_source: referral?.source ?? signupSource }
                   : {}),
+                // US-745: the words agreed to; handle_new_user dates them.
+                ...(setupTips ? { [SETUP_TIPS_METADATA_KEY]: SETUP_TIPS_WORDING } : {}),
               },
               emailRedirectTo: `${window.location.origin}/`,
             },
