@@ -53,6 +53,9 @@ vi.mock('@/integrations/supabase/client', () => {
 vi.mock('@/stores/useAuthStore', () => ({
   useAuthStore: (pick: (s: unknown) => unknown) => pick({ user: { id: 'agent' } }),
 }));
+vi.mock('@/hooks/useAgentTimeZone', () => ({
+  useAgentTimeZone: () => ({ timeZone: null, isLoading: false }),
+}));
 vi.mock('@/lib/errorHandler', () => ({ errorHandler: { captureException: vi.fn() } }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -127,7 +130,8 @@ describe('a deal card (US-718)', () => {
       'li'
     )!;
     expect(within(card).getByText('12 days in this stage')).toBeInTheDocument();
-    expect(await within(card).findByText(/Next: Task late/)).toHaveTextContent('was due Mar 4');
+    expect(await within(card).findByText(/was due Mar 4$/)).toBeInTheDocument();
+    expect(within(card).getByText(/Next: Task late/)).toBeInTheDocument();
     expect(screen.queryByText(/Task later/)).not.toBeInTheDocument();
     const other = screen.getByRole('button', { name: 'Open deal with Sam' }).closest('li')!;
     expect(within(other).queryByText(/Next:/)).not.toBeInTheDocument();

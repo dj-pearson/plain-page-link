@@ -34,6 +34,7 @@ vi.mock('@/lib/pii', async () => {
   };
 });
 
+import { buildLeadStatusPatch } from '@/lib/leadStatus';
 import { useLeads } from './useLeads';
 
 const wrapper = ({ children }: { children: ReactNode }) =>
@@ -111,6 +112,71 @@ describe('useLeads', () => {
 
   // US-588: a teammate's bulk change to the leads assigned to them used to be
   // scoped to user_id alone, matched nothing, and was reported as done.
+  // US-739: marking leads contacted in bulk recorded no time at all.
+  it('bulkUpdateStatus records first contact only where there is none', async () => {
+    const uid = mockAuthenticatedUser.id;
+    const { result } = renderHook(() => useLeads(), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    const before = '2026-03-01T00:00:00.000Z';
+    const rows: Record<string, { status: string; contacted_at: string | null }> = {
+      a: { status: 'new', contacted_at: null },
+      b: { status: 'nurturing', contacted_at: before },
+    };
+    const scopes: unknown[] = [];
+    // A stand-in for the table that applies the filters it is given.
+    fromMock.mockImplementation(((_table: string) => {
+      let values: object | null = null;
+      let ids: string[] = [];
+      let uncontacted = false;
+      const read = createQueryBuilder(queryResult) as unknown as Record<string, unknown>;
+      return Object.assign(read, {
+        update: (v: object) => {
+          values = v;
+          const write = {
+            in: (_: string, list: string[]) => ((ids = list), write),
+            or: (scope: string) => (scopes.push(scope), write),
+            is: () => ((uncontacted = true), write),
+            select: async () => {
+              const hit = ids.filter((id) => rows[id] && !(uncontacted && rows[id].contacted_at));
+              for (const id of hit) Object.assign(rows[id], values);
+              return { data: hit.map((id) => ({ id })), error: null };
+            },
+          };
+          return write;
+        },
+      });
+    }) as never);
+
+    const set = async (status: string) => {
+      let changed: string[] = [];
+      await act(async () => {
+        changed = await result.current.bulkUpdateStatus.mutateAsync({
+          ids: ['a', 'b', 'gone'],
+          patch: { ...buildLeadStatusPatch(status) },
+        });
+      });
+      return changed;
+    };
+
+    expect((await set('contacted')).sort()).toEqual(['a', 'b']);
+    expect(rows.b).toMatchObject({ status: 'contacted', contacted_at: before });
+    const first = rows.a.contacted_at;
+    expect(Date.now() - Date.parse(first!)).toBeLessThan(60_000);
+    // Both writes reach a teammate's assigned leads.
+    expect(scopes).toEqual(Array(2).fill(`user_id.eq.${uid},assigned_to.eq.${uid}`));
+
+    await set('qualified');
+    expect(rows.a).toMatchObject({ status: 'qualified', contacted_at: first });
+
+    // Reopened, then given up on: nobody was contacted.
+    await set('new');
+    expect(rows.a.contacted_at).toBeNull();
+    await set('lost');
+    expect(rows.a).toMatchObject({ status: 'lost', contacted_at: null });
+    fromMock.mockImplementation((_table: string) => createQueryBuilder(queryResult));
+  });
+
   it('bulkUpdateStatus reaches assigned leads and returns the changed ids', async () => {
     const builders = captureBuilders();
     const { result } = renderHook(() => useLeads(), { wrapper });
@@ -121,7 +187,7 @@ describe('useLeads', () => {
     await act(async () => {
       returned = await result.current.bulkUpdateStatus.mutateAsync({
         ids: ['a', 'b'],
-        patch: { status: 'contacted' },
+        patch: { status: 'lost' },
       });
     });
     expect(returned).toEqual(['a']);

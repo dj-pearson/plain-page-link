@@ -38,7 +38,7 @@ function HeroFallback({
   titleHighlight,
   subtitle = 'Stop Guessing. Start Closing.',
   description = 'The link in bio built for real estate agents.',
-  primaryCta = { text: 'Start Building Your Data Moat', href: '/auth/register' },
+  primaryCta = { text: 'Create Your Page', href: '/auth/register' },
   secondaryCta = { text: 'See How It Works', href: '#demo-profiles' },
   badge,
 }: HeroSectionProps) {

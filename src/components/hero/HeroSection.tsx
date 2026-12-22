@@ -48,7 +48,7 @@ export function HeroSection({
   // intelligence" — property matching and market intelligence do not exist.
   description = 'Your listings, lead forms and client follow-up behind one link, with every lead scored the moment it arrives.',
   primaryCta = {
-    text: 'Start Building Your Data Moat',
+    text: 'Create Your Page',
     href: '/auth/register',
   },
   secondaryCta = {
@@ -57,7 +57,7 @@ export function HeroSection({
   },
   badge = {
     icon: <Sparkles className="h-4 w-4" aria-hidden="true" />,
-    text: 'AI-Powered Sales Intelligence',
+    text: 'Built for Real Estate Agents',
   },
 }: HeroSectionProps) {
   const containerRef = useRef<HTMLDivElement>(null);

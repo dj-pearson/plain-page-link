@@ -22,9 +22,9 @@ const createMockFeatures = (overrides: Partial<LeadFeatures> = {}): LeadFeatures
   messageLength: 100,
   timeOfDay: 14,
   dayOfWeek: 2,
-  leadType: 'buyer_inquiry',
+  leadType: 'buyer',
   isPreapproved: false,
-  hasTimeline: true,
+  timeline: 'immediate',
   deviceType: 'desktop',
   ...overrides,
 });
@@ -331,7 +331,7 @@ describe('MLLeadScoringSystem', () => {
         hasEmail: true,
         messageLength: 200,
         isPreapproved: true,
-        hasTimeline: true,
+        timeline: 'immediate',
       });
 
       const prediction = mlSystem.scoreLeadML(highQuality);
@@ -345,7 +345,7 @@ describe('MLLeadScoringSystem', () => {
         hasEmail: true,
         messageLength: 200,
         isPreapproved: true,
-        hasTimeline: true,
+        timeline: 'immediate',
       });
 
       const lowQuality = createMockFeatures({
@@ -354,7 +354,7 @@ describe('MLLeadScoringSystem', () => {
         hasEmail: true,
         messageLength: 5,
         isPreapproved: false,
-        hasTimeline: false,
+        timeline: null,
       });
 
       const highPrediction = mlSystem.scoreLeadML(highQuality);
@@ -834,7 +834,7 @@ describe('Integration Tests', () => {
         hasPhone: true,
         messageLength: 400,
         isPreapproved: true,
-        hasTimeline: true,
+        timeline: 'immediate',
         source: 'direct',
       });
 
@@ -842,7 +842,7 @@ describe('Integration Tests', () => {
         hasPhone: false,
         messageLength: 5,
         isPreapproved: false,
-        hasTimeline: false,
+        timeline: null,
         source: 'unknown',
       });
 
@@ -898,7 +898,7 @@ describe('Convenience Functions', () => {
 // US-541: the score shown on a lead counts the homes they opened first.
 describe('listing views in the score', () => {
   const views = (listingViews?: number) =>
-    createMockFeatures({ hasPhone: false, hasTimeline: false, messageLength: 20, listingViews });
+    createMockFeatures({ hasPhone: false, timeline: null, messageLength: 20, listingViews });
 
   it('raises the score at 1, 3 and 5 views and leaves it alone at 0 or unknown', () => {
     const score = (n?: number) => new UnifiedLeadScorer().scoreLead('l', views(n)).score;

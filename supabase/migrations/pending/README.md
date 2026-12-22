@@ -24,11 +24,17 @@ is not in it.
 
 To undo it, drop the policies named `Second factor completed…`.
 
-What it does not cover: edge functions that read with the service role after
-checking only that the caller is signed in. `gdpr-export` returns an agent's
-whole account and `pii-crypto` decrypts contact details, and neither looks at
-the token's `aal`. They need the same rule before two-step sign-in can be said to
-protect clients' details.
+Edge functions that read with the service role are not bound by these policies,
+so the ones that return or change clients' details ask `mfa_satisfied()`
+themselves, with the caller's own token (`_shared/second-factor.ts`, US-738).
+While the function does not exist they allow the call, so they start refusing
+when this file is applied and not before. `second-factor.test.ts` fails when a
+new function leaves it out.
+
+What it does not cover: `audit_logs` and `notifications` are still readable with
+the password alone through PostgREST. The first keeps a lead's name, message and
+notes on every change, the second names the person who wrote. Decide whether to
+add both to the list before applying this.
 
 Apply it only once all of the following hold:
 

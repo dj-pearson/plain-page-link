@@ -7,6 +7,7 @@
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import { requireAuth } from '../_shared/auth.ts';
+import { requireSecondFactor } from '../_shared/second-factor.ts';
 import { clientEmailDeps } from '../_shared/client-email.ts';
 import { getCorsHeaders } from '../_shared/cors.ts';
 import { secretOpener } from '../_shared/encryption.ts';
@@ -63,6 +64,7 @@ export default async (req: Request) => {
     const url = Deno.env.get('SUPABASE_URL') as string;
     const supabase = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') as string);
     const user = await requireAuth(req, supabase);
+    await requireSecondFactor(req);
     const rateLimit = await checkRateLimitDb(supabase, `user:${user.id}`, 'send-listing', RATE_LIMIT);
     if (!rateLimit.allowed) {
       return rateLimitResponse(rateLimit.retryAfterSeconds, req, 'Too many requests.');

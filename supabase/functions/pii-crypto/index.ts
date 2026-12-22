@@ -50,6 +50,7 @@ import {
 } from '../_shared/response.ts';
 import { checkRateLimitDb, RATE_LIMITS } from '../_shared/rate-limiter.ts';
 import { encryptSecret, decryptSecret } from '../_shared/encryption.ts';
+import { requireSecondFactor } from '../_shared/second-factor.ts';
 import { contactsCopiedFromLockedLeads } from './contactLock.ts';
 import {
   matchContactsForLead,
@@ -81,6 +82,9 @@ type Op =
   | 'match_contacts_for_lead'
   | 'match_contacts_for_details'
   | 'index_contacts';
+
+/** The agent's own phone number, and values they typed: no client's details. */
+const OWN_DETAILS_OPS: ReadonlySet<Op> = new Set<Op>(['encrypt', 'decrypt_profile']);
 
 export default async (req: Request) => {
   const origin = req.headers.get('origin');
@@ -152,6 +156,8 @@ export default async (req: Request) => {
         400
       );
     }
+
+    if (!OWN_DETAILS_OPS.has(op)) await requireSecondFactor(req);
 
     // ---------------------------------------------------------------------
     // decrypt_profile — the caller's own row, nothing else.

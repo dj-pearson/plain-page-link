@@ -13,6 +13,7 @@
  * AUTH_SESSION_INVALID         - Invalid or revoked session
  * AUTH_MFA_REQUIRED            - MFA verification needed
  * AUTH_MFA_INVALID             - Invalid MFA code
+ * AUTH_CHECK_UNAVAILABLE       - Could not check whether MFA was completed
  * LEAD_CREATE_VALIDATION       - Lead submission validation failed
  * LEAD_CREATE_RATE_LIMITED     - Too many lead submissions
  * LEAD_CREATE_DUPLICATE        - Duplicate lead detected

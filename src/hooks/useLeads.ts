@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { encryptPIIBatch, decryptLeadContacts } from '@/lib/pii';
 import { LEAD_COLUMNS } from '@/lib/leadColumns';
-import { normalizeStatusFilter, statusFilterValues } from '@/lib/leadStatus';
+import { CONTACTED_STATUSES, normalizeStatusFilter, statusFilterValues } from '@/lib/leadStatus';
 import { normalizeAssigneeFilter, type AssigneeFilter } from '@/lib/leadAssignee';
 import type { Lead, LeadReadRow } from '@/types/lead';
 
@@ -331,25 +331,46 @@ export function useLeads(filters: LeadFilters = {}) {
       patch,
     }: {
       ids: string[];
-      patch: Record<string, unknown>;
+      patch: Record<string, unknown> & { status: string };
     }): Promise<string[]> => {
       if (!user?.id) throw new Error('User not authenticated');
-      if (ids.length === 0) return [];
       // US-588: the owner OR the assignee, as the leads UPDATE policy allows
       // (and as the detail dialog's single-lead status change already does).
       // Scoped by user_id alone, a teammate's bulk change to the leads
       // assigned to them matched no row and was reported as done. Returns the
       // ids the server changed, so the page reports what really happened.
-      const { data, error } = await supabase
-        .from('leads')
-        .update(patch)
-        .in('id', ids)
-        .or(`user_id.eq.${user.id},assigned_to.eq.${user.id}`)
-        .select('id');
-      if (error) throw error;
-      return (data ?? []).map((row) => row.id);
+      const change = async (
+        leadIds: string[],
+        values: Record<string, unknown>,
+        onlyUncontacted: boolean
+      ): Promise<string[]> => {
+        if (leadIds.length === 0) return [];
+        let query = supabase
+          .from('leads')
+          .update(values)
+          .in('id', leadIds)
+          .or(`user_id.eq.${user.id},assigned_to.eq.${user.id}`);
+        if (onlyUncontacted) query = query.is('contacted_at', null);
+        const { data, error } = await query.select('id');
+        if (error) throw error;
+        return (data ?? []).map((row) => row.id);
+      };
+
+      if (!CONTACTED_STATUSES.has(patch.status)) return change(ids, patch, false);
+      // US-739: contacted_at is the first contact. The leads that have none get
+      // it with the status, in one write; the rest get the status alone. The
+      // database picks which is which, so a time already there is never moved.
+      const first = await change(ids, { ...patch, contacted_at: new Date().toISOString() }, true);
+      const done = new Set(first);
+      const rest = await change(
+        ids.filter((id) => !done.has(id)),
+        patch,
+        false
+      );
+      return [...first, ...rest];
     },
-    onSuccess: invalidateLeadCaches,
+    // Settled, not success: the first of the two writes may have landed.
+    onSettled: invalidateLeadCaches,
   });
 
   // US-573: hand the selected leads to one teammate, or to nobody. The same

@@ -14,8 +14,10 @@ import { PRIMARY_NAV } from '@/config/dashboard-nav';
 import { useAvatarAppIconBackfill } from '@/hooks/useAvatarAppIconBackfill';
 import { LazyModal } from '@/components/profile/LazyModal';
 import { readHeldSignInsFlag } from '@/lib/heldSignInsFlag';
+import { useSecondFactorCheck } from '@/hooks/useSecondFactorCheck';
 
 const PageQrDialog = lazy(() => import('@/components/qr/PageQrDialog'));
+const SecondFactorNotice = lazy(() => import('@/components/auth/mfa/SecondFactorNotice'));
 // Only on a device that ran the kiosk without a signal (US-719).
 const HeldSignInsNotice = lazy(() => import('@/components/openHouses/HeldSignInsNotice'));
 
@@ -30,6 +32,8 @@ export default function DashboardLayout() {
   const [qrOpen, setQrOpen] = useState(false);
   // Pre-US-481 photos get their home-screen icons on the first visit (US-492).
   useAvatarAppIconBackfill(profile?.id, profile?.avatar_url);
+
+  const secondFactorNeeded = useSecondFactorCheck();
 
   // Read once: the notice keeps itself up to date and goes when there are none.
   const [hasHeldSignIns] = useState(() => {
@@ -252,6 +256,11 @@ export default function DashboardLayout() {
           className="p-4 sm:px-5 sm:pt-5 md:p-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6"
           tabIndex={-1}
         >
+          {secondFactorNeeded && (
+            <Suspense fallback={null}>
+              <SecondFactorNotice />
+            </Suspense>
+          )}
           {hasHeldSignIns && (
             <Suspense fallback={null}>
               <HeldSignInsNotice />

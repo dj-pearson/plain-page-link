@@ -883,7 +883,7 @@ export default function Leads() {
             aria-pressed={sortBy === 'score'}
             title={
               sortBy === 'score'
-                ? 'Sorted by priority — a rules-based score over source, contact details, lead type, timing and listings viewed'
+                ? 'Sorted by priority — a set of rules: how soon they want to move, pre-approval, contact details, message, kind of enquiry, source and listings viewed'
                 : 'Sort by priority'
             }
           >

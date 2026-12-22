@@ -7,6 +7,8 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import { getCorsHeaders, handleCorsPreFlight } from '../_shared/cors.ts';
 import { requireAuth, getClientIP } from '../_shared/auth.ts';
+import { isSecondFactorError, requireSecondFactor } from '../_shared/second-factor.ts';
+import { handleUnexpectedError } from '../_shared/response.ts';
 import { parseClientAuditEvent, parseLogPage } from './policy.ts';
 
 serve(async (req: Request) => {
@@ -84,7 +86,9 @@ serve(async (req: Request) => {
         }
       );
     } else if (req.method === 'GET') {
-      // Get audit logs for the user
+      // Get audit logs for the user. A change to a lead is logged with the
+      // lead's name, message and notes, so this is clients' details too.
+      await requireSecondFactor(req);
       const url = new URL(req.url);
       const action = url.searchParams.get('action');
       const resourceType = url.searchParams.get('resourceType');
@@ -141,6 +145,7 @@ serve(async (req: Request) => {
       );
     }
   } catch (error) {
+    if (isSecondFactorError(error)) return handleUnexpectedError(error, req);
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     const status = errorMessage.includes('Unauthorized') ? 401 : 500;
 

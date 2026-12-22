@@ -16,6 +16,8 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import { getCorsHeaders, handleCorsPreFlight } from '../_shared/cors.ts';
 import { requireAuth, getClientIP } from '../_shared/auth.ts';
+import { isSecondFactorError, requireSecondFactor } from '../_shared/second-factor.ts';
+import { handleUnexpectedError } from '../_shared/response.ts';
 import { checkRateLimitDb } from '../_shared/rate-limiter.ts';
 import { decryptSecret } from '../_shared/encryption.ts';
 import { reportError } from '../_shared/report.ts';
@@ -54,6 +56,7 @@ serve(async (req: Request) => {
 
     // Require authentication
     const user = await requireAuth(req, supabase);
+    await requireSecondFactor(req);
     const clientIP = getClientIP(req);
     const userAgent = req.headers.get('user-agent') || '';
 
@@ -279,6 +282,7 @@ serve(async (req: Request) => {
       );
     }
   } catch (error) {
+    if (isSecondFactorError(error)) return handleUnexpectedError(error, req);
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     const status = errorMessage.includes('Unauthorized') ? 401 :
                    errorMessage.includes('already pending') ? 409 : 500;

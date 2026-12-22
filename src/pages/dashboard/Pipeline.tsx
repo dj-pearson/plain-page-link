@@ -5,7 +5,7 @@
  * otherwise a list grouped by stage. A deal moves through the stage picker on
  * its card, which works the same by touch, mouse and keyboard.
  */
-import { lazy, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertCircle, Plus, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -41,13 +41,19 @@ import { useOpenDealTasks, type DealTask } from '@/hooks/useOpenDealTasks';
 import { SectionLoadError } from '@/components/dashboard/SectionLoadError';
 import { formatDate } from '@/lib/dateFormat';
 import { formatPrice } from '@/lib/format';
-import { parseCalendarDate, taskDueAt, todayCalendarDate } from '@/lib/localDate';
+import { parseCalendarDate, todayCalendarDate } from '@/lib/localDate';
 import { cn } from '@/lib/utils';
 
 // The dialogs hold the form (react-hook-form, zod), so they load when opened.
 const loadNewDeal = () => import('@/components/deals/NewDealDialog');
 const loadDealDetail = () => import('@/components/deals/DealDetailDialog');
 const NewDealDialog = lazy(() => loadNewDeal().then((m) => ({ default: m.NewDealDialog })));
+const NextDealTask = lazy(() =>
+  import('@/components/deals/NextDealTask')
+    .then((m) => ({ default: m.NextDealTask }))
+    // The pipeline must not go down with one line of a card.
+    .catch(() => ({ default: () => null }))
+);
 const DealDetailDialog = lazy(() =>
   loadDealDetail().then((m) => ({ default: m.DealDetailDialog }))
 );
@@ -360,7 +366,6 @@ function DealCard({
   const closes = deal.expected_close_date ? parseCalendarDate(deal.expected_close_date) : null;
   const isPast = !!deal.expected_close_date && deal.expected_close_date < todayCalendarDate();
   const stages = DEAL_STAGES[deal.side as DealSide];
-  const taskDue = taskDueAt(nextTask?.task_due_date);
 
   return (
     <li className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-3">
@@ -392,15 +397,9 @@ function DealCard({
         </p>
       )}
       {nextTask && (
-        <p className="mb-0 break-words text-sm text-foreground">
-          Next: {nextTask.title || 'Follow up'}
-          {taskDue && (
-            <span className={taskDue < new Date() ? 'text-red-700' : 'text-muted-foreground'}>
-              {taskDue < new Date() ? ', was due ' : ', due '}
-              {formatDate(taskDue, 'MMM d')}
-            </span>
-          )}
-        </p>
+        <Suspense fallback={<p className="mb-0 text-sm">Next: {nextTask.title || 'Follow up'}</p>}>
+          <NextDealTask task={nextTask} />
+        </Suspense>
       )}
       <p className="mb-0 text-sm text-muted-foreground">
         {describeDaysInStage(deal.stage_changed_at)}

@@ -9,18 +9,23 @@ import { useDealTasks } from '@/hooks/useDealTasks';
 import type { DealTask } from '@/hooks/useOpenDealTasks';
 import { useLeadActivities } from '@/hooks/useLeadActivities';
 import { formatDate } from '@/lib/dateFormat';
-import { calendarDateInDays, dueDateToIso, taskDueAt } from '@/lib/localDate';
-
-const shortDate = (date: Date) => formatDate(date, 'MMM d, yyyy');
+import { useAgentTimeZone } from '@/hooks/useAgentTimeZone';
+import { agentDateInDays, agentDay, agentDueDateToIso, agentTaskDueAt } from '@/lib/agentDate';
+import { timeZoneLabel } from '@/lib/timeZone';
+import { needsZoneLabel } from '@/lib/zonedTime';
 
 export function DealTasks({ dealId }: { dealId: string }) {
   const { data: tasks = [], isError, refetch, addTask, removeTask } = useDealTasks(dealId);
   const { completeDealTask, completingTaskId } = useLeadActivities(undefined);
   const [title, setTitle] = useState('');
-  const [due, setDue] = useState(() => calendarDateInDays(1));
+  // US-740: due days are the agent's own, as on the dashboard and in the email.
+  const { timeZone, isLoading: zoneLoading } = useAgentTimeZone();
+  const [picked, setPicked] = useState<string | null>(null);
+  const due = picked ?? agentDateInDays(1, timeZone);
   const id = useId();
 
-  const dueAt = dueDateToIso(due);
+  const dueAt = zoneLoading ? null : agentDueDateToIso(due, timeZone);
+  const showZone = !!timeZone && needsZoneLabel(timeZone, new Date());
   const add = () => {
     if (!title.trim() || !dueAt) return;
     addTask.mutate({ title: title.trim(), dueAt }, { onSuccess: () => setTitle('') });
@@ -39,6 +44,7 @@ export function DealTasks({ dealId }: { dealId: string }) {
             <TaskRow
               key={task.id}
               task={task}
+              timeZone={timeZone}
               isSaving={
                 completingTaskId === task.id ||
                 (removeTask.isPending && removeTask.variables === task.id)
@@ -73,7 +79,8 @@ export function DealTasks({ dealId }: { dealId: string }) {
             id={`${id}-due`}
             type="date"
             value={due}
-            onChange={(e) => setDue(e.target.value)}
+            aria-describedby={showZone ? `${id}-zone` : undefined}
+            onChange={(e) => setPicked(e.target.value)}
             className="min-h-[44px]"
           />
         </div>
@@ -86,23 +93,31 @@ export function DealTasks({ dealId }: { dealId: string }) {
           {addTask.isPending ? 'Adding…' : 'Add task'}
         </Button>
       </form>
+      {timeZone && showZone && (
+        <p id={`${id}-zone`} className="mt-2 text-xs text-muted-foreground">
+          Due dates use your saved time zone, {timeZoneLabel(timeZone)}, not this device&apos;s.
+        </p>
+      )}
     </section>
   );
 }
 
 function TaskRow({
   task,
+  timeZone,
   isSaving,
   onDone,
   onRemove,
 }: {
   task: DealTask;
+  timeZone: string | null;
   isSaving: boolean;
   onDone(): void;
   onRemove(): void;
 }) {
   const title = task.title || 'Follow up';
-  const due = taskDueAt(task.task_due_date);
+  const due = agentTaskDueAt(task.task_due_date, timeZone);
+  const shortDate = (at: Date) => formatDate(agentDay(at, timeZone), 'MMM d, yyyy');
   const isLate = !task.task_completed_at && !!due && due.getTime() < Date.now();
   return (
     <li className="flex items-center gap-2 py-2">
