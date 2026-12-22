@@ -15,8 +15,10 @@ vi.mock('@/integrations/supabase/client', () => ({
   supabase: { auth: { getUser: vi.fn() }, from: vi.fn() },
   supabaseConfig: { functionsUrl: 'https://functions.test' },
 }));
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
+import { toast } from 'sonner';
+import { useAuthStore } from '@/stores/useAuthStore';
 import PageBuilderEditor from './PageBuilder';
 import { usePageBuilderStore } from '@/stores/pageBuilderStore';
 import { createNewPage } from '@/lib/pageBuilder';
@@ -108,5 +110,62 @@ describe('PageBuilder editor: unsaved edits (US-671)', () => {
     const event = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
+  });
+});
+
+describe('PageBuilder editor: leaving without a click on Save (US-682)', () => {
+  const realFlush = usePageBuilderStore.getState().flushPendingEdits;
+  let flushPendingEdits: ReturnType<typeof vi.fn<() => Promise<boolean>>>;
+
+  beforeEach(() => {
+    flushPendingEdits = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
+    usePageBuilderStore.getState().resetBuilder();
+    usePageBuilderStore.setState({ flushPendingEdits });
+    openSavedPage();
+  });
+  afterEach(() => {
+    usePageBuilderStore.setState({ flushPendingEdits: realFlush });
+    vi.restoreAllMocks();
+  });
+
+  it('saves when the tab is hidden, and when it is closed', () => {
+    render(<PageBuilderEditor />);
+    const state = vi.spyOn(document, 'visibilityState', 'get');
+    state.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(flushPendingEdits).not.toHaveBeenCalled();
+
+    state.mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(flushPendingEdits).toHaveBeenCalledTimes(1);
+
+    window.dispatchEvent(new Event('pagehide'));
+    expect(flushPendingEdits).toHaveBeenCalledTimes(2);
+  });
+
+  it('saves on browser back, and says so when that did not work', async () => {
+    useAuthStore.setState({ user: { id: 'agent-1' } as never });
+    flushPendingEdits.mockResolvedValue(false);
+    const { unmount } = render(<PageBuilderEditor />);
+    fireEvent.change(screen.getByLabelText('Page title'), { target: { value: 'Open house' } });
+    unmount();
+
+    expect(flushPendingEdits).toHaveBeenCalled();
+    await waitFor(() => expect(toast.warning).toHaveBeenCalled());
+    // Still there to finish.
+    expect(usePageBuilderStore.getState().page?.title).toBe('Open house');
+  });
+
+  it('stops autosaving over another tab, and says why', () => {
+    vi.useFakeTimers();
+    const savePage = vi.fn().mockResolvedValue(undefined);
+    usePageBuilderStore.setState({ savePage, savedElsewhere: true });
+    render(<PageBuilderEditor />);
+    fireEvent.change(screen.getByLabelText('Page title'), { target: { value: 'Open house' } });
+    vi.advanceTimersByTime(10_000);
+    vi.useRealTimers();
+
+    expect(savePage).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toContain('another tab');
   });
 });

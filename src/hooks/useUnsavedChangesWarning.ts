@@ -15,9 +15,15 @@ const DEFAULT_MESSAGE = 'You have unsaved changes. Leave this page and lose them
  *     attached at the React root, so cancelling here stops the navigation.
  *
  * Browser back/forward is not covered; without a data router there is no
- * supported way to hold a popstate.
+ * supported way to hold a popstate. A page that saves when it is left (the page
+ * builder, US-682) covers it that way, and passes `guardLinks: false` so an
+ * in-app link does not ask about losing edits that are about to be saved.
  */
-export function useUnsavedChangesWarning(when: boolean, message: string = DEFAULT_MESSAGE) {
+export function useUnsavedChangesWarning(
+  when: boolean,
+  message: string = DEFAULT_MESSAGE,
+  { guardLinks = true }: { guardLinks?: boolean } = {}
+) {
   useEffect(() => {
     if (!when) return;
 
@@ -56,10 +62,10 @@ export function useUnsavedChangesWarning(when: boolean, message: string = DEFAUL
     };
 
     window.addEventListener('beforeunload', onBeforeUnload);
-    document.addEventListener('click', onClick, true);
+    if (guardLinks) document.addEventListener('click', onClick, true);
     return () => {
       window.removeEventListener('beforeunload', onBeforeUnload);
       document.removeEventListener('click', onClick, true);
     };
-  }, [when, message]);
+  }, [when, message, guardLinks]);
 }

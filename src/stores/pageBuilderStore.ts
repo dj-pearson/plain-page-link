@@ -10,6 +10,9 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { logger } from '@/lib/logger';
 import { pageSnapshot } from '@/lib/pageSnapshot';
+import { sendPageFlush } from '@/lib/pageFlush';
+import { validateSlug } from '@/lib/pageSlug';
+import { useAuthStore } from '@/stores/useAuthStore';
 import type { Json } from '@/integrations/supabase/types';
 import {
   addBlock,
@@ -59,6 +62,20 @@ interface PageBuilderStore {
    * so it fires on an edit rather than on its own completion (US-116).
    */
   lastSavedSnapshot: string | null;
+  /** `updated_at` of the stored page this tab last read or wrote (US-682). */
+  storedVersion: string | null;
+  /**
+   * Another tab or device saved this page after this tab last did, so an
+   * unattended save here would overwrite it. Autosave waits until the agent
+   * saves on purpose.
+   */
+  savedElsewhere: boolean;
+  /**
+   * Save pending edits at once, for a tab being hidden or closed or an editor
+   * being left. Never overwrites a newer save. True when nothing is left
+   * unsaved; it does not throw and does not toast.
+   */
+  flushPendingEdits: () => Promise<boolean>;
   savePage: () => Promise<void>;
   publishPage: () => Promise<void>;
   setAsActivePage: (pageId: string) => Promise<void>;
@@ -87,6 +104,18 @@ const objectFromJson = <T>(value: Json, fallback: T): T =>
     ? (value as unknown as T)
     : fallback;
 
+/** The columns a save writes. */
+const pageRow = (page: PageConfig, userId: string) => ({
+  user_id: userId,
+  slug: page.slug,
+  title: page.title,
+  description: page.description,
+  blocks: toJson(page.blocks),
+  theme: toJson(page.theme),
+  seo: toJson(page.seo),
+  published: page.published,
+});
+
 const EMPTY_THEME = {} as PageTheme;
 const EMPTY_SEO = {} as PageSEO;
 
@@ -101,12 +130,14 @@ const EMPTY_SEO = {} as PageSEO;
  *
  * `runningWrite` is the write on the wire. Everything asked for meanwhile
  * shares the one `nextWrite`, which starts when it settles and writes the page
- * as it is then.
+ * as it is then. A save the agent or autosave asked for takes the place of a
+ * waiting flush (US-682), which would refuse to replace another tab's save.
  */
 let runningWrite: Promise<void> | null = null;
 let nextWrite: Promise<void> | null = null;
+let nextWriter: (() => Promise<void>) | null = null;
 
-function writeInTurn(write: () => Promise<void>): Promise<void> {
+function writeInTurn(write: () => Promise<void>, isFlush = false): Promise<void> {
   if (!runningWrite) {
     const running = write().finally(() => {
       if (runningWrite === running) runningWrite = null;
@@ -114,13 +145,16 @@ function writeInTurn(write: () => Promise<void>): Promise<void> {
     runningWrite = running;
     return running;
   }
+  if (!nextWriter || !isFlush) nextWriter = write;
   if (!nextWrite) {
     // A failed write must not take the one behind it down with it.
     nextWrite = runningWrite
       .catch(() => undefined)
       .then(() => {
+        const writer = nextWriter ?? write;
         nextWrite = null;
-        return writeInTurn(write);
+        nextWriter = null;
+        return writeInTurn(writer, isFlush);
       });
   }
   return nextWrite;
@@ -136,6 +170,8 @@ export const usePageBuilderStore = create<PageBuilderStore>((set, get) => ({
   isPreviewMode: false,
   isSaving: false,
   lastSavedSnapshot: null,
+  storedVersion: null,
+  savedElsewhere: false,
 
   // Set the current page
   //
@@ -151,6 +187,8 @@ export const usePageBuilderStore = create<PageBuilderStore>((set, get) => ({
         historyIndex: -1,
         selectedBlockId: null,
         lastSavedSnapshot: null,
+        storedVersion: null,
+        savedElsewhere: false,
       });
     } else {
       set({
@@ -159,6 +197,8 @@ export const usePageBuilderStore = create<PageBuilderStore>((set, get) => ({
         historyIndex: 0,
         selectedBlockId: null,
         lastSavedSnapshot: options?.saved ? pageSnapshot(page) : null,
+        storedVersion: options?.saved ? (page.storedVersion ?? null) : null,
+        savedElsewhere: false,
       });
     }
   },
@@ -187,6 +227,7 @@ export const usePageBuilderStore = create<PageBuilderStore>((set, get) => ({
         seo: objectFromJson(data.seo, EMPTY_SEO),
         published: data.published,
         isActive: data.is_active,
+        storedVersion: data.updated_at,
         createdAt: new Date(data.created_at),
         updatedAt: new Date(data.updated_at),
       };
@@ -226,6 +267,7 @@ export const usePageBuilderStore = create<PageBuilderStore>((set, get) => ({
         seo: objectFromJson(d.seo, EMPTY_SEO),
         published: d.published,
         isActive: d.is_active,
+        storedVersion: d.updated_at,
         createdAt: new Date(d.created_at),
         updatedAt: new Date(d.updated_at),
       }));
@@ -461,16 +503,7 @@ export const usePageBuilderStore = create<PageBuilderStore>((set, get) => ({
         } = await supabase.auth.getUser();
         if (!user) throw new Error('Not authenticated');
 
-        const pageData = {
-          user_id: user.id,
-          slug: page.slug,
-          title: page.title,
-          description: page.description,
-          blocks: toJson(page.blocks),
-          theme: toJson(page.theme),
-          seo: toJson(page.seo),
-          published: page.published,
-        };
+        const pageData = pageRow(page, user.id);
 
         // maybeSingle, and scoped to the owner. .single() raises PGRST116 when
         // there is no row, and the error was destructured away — so "does this
@@ -486,24 +519,20 @@ export const usePageBuilderStore = create<PageBuilderStore>((set, get) => ({
 
         if (existingError) throw existingError;
 
-        if (existing) {
-          // Update existing page
-          const { error } = await supabase
-            .from('custom_pages')
-            .update(pageData)
-            .eq('id', page.id)
-            .select('id')
-            .single();
+        const { data: written, error } = existing
+          ? await supabase
+              .from('custom_pages')
+              .update(pageData)
+              .eq('id', page.id)
+              .select('updated_at')
+              .single()
+          : await supabase
+              .from('custom_pages')
+              .insert({ ...pageData, id: page.id })
+              .select('updated_at')
+              .single();
 
-          if (error) throw error;
-        } else {
-          // Insert new page
-          const { error } = await supabase
-            .from('custom_pages')
-            .insert({ ...pageData, id: page.id });
-
-          if (error) throw error;
-        }
+        if (error) throw error;
 
         // No toast here. This is called by autosave as well as by the Save
         // button, and it announced every three-second background write as though
@@ -512,7 +541,13 @@ export const usePageBuilderStore = create<PageBuilderStore>((set, get) => ({
         //
         // Only for the page still open: recorded against another one, it would
         // make that page look unsaved.
-        if (get().page?.id === page.id) set({ lastSavedSnapshot: pageSnapshot(page) });
+        if (get().page?.id === page.id) {
+          set({
+            lastSavedSnapshot: pageSnapshot(page),
+            storedVersion: written?.updated_at ?? null,
+            savedElsewhere: false,
+          });
+        }
       } catch (error) {
         logger.error('Failed to save page', error as Error);
         throw error;
@@ -520,6 +555,56 @@ export const usePageBuilderStore = create<PageBuilderStore>((set, get) => ({
         set({ isSaving: false });
       }
     }),
+
+  // Save pending edits from a tab being hidden, closed or left (US-682)
+  flushPendingEdits: async () => {
+    const isPending = () => {
+      const { page, lastSavedSnapshot } = get();
+      return !!page && pageSnapshot(page) !== lastSavedSnapshot;
+    };
+    if (!isPending()) return true;
+
+    try {
+      // Runs up to the request in the same tick when no save is on the wire:
+      // a closing tab may not get another one.
+      await writeInTurn(async () => {
+        const { page, lastSavedSnapshot, storedVersion, savedElsewhere } = get();
+        if (!page || !isPending()) return;
+
+        const { user, session } = useAuthStore.getState();
+        if (!user || !session?.access_token) throw new Error('Not authenticated');
+        // The page of whoever was signed in before.
+        if (page.userId && page.userId !== user.id) throw new Error('Not this account’s page');
+        if (savedElsewhere) throw new Error('A newer version of the page is stored');
+        if (!validateSlug(page.slug).valid) throw new Error('The page address is not valid');
+        if (lastSavedSnapshot !== null && storedVersion === null) {
+          throw new Error('The stored version of the page is not known');
+        }
+
+        set({ isSaving: true });
+        try {
+          const version = await sendPageFlush({
+            pageId: page.id,
+            userId: user.id,
+            accessToken: session.access_token,
+            row: pageRow(page, user.id),
+            storedVersion,
+          });
+          if (get().page?.id !== page.id) return;
+          if (version === null) {
+            set({ savedElsewhere: true });
+            throw new Error('A newer version of the page is stored');
+          }
+          set({ lastSavedSnapshot: pageSnapshot(page), storedVersion: version });
+        } finally {
+          set({ isSaving: false });
+        }
+      }, true);
+    } catch (error) {
+      logger.warn('Pending page edits were not saved', { error });
+    }
+    return !isPending();
+  },
 
   // Publish page
   //
@@ -598,6 +683,8 @@ export const usePageBuilderStore = create<PageBuilderStore>((set, get) => ({
       isPreviewMode: false,
       isSaving: false,
       lastSavedSnapshot: null,
+      storedVersion: null,
+      savedElsewhere: false,
     });
   },
 }));

@@ -67,6 +67,7 @@ vi.mock('@/integrations/supabase/client', () => {
   };
 
   return {
+    supabaseConfig: { url: 'https://db.test', anonKey: 'anon', functionsUrl: 'https://fn.test' },
     supabase: {
       auth: {
         getUser: () => Promise.resolve({ data: { user: { id: 'agent-1' } }, error: null }),
@@ -91,6 +92,11 @@ vi.mock('@/integrations/supabase/client', () => {
     },
   };
 });
+
+const { auth } = vi.hoisted(() => ({
+  auth: { current: {} as { user?: { id: string }; session?: { access_token: string } } },
+}));
+vi.mock('@/stores/useAuthStore', () => ({ useAuthStore: { getState: () => auth.current } }));
 
 // Auto-population is the network wait inside addBlockToPage. Each call parks
 // until the test releases it, so the tests can interleave edits with it.
@@ -433,5 +439,103 @@ describe('saves that overlap (US-683)', () => {
       'rejected',
       'fulfilled',
     ]);
+  });
+});
+
+describe('flushPendingEdits (US-682)', () => {
+  const V1 = '2026-12-01T10:00:00.123456+00:00';
+  const V2 = '2026-12-01T10:05:00.654321+00:00';
+  let fetchMock: ReturnType<typeof vi.fn>;
+  const answer = (rows: unknown[], status = 200) => ({
+    ok: status < 400,
+    status,
+    json: async () => rows,
+  });
+
+  beforeEach(() => {
+    calls.length = 0;
+    auth.current = { user: { id: 'agent-1' }, session: { access_token: 'agent-token' } };
+    fetchMock = vi.fn().mockResolvedValue(answer([{ updated_at: V2 }]));
+    vi.stubGlobal('fetch', fetchMock);
+    usePageBuilderStore.getState().resetBuilder();
+    usePageBuilderStore.getState().setPage(basePage({ storedVersion: V1 }), { saved: true });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const sent = () => {
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    return { url: new URL(url), init, headers: init.headers as Record<string, string> };
+  };
+
+  it('sends the edit in the same tick, signed in, and lets it outlive the tab', () => {
+    usePageBuilderStore.getState().updatePageMeta({ title: 'Last words' });
+    void usePageBuilderStore.getState().flushPendingEdits();
+
+    // Nothing awaited: a closing tab may not run another task.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const { init, headers } = sent();
+    expect(init.keepalive).toBe(true);
+    expect(headers.Authorization).toBe('Bearer agent-token');
+    expect(JSON.parse(init.body as string)).toMatchObject({ title: 'Last words' });
+  });
+
+  it('only matches the version this tab last saw', async () => {
+    usePageBuilderStore.getState().updatePageMeta({ title: 'Edited' });
+    await expect(usePageBuilderStore.getState().flushPendingEdits()).resolves.toBe(true);
+
+    const { url, init } = sent();
+    expect(init.method).toBe('PATCH');
+    expect(url.searchParams.get('id')).toBe('eq.page-1');
+    expect(url.searchParams.get('user_id')).toBe('eq.agent-1');
+    expect(url.searchParams.get('updated_at')).toBe(`eq.${V1}`);
+    expect(usePageBuilderStore.getState().storedVersion).toBe(V2);
+    expect(usePageBuilderStore.getState().isSaving).toBe(false);
+  });
+
+  it('leaves a newer save from another tab alone and keeps the edits here', async () => {
+    fetchMock.mockResolvedValue(answer([]));
+    usePageBuilderStore.getState().updatePageMeta({ title: 'Mine' });
+    await expect(usePageBuilderStore.getState().flushPendingEdits()).resolves.toBe(false);
+
+    const state = usePageBuilderStore.getState();
+    expect(state.savedElsewhere).toBe(true);
+    expect(state.page?.title).toBe('Mine');
+    expect(state.lastSavedSnapshot).not.toBe(pageSnapshot(state.page));
+
+    // Asking again does not slip past the refusal; saving on purpose settles it.
+    await usePageBuilderStore.getState().flushPendingEdits();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await usePageBuilderStore.getState().savePage();
+    expect(usePageBuilderStore.getState().savedElsewhere).toBe(false);
+  });
+
+  it('inserts a page that was never stored', async () => {
+    usePageBuilderStore.getState().setPage(basePage());
+    await usePageBuilderStore.getState().flushPendingEdits();
+    const { init, url } = sent();
+    expect(init.method).toBe('POST');
+    expect(url.searchParams.get('on_conflict')).toBe('id');
+    expect(JSON.parse(init.body as string)).toMatchObject({ id: 'page-1', user_id: 'agent-1' });
+  });
+
+  it('sends nothing when nothing is pending, signed out, or the address is not valid', async () => {
+    const { flushPendingEdits, updatePageMeta } = usePageBuilderStore.getState();
+    await expect(flushPendingEdits()).resolves.toBe(true);
+
+    updatePageMeta({ slug: '' });
+    await expect(flushPendingEdits()).resolves.toBe(false);
+
+    updatePageMeta({ slug: 'fine-again' });
+    auth.current = {};
+    await expect(flushPendingEdits()).resolves.toBe(false);
+    auth.current = { user: { id: 'agent-2' }, session: { access_token: 'other' } };
+    await expect(flushPendingEdits()).resolves.toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('drops keepalive for a page over the browser limit, so it still goes when hidden', async () => {
+    usePageBuilderStore.getState().updatePageMeta({ description: 'x'.repeat(70_000) });
+    await usePageBuilderStore.getState().flushPendingEdits();
+    expect(sent().init.keepalive).toBe(false);
   });
 });
