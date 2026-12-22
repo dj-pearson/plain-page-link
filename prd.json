@@ -11197,8 +11197,8 @@
         "Works, with today's behaviour, on a database without the migration"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "From the round 22 audit of older stories.",
+      "passes": true,
+      "notes": "From the round 22 audit of older stories.\n\ncontact_leads: many enquiries to a client, one client to a lead for each agent. Links move in a merge and open nothing of a locked lead. OWNER ACTION: apply 20261223000715.",
       "wave": 2,
       "dependsOn": ["US-681"]
     },
@@ -11213,8 +11213,8 @@
         "The open house visitor list has Text, logs touches and shows who has been contacted"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "From the round 22 audit of older stories.",
+      "passes": true,
+      "notes": "From the round 22 audit of older stories.\n\nA tap on Call, Text or Email logs the touch with an undo; the agent's own contact on a linked enquiry counts for the client. OWNER ACTION: apply 20261223000716.",
       "wave": 2,
       "dependsOn": ["US-715"]
     },
@@ -11548,8 +11548,8 @@
         "A test fails when a new such function leaves it out"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Found in round 22."
+      "passes": true,
+      "notes": "Found in round 22.\n\nrequireSecondFactor() asks mfa_satisfied() as the caller in every function that returns or changes clients' details; a test fails when a new one leaves it out. Nothing changes until the pending migration is applied."
     },
     {
       "id": "US-739",
@@ -11563,8 +11563,8 @@
         "Marking leads contacted in bulk records when, without overwriting an earlier time"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Found in round 22."
+      "passes": true,
+      "notes": "Found in round 22.\n\nThe forms' own lead types and sources matched nothing the score knew, and contact details alone gave 94. Rules recalibrated and held by 17 realistic leads; many hot leads will drop. No page calls it AI. Bulk contacted records when."
     },
     {
       "id": "US-740",
@@ -11576,8 +11576,8 @@
         "A deal task due today is due the same day on the deal, the card, Overview and in the email"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "Found in round 22."
+      "passes": true,
+      "notes": "Found in round 22.\n\nThe deal, its card and the review task use the saved time zone."
     },
     {
       "id": "US-741",
@@ -11605,8 +11605,8 @@
         "What loads later does so only when it is opened"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Found in round 22."
+      "passes": true,
+      "notes": "Found in round 22.\n\n21.1 KB of 25: the listing score card and Add to clients load after the lead opens. The client's Activity tab loads when opened."
     }
   ]
 }
