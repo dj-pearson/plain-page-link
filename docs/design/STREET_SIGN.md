@@ -64,7 +64,7 @@ The dark colors are set and measured, but nothing in AgentBio turns dark mode on
 
 - a blue, purple, pink or teal class outside an agent's page, and a `brand-*` class inside one;
 - a gradient class, other than black over a photo, and gradient-filled text;
-- a written-out blue, purple or pink color or gradient in the app, the emails or the static files;
+- a written-out blue, purple or pink color, or a CSS gradient, in the app, the emails or the static files (not in files agents' pages use, which carry the themes);
 - a colored bar thicker than 1 px down one side of a box;
 - Inter or another default font named outside the theme list.
 
@@ -73,3 +73,7 @@ Exceptions are listed in the script, each with a reason, and one that is no long
 It does **not** see: layout habits, such as rows of identical cards or cards inside cards; contrast on the finished page (the accessibility tests measure that); a class name put together while the page runs; colors stored in the database or inside pictures; or anything about the words. A pass means the listed things are absent. It does not mean a page looks good.
 
 It is our own script and not `npx impeccable detect`, for two reasons. Without a browser that tool falls back to pattern matching and says its own result is an undercount. And it cannot know that blue is right on one agent's page and wrong on the dashboard. It is still useful by hand when reviewing a page.
+
+The Google and Instagram logos keep their own colors. So do the two emails that go to a client in the agent's name (`client-email.ts` and the auto-reply in `email.ts`): those are the agent's, and stay neutral.
+
+On 2026-12-22, `npx impeccable@4.13.20 detect src` reported nothing: no gradient text, AI palette, side tab, overused font, gray on color or border accent. By its own words that is an undercount.

@@ -54,10 +54,22 @@ describe('ONBOARDING_TEMPLATES', () => {
 describe('initialTemplate (US-161)', () => {
   it.each([
     ['a new account', { theme: 'street-sign', created_at: '2027-01-05T10:00:00Z' }, 'street-sign'],
-    ['a new account before the migration', { theme: 'default', created_at: '2027-01-05T10:00:00Z' }, 'street-sign'],
-    ['an older account that never finished', { theme: 'default', created_at: '2026-11-01T10:00:00Z' }, null],
+    [
+      'a new account before the migration',
+      { theme: 'default', created_at: '2027-01-05T10:00:00Z' },
+      'street-sign',
+    ],
+    [
+      'an older account that never finished',
+      { theme: 'default', created_at: '2026-11-01T10:00:00Z' },
+      null,
+    ],
     ['an older account with no theme', { theme: null, created_at: '2026-11-01T10:00:00Z' }, null],
-    ['a new account that chose another theme', { theme: 'ocean', created_at: '2027-01-05T10:00:00Z' }, null],
+    [
+      'a new account that chose another theme',
+      { theme: 'ocean', created_at: '2027-01-05T10:00:00Z' },
+      null,
+    ],
     ['no profile yet', null, null],
   ])('%s', (_who, profile, expected) => {
     expect(initialTemplate(profile)).toBe(expected);

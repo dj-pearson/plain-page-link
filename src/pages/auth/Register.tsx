@@ -236,9 +236,7 @@ export default function Register() {
           {/* Logo */}
           <Link to="/" className="flex items-center gap-3">
             <Home className="h-7 w-7 text-white" aria-hidden="true" />
-            <span className="text-xl font-bold text-white">
-              AgentBio
-            </span>
+            <span className="text-xl font-bold text-white">AgentBio</span>
           </Link>
 
           {/* Feature highlights */}
@@ -275,10 +273,7 @@ export default function Register() {
                   desc: MARKETING_COPY.securityClaims[0] + ', encrypted at rest and in transit',
                 },
               ].map((feature) => (
-                <div
-                  key={feature.title}
-                  className="flex items-start gap-4"
-                >
+                <div key={feature.title} className="flex items-start gap-4">
                   <feature.icon className="mt-0.5 h-5 w-5 shrink-0 text-white" aria-hidden="true" />
                   <div>
                     <div className="text-sm font-semibold text-white">{feature.title}</div>

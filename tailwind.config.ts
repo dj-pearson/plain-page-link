@@ -157,10 +157,6 @@ export default {
           to: { height: '0', opacity: '0' },
         },
         // Shimmer loading animation
-        shimmer: {
-          '0%': { backgroundPosition: '-1000px 0' },
-          '100%': { backgroundPosition: '1000px 0' },
-        },
         // Pulse glow
         'pulse-glow': {
           '0%, 100%': { opacity: '1' },
@@ -179,7 +175,6 @@ export default {
         'scale-out': 'scale-out 0.2s ease-out',
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
-        shimmer: 'shimmer 2s linear infinite',
         'pulse-glow': 'pulse-glow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
       },
     },

@@ -240,7 +240,7 @@ export default function CalendarBooking() {
               </p>
             </header>
 
-            <dl className="max-w-3xl mx-auto divide-y divide-glass-border">
+            <dl className="max-w-3xl mx-auto divide-y divide-gray-200">
               {[
                 {
                   term: 'On the lead, client or deal',
