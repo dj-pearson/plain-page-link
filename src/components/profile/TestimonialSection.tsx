@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { TestimonialCard } from './TestimonialCard';
 import { useSwipeGesture } from '@/hooks/useSwipeGesture';
 import { hapticFeedback } from '@/lib/haptics';
+import { cn } from '@/lib/utils';
 import type { PublicTestimonial } from '@/types/testimonial';
 
 interface TestimonialSectionProps {
@@ -55,12 +56,10 @@ export function TestimonialSection({ testimonials }: TestimonialSectionProps) {
     return null;
   }
 
-  // Show 3 testimonials at a time on desktop
-  const visibleTestimonials = [
-    sortedTestimonials[currentIndex],
-    sortedTestimonials[(currentIndex + 1) % sortedTestimonials.length],
-    sortedTestimonials[(currentIndex + 2) % sortedTestimonials.length],
-  ].filter(Boolean);
+  // Up to three at a time on desktop, never the same review twice (US-735).
+  const visibleTestimonials = sortedTestimonials
+    .slice(0, 3)
+    .map((_, offset) => sortedTestimonials[(currentIndex + offset) % sortedTestimonials.length]);
 
   return (
     <section className="w-full max-w-6xl mx-auto px-4 py-12">
@@ -78,7 +77,9 @@ export function TestimonialSection({ testimonials }: TestimonialSectionProps) {
             </span>
           </div>
           <span>•</span>
-          <span>{testimonials.length} reviews</span>
+          <span>
+            {testimonials.length} {testimonials.length === 1 ? 'review' : 'reviews'}
+          </span>
         </div>
       </div>
 
@@ -110,9 +111,21 @@ export function TestimonialSection({ testimonials }: TestimonialSectionProps) {
           )}
 
           {/* Cards Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div
+            className={cn(
+              'grid gap-6 mx-auto',
+              visibleTestimonials.length === 1 && 'max-w-2xl',
+              visibleTestimonials.length === 2 && 'max-w-4xl grid-cols-2',
+              visibleTestimonials.length === 3 && 'grid-cols-3'
+            )}
+          >
             {visibleTestimonials.map((testimonial) => (
-              <TestimonialCard key={testimonial.id} testimonial={testimonial} variant="compact" />
+              <TestimonialCard
+                key={testimonial.id}
+                testimonial={testimonial}
+                // A review on its own has room to be read in full.
+                variant={visibleTestimonials.length === 1 ? 'default' : 'compact'}
+              />
             ))}
           </div>
         </div>
