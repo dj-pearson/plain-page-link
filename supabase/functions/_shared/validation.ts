@@ -6,17 +6,10 @@ export interface ValidationResult {
   errors: string[];
 }
 
-// Email validation
-export function validateEmail(email: string): boolean {
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  return emailRegex.test(email) && email.length <= 255;
-}
-
-// Phone validation (allows international formats)
-export function validatePhone(phone: string): boolean {
-  const phoneRegex = /^[\d\s\-\(\)\+]{7,20}$/;
-  return phoneRegex.test(phone);
-}
+// Shared with the open house kiosk, which must not hold a sign-in this would
+// refuse later (US-719).
+import { validateEmail, validatePhone } from './contact-format.ts';
+export { validateEmail, validatePhone };
 
 // String length validation
 export function validateStringLength(str: string, min: number, max: number): boolean {

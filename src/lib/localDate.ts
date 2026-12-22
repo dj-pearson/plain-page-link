@@ -28,15 +28,6 @@ export function endOfCalendarDay(value: string): Date | null {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), 23, 59, 59, 999);
 }
 
-/**
- * A due date picked as a calendar day, as the instant to store: the end of
- * that day where the agent is. A task due tomorrow is not overdue until
- * tomorrow is over.
- */
-export function dueDateToIso(value: string): string | null {
-  return endOfCalendarDay(value)?.toISOString() ?? null;
-}
-
 const UTC_MIDNIGHT = /^(\d{4}-\d{2}-\d{2})T00:00:00(?:\.0+)?(?:Z|\+00(?::?00)?)$/;
 
 /**
@@ -45,12 +36,16 @@ const UTC_MIDNIGHT = /^(\d{4}-\d{2}-\d{2})T00:00:00(?:\.0+)?(?:Z|\+00(?::?00)?)$
  * Before US-240 the lead modal stored a picked day as `new Date(day)`, i.e.
  * UTC midnight, which west of Greenwich is the afternoon of the day before.
  * Nothing in the app sets a time on a task, so a stored value of exactly UTC
- * midnight is read as that calendar day, ending locally.
+ * midnight is read as that calendar day, ending locally, or wherever `endOf`
+ * says a day ends (agentDate.ts).
  */
-export function taskDueAt(stored: string | null | undefined): Date | null {
+export function taskDueAt(
+  stored: string | null | undefined,
+  endOf: (day: string) => Date | null = endOfCalendarDay
+): Date | null {
   if (!stored) return null;
   const legacy = UTC_MIDNIGHT.exec(stored);
-  if (legacy) return endOfCalendarDay(legacy[1]);
+  if (legacy) return endOf(legacy[1]);
   const at = new Date(stored);
   return Number.isNaN(at.getTime()) ? null : at;
 }

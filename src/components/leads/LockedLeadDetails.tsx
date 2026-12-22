@@ -26,13 +26,13 @@ export function LockedLeadDetails({ withMessage = false, className }: LockedLead
         <p className="text-sm">(555) 014-2398</p>
         {withMessage && (
           <p className="text-sm">
-            Hi! I'd love to see this home this weekend if it's still available.
+            Hi! I&apos;d love to see this home this weekend if it&apos;s still available.
           </p>
         )}
       </div>
       <p className="flex flex-wrap items-center gap-1.5 text-sm">
         <Lock className="h-3.5 w-3.5 flex-shrink-0 text-amber-700" aria-hidden="true" />
-        <span className="text-foreground">Past this month's lead allowance.</span>
+        <span className="text-foreground">Past this month&apos;s lead allowance.</span>
         <Link
           to={UPGRADE_PATH}
           onClick={(e) => e.stopPropagation()}

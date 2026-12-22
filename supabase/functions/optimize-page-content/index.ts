@@ -131,21 +131,27 @@ Format your response as JSON with this structure:
 }`;
 
     // Call AI API (OpenAI or Anthropic)
-    const API_KEY = Deno.env.get(aiConfig.api_key_id || "OPENAI_API_KEY");
+    //
+    // US-207: this read aiConfig.name and aiConfig.api_key_id, which are not
+    // columns, so whatever model an admin chose, a fixed old one was called with
+    // OPENAI_API_KEY. The key, address and model belong together, as in test-ai-model.
+    const API_KEY = Deno.env.get(aiConfig.secret_name || "OPENAI_API_KEY");
     if (!API_KEY) {
       throw new Error('AI API key not configured');
     }
 
     let aiResponse;
     if (aiConfig.provider === 'openai') {
-      const openaiResponse = await fetch('https://api.openai.com/v1/chat/completions', {
+      const openaiResponse = await safeFetch(aiConfig.api_endpoint || 'https://api.openai.com/v1/chat/completions', {
         method: 'POST',
+        // The key goes to this address and no further.
+        redirect: 'manual',
         headers: {
           'Authorization': `Bearer ${API_KEY}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          model: aiConfig.name || 'gpt-4-turbo-preview',
+          model: aiConfig.model_id,
           messages: [
             { role: 'system', content: 'You are an SEO expert providing content optimization suggestions. Always respond with valid JSON.' },
             { role: 'user', content: prompt }
@@ -165,15 +171,17 @@ Format your response as JSON with this structure:
       const content = openaiData.choices[0].message.content;
       aiResponse = JSON.parse(content);
     } else if (aiConfig.provider === 'anthropic') {
-      const anthropicResponse = await fetch('https://api.anthropic.com/v1/messages', {
+      const anthropicResponse = await safeFetch(aiConfig.api_endpoint || 'https://api.anthropic.com/v1/messages', {
         method: 'POST',
+        // The key goes to this address and no further.
+        redirect: 'manual',
         headers: {
           'x-api-key': API_KEY,
           'anthropic-version': '2023-06-01',
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          model: aiConfig.name || 'claude-3-sonnet-20240229',
+          model: aiConfig.model_id,
           max_tokens: 1500,
           messages: [{
             role: 'user',

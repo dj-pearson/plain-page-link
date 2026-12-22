@@ -36,7 +36,7 @@
  * tomorrow's edition — the same as a run exactly on the hour always meant.
  *
  * US-433 (US-343): an agent with profiles.timezone set gets the edition at
- * DIGEST_LOCAL_HOUR on their own wall clock, dated by their own calendar day,
+ * DEFAULT_DIGEST_LOCAL_HOUR on their own wall clock, dated by their own calendar day,
  * with "due today" measured to the end of that local day. Agents without one
  * keep the UTC edition at DIGEST_HOUR_UTC. Each (local date, zone) is its own
  * edition with its own digest_runs marker (slot = the zone, '' for UTC), so the
@@ -47,24 +47,34 @@
  * US-518 (US-445): an agent with a time zone may choose the hour, 5am to
  * 10am, in notification_preferences.digest_hour. Each chosen hour is its own
  * edition with its own marker (slot `zone@hour`); an agent who has not chosen
- * keeps the DIGEST_LOCAL_HOUR edition under the bare zone slot, so markers
+ * keeps the DEFAULT_DIGEST_LOCAL_HOUR edition under the bare zone slot, so markers
  * written before this mean what they meant. The hour is ignored for an agent
  * with no zone: a "7am" in UTC would be nobody's morning. Changing the hour
  * on a day the edition already went out does not send a second one
  * (digest_log is per agent per day); moving it earlier, to an edition a clean
  * pass has already settled that day, starts at tomorrow's edition.
  *
+ * US-717: the edition lists the clients whose stay-in-touch date has arrived,
+ * a few by name and the rest as a number. Only one who became due since the
+ * last edition makes an email go out (buildDigest).
+ *
+ * US-726: the day's appointments are listed first, and one is reason enough for
+ * an email.
+ *
  * No Deno globals here, so it runs under vitest; the database side is
  * digest-store.ts.
  */
 import {
   buildDigest,
+  type DigestAppointment,
+  type DigestDueClient,
   type DigestInput,
   type DigestKeyDate,
   type DigestLead,
   type DigestTask,
   type WeeklyStats,
 } from '../_shared/digest.ts';
+import { DEFAULT_DIGEST_LOCAL_HOUR, DIGEST_HOUR_CHOICES } from '../_shared/digest-hour.ts';
 import type { EmailOptions } from '../_shared/email.ts';
 import { addDays, localDateIn, normalizeTimeZone, zonedTimeToUtc } from '../_shared/timeZone.ts';
 
@@ -72,10 +82,6 @@ export type DigestPreference = 'daily' | 'weekly' | 'off';
 export type DigestKind = 'daily' | 'weekly';
 
 export const DEFAULT_DIGEST_HOUR_UTC = 13;
-/** The local hour an agent with a time zone gets the edition (US-433). */
-export const DEFAULT_DIGEST_LOCAL_HOUR = 7;
-/** The local hours an agent may choose for the edition (US-518). */
-export const DIGEST_HOUR_CHOICES = [5, 6, 7, 8, 9, 10] as const;
 /** How many hourly runs after the digest hour may still send a missed edition. */
 export const DEFAULT_CATCHUP_HOURS = 6;
 /** Profiles per page; each page's related rows are read for its agents only. */
@@ -178,6 +184,10 @@ export interface DigestStore {
   /** Open follow-up tasks due at or before `dueBy`. */
   listDueTasks(userIds: string[], dueBy: string, offset: number, limit: number): Promise<(DigestTask & { user_id: string })[]>;
   listKeyDates(userIds: string[], offset: number, limit: number): Promise<DigestKeyDateRow[]>;
+  /** Clients due a check-in at or before `dueBy`, newest due first per agent. */
+  listDueClients(userIds: string[], dueBy: string, offset: number, limit: number): Promise<(DigestDueClient & { user_id: string })[]>;
+  /** Appointments still on, starting in [from, to], soonest first per agent. */
+  listAppointments(userIds: string[], from: string, to: string, offset: number, limit: number): Promise<(DigestAppointment & { user_id: string })[]>;
   weeklyStats(userId: string, from: string, to: string): Promise<WeeklyStats>;
   /**
    * Address and name for each of these agents, in one read (US-378). An agent
@@ -262,7 +272,11 @@ export interface EditionWindows {
   anchorIso: string;
   since24h: string;
   since7d: string;
+  /** When the agent's day starts. */
+  startOfDay: string;
   endOfDay: string;
+  /** Set when the agent's zone is known. */
+  timeZone?: string;
   /** The date the key-date reminders count from. */
   today: Date;
   siteUrl: string;
@@ -277,13 +291,18 @@ export function editionWindows(schedule: DigestSchedule, siteUrl: string): Editi
   const endOfDay = timeZone
     ? new Date(zonedTimeToUtc(addDays(day, 1), 0, timeZone).getTime() - 1).toISOString()
     : `${dueCutoffDay(anchor)}T11:59:59.999Z`;
+  // With no zone, 08:00 UTC: the middle of the night across the US, so
+  // yesterday's evening is out and nobody's morning is.
+  const startOfDay = timeZone ? zonedTimeToUtc(day, 0, timeZone).toISOString() : `${day}T08:00:00.000Z`;
   return {
     day,
     anchor,
     anchorIso: anchor.toISOString(),
     since24h: new Date(anchor.getTime() - 24 * HOUR_MS).toISOString(),
     since7d: new Date(anchor.getTime() - 7 * 24 * HOUR_MS).toISOString(),
+    startOfDay,
     endOfDay,
+    ...(timeZone && { timeZone }),
     // Noon UTC of the edition's own date: the same calendar date in every
     // zone the runtime might read it in, so a Sydney edition (anchored on the
     // previous UTC day) counts birthdays from Sydney's today.
@@ -446,6 +465,15 @@ export async function runDigests(
   return report;
 }
 
+/**
+ * Where the agent's previous edition stopped looking for due clients: this
+ * edition's end of day, less a day, or a week for a Mondays-only agent.
+ */
+function dueClientsSince(w: EditionWindows, prefs: unknown): string {
+  const mondaysOnly = (prefs as { digest?: unknown } | null)?.digest === 'weekly';
+  return new Date(Date.parse(w.endOfDay) - (mondaysOnly ? 7 : 1) * 24 * HOUR_MS).toISOString();
+}
+
 async function sendPage(
   store: DigestStore,
   wanted: { profile: DigestProfile; kind: DigestKind }[],
@@ -466,14 +494,18 @@ async function sendPage(
   if (pending.length === 0) return;
 
   const pendingIds = pending.map((x) => x.profile.id);
-  const [leads, tasks, dates] = await Promise.all([
+  const [leads, tasks, dates, clients, appointments] = await Promise.all([
     readAll(pendingIds, (part, offset, limit) => store.listNewLeads(part, w.since24h, w.anchorIso, offset, limit)),
     readAll(pendingIds, (part, offset, limit) => store.listDueTasks(part, w.endOfDay, offset, limit)),
     readAll(pendingIds, (part, offset, limit) => store.listKeyDates(part, offset, limit)),
+    readAll(pendingIds, (part, offset, limit) => store.listDueClients(part, w.endOfDay, offset, limit)),
+    readAll(pendingIds, (part, offset, limit) => store.listAppointments(part, w.startOfDay, w.endOfDay, offset, limit)),
   ]);
   const leadsBy = groupBy(leads);
   const tasksBy = groupBy(tasks);
   const datesBy = groupBy(dates);
+  const clientsBy = groupBy(clients);
+  const appointmentsBy = groupBy(appointments);
 
   // Decide on content first, so no address is read for an agent with nothing
   // to say; then read every remaining address in one go (US-378: this was two
@@ -488,6 +520,10 @@ async function sendPage(
         newLeads: leadsBy.get(profile.id) ?? [],
         dueTasks: tasksBy.get(profile.id) ?? [],
         keyDates: datesBy.get(profile.id) ?? [],
+        appointments: appointmentsBy.get(profile.id) ?? [],
+        timeZone: w.timeZone,
+        dueClients: clientsBy.get(profile.id) ?? [],
+        dueClientsSince: dueClientsSince(w, profile.notification_preferences),
         weekly,
         today: w.today,
       };

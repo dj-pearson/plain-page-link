@@ -87,7 +87,7 @@ export const VENDOR_CHUNKS: readonly (readonly [string, readonly string[]])[] = 
   ['motion-vendor', ['framer-motion']],
   ['gsap-vendor', ['gsap', '@gsap/react']],
   // Markdown rendering - blog only
-  ['markdown-vendor', ['react-markdown', 'remark-gfm']],
+  ['markdown-vendor', ['react-markdown']],
   // Form handling
   ['form-vendor', ['react-hook-form', '@hookform/resolvers', 'zod']],
   // State management

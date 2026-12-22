@@ -42,6 +42,14 @@ CREATE TABLE IF NOT EXISTS auth.users (
   deleted_at timestamptz
 );
 
+-- GoTrue's enrolled second factors. Only the columns mfa_satisfied() reads
+-- (supabase/migrations/pending, US-085).
+CREATE TABLE IF NOT EXISTS auth.mfa_factors (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  status text NOT NULL
+);
+
 -- auth helper functions used inside RLS policies.
 CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
   SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid

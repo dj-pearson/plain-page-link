@@ -27,6 +27,8 @@ import { formatDate } from '@/lib/dateFormat';
 import { dealStageLabel, describeDealChange } from '@/lib/deals';
 import { DealOutcome } from './DealOutcome';
 import { DealForm, toDealInput, valuesFromDeal, type DealFormValues } from './DealForm';
+import { DealTasks } from './DealTasks';
+import { AppointmentsFor } from '@/components/appointments/LazyAppointments';
 import { MatchingListings } from './MatchingListings';
 
 export function DealDetailDialog({ deal, onClose }: { deal: Deal; onClose(): void }) {
@@ -77,6 +79,17 @@ export function DealDetailDialog({ deal, onClose }: { deal: Deal; onClose(): voi
             </DialogDescription>
           </DialogHeader>
           <DealOutcome deal={deal} onDone={onClose} />
+          <DealTasks dealId={deal.id} />
+          <AppointmentsFor
+            scope={{ dealId: deal.id }}
+            preset={{
+              dealId: deal.id,
+              contactId: deal.contact_id,
+              listingId: deal.listing_id,
+              location: deal.property_address,
+              personName: deal.contacts ? dealClientName(deal) : undefined,
+            }}
+          />
           <DealForm defaults={valuesFromDeal(deal)} isEditing onSubmit={save} onCancel={onClose} />
           {deal.side === 'buy' && deal.contact_id && <MatchingListings dealId={deal.id} />}
           <History deal={deal} />
@@ -98,7 +111,8 @@ export function DealDetailDialog({ deal, onClose }: { deal: Deal; onClose(): voi
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this deal?</AlertDialogTitle>
             <AlertDialogDescription>
-              Its stage history is deleted with it. The client stays. This cannot be undone.
+              Its tasks and stage history are deleted with it. The client stays. This cannot be
+              undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -32,7 +32,17 @@ const PROFANITY_LIST = [
   // Add more as needed
 ];
 
-const RESERVED_USERNAMES = [
+/**
+ * Words that cannot be a username.
+ *
+ * A page or file at agentbio.net/<word> wins over an agent of the same name
+ * (US-692), so an agent called "press" would have no public page. The second
+ * half of the list is those pages. usernameValidation.test.ts derives them from
+ * the routes, public/ and _redirects, and holds this list equal to
+ * is_reserved_username() in the database: a new page needs a word here and a
+ * migration that redefines that function (US-710).
+ */
+export const RESERVED_USERNAMES: readonly string[] = [
   'admin',
   'administrator',
   'root',
@@ -71,6 +81,29 @@ const RESERVED_USERNAMES = [
   'listing',
   // The Unsubscribe link in marketing email (US-425).
   'unsubscribe',
+  // Pages, page prefixes and files on the site itself (US-710).
+  '404',
+  '_headers',
+  '_redirects',
+  'acceptable-use',
+  'accessibility',
+  'assets',
+  'cookies',
+  'dmca',
+  'features',
+  'for',
+  'for-real-estate-agents',
+  'icons',
+  'index',
+  'instagram-bio-for-realtors',
+  'legal',
+  'offline',
+  'onboarding',
+  'press',
+  'privacy-choices',
+  'scripts',
+  'team',
+  'tools',
 ];
 
 export const containsProfanity = (text: string): boolean => {

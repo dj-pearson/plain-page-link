@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/table';
 import { ChevronDown, ChevronUp, Mail, Phone, User } from 'lucide-react';
 import type { RecentLead } from '@/hooks/useAnalytics';
-import { formatRelativeTime } from '@/lib/format';
+import { formatRelativeTime } from '@/lib/relativeTime';
 import { leadStatusLabel } from '@/lib/leadStatus';
 
 interface LeadsTableProps {
@@ -172,7 +172,7 @@ export function LeadsTable({ leads, onLeadClick }: LeadsTableProps) {
               {sortedLeads.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
-                    No leads yet. They'll appear here when visitors submit forms.
+                    No leads yet. They&apos;ll appear here when visitors submit forms.
                   </TableCell>
                 </TableRow>
               ) : (

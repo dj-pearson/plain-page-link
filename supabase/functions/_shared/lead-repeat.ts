@@ -158,3 +158,36 @@ export function mergeRepeatEnquiry(earlier: EarlierLead, incoming: RepeatEnquiry
     },
   };
 }
+
+interface VisitorIdClient {
+  from(table: 'leads'): {
+    update(values: { visitor_id: string }): {
+      eq(column: 'id', value: string): {
+        is(column: 'visitor_id', value: null): PromiseLike<{ error: { message: string } | null }>;
+      };
+    };
+  };
+}
+
+/**
+ * Give the earlier lead the repeat's visitor id, when it has none (US-543), so
+ * the agent can see what they looked at. Never replaced: the first id is the
+ * browser the enquiry came from, and it is what the views before it match.
+ *
+ * Its own statement, with the "has none" in the filter, so two repeats at once
+ * cannot overwrite each other and a database without the column loses this and
+ * not the enquiry. Best effort: returns why it failed, or null.
+ */
+export async function fillVisitorId(
+  client: VisitorIdClient,
+  leadId: string,
+  visitorId: string | undefined
+): Promise<string | null> {
+  if (!visitorId) return null;
+  const { error } = await client
+    .from('leads')
+    .update({ visitor_id: visitorId })
+    .eq('id', leadId)
+    .is('visitor_id', null);
+  return error?.message ?? null;
+}

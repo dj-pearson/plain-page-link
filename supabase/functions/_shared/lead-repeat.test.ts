@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mergeRepeatEnquiry, MERGED_MESSAGE_MAX, MESSAGE_SEPARATOR, REPEAT_MESSAGE_NOTE } from './lead-repeat.ts';
+import { fillVisitorId, mergeRepeatEnquiry, MERGED_MESSAGE_MAX, MESSAGE_SEPARATOR, REPEAT_MESSAGE_NOTE } from './lead-repeat.ts';
 
 const LISTING_A = '11111111-1111-4111-8111-111111111111';
 const LISTING_B = '22222222-2222-4222-8222-222222222222';
@@ -122,5 +122,46 @@ describe('mergeRepeatEnquiry (US-513)', () => {
     expect(update.form_data).toEqual({ bedrooms: '4', condition: 'good', yearBuilt: '1990' });
     expect(activity?.content).toBe('Updated answers: bedrooms, yearBuilt');
     expect(activity?.metadata).toMatchObject({ changed_answers: ['bedrooms', 'yearBuilt'], source: 'website' });
+  });
+});
+
+// US-543
+describe('fillVisitorId', () => {
+  const VISITOR = '33333333-3333-4333-8333-333333333333';
+  /** One lead row, updated only where the filters match, as PostgREST does. */
+  const table = (row: { id: string; visitor_id: string | null }, error: { message: string } | null = null) => ({
+    from: () => ({
+      update: (values: { visitor_id: string }) => ({
+        eq: (_c: 'id', id: string) => ({
+          is: async (column: 'visitor_id', value: null) => {
+            if (!error && row.id === id && row[column] === value) Object.assign(row, values);
+            return { error };
+          },
+        }),
+      }),
+    }),
+  });
+
+  it('sets the visitor id on a lead that had none', async () => {
+    const row = { id: 'lead', visitor_id: null };
+    expect(await fillVisitorId(table(row), 'lead', VISITOR)).toBeNull();
+    expect(row.visitor_id).toBe(VISITOR);
+  });
+
+  it('keeps the one the lead came with', async () => {
+    const row = { id: 'lead', visitor_id: 'first' };
+    await fillVisitorId(table(row), 'lead', VISITOR);
+    expect(row.visitor_id).toBe('first');
+  });
+
+  it('does nothing for a repeat with no visitor id', async () => {
+    const row = { id: 'lead', visitor_id: null };
+    await fillVisitorId(table(row), 'lead', undefined);
+    expect(row.visitor_id).toBeNull();
+  });
+
+  it('says why rather than throwing when it cannot', async () => {
+    const row = { id: 'lead', visitor_id: null };
+    expect(await fillVisitorId(table(row, { message: 'no column' }), 'lead', VISITOR)).toBe('no column');
   });
 });

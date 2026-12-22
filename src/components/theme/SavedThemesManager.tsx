@@ -176,7 +176,7 @@ export function SavedThemesManager({ currentTheme, onApplyTheme }: SavedThemesMa
             <Palette className="w-12 h-12 mx-auto mb-3 opacity-50" />
             <p className="text-sm">No saved themes yet</p>
             <p className="text-xs mt-1">
-              Customize a theme and click "Save Current" to create your first saved theme
+              Customize a theme and click &quot;Save Current&quot; to create your first saved theme
             </p>
           </div>
         ) : (

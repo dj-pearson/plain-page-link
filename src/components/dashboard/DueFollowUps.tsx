@@ -13,28 +13,42 @@ import { Link } from 'react-router-dom';
 import { CheckSquare, CalendarClock } from 'lucide-react';
 import { isPast } from '@/lib/dateFormat';
 import { formatDistanceToNowWithSuffix } from '@/lib/relativeTime';
-import { useDueLeadTasks, useLeadActivities, type DueLeadTask } from '@/hooks/useLeadActivities';
-import { taskDueAt } from '@/lib/localDate';
+import { useDueLeadTasks, type DueLeadTask } from '@/hooks/useDueLeadTasks';
+import { useLeadActivities } from '@/hooks/useLeadActivities';
+import { useAgentTimeZone } from '@/hooks/useAgentTimeZone';
+import { agentTaskDueAt } from '@/lib/agentDate';
+import { dealPath } from '@/lib/dealPath';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { SectionLoadError } from './SectionLoadError';
 import { CopyReviewLink } from './CopyReviewLink';
 
-/** Where a task's person is, and what to call them. A review task belongs to a deal. */
+/**
+ * Where a task's person is, and what to call them. A task on an open deal opens
+ * the deal; the pipeline shows only open ones, so after that it is the client.
+ */
 function subjectOf(task: DueLeadTask): { to: string; name: string } {
   if (!task.deal_id) {
     return { to: `/dashboard/leads?lead=${task.lead_id}`, name: task.leads?.name ?? 'Lead' };
   }
   const client = task.deals?.contacts;
+  const isOpen = task.deals?.status === 'open';
+  const name = client
+    ? [client.first_name, client.last_name].filter(Boolean).join(' ')
+    : isOpen
+      ? 'Client removed'
+      : 'Closed deal';
+  if (isOpen) return { to: dealPath({ id: task.deal_id, side: task.deals!.side }), name };
   return {
     to: client ? `/dashboard/clients?client=${task.deals?.contact_id}` : '/dashboard/pipeline',
-    name: client ? [client.first_name, client.last_name].filter(Boolean).join(' ') : 'Closed deal',
+    name,
   };
 }
 
 export function DueFollowUps() {
   const { data: tasks = [], isLoading, isError, refetch } = useDueLeadTasks();
+  const { timeZone } = useAgentTimeZone();
   const { completeTask, completeDealTask, completingTaskId } = useLeadActivities(undefined);
 
   // US-590: a failed query is not "nothing due". Rendering nothing here told
@@ -63,7 +77,7 @@ export function DueFollowUps() {
   if (isLoading || tasks.length === 0) return null;
 
   const overdue = tasks.filter((t) => {
-    const due = taskDueAt(t.task_due_date);
+    const due = agentTaskDueAt(t.task_due_date, timeZone);
     return due !== null && isPast(due);
   });
 
@@ -82,7 +96,7 @@ export function DueFollowUps() {
       </CardHeader>
       <CardContent className="space-y-2">
         {tasks.slice(0, 8).map((task) => {
-          const due = taskDueAt(task.task_due_date);
+          const due = agentTaskDueAt(task.task_due_date, timeZone);
           const late = due ? isPast(due) : false;
           const title = task.title || 'Follow up';
           const subject = subjectOf(task);

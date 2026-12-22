@@ -352,7 +352,7 @@ export function SampleDataManager() {
               }}
             />
             <p className="text-sm text-muted-foreground">
-              Enter a username (e.g. "johnsmith") or email address to look up the user
+              Enter a username (e.g. &quot;johnsmith&quot;) or email address to look up the user
             </p>
           </div>
 

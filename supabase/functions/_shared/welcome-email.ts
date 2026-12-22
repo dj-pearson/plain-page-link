@@ -26,9 +26,11 @@
  *
  * This is a transactional message (it confirms an account the recipient just
  * created), so it carries no List-Unsubscribe header; the footer says why it
- * was sent.
+ * was sent, and carries the same postal address as the marketing emails
+ * (US-689).
  */
 import { escapeHtml } from './email.ts';
+import { postalAddress } from './marketing-unsubscribe.ts';
 
 export interface WelcomeEmailInput {
   /** full_name, or the username when there is none. Agent-written: escaped here. */
@@ -89,6 +91,7 @@ export function welcomeSteps(isLive: boolean): WelcomeStep[] {
 export function buildWelcomeEmail(input: WelcomeEmailInput): WelcomeEmail {
   const site = input.siteUrl.replace(/\/+$/, '');
   const isLive = input.isPublished === true;
+  const address = postalAddress();
   const profileUrl = `${site}/${encodeURIComponent(input.username)}`;
   const dashboardUrl = `${site}/dashboard`;
   const steps = welcomeSteps(isLive);
@@ -117,6 +120,7 @@ export function buildWelcomeEmail(input: WelcomeEmailInput): WelcomeEmail {
     '',
     '--',
     'You are getting this email because you created an AgentBio account.',
+    ...(address ? [`AgentBio, ${address}`] : []),
   ].join('\n');
 
   const e = escapeHtml;
@@ -142,7 +146,7 @@ export function buildWelcomeEmail(input: WelcomeEmailInput): WelcomeEmail {
 <p style="margin:12px 0 28px;"><a href="${e(dashboardUrl)}" style="display:inline-block;background:#1f2933;color:#ffffff;padding:12px 24px;border-radius:8px;font-size:15px;font-weight:700;text-decoration:none;">Open your dashboard</a></p>
 <p style="margin:0 0 6px;font-size:15px;line-height:1.6;">Questions? Email <a href="mailto:support@agentbio.net" style="color:#1d4ed8;">support@agentbio.net</a>.</p>
 <p style="margin:0;font-size:15px;line-height:1.6;">The AgentBio team</p>
-<p style="margin:28px 0 0;font-size:12px;line-height:1.5;color:#52606d;">You are getting this email because you created an AgentBio account.</p>
+<p style="margin:28px 0 0;font-size:12px;line-height:1.5;color:#52606d;">You are getting this email because you created an AgentBio account.${address ? `<br>AgentBio, ${e(address)}` : ''}</p>
 </div>
 </body></html>`;
 

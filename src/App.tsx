@@ -102,6 +102,7 @@ const Leads = lazy(() => import('./pages/dashboard/Leads'));
 const Pipeline = lazy(() => import('./pages/dashboard/Pipeline'));
 const Clients = lazy(() => import('./pages/dashboard/Clients'));
 const OpenHouses = lazy(() => import('./pages/dashboard/OpenHouses'));
+const OpenHousePrint = lazy(() => import('./pages/dashboard/OpenHousePrint'));
 const Profile = lazy(() => import('./pages/dashboard/Profile'));
 const Theme = lazy(() => import('./pages/dashboard/Theme'));
 const Links = lazy(() => import('./pages/dashboard/Links'));
@@ -373,6 +374,19 @@ function App() {
                 }
               />
 
+              {/* US-720: outside the layout, so only the sheet is printed. */}
+              <Route
+                path="/dashboard/open-houses/:openHouseId/print"
+                element={
+                  <RouteErrorBoundary
+                    section="Print"
+                    backPath="/dashboard/open-houses"
+                    backLabel="Open Houses"
+                  >
+                    <OpenHousePrint />
+                  </RouteErrorBoundary>
+                }
+              />
               <Route
                 path="/dashboard"
                 element={
@@ -486,7 +500,13 @@ function App() {
         </Suspense>
       </LazyLoadErrorBoundary>
 
-      <Toaster position="top-right" richColors />
+      {/* A dialog switches off taps on everything outside it, which would leave a
+          toast's Undo dead while one is open (US-716). */}
+      <Toaster
+        position="top-right"
+        richColors
+        toastOptions={{ className: 'pointer-events-auto' }}
+      />
 
       {/* Accessibility widget for user preferences (WCAG 1.4.4, 1.4.3, 2.3.3) */}
       <AccessibilityWidget />

@@ -27,10 +27,13 @@
  * is a bearer credential and is only ever put in the email. Files are removed
  * once file_expires_at passes ({@link purgeExpiredExports}).
  *
- * The document is written a page at a time (writeExportDocument, US-576), so
- * a large account's export no longer holds every section's rows, a decrypted
- * copy and the serialised string in memory together. The file is still
- * uploaded in one request; streaming the upload is the next slice of US-405.
+ * The document is written a page at a time (US-576). A small one is uploaded
+ * whole; one that outgrows STREAM_AFTER_CHARS is sent to storage as it is
+ * written, so only a page of it is ever held (US-583). Whether the
+ * self-hosted storage takes a body of unknown length could not be checked
+ * from here, so a streamed file counts only once storage reports the size
+ * that was sent. Refused, stalled or the wrong size, the export is written
+ * again and uploaded whole, as every export was before.
  *
  * Free of Deno globals and esm.sh runtime imports so vitest can run it.
  */
@@ -38,11 +41,16 @@
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import {
   ExportIncompleteError,
+  exportDocumentChunks,
+  exportDownloadStream,
+  startExportDownload,
+  STREAM_AFTER_CHARS,
   supabaseExportReader,
   writeExportDocument,
   type Decrypt,
   type ExportReader,
   type ExportSubject,
+  type ExportSummary,
 } from './gdpr-export.ts';
 import { escapeHtml, type EmailOptions, type SendEmailResult } from './email.ts';
 
@@ -53,6 +61,8 @@ export const EXPORT_LINK_TTL_SECONDS = 7 * 24 * 60 * 60;
 export const MAX_EXPORTS_PER_RUN = 3;
 /** A 'processing' row older than this belongs to a run that died. */
 export const STALE_PROCESSING_MS = 60 * 60 * 1000;
+/** A streamed upload that takes longer than this is given up on. */
+export const STREAM_UPLOAD_TIMEOUT_MS = 5 * 60 * 1000;
 /** Stop retrying a request this long after it was made. */
 export const GIVE_UP_AFTER_MS = 24 * 60 * 60 * 1000;
 
@@ -77,6 +87,10 @@ export interface ExportQueueStore {
   decrypt: Decrypt;
   /** Stores the document, given as its text in order. */
   upload(path: string, chunks: string[]): Promise<void>;
+  /** Stores the document as it is produced, replacing any file at `path`. */
+  uploadStream(path: string, body: ReadableStream<Uint8Array>): Promise<void>;
+  /** The size in bytes storage reports for a file, or null when it does not say. */
+  storedSize(path: string): Promise<number | null>;
   signedUrl(path: string, expiresInSeconds: number): Promise<string>;
   complete(id: string, path: string, expiresAt: string, now: string): Promise<void>;
   /** Back to 'pending' for the next run, with the reason it did not finish. */
@@ -94,6 +108,9 @@ export interface ExportQueueOptions {
   now: Date;
   siteUrl: string;
   maxPerRun?: number;
+  /** Characters held before the upload is streamed. */
+  streamAfter?: number;
+  streamTimeoutMs?: number;
 }
 
 export interface ExportQueueReport {
@@ -152,6 +169,91 @@ export function exportFailedEmail(to: string, siteUrl: string): EmailOptions {
   };
 }
 
+/**
+ * Sends `head` and the rest of the document to storage as it is written.
+ * Resolves only once storage holds exactly the bytes that were sent. Throws
+ * ExportIncompleteError when a section could not be read, and any other error
+ * when the upload itself did not work.
+ */
+async function streamToStorage(
+  store: ExportQueueStore,
+  path: string,
+  head: string,
+  rest: AsyncGenerator<string, ExportSummary, void>,
+  timeoutMs: number
+): Promise<ExportSummary> {
+  let summary: ExportSummary | null = null;
+  let readError: unknown = null;
+  const source = exportDownloadStream(head, rest, (outcome) => {
+    if (outcome.ok === true) summary = outcome.summary;
+    else if (!('cancelled' in outcome)) readError = outcome.error;
+  }).getReader();
+
+  let sent = 0;
+  let abort: (reason: Error) => void = () => undefined;
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      abort = (reason) => {
+        controller.error(reason);
+        void source.cancel(reason).catch(() => undefined);
+      };
+    },
+    async pull(controller) {
+      const { done, value } = await source.read();
+      if (done || !value) return controller.close();
+      sent += value.byteLength;
+      controller.enqueue(value);
+    },
+    cancel: (reason) => source.cancel(reason),
+  });
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      store.uploadStream(path, body),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`no answer in ${timeoutMs / 1000} seconds`)), timeoutMs);
+      }),
+    ]);
+  } catch (error) {
+    abort(error instanceof Error ? error : new Error(String(error)));
+    // What stopped the upload was the read, so uploading again would not help.
+    throw readError instanceof ExportIncompleteError ? readError : error;
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!summary) throw new Error('storage answered before the whole file was sent');
+  const stored = await store.storedSize(path);
+  if (stored !== sent) throw new Error(`sent ${sent} bytes, storage holds ${stored ?? 'an unknown number'}`);
+  return summary;
+}
+
+/** Writes the export into the bucket, holding as little of it as storage allows. */
+async function writeToStorage(
+  store: ExportQueueStore,
+  path: string,
+  subject: ExportSubject,
+  opts: ExportQueueOptions
+): Promise<ExportSummary> {
+  const chunks = exportDocumentChunks(store.reader, subject, store.decrypt, { now: opts.now });
+  const start = await startExportDownload(chunks, opts.streamAfter ?? STREAM_AFTER_CHARS);
+  if (start.kind === 'failed') throw start.error;
+  if (start.kind === 'complete') {
+    await store.upload(path, [start.body]);
+    return start.summary;
+  }
+  try {
+    const timeoutMs = opts.streamTimeoutMs ?? STREAM_UPLOAD_TIMEOUT_MS;
+    return await streamToStorage(store, path, start.head, start.rest, timeoutMs);
+  } catch (error) {
+    if (error instanceof ExportIncompleteError) throw error;
+    console.warn(`[gdpr-export] streamed upload did not work, uploading the file whole: ${errorText(error)}`);
+  }
+  const written = await writeExportDocument(store.reader, subject, store.decrypt, opts.now);
+  await store.upload(path, written.chunks);
+  return { counts: written.counts, truncated: written.truncated };
+}
+
 async function buildAndDeliver(
   store: ExportQueueStore,
   request: QueuedExport,
@@ -161,11 +263,8 @@ async function buildAndDeliver(
   if (!subject) throw new PermanentExportError('The account no longer exists.');
   if (!subject.email) throw new PermanentExportError('The account has no email address to send the link to.');
 
-  // Written a page at a time, so the largest accounts do not hold every
-  // section's rows, a decrypted copy and the serialised string at once.
-  const written = await writeExportDocument(store.reader, subject, store.decrypt, opts.now);
   const path = exportObjectPath(request);
-  await store.upload(path, written.chunks);
+  const written = await writeToStorage(store, path, subject, opts);
 
   const link = await store.signedUrl(path, EXPORT_LINK_TTL_SECONDS);
   const expiresAt = new Date(opts.now.getTime() + EXPORT_LINK_TTL_SECONDS * 1000);
@@ -438,6 +537,23 @@ export function supabaseExportQueueStore(
         upsert: true,
       });
       if (error) throw new Error(`storing the export: ${error.message}`);
+    },
+    async uploadStream(path, body) {
+      const { error } = await bucket().upload(path, body, {
+        contentType: 'application/json',
+        upsert: true,
+        // fetch refuses a streamed body without it.
+        duplex: 'half',
+      });
+      if (error) throw new Error(`storing the export: ${error.message}`);
+    },
+    async storedSize(path) {
+      const slash = path.lastIndexOf('/');
+      const name = path.slice(slash + 1);
+      const { data, error } = await bucket().list(path.slice(0, slash), { search: name });
+      if (error) throw new Error(`checking the stored export: ${error.message}`);
+      const size = (data ?? []).find((file) => file.name === name)?.metadata?.size;
+      return typeof size === 'number' ? size : null;
     },
     async signedUrl(path, expiresInSeconds) {
       const filename = `agentbio-data-export-${path.split('/').pop()}`;

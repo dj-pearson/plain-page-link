@@ -77,6 +77,7 @@ export type Database = {
         Row: {
           deleted_at: string;
           error_detail: string | null;
+          files_removed_at: string | null;
           gdpr_request_id: string | null;
           id: string;
           requested_at: string | null;
@@ -87,6 +88,7 @@ export type Database = {
         Insert: {
           deleted_at?: string;
           error_detail?: string | null;
+          files_removed_at?: string | null;
           gdpr_request_id?: string | null;
           id?: string;
           requested_at?: string | null;
@@ -97,6 +99,7 @@ export type Database = {
         Update: {
           deleted_at?: string;
           error_detail?: string | null;
+          files_removed_at?: string | null;
           gdpr_request_id?: string | null;
           id?: string;
           requested_at?: string | null;
@@ -521,6 +524,96 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: 'api_keys_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      appointments: {
+        Row: {
+          contact_id: string | null;
+          created_at: string;
+          deal_id: string | null;
+          ends_at: string;
+          id: string;
+          kind: string;
+          lead_id: string | null;
+          listing_id: string | null;
+          location: string | null;
+          notes: string | null;
+          sequence: number;
+          starts_at: string;
+          status: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          contact_id?: string | null;
+          created_at?: string;
+          deal_id?: string | null;
+          ends_at: string;
+          id?: string;
+          kind: string;
+          lead_id?: string | null;
+          listing_id?: string | null;
+          location?: string | null;
+          notes?: string | null;
+          sequence?: number;
+          starts_at: string;
+          status?: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          contact_id?: string | null;
+          created_at?: string;
+          deal_id?: string | null;
+          ends_at?: string;
+          id?: string;
+          kind?: string;
+          lead_id?: string | null;
+          listing_id?: string | null;
+          location?: string | null;
+          notes?: string | null;
+          sequence?: number;
+          starts_at?: string;
+          status?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'appointments_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'appointments_deal_id_fkey';
+            columns: ['deal_id'];
+            isOneToOne: false;
+            referencedRelation: 'deals';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'appointments_lead_id_fkey';
+            columns: ['lead_id'];
+            isOneToOne: false;
+            referencedRelation: 'leads';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'appointments_listing_id_fkey';
+            columns: ['listing_id'];
+            isOneToOne: false;
+            referencedRelation: 'listings';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'appointments_user_id_fkey';
             columns: ['user_id'];
             isOneToOne: false;
             referencedRelation: 'users';
@@ -1215,6 +1308,7 @@ export type Database = {
       };
       contact_interactions: {
         Row: {
+          appointment_id: string | null;
           contact_id: string;
           created_at: string;
           id: string;
@@ -1224,6 +1318,7 @@ export type Database = {
           user_id: string;
         };
         Insert: {
+          appointment_id?: string | null;
           contact_id: string;
           created_at?: string;
           id?: string;
@@ -1233,6 +1328,7 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          appointment_id?: string | null;
           contact_id?: string;
           created_at?: string;
           id?: string;
@@ -1242,6 +1338,13 @@ export type Database = {
           user_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: 'contact_interactions_appointment_id_fkey';
+            columns: ['appointment_id'];
+            isOneToOne: false;
+            referencedRelation: 'appointments';
+            referencedColumns: ['id'];
+          },
           {
             foreignKeyName: 'contact_interactions_contact_id_fkey';
             columns: ['contact_id'];
@@ -1331,6 +1434,84 @@ export type Database = {
           },
         ];
       };
+      contact_leads: {
+        Row: {
+          contact_id: string;
+          created_at: string;
+          id: string;
+          lead_id: string;
+          user_id: string;
+        };
+        Insert: {
+          contact_id: string;
+          created_at?: string;
+          id?: string;
+          lead_id: string;
+          user_id: string;
+        };
+        Update: {
+          contact_id?: string;
+          created_at?: string;
+          id?: string;
+          lead_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'contact_leads_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'contact_leads_lead_id_fkey';
+            columns: ['lead_id'];
+            isOneToOne: false;
+            referencedRelation: 'leads';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'contact_leads_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      contact_touch_defaults: {
+        Row: {
+          created_at: string;
+          days: number | null;
+          id: string;
+          relationship: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          days?: number | null;
+          id?: string;
+          relationship: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          days?: number | null;
+          id?: string;
+          relationship?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'contact_touch_defaults_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       contacts: {
         Row: {
           address: string | null;
@@ -1354,11 +1535,14 @@ export type Database = {
           phone_hash: string | null;
           preferred_contact: string | null;
           referred_by: string | null;
+          referred_by_contact_id: string | null;
           relationship: string;
           source: string | null;
           state: string | null;
           tags: string[];
           touch_frequency_days: number | null;
+          touch_never: boolean;
+          touch_spread_from: string | null;
           updated_at: string;
           user_id: string;
           zip_code: string | null;
@@ -1385,11 +1569,14 @@ export type Database = {
           phone_hash?: string | null;
           preferred_contact?: string | null;
           referred_by?: string | null;
+          referred_by_contact_id?: string | null;
           relationship?: string;
           source?: string | null;
           state?: string | null;
           tags?: string[];
           touch_frequency_days?: number | null;
+          touch_never?: boolean;
+          touch_spread_from?: string | null;
           updated_at?: string;
           user_id: string;
           zip_code?: string | null;
@@ -1416,11 +1603,14 @@ export type Database = {
           phone_hash?: string | null;
           preferred_contact?: string | null;
           referred_by?: string | null;
+          referred_by_contact_id?: string | null;
           relationship?: string;
           source?: string | null;
           state?: string | null;
           tags?: string[];
           touch_frequency_days?: number | null;
+          touch_never?: boolean;
+          touch_spread_from?: string | null;
           updated_at?: string;
           user_id?: string;
           zip_code?: string | null;
@@ -1431,6 +1621,13 @@ export type Database = {
             columns: ['lead_id'];
             isOneToOne: false;
             referencedRelation: 'leads';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'contacts_referred_by_contact_id_fkey';
+            columns: ['referred_by_contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
             referencedColumns: ['id'];
           },
           {
@@ -9685,6 +9882,10 @@ export type Database = {
         Args: { _deal_id: string; _time_zone: string };
         Returns: boolean;
       };
+      add_deal_task: {
+        Args: { p_deal_id: string; p_due_at: string; p_title: string };
+        Returns: string;
+      };
       analytics_summary: {
         Args: { p_since: string; p_tz?: string; p_until?: string };
         Returns: Json;
@@ -9734,6 +9935,10 @@ export type Database = {
       };
       cancel_account_deletion: {
         Args: { p_cancel_reason?: string; p_user_id: string };
+        Returns: boolean;
+      };
+      carry_client_email_records: {
+        Args: { p_email_from_removed: boolean; p_keep_id: string; p_remove_id: string };
         Returns: boolean;
       };
       check_feature_limit: {
@@ -10013,6 +10218,7 @@ export type Database = {
         Args: { _user_id: string };
         Returns: Json;
       };
+      has_copied_link: { Args: Record<PropertyKey, never>; Returns: boolean };
       has_role: {
         Args: { _role: Database['public']['Enums']['app_role']; _user_id: string };
         Returns: boolean;
@@ -10056,6 +10262,7 @@ export type Database = {
       };
       is_link_agent_url: { Args: { p_url: string }; Returns: boolean };
       is_mfa_locked: { Args: { p_user_id: string }; Returns: boolean };
+      is_reserved_username: { Args: { _username: string }; Returns: boolean };
       is_team_admin: {
         Args: { p_team_id: string; p_user_id: string };
         Returns: boolean;
@@ -10064,9 +10271,19 @@ export type Database = {
         Args: { p_team_id: string; p_user_id: string };
         Returns: boolean;
       };
+      latest_contact_touch: { Args: { _contact_id: string }; Returns: string };
+      lead_activity_is_touch: {
+        Args: { _activity_type: string; _metadata: Json };
+        Returns: boolean;
+      };
+      lead_listing_view_counts: {
+        Args: { p_lead_ids: string[] };
+        Returns: Record<string, unknown>[];
+      };
       lead_stats: {
         Args: {
           p_assignee?: string;
+          p_include_assigned?: boolean;
           p_lead_type?: string;
           p_search?: string;
           p_since?: string;
@@ -10214,8 +10431,17 @@ export type Database = {
         Returns: string;
       };
       match_city_key: { Args: { _city: string }; Returns: string[] };
+      merge_contacts: {
+        Args: { p_keep_id: string; p_remove_id: string; p_take?: string[] };
+        Returns: Json;
+      };
       normalize_agent_url: { Args: { p_url: string }; Returns: string };
+      open_house_sign_in_ended: {
+        Args: { _open_house_id: string };
+        Returns: boolean;
+      };
       parse_listing_price: { Args: { _price: string }; Returns: number[] };
+      parse_price_range: { Args: { _range: string }; Returns: number[] };
       plan_limit: { Args: { _key: string; _user_id: string }; Returns: number };
       plan_limit_label: { Args: { _key: string }; Returns: string };
       plan_usage: {
@@ -10327,6 +10553,7 @@ export type Database = {
         Returns: number;
       };
       stop_workflow_run: { Args: { p_run_id: string }; Returns: boolean };
+      suggested_touch_days: { Args: { _relationship: string }; Returns: number };
       top_listings: {
         Args: { p_limit?: number; p_since: string };
         Returns: Record<string, unknown>[];
@@ -10336,6 +10563,10 @@ export type Database = {
         Returns: Record<string, unknown>[];
       };
       turn_off_setup_tips: { Args: { p_user_id: string }; Returns: undefined };
+      unlink_client_enquiry: {
+        Args: { p_contact_id: string; p_lead_id: string };
+        Returns: boolean;
+      };
       update_autofix_rule_stats: {
         Args: { p_rule_id: string; p_success: boolean };
         Returns: undefined;

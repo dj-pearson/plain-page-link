@@ -1,17 +1,25 @@
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/useAuthStore';
-import { Home, LogOut, Shield, Copy, Check, Share2 } from 'lucide-react';
+import { Home, LogOut, QrCode, Shield, Copy, Check, Share2 } from 'lucide-react';
 import { MobileNav } from '@/components/mobile/MobileNav';
 import { NotificationBell } from '@/components/ui/notification-bell';
 import { Badge } from '@/components/ui/badge';
 import { SkipLink } from '@/components/SkipLink';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { logger } from '@/lib/logger';
 import { recordFirstLinkCopied } from '@/lib/activation';
 import { PRIMARY_NAV } from '@/config/dashboard-nav';
 import { useAvatarAppIconBackfill } from '@/hooks/useAvatarAppIconBackfill';
+import { LazyModal } from '@/components/profile/LazyModal';
+import { readHeldSignInsFlag } from '@/lib/heldSignInsFlag';
+import { useSecondFactorCheck } from '@/hooks/useSecondFactorCheck';
+
+const PageQrDialog = lazy(() => import('@/components/qr/PageQrDialog'));
+const SecondFactorNotice = lazy(() => import('@/components/auth/mfa/SecondFactorNotice'));
+// Only on a device that ran the kiosk without a signal (US-719).
+const HeldSignInsNotice = lazy(() => import('@/components/openHouses/HeldSignInsNotice'));
 
 export default function DashboardLayout() {
   const location = useLocation();
@@ -21,8 +29,17 @@ export default function DashboardLayout() {
   const role = useAuthStore((s) => s.role);
   const { toast } = useToast();
   const [copied, setCopied] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
   // Pre-US-481 photos get their home-screen icons on the first visit (US-492).
   useAvatarAppIconBackfill(profile?.id, profile?.avatar_url);
+
+  const secondFactorNeeded = useSecondFactorCheck();
+
+  // Read once: the notice keeps itself up to date and goes when there are none.
+  const [hasHeldSignIns] = useState(() => {
+    const { waiting, lost } = readHeldSignInsFlag();
+    return waiting > 0 || lost > 0;
+  });
 
   const isActive = (path: string) => {
     return location.pathname === path;
@@ -190,6 +207,16 @@ export default function DashboardLayout() {
                       <Share2 className="h-4 w-4" />
                     )}
                   </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setQrOpen(true)}
+                    className="gap-2 p-2 min-h-[44px] min-w-[44px] md:min-h-0 md:px-3"
+                    aria-label="QR code for your page"
+                  >
+                    <QrCode className="h-4 w-4" aria-hidden="true" />
+                    <span className="hidden lg:inline">QR code</span>
+                  </Button>
                 </>
               )}
               <Link
@@ -229,9 +256,29 @@ export default function DashboardLayout() {
           className="p-4 sm:px-5 sm:pt-5 md:p-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6"
           tabIndex={-1}
         >
+          {secondFactorNeeded && (
+            <Suspense fallback={null}>
+              <SecondFactorNotice />
+            </Suspense>
+          )}
+          {hasHeldSignIns && (
+            <Suspense fallback={null}>
+              <HeldSignInsNotice />
+            </Suspense>
+          )}
           <Outlet />
         </main>
       </div>
+
+      {qrOpen && profile?.username && (
+        <LazyModal onClose={() => setQrOpen(false)}>
+          <PageQrDialog
+            username={profile.username}
+            isPublished={profile.is_published === true}
+            onClose={() => setQrOpen(false)}
+          />
+        </LazyModal>
+      )}
 
       {/* Mobile Bottom Navigation */}
       <MobileNav />

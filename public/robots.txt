@@ -17,36 +17,47 @@ Disallow: /api/
 Sitemap: https://agentbio.net/sitemap.xml
 Sitemap: https://agentbio.net/sitemap-profiles.xml
 
-# AI Search Crawlers - ALLOW (for citation and search results)
+# AI Search Crawlers - ALLOW (for citation and search results).
+# A bot that finds its own group ignores the * group, so each repeats /api/ (US-530).
 User-agent: GPTBot
 Allow: /
+Disallow: /api/
 
 User-agent: ChatGPT-User
 Allow: /
+Disallow: /api/
 
 User-agent: OAI-SearchBot
 Allow: /
+Disallow: /api/
 
 User-agent: ClaudeBot
 Allow: /
+Disallow: /api/
 
 User-agent: PerplexityBot
 Allow: /
+Disallow: /api/
 
 User-agent: Google-Extended
 Allow: /
+Disallow: /api/
 
 User-agent: Googlebot
 Allow: /
+Disallow: /api/
 
 User-agent: Bingbot
 Allow: /
+Disallow: /api/
 
 User-agent: Amazonbot
 Allow: /
+Disallow: /api/
 
 User-agent: Applebot-Extended
 Allow: /
+Disallow: /api/
 
 # Block AI training-only bots (not search/citation bots)
 User-agent: CCBot

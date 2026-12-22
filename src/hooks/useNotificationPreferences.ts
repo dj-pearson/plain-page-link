@@ -15,19 +15,18 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import { fetchOwnProfile } from '@/lib/ownProfile';
 import type { Json } from '@/integrations/supabase/types';
 import { agentTimeZoneKey, useAgentTimeZone } from '@/hooks/useAgentTimeZone';
+import {
+  DEFAULT_DIGEST_LOCAL_HOUR,
+  DIGEST_HOUR_CHOICES,
+} from '../../supabase/functions/_shared/digest-hour';
 
 export type LeadNotificationMode = 'instant' | 'daily_digest' | 'off';
 
 /** The morning email (US-230): read by scheduled-maintenance/digests.ts. */
 export type DigestMode = 'daily' | 'weekly' | 'off';
 
-/**
- * The local hours an agent may choose for the morning email (US-518). Mirrors
- * DIGEST_HOUR_CHOICES in scheduled-maintenance/digests.ts, which ignores any
- * other value; 7 is the job's default (DIGEST_LOCAL_HOUR).
- */
-export const DIGEST_HOUR_CHOICES = [5, 6, 7, 8, 9, 10] as const;
-export const DEFAULT_DIGEST_HOUR = 7;
+/** The hours the job itself accepts and falls back to (US-518, US-528). */
+export { DIGEST_HOUR_CHOICES };
 
 /** How long a new lead may sit unanswered before it counts as overdue. */
 export const DEFAULT_SLA_HOURS = 2;
@@ -36,7 +35,7 @@ export interface NotificationPreferences {
   leads: LeadNotificationMode;
   sla_hours: number;
   digest: DigestMode;
-  /** The morning email's local hour (US-518); absent = DEFAULT_DIGEST_HOUR. */
+  /** The morning email's local hour (US-518); absent = DEFAULT_DIGEST_LOCAL_HOUR. */
   digest_hour?: number;
   /** Setup emails in the first two weeks (US-702); only 'off' stops them. */
   setup_tips?: 'on' | 'off';
@@ -140,5 +139,5 @@ export function digestHourOf(preferences: { digest_hour?: unknown }): number {
   const hour = preferences.digest_hour;
   return typeof hour === 'number' && (DIGEST_HOUR_CHOICES as readonly number[]).includes(hour)
     ? hour
-    : DEFAULT_DIGEST_HOUR;
+    : DEFAULT_DIGEST_LOCAL_HOUR;
 }

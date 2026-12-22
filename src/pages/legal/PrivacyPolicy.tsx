@@ -60,9 +60,10 @@ export default function PrivacyPolicy() {
             <section>
               <h2 className="text-2xl font-semibold mb-4">1. Introduction</h2>
               <p className="mb-4">
-                AgentBio.net ("we," "us," "our," or "Platform") respects your privacy and is
-                committed to protecting your personal information. This Privacy Policy explains how
-                we collect, use, disclose, and safeguard your information when you use our platform.
+                AgentBio.net (&quot;we,&quot; &quot;us,&quot; &quot;our,&quot; or
+                &quot;Platform&quot;) respects your privacy and is committed to protecting your
+                personal information. This Privacy Policy explains how we collect, use, disclose,
+                and safeguard your information when you use our platform.
               </p>
               <p className="mb-4">
                 By using AgentBio.net, you agree to the collection and use of information in
@@ -238,8 +239,7 @@ export default function PrivacyPolicy() {
                   management, fraud detection)
                 </li>
                 <li>
-                  <strong>Email Services:</strong> SendGrid or similar (transactional and marketing
-                  emails)
+                  <strong>Email Services:</strong> Resend (transactional and marketing emails)
                 </li>
                 <li>
                   <strong>Cloud Hosting:</strong> AWS, Google Cloud, or similar (data storage and
@@ -299,16 +299,21 @@ export default function PrivacyPolicy() {
                 communications. All marketing emails include:
               </p>
               <ul className="list-disc pl-6 mb-4 space-y-2">
-                <li>Clear identification as an advertisement</li>
+                <li>The reason you are receiving it</li>
                 <li>Our valid physical postal address</li>
                 <li>A clear and conspicuous unsubscribe mechanism</li>
-                <li>Accurate "From" and subject line information</li>
+                <li>Accurate &quot;From&quot; and subject line information</li>
               </ul>
               <p className="mb-4">You may opt out of marketing emails at any time by:</p>
               <ul className="list-disc pl-6 mb-4 space-y-2">
-                <li>Clicking the "Unsubscribe" link in any marketing email</li>
-                <li>Updating your preferences in your account settings</li>
-                <li>Emailing privacy@agentbio.net with "Unsubscribe" in the subject line</li>
+                <li>Clicking the &quot;Unsubscribe&quot; link in any marketing email</li>
+                <li>
+                  Turning off &quot;Setup tips&quot; in your account settings, which stops our
+                  emails about setting up your page
+                </li>
+                <li>
+                  Emailing privacy@agentbio.net with &quot;Unsubscribe&quot; in the subject line
+                </li>
               </ul>
               <p className="mb-4">
                 We will process opt-out requests within <strong>10 business days</strong>. Note that
@@ -327,7 +332,9 @@ export default function PrivacyPolicy() {
               <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li>Checking a clear consent checkbox</li>
                 <li>Providing your mobile phone number</li>
-                <li>Acknowledging that you're agreeing to receive automated marketing texts</li>
+                <li>
+                  Acknowledging that you&apos;re agreeing to receive automated marketing texts
+                </li>
                 <li>Understanding that consent is not required to purchase services</li>
               </ul>
               <p className="mb-4">If you opt in to SMS marketing:</p>
@@ -615,7 +622,7 @@ export default function PrivacyPolicy() {
                 improve our Platform.
               </p>
               <p className="mb-4">
-                Google's ability to use and share information collected by Google Analytics is
+                Google&apos;s ability to use and share information collected by Google Analytics is
                 restricted by the{' '}
                 <a
                   href="https://www.google.com/policies/privacy/partners/"
@@ -696,7 +703,7 @@ export default function PrivacyPolicy() {
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">11. Children's Privacy</h2>
+              <h2 className="text-2xl font-semibold mb-4">11. Children&apos;s Privacy</h2>
               <p className="mb-4">
                 AgentBio.net is not intended for individuals under 18 years of age. We do not
                 knowingly collect personal information from children under 18. If we learn we have
@@ -748,7 +755,7 @@ export default function PrivacyPolicy() {
                   Email notification at least <strong>30 days in advance</strong>
                 </li>
                 <li>Prominent notice on the Platform</li>
-                <li>Updated "Last Updated" date at the top of this policy</li>
+                <li>Updated &quot;Last Updated&quot; date at the top of this policy</li>
               </ul>
               <p className="mb-4">
                 Your continued use of the Platform after the effective date of changes constitutes
@@ -816,9 +823,7 @@ export default function PrivacyPolicy() {
               <ul className="list-disc pl-6 space-y-1 text-blue-900 dark:text-blue-100">
                 <li>We do NOT sell your personal information</li>
                 <li>Your profile is publicly displayed to showcase your professional services</li>
-                <li>
-                  We use trusted service providers (Stripe, SendGrid) bound by confidentiality
-                </li>
+                <li>We use trusted service providers (Stripe, Resend) bound by confidentiality</li>
                 <li>You can opt out of marketing emails and SMS at any time</li>
                 <li>
                   We comply with CCPA, Iowa CDPA, CAN-SPAM, TCPA, and data breach notification laws

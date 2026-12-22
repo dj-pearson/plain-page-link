@@ -18,10 +18,7 @@ export type TargetBuyer =
   | 'downsizer'
   | 'relocating';
 
-export type DescriptionStyle =
-  | 'luxury'
-  | 'family-friendly'
-  | 'investment';
+export type DescriptionStyle = 'luxury' | 'family-friendly' | 'investment';
 
 export interface PropertyFeature {
   id: string;
@@ -155,14 +152,4 @@ export const PROPERTY_FEATURES: PropertyFeature[] = [
   { id: 'new-windows', label: 'New Windows', category: 'upgrades' },
   { id: 'renovated', label: 'Recently Renovated', category: 'upgrades' },
   { id: 'wine-cellar', label: 'Wine Cellar', category: 'upgrades' },
-];
-
-// Power words for real estate
-export const POWER_WORDS = [
-  'stunning', 'impeccable', 'pristine', 'luxurious', 'spectacular',
-  'charming', 'elegant', 'sophisticated', 'custom', 'exquisite',
-  'immaculate', 'premier', 'exclusive', 'private', 'serene',
-  'spacious', 'bright', 'airy', 'meticulously', 'thoughtfully',
-  'coveted', 'sought-after', 'rare', 'unique', 'exceptional',
-  'breathtaking', 'magnificent', 'gorgeous', 'beautiful', 'picturesque'
 ];

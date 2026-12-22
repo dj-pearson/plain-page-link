@@ -139,18 +139,20 @@ export default function InstagramBioForRealtors() {
 
             <div className="max-w-4xl mx-auto grid md:grid-cols-3 gap-8">
               <div className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
-                <h3 className="text-xl font-light text-foreground mb-3">Can't Showcase Listings</h3>
+                <h3 className="text-xl font-light text-foreground mb-3">
+                  Can&apos;t Showcase Listings
+                </h3>
                 <p className="glass-body">
-                  Generic links can't display property photos, pricing, or details. Your followers
-                  have to leave Instagram to see what you're selling.
+                  Generic links can&apos;t display property photos, pricing, or details. Your
+                  followers have to leave Instagram to see what you&apos;re selling.
                 </p>
               </div>
 
               <div className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
                 <h3 className="text-xl font-light text-foreground mb-3">No Lead Capture</h3>
                 <p className="glass-body">
-                  Basic contact forms don't differentiate buyers from sellers or qualify leads.
-                  You're missing crucial information.
+                  Basic contact forms don&apos;t differentiate buyers from sellers or qualify leads.
+                  You&apos;re missing crucial information.
                 </p>
               </div>
 
@@ -159,8 +161,8 @@ export default function InstagramBioForRealtors() {
                   No Buyer Intent Detection
                 </h3>
                 <p className="glass-body">
-                  You can't tell if someone wants to buy, sell, or just browse. All leads look the
-                  same.
+                  You can&apos;t tell if someone wants to buy, sell, or just browse. All leads look
+                  the same.
                 </p>
               </div>
             </div>
@@ -394,7 +396,7 @@ function ExampleBio({ name, bio, why }: { name: string; bio: string; why: string
       <div className="mb-4">
         <h3 className="text-lg font-light text-foreground mb-2">{name}</h3>
         <div className="p-4 bg-background/50 rounded-lg border border-glass-border/50">
-          <p className="glass-body italic">"{bio}"</p>
+          <p className="glass-body italic">&quot;{bio}&quot;</p>
         </div>
       </div>
       <div className="flex items-start gap-2">

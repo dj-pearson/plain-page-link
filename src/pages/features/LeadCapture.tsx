@@ -99,8 +99,8 @@ export default function LeadCapture() {
             <div className="max-w-4xl mx-auto">
               <p className="text-base md:text-lg glass-body leading-relaxed">
                 <strong>
-                  AgentBio's lead capture forms help real estate agents qualify buyer and seller
-                  leads
+                  AgentBio&apos;s lead capture forms help real estate agents qualify buyer and
+                  seller leads
                 </strong>{' '}
                 with pre-built forms for buyer inquiries, seller leads, and home valuation requests.
                 Unlike generic contact forms, each form includes pre-qualification questions like
@@ -204,7 +204,7 @@ export default function LeadCapture() {
                     <li>• Just a name and email</li>
                     <li>• No budget information</li>
                     <li>• No timeline context</li>
-                    <li>• Can't prioritize leads</li>
+                    <li>• Can&apos;t prioritize leads</li>
                     <li>• Waste time on unqualified inquiries</li>
                   </ul>
                 </div>
@@ -267,7 +267,7 @@ export default function LeadCapture() {
               <StepCard
                 number={4}
                 title="Follow Up While They're Hot"
-                description="Call or text within minutes while they're still thinking about their search. Fast response = higher conversion."
+                description="Call or text within minutes while they're still thinking about their search."
               />
             </div>
           </div>
@@ -281,9 +281,10 @@ export default function LeadCapture() {
                 <span className="glass-heading">Automatic Lead Scoring: Hot, Warm, or Cold</span>
               </h2>
               <p className="text-xl glass-body max-w-3xl mx-auto">
-                Each lead gets a score from what it tells you: pre-approval, whether a timeline was
-                given, the kind of enquiry, whether a phone number was left, how much they wrote and
-                where they came from. It is a fixed set of rules, not a trained model.
+                Each lead gets a score from what it tells you: pre-approval, how soon they want to
+                move, the kind of enquiry, how many of your homes they looked at, whether a phone
+                number was left, how much they wrote and where they came from. It is a fixed set of
+                rules, not a trained model.
               </p>
             </header>
 
@@ -297,7 +298,7 @@ export default function LeadCapture() {
                 <h3 className="text-xl font-light text-foreground mb-3">Ready to Transact</h3>
                 <ul className="space-y-2 text-sm glass-body">
                   <li>• Pre-approved or cash</li>
-                  <li>• Gave a timeline</li>
+                  <li>• Wants to move soon</li>
                   <li>• Left a phone number</li>
                   <li>• Wrote about what they need</li>
                 </ul>
@@ -328,7 +329,7 @@ export default function LeadCapture() {
                 <h3 className="text-xl font-light text-foreground mb-3">Early Research</h3>
                 <ul className="space-y-2 text-sm glass-body">
                   <li>• Skipped the optional questions</li>
-                  <li>• No timeline given</li>
+                  <li>• No timeline, or just looking</li>
                   <li>• Little or no message</li>
                 </ul>
                 <p className="text-sm text-blue-700 mt-4 font-light">→ Check in later</p>
@@ -345,7 +346,7 @@ export default function LeadCapture() {
                 <span className="glass-heading">Frequently Asked Questions</span>
               </h2>
               <p className="text-xl glass-body max-w-3xl mx-auto">
-                Common questions about AgentBio's lead capture forms
+                Common questions about AgentBio&apos;s lead capture forms
               </p>
             </header>
 

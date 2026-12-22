@@ -515,7 +515,7 @@ export const CompetitorMatrix = () => {
           <CardHeader>
             <CardTitle>Top Opportunities</CardTitle>
             <CardDescription>
-              High-value keywords where competitors rank well and you don't
+              High-value keywords where competitors rank well and you don&apos;t
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -561,7 +561,9 @@ export const CompetitorMatrix = () => {
         <Card>
           <CardHeader>
             <CardTitle>Close Keyword Gaps</CardTitle>
-            <CardDescription>Keywords where you're close to outranking competitors</CardDescription>
+            <CardDescription>
+              Keywords where you&apos;re close to outranking competitors
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">

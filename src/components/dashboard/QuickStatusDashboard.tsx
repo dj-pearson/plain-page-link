@@ -11,12 +11,14 @@ import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
 import { logger } from '@/lib/logger';
+import { listingPriceText } from '@/lib/listingPrice';
 import { isListingStale, staleExplanation } from '@/lib/listingStaleness';
 
 interface Listing {
   id: string;
   title: string;
-  price: number;
+  /** listings.price, as the agent typed it. */
+  price: string;
   status: 'active' | 'pending' | 'sold' | 'draft';
   image?: string;
   updatedAt: string;
@@ -41,8 +43,7 @@ export function QuickStatusDashboard({
   const [updatingIds, setUpdatingIds] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState<'all' | 'active' | 'pending' | 'stale'>('all');
 
-  // One rule, shared with MobileListingCard, which used to apply a different
-  // one (US-194).
+  // The one staleness rule (US-194).
   const isStale = (listing: Listing) => isListingStale(listing);
 
   // Filter listings
@@ -375,7 +376,7 @@ function ListingQuickCard({
 
       <div className="mt-6">
         <h3 className="font-semibold text-sm truncate mb-1">{listing.title}</h3>
-        <p className="text-lg font-bold text-primary mb-2">${listing.price.toLocaleString()}</p>
+        <p className="text-lg font-bold text-primary mb-2">{listingPriceText(listing.price)}</p>
 
         <div className="flex items-center justify-between mb-3">
           <Badge className={statusColors[listing.status]}>{listing.status.toUpperCase()}</Badge>

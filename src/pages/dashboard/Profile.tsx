@@ -382,7 +382,10 @@ export default function Profile() {
       // The username is not editable here any more, so it must not be sent:
       // this form used to submit whatever was in the field, raw and
       // un-normalised, competing with Settings' validated editor (US-117).
-      const { username: _username, phone, ...rest } = submitted;
+      //
+      // Nor the photo: the upload saved it, and the one this form was opened
+      // with may have been replaced and deleted since (US-603).
+      const { username: _username, avatar_url: _avatarUrl, phone, ...rest } = submitted;
       // A phone that could not be decrypted was never shown, so an empty
       // field means "unknown", not "remove it". Leave the stored number alone
       // unless the agent typed a new one (US-237).
@@ -787,14 +790,14 @@ export default function Profile() {
                 {formData.specialties.map((specialty, index) => (
                   <span
                     key={index}
-                    className="inline-flex items-center gap-2 px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm"
+                    className="inline-flex items-center gap-2 px-3 py-1 bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200 rounded-full text-sm"
                   >
                     {specialty}
                     <button
                       type="button"
                       onClick={() => removeSpecialty(index)}
                       aria-label={`Remove ${specialty}`}
-                      className="hover:text-blue-900"
+                      className="hover:text-blue-900 dark:hover:text-blue-50"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -830,14 +833,14 @@ export default function Profile() {
                 {formData.certifications.map((cert, index) => (
                   <span
                     key={index}
-                    className="inline-flex items-center gap-2 px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm"
+                    className="inline-flex items-center gap-2 px-3 py-1 bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200 rounded-full text-sm"
                   >
                     {cert}
                     <button
                       type="button"
                       onClick={() => removeCertification(index)}
                       aria-label={`Remove ${cert}`}
-                      className="hover:text-green-900"
+                      className="hover:text-green-900 dark:hover:text-green-50"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -964,14 +967,14 @@ export default function Profile() {
                 {formData.service_cities.map((city, index) => (
                   <span
                     key={index}
-                    className="inline-flex items-center gap-2 px-3 py-1 bg-purple-100 text-purple-800 rounded-full text-sm"
+                    className="inline-flex items-center gap-2 px-3 py-1 bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-200 rounded-full text-sm"
                   >
                     {city}
                     <button
                       type="button"
                       onClick={() => removeCity(index)}
                       aria-label={`Remove ${city}`}
-                      className="hover:text-purple-900"
+                      className="hover:text-purple-900 dark:hover:text-purple-50"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -1007,14 +1010,14 @@ export default function Profile() {
                 {formData.service_zip_codes.map((zip, index) => (
                   <span
                     key={index}
-                    className="inline-flex items-center gap-2 px-3 py-1 bg-orange-100 text-orange-800 rounded-full text-sm"
+                    className="inline-flex items-center gap-2 px-3 py-1 bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200 rounded-full text-sm"
                   >
                     {zip}
                     <button
                       type="button"
                       onClick={() => removeZip(index)}
                       aria-label={`Remove ${zip}`}
-                      className="hover:text-orange-900"
+                      className="hover:text-orange-900 dark:hover:text-orange-50"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -1271,8 +1274,8 @@ export default function Profile() {
                   <li className="flex items-start gap-2">
                     <span className="text-blue-600 dark:text-blue-400 mt-0.5">•</span>
                     <span>
-                      <strong>Keywords:</strong> Include terms clients search for (e.g., "real
-                      estate agent [city]")
+                      <strong>Keywords:</strong> Include terms clients search for (e.g., &quot;real
+                      estate agent [city]&quot;)
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
@@ -1285,8 +1288,8 @@ export default function Profile() {
                   <li className="flex items-start gap-2">
                     <span className="text-blue-600 dark:text-blue-400 mt-0.5">•</span>
                     <span>
-                      <strong>Call to Action:</strong> Encourage clicks with phrases like "Contact
-                      me today"
+                      <strong>Call to Action:</strong> Encourage clicks with phrases like
+                      &quot;Contact me today&quot;
                     </span>
                   </li>
                 </ul>

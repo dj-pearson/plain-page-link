@@ -4,6 +4,9 @@
 import { getSiteUrl } from './env.ts';
 import { maskEmail } from './log-redaction.ts';
 
+/** The address published across the site and in the legal pages; someone reads it. */
+export const SUPPORT_EMAIL = 'support@agentbio.net'
+
 export interface EmailOptions {
   to: string
   subject: string
@@ -18,6 +21,8 @@ export interface EmailOptions {
    * Extra message headers, e.g. List-Unsubscribe on marketing email (US-425).
    */
   headers?: Record<string, string>
+  /** The name shown beside the sending address, unless FROM_EMAIL has its own. */
+  fromName?: string
 }
 
 // Escape user-controlled values before interpolating them into HTML email
@@ -70,6 +75,9 @@ export async function sendEmail(options: EmailOptions): Promise<SendEmailResult>
     return { ok: false, error: message }
   }
 
+  const fromEmail = Deno.env.get('FROM_EMAIL') || 'noreply@agentbio.net'
+  const from = options.fromName && !fromEmail.includes('<') ? `${options.fromName} <${fromEmail}>` : fromEmail
+
   try {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -78,7 +86,7 @@ export async function sendEmail(options: EmailOptions): Promise<SendEmailResult>
         Authorization: `Bearer ${resendApiKey}`,
       },
       body: JSON.stringify({
-        from: Deno.env.get('FROM_EMAIL') ?? 'noreply@agentbio.net',
+        from,
         to: options.to,
         subject: options.subject,
         text: options.body,

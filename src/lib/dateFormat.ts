@@ -7,8 +7,8 @@
  * detail dialog. This covers the tokens those screens use, in en-US, with the
  * same output as date-fns (dateFormat.test.ts holds it to date-fns):
  *
- *   EEE  Mon     MMM  Jan     d  1-31     dd  01-31
- *   h    1-12    hh   01-12   mm 00-59    a   AM/PM    yyyy  2026
+ *   EEE  Mon     MMM  Jan     MM 01-12    d  1-31     dd  01-31    yyyy  2026
+ *   h    1-12    hh   01-12   HH 00-23    mm 00-59    a   AM/PM
  *
  * Anything else that is a letter is refused rather than guessed, so a new
  * pattern fails in its test instead of rendering nonsense. Punctuation, spaces
@@ -19,7 +19,8 @@
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-const TOKEN = /yyyy|EEE|MMM|dd|d|hh|h|mm|a|[A-Za-z]/g;
+// A run of one letter is one token, so 'MMMM' is refused, not read as 'MMM' + 'M'.
+const TOKEN = /([A-Za-z])\1*/g;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -32,10 +33,14 @@ function token(date: Date, t: string): string {
       return WEEKDAYS[date.getDay()];
     case 'MMM':
       return MONTHS[date.getMonth()];
+    case 'MM':
+      return pad(date.getMonth() + 1);
     case 'dd':
       return pad(date.getDate());
     case 'd':
       return String(date.getDate());
+    case 'HH':
+      return pad(date.getHours());
     case 'hh':
       return pad(hour12);
     case 'h':

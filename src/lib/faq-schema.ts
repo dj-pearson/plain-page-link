@@ -71,7 +71,7 @@ export const FEATURE_FAQS = {
     {
       question: "How does AgentBio's lead scoring work?",
       answer:
-        'AgentBio scores each lead from 0 to 100 and labels it Hot, Warm, or Cold. The score weighs whether the lead is pre-approved, whether they gave a timeline, the kind of enquiry, whether they left a phone number, how much they wrote and where they came from. It is a fixed set of rules, not a trained model, and it helps agents decide who to call first.',
+        'AgentBio scores each lead from 0 to 100 and labels it Hot, Warm, or Cold. The score weighs whether the lead is pre-approved, how soon they want to move, the kind of enquiry, how many of your listings they looked at, whether they left a phone number, how much they wrote and where they came from. It is a fixed set of rules, not a trained model, and it helps agents decide who to call first.',
     },
     {
       question: 'Do I get notified when someone submits a lead form?',

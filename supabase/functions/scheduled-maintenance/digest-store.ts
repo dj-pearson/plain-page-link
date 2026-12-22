@@ -103,6 +103,49 @@ export function supabaseDigestStore(
       }));
     },
 
+    async listDueClients(userIds, dueBy, offset, limit) {
+      const { data, error } = await supabase
+        .from('contacts')
+        .select('user_id, first_name, last_name, next_touch_at')
+        .in('user_id', userIds)
+        .lte('next_touch_at', dueBy)
+        .order('next_touch_at', { ascending: false })
+        .order('id', { ascending: true })
+        .range(offset, offset + limit - 1);
+      if (error) throw new Error(`reading clients due a check-in: ${error.message}`);
+      return data ?? [];
+    },
+
+    async listAppointments(userIds, from, to, offset, limit) {
+      const { data, error } = await supabase
+        .from('appointments')
+        .select(
+          'user_id, kind, starts_at, contacts!appointments_contact_id_fkey(first_name, last_name), leads!appointments_lead_id_fkey(name)'
+        )
+        .in('user_id', userIds)
+        .eq('status', 'scheduled')
+        .gte('starts_at', from)
+        .lte('starts_at', to)
+        .order('starts_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(offset, offset + limit - 1);
+      // Before migration 20261223000725 there are none, and the rest of the
+      // email still goes out.
+      if (error && isMissingTable(error)) return [];
+      if (error) throw new Error(`reading appointments: ${error.message}`);
+      type Row = {
+        user_id: string;
+        kind: string;
+        starts_at: string;
+        contacts?: { first_name: string; last_name: string | null } | null;
+        leads?: { name: string } | null;
+      };
+      return ((data ?? []) as unknown as Row[]).map(({ contacts, leads, ...row }) => ({
+        ...row,
+        person_name: contacts ? [contacts.first_name, contacts.last_name].filter(Boolean).join(' ') : (leads?.name ?? null),
+      }));
+    },
+
     async weeklyStats(userId, from, to) {
       const [views, leads, clicks] = await Promise.all([
         supabase

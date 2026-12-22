@@ -11,9 +11,9 @@ import { FaqSection, faqPageSchema, type FaqEntry } from '@/components/seo/FaqSe
 import { PRICING_PLANS, linkAllowanceSummary } from '@/config/pricing-plans';
 import {
   COMPETITORS,
-  COMPETITORS_VERIFIED_LABEL,
   COMPETITOR_CELLS_NOTE,
   competitorCell,
+  competitorVerifiedLabel,
 } from '@/config/competitors';
 
 /*
@@ -142,13 +142,13 @@ export default function VsBeacons() {
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto">
               <p className="text-base md:text-lg glass-body leading-relaxed">
-                <strong>AgentBio is better than Beacons for real estate agents</strong> because it's
-                purpose-built for real estate workflows with property listing galleries, the MLS
-                number on each listing, real estate-specific lead capture forms, and showing
+                <strong>AgentBio is better than Beacons for real estate agents</strong> because
+                it&apos;s purpose-built for real estate workflows with property listing galleries,
+                the MLS number on each listing, real estate-specific lead capture forms, and showing
                 appointment booking. While Beacons offers advanced features like email marketing and
-                online stores, these creator-focused tools aren't relevant for real estate agents
-                who need to showcase properties and capture buyer/seller leads, not sell digital
-                products or courses.
+                online stores, these creator-focused tools aren&apos;t relevant for real estate
+                agents who need to showcase properties and capture buyer/seller leads, not sell
+                digital products or courses.
               </p>
             </div>
           </div>
@@ -158,7 +158,7 @@ export default function VsBeacons() {
         <HeroSectionLazy
           title="AgentBio vs Beacons for Real Estate Agents"
           subtitle="Creator Tools vs Real Estate Tools: Why the Difference Matters"
-          description="Beacons is built for content creators and influencers. AgentBio is built for real estate professionals. Discover why real estate-specific features convert more Instagram followers into qualified leads."
+          description="Beacons is built for content creators and influencers. AgentBio is built for real estate professionals. See which real estate features each one has for turning Instagram followers into leads."
           primaryCta={{
             text: 'Try AgentBio Free',
             href: '/auth/register',
@@ -185,7 +185,7 @@ export default function VsBeacons() {
                 See why real estate agents need specialized tools, not general creator platforms
               </p>
               <p className="mt-4 text-sm text-muted-foreground max-w-3xl mx-auto">
-                Beacons&rsquo; plans checked against{' '}
+                Beacons&rsquo; {COMPETITORS.beacons.verifiedScope} checked against{' '}
                 <a
                   href={COMPETITORS.beacons.homepage}
                   className="underline underline-offset-2"
@@ -194,8 +194,9 @@ export default function VsBeacons() {
                 >
                   beacons.ai
                 </a>{' '}
-                on {COMPETITORS_VERIFIED_LABEL}. We do not quote their prices, which change; check
-                theirs against ours rather than taking a number from us. {COMPETITOR_CELLS_NOTE}
+                on {competitorVerifiedLabel('beacons')}. We do not quote their prices, which change;
+                check theirs against ours rather than taking a number from us.{' '}
+                {COMPETITOR_CELLS_NOTE}
               </p>
             </header>
 
@@ -581,7 +582,7 @@ export default function VsBeacons() {
               />
               <FAQItem
                 question="Does AgentBio have email marketing like Beacons?"
-                answer="AgentBio doesn't include email marketing because most agents already use a CRM or email platform (Mailchimp, ActiveCampaign, etc.). AgentBio focuses on what real estate agents need most: showcasing properties and capturing leads. You can integrate AgentBio with your existing email platform."
+                answer="AgentBio doesn't include email marketing because most agents already use a CRM or email platform (Mailchimp, ActiveCampaign, etc.). AgentBio focuses on what real estate agents need most: showcasing properties and capturing leads. You can send your leads to your email platform through Zapier, or download them as a spreadsheet."
               />
             </div>
           </div>

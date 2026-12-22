@@ -1,3 +1,4 @@
+import { ASK_VISITORS_FOR_EMAIL_CONSENT } from '@/config/email-consent';
 import { cn } from '@/lib/utils';
 import { formConsentWording } from '../../../supabase/functions/_shared/email-consent';
 
@@ -17,6 +18,7 @@ interface EmailConsentFieldProps {
  * Starts unticked and is never required: a box ticked for the visitor, or one
  * they must tick to be answered, is not agreement. The label is the exact text
  * that is stored, so it comes from email-consent.ts and is not reworded here.
+ * Shows only while config/email-consent.ts says to ask.
  */
 export function EmailConsentField({
   id,
@@ -26,7 +28,7 @@ export function EmailConsentField({
   disabled,
   className,
 }: EmailConsentFieldProps) {
-  const wording = formConsentWording(agentName);
+  const wording = ASK_VISITORS_FOR_EMAIL_CONSENT ? formConsentWording(agentName) : null;
   if (!wording) return null;
   return (
     <label

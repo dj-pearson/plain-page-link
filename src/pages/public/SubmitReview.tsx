@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import LoadingSpinner from '@/components/ui/LoadingSpinner';
+import LoadingSpinner from '@/components/LoadingSpinner';
 import { logger } from '@/lib/logger';
 import { normalizeUsername } from '@/lib/username';
 import { SEOHead } from '@/components/SEOHead';
@@ -196,7 +196,9 @@ export default function SubmitReview() {
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
             <CardTitle className="text-2xl">Agent Not Found</CardTitle>
-            <CardDescription>The agent profile you're looking for doesn't exist.</CardDescription>
+            <CardDescription>
+              The agent profile you&apos;re looking for doesn&apos;t exist.
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <Button onClick={() => navigate('/')} className="w-full">
@@ -228,7 +230,7 @@ export default function SubmitReview() {
           </CardHeader>
           <CardContent>
             <Button onClick={() => navigate(`/${username}`)} className="w-full" variant="outline">
-              View {profile.full_name}'s Profile
+              View {profile.full_name}&apos;s Profile
             </Button>
           </CardContent>
         </Card>
@@ -257,7 +259,9 @@ export default function SubmitReview() {
                 </CardDescription>
               </div>
             </div>
-            {profile.bio && <p className="text-sm text-muted-foreground italic">"{profile.bio}"</p>}
+            {profile.bio && (
+              <p className="text-sm text-muted-foreground italic">&quot;{profile.bio}&quot;</p>
+            )}
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">
@@ -404,7 +408,7 @@ export default function SubmitReview() {
 
               <p className="text-xs text-center text-muted-foreground">
                 By submitting this review, you agree that it may be displayed publicly on{' '}
-                {profile.full_name}'s profile page.
+                {profile.full_name}&apos;s profile page.
               </p>
             </form>
           </CardContent>

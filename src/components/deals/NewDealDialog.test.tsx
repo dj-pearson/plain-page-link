@@ -16,20 +16,31 @@ const h = vi.hoisted(() => ({
   findMatches: vi.fn(),
   /** The contact holding this lead, as the database would answer. */
   linked: null as string | null,
+  hasLinksTable: true,
+  insertLink: vi.fn(),
 }));
 
 vi.mock('@/stores/useAuthStore', () => {
   const state = { user: { id: 'agent' } };
   return { useAuthStore: (pick?: (s: typeof state) => unknown) => (pick ? pick(state) : state) };
 });
-vi.mock('@/integrations/supabase/client', () => {
-  const chain = {
-    select: () => chain,
-    eq: () => chain,
-    maybeSingle: async () => ({ data: h.linked ? { id: h.linked } : null, error: null }),
-  };
-  return { supabase: { from: () => chain } };
-});
+vi.mock('@/integrations/supabase/client', () => ({
+  supabase: {
+    from: (table: string) => {
+      const missing = table === 'contact_leads' && !h.hasLinksTable;
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        insert: h.insertLink,
+        maybeSingle: async () =>
+          missing
+            ? { data: null, error: { code: 'PGRST205' } }
+            : { data: h.linked ? { id: h.linked, contact_id: h.linked } : null, error: null },
+      };
+      return chain;
+    },
+  },
+}));
 vi.mock('@/hooks/useContacts', () => ({
   contactName: (c: { first_name: string }) => c.first_name,
   useContacts: () => ({
@@ -87,6 +98,8 @@ Element.prototype.hasPointerCapture = () => false;
 beforeEach(() => {
   vi.clearAllMocks();
   h.linked = null;
+  h.hasLinksTable = true;
+  h.insertLink.mockReset().mockResolvedValue({ error: null });
   h.fetchOwnLead.mockReset().mockResolvedValue(mockLead);
   h.findMatches.mockReset().mockResolvedValue([]);
   h.createDeal.mockReset().mockResolvedValue(undefined);
@@ -148,9 +161,28 @@ describe('starting a deal from a lead', () => {
     await userEvent.click(screen.getByRole('radio', { name: /Yes, Dana Lee/ }));
     await start();
     await waitFor(() => expect(h.createDeal).toHaveBeenCalled());
-    expect(h.updateContact).toHaveBeenCalledWith({ id: 'c-dana', input: { lead_id: mockLead.id } });
+    expect(h.insertLink).toHaveBeenCalledWith({
+      user_id: 'agent',
+      contact_id: 'c-dana',
+      lead_id: mockLead.id,
+    });
     expect(h.createDeal.mock.calls[0][0].contact_id).toBe('c-dana');
     expect(h.createContact).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['links the lead to a client who already has one', true, 1],
+    ['leaves the link alone where a client can hold only one', false, 0],
+  ])('%s (US-715)', async (_what, hasLinksTable, linksMade) => {
+    h.hasLinksTable = hasLinksTable;
+    h.findMatches.mockResolvedValue([{ ...match, lead_id: 'older-lead' }]);
+    open({ leadId: mockLead.id });
+    await userEvent.click(await screen.findByRole('radio', { name: /Yes, Dana Lee/ }));
+    await start();
+    await waitFor(() => expect(h.createDeal).toHaveBeenCalled());
+    expect(h.createDeal.mock.calls[0][0].contact_id).toBe('c-dana');
+    expect(h.insertLink).toHaveBeenCalledTimes(linksMade);
+    expect(h.updateContact).not.toHaveBeenCalled();
   });
 
   it('takes the client another tab has just made instead of failing', async () => {

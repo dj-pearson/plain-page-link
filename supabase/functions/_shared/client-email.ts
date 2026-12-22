@@ -12,10 +12,12 @@
  *    database without migration 20261222000703. The rules are one database
  *    call, begin_client_email_send(), which also charges the plan and records
  *    the send, so there is no gap between checking and sending.
- *  - 'transactional' skips consent for one purpose only, answering an enquiry,
- *    and needs the id of that enquiry. The database checks it is this agent's,
- *    from this same address, in the last 30 days. A caller cannot turn a
- *    newsletter into a reply by changing a word: no enquiry, no email.
+ *  - 'transactional' skips consent for two purposes only. Answering an enquiry
+ *    needs the id of that enquiry, which the database checks is this agent's,
+ *    from this same address, in the last 30 days. The details of an
+ *    appointment (US-727) need a key naming one, which the database checks is
+ *    this agent's, with this person, still to come and at that version. A
+ *    caller cannot turn a newsletter into either by changing a word.
  *  - One idempotency key sends at most one email, however often it is retried.
  *
  * When the provider does not answer (a timeout, a dropped connection, a 5xx)
@@ -29,6 +31,7 @@
  * file logs an address, a name, a subject or a body: only steps and codes.
  */
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
+import { buildIcs, type CalendarEvent } from './calendar.ts';
 import { decryptSecret, isEncrypted } from './encryption.ts';
 import { getFunctionsUrl, getSiteUrl } from './env.ts';
 import { escapeHtml } from './email.ts';
@@ -64,17 +67,39 @@ export interface MarketingRequest extends CommonRequest {
   category: 'marketing';
   purpose: MarketingPurpose;
   answersLeadId?: never;
+  calendar?: never;
 }
 
 /** A direct answer to something the client asked. Skips consent, not bounces or complaints. */
-export interface TransactionalRequest extends CommonRequest {
+export interface ReplyRequest extends CommonRequest {
   category: 'transactional';
   purpose: 'requested_reply';
   /** The enquiry (leads.id) being answered. Checked by the database. */
   answersLeadId: string;
+  calendar?: never;
 }
 
-export type ClientEmailRequest = MarketingRequest | TransactionalRequest;
+/** The details of an appointment they have with the agent (US-727). Keyed by {@link appointmentKey}. */
+export interface AppointmentRequest extends CommonRequest {
+  category: 'transactional';
+  purpose: 'appointment';
+  answersLeadId?: never;
+  /**
+   * Attached as an .ics file, with the agent as its organizer. An event, never
+   * a file: this is the only thing an email can have attached. `stamp` must be
+   * the same on a retry, or the provider sees a different email.
+   */
+  calendar?: { event: CalendarEvent; stamp: Date };
+}
+
+export type ClientEmailRequest = MarketingRequest | ReplyRequest | AppointmentRequest;
+
+/** The one key an appointment email may use: the appointment, its version and the person. */
+export function appointmentKey(appointmentId: string, sequence: number, personId: string): string {
+  return `appointment:${appointmentId}:${sequence}:${personId}`;
+}
+/** For asking about an appointment that is not saved yet. Nothing can be sent under it. */
+export const NEW_APPOINTMENT_KEY = 'appointment:new';
 
 export interface ClientEmailContent {
   subject: string;
@@ -120,6 +145,10 @@ export const REFUSALS = {
   },
   no_enquiry: {
     message: 'There is no enquiry from this client in the last 30 days to reply to.',
+    retryable: false,
+  },
+  no_appointment: {
+    message: 'This appointment is over, or was changed somewhere else, so nothing was sent.',
     retryable: false,
   },
   not_in_plan: { message: 'Your plan does not include emailing clients.', retryable: false },
@@ -218,6 +247,8 @@ export interface OutgoingEmail {
   text: string;
   html: string;
   headers: Record<string, string>;
+  /** An .ics file. */
+  calendar?: { content: string; method: 'PUBLISH' | 'CANCEL' };
   /** Repeated on a retry, so the provider sends once. */
   providerKey: string;
 }
@@ -329,14 +360,16 @@ export function renderClientEmail(parts: {
   name: string;
   agent: AgentRow;
   address: PostalAddressRow | null;
-  category: ClientEmailRequest['category'];
+  purpose: ClientEmailRequest['purpose'];
   links: UnsubscribeLinks;
 }): { text: string; html: string } {
   const lines = footerLines(parts.name, parts.agent, parts.address);
   const why =
-    parts.category === 'marketing'
-      ? `You agreed to email from ${parts.name}.`
-      : `This is a reply to your message to ${parts.name}.`;
+    parts.purpose === 'requested_reply'
+      ? `This is a reply to your message to ${parts.name}.`
+      : parts.purpose === 'appointment'
+        ? `This is about your appointment with ${parts.name}.`
+        : `You agreed to email from ${parts.name}.`;
   const stop = `Unsubscribe from ${parts.name}`;
   return {
     text: `${parts.body}\n\n--\n${lines.join('\n')}\n\n${why}\n${stop}: ${parts.links.pageUrl}\n`,
@@ -373,12 +406,14 @@ function isUuid(value: unknown): value is string {
  * from a stored workflow step or a request body, where types prove nothing.
  */
 function validRequest(input: ClientEmailRequest): boolean {
-  const { agentId, recipient, category, purpose, answersLeadId } = input as unknown as Record<string, unknown> & {
+  const { agentId, recipient, category, purpose, answersLeadId, calendar } = input as unknown as Record<string, unknown> & {
     recipient: Record<string, unknown> | null;
   };
   if (!isUuid(agentId) || !recipient || typeof recipient !== 'object') return false;
   const ids = [recipient.contactId, recipient.leadId].filter((id) => id !== undefined);
   if (ids.length !== 1 || !isUuid(ids[0])) return false;
+  if (category === 'transactional' && purpose === 'appointment') return answersLeadId === undefined;
+  if (calendar !== undefined) return false;
   if (category === 'marketing') {
     return (MARKETING_PURPOSES as readonly unknown[]).includes(purpose) && answersLeadId === undefined;
   }
@@ -589,10 +624,20 @@ export async function sendClientEmail(
         name: prepared.name,
         agent: prepared.agent,
         address: prepared.address,
-        category: input.category,
+        purpose: input.purpose,
         links,
       }),
       headers: unsubscribeHeaders(links),
+      ...(input.purpose === 'appointment' &&
+        input.calendar && {
+          calendar: {
+            content: buildIcs(
+              { ...input.calendar.event, organizer: { name: prepared.name, email: prepared.replyTo } },
+              input.calendar.stamp
+            ),
+            method: input.calendar.event.cancelled ? ('CANCEL' as const) : ('PUBLISH' as const),
+          },
+        }),
       providerKey: `client-email/${sendId}/${attempt}`,
     };
     delivery = await deps.deliver(email);
@@ -624,6 +669,12 @@ export async function sendClientEmail(
 // The real thing
 // ---------------------------------------------------------------------------
 
+function base64(text: string): string {
+  let bytes = '';
+  for (const byte of new TextEncoder().encode(text)) bytes += String.fromCharCode(byte);
+  return btoa(bytes);
+}
+
 /**
  * One email through Resend. sendEmail() is not used because it logs the
  * provider's reply and a masked address, and reports a timeout as a failure.
@@ -650,6 +701,15 @@ export async function deliverThroughResend(
         text: email.text,
         html: email.html,
         headers: email.headers,
+        ...(email.calendar && {
+          attachments: [
+            {
+              filename: 'appointment.ics',
+              content: base64(email.calendar.content),
+              content_type: `text/calendar; charset=utf-8; method=${email.calendar.method}`,
+            },
+          ],
+        }),
       }),
       signal: AbortSignal.timeout(timeoutMs),
     });

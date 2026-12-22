@@ -61,9 +61,10 @@ const FORMULA_START = /^[=+\-@\t\r]/;
 /**
  * One CSV cell: quoted when it holds a comma, quote or newline, and prefixed
  * with an apostrophe when it starts like a formula — text other people typed,
- * opened in a spreadsheet, must not execute.
+ * opened in a spreadsheet, must not execute. A number is a number: -5 stays -5.
  */
-export function csvCell(value: string): string {
+export function csvCell(value: string | number): string {
+  if (typeof value === 'number') return String(value);
   const safe = FORMULA_START.test(value) ? `'${value}` : value;
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
@@ -74,6 +75,6 @@ export function stripFormulaGuard(value: string): string {
 }
 
 /** Rows as a CSV file's text, CRLF-terminated as spreadsheets expect. */
-export function toCsv(rows: readonly (readonly string[])[]): string {
+export function toCsv(rows: readonly (readonly (string | number)[])[]): string {
   return rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }

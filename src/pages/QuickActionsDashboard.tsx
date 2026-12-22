@@ -14,7 +14,7 @@ import { AnalyticsWidget, defaultRealEstateStats } from '@/components/dashboard/
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { useListings } from '@/hooks/useListings';
-import { parsePrice } from '@/lib/format';
+import { adjustListingPrice, listingPriceText, totalListingPrices } from '@/lib/listingPrice';
 import { useAnalytics } from '@/hooks/useAnalytics';
 import { Loader2 } from 'lucide-react';
 
@@ -28,7 +28,7 @@ function percentChange(current: number, previous: number): number {
 interface DashboardListing {
   id: string;
   title: string;
-  price: number;
+  price: string;
   status: 'active' | 'pending' | 'sold';
   updatedAt: string;
   views: number;
@@ -46,7 +46,7 @@ export default function QuickActionsDashboard() {
     return dbListings.map((listing) => ({
       id: listing.id,
       title: `${listing.address}, ${listing.city}`,
-      price: parsePrice(listing.price),
+      price: listing.price,
       status: (listing.status as 'active' | 'pending' | 'sold') || 'active',
       updatedAt: listing.updated_at ?? listing.created_at ?? '',
       views: 0, // Views are tracked separately in analytics_views
@@ -77,10 +77,8 @@ export default function QuickActionsDashboard() {
   // Analytics data from real stats
   const analyticsStats = useMemo(() => {
     const activeListings = listings.filter((l) => l.status === 'active').length;
-    const avgPrice =
-      listings.length > 0
-        ? Math.floor(listings.reduce((sum, l) => sum + l.price, 0) / listings.length)
-        : 0;
+    const { total, priced } = totalListingPrices(listings);
+    const avgPrice = priced > 0 ? Math.floor(total / priced) : 0;
 
     return defaultRealEstateStats({
       totalListings: listings.length,
@@ -140,6 +138,7 @@ export default function QuickActionsDashboard() {
 
   const handleBulkUpdate = async (updates: any) => {
     try {
+      let priceNotChanged = 0;
       for (const id of selectedIds) {
         const listing = listings.find((l) => l.id === id);
         if (!listing) continue;
@@ -151,20 +150,9 @@ export default function QuickActionsDashboard() {
         }
 
         if (updates.priceAdjustment) {
-          const { type, value, unit } = updates.priceAdjustment;
-          let newPrice = listing.price;
-
-          if (type === 'increase') {
-            newPrice =
-              unit === 'percent' ? listing.price * (1 + value / 100) : listing.price + value;
-          } else if (type === 'decrease') {
-            newPrice =
-              unit === 'percent' ? listing.price * (1 - value / 100) : listing.price - value;
-          } else if (type === 'set') {
-            newPrice = value;
-          }
-
-          updateData.price = newPrice.toString();
+          const newPrice = adjustListingPrice(listing.price, updates.priceAdjustment);
+          if (newPrice === null) priceNotChanged += 1;
+          else updateData.price = newPrice;
         }
 
         if (Object.keys(updateData).length > 0) {
@@ -173,6 +161,11 @@ export default function QuickActionsDashboard() {
       }
       handleClearSelection();
       toast.success(`Updated ${selectedIds.length} listing(s)`);
+      if (priceNotChanged > 0) {
+        toast.warning(
+          `${priceNotChanged} listing(s) kept their price, because it is not a single number. Edit those one at a time.`
+        );
+      }
     } catch (error) {
       toast.error('Failed to update listings');
     }
@@ -328,7 +321,7 @@ export default function QuickActionsDashboard() {
                     />
                   </div>
                   <p className="text-lg font-bold text-primary">
-                    ${listing.price.toLocaleString()}
+                    {listingPriceText(listing.price)}
                   </p>
                   <p className="text-sm text-gray-600 capitalize">{listing.status}</p>
                 </div>

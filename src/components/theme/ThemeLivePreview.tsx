@@ -15,13 +15,18 @@
  * would beat the agent's rules, and the preview would show their CSS losing
  * where on the real page it wins.
  *
+ * Below the header, the listings, reviews and links are the public page's own
+ * components (US-544, ThemePreviewSections).
+ *
  * The sample is a picture, not a page: it is hidden from assistive technology
  * and its buttons are out of the tab order.
  */
-import type { CSSProperties } from 'react';
+import { Suspense, lazy, useRef, type CSSProperties, type SyntheticEvent } from 'react';
 import type { ThemeConfig } from '@/lib/themes';
 import { ProfileCustomCssScope } from '@/components/profile/ProfileCustomCssScope';
 import { cn } from '@/lib/utils';
+
+const ThemePreviewSections = lazy(() => import('./ThemePreviewSections'));
 
 interface ThemeLivePreviewProps {
   colors: ThemeConfig['colors'];
@@ -31,11 +36,18 @@ interface ThemeLivePreviewProps {
   customCss: string;
 }
 
+/** Hover styles still work, so the agent can check them; nothing else does. */
+const ignore = (event: SyntheticEvent) => {
+  event.preventDefault();
+  event.stopPropagation();
+};
+
 const HEADING = 'font-[family-name:var(--preview-heading-font)]';
 const BODY = 'font-[family-name:var(--preview-body-font)]';
 
 export function ThemeLivePreview({ colors, fonts, mode, customCss }: ThemeLivePreviewProps) {
   const mobile = mode === 'mobile';
+  const sample = useRef<HTMLDivElement>(null);
   const vars = {
     '--preview-primary': colors.primary,
     '--preview-secondary': colors.secondary,
@@ -59,8 +71,17 @@ export function ThemeLivePreview({ colors, fonts, mode, customCss }: ThemeLivePr
       data-testid="theme-live-preview"
     >
       <div
-        className={cn('w-full transition-[max-width] duration-300', mobile && 'max-w-[375px]')}
+        className={cn(
+          'w-full transition-[max-width] duration-300',
+          // Those components choose columns by the width of the window, not
+          // of this box. Set out here, so the agent's own rules still win.
+          mobile && 'max-w-[375px] [&_.grid]:grid-cols-1'
+        )}
         aria-hidden="true"
+        ref={sample}
+        onClickCapture={ignore}
+        onAuxClickCapture={ignore}
+        onMouseDownCapture={ignore}
       >
         <ProfileCustomCssScope
           css={customCss}
@@ -118,20 +139,9 @@ export function ThemeLivePreview({ colors, fonts, mode, customCss }: ThemeLivePr
             )}
           </div>
 
-          <section className="space-y-2">
-            <h2 className={cn('text-sm font-semibold', HEADING)}>Featured Listings</h2>
-            <div className="rounded-lg border border-black/10 p-4">
-              <h3 className={cn('mb-1 text-sm font-semibold', HEADING)}>Property Card</h3>
-              <p className="text-xs text-[color:var(--preview-muted)]">
-                {mobile
-                  ? 'Mobile view'
-                  : 'This is how property cards will appear with your selected theme.'}
-              </p>
-              <a className="mt-2 inline-block text-xs font-medium text-[color:var(--preview-primary)] underline">
-                View details
-              </a>
-            </div>
-          </section>
+          <Suspense fallback={null}>
+            <ThemePreviewSections sample={sample} />
+          </Suspense>
         </ProfileCustomCssScope>
       </div>
     </div>

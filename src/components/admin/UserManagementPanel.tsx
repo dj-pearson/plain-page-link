@@ -37,6 +37,7 @@ import {
 import { formatDistanceToNow } from 'date-fns';
 import { logger } from '@/lib/logger';
 import type { Database } from '@/integrations/supabase/types';
+import { toCsv } from '@/lib/csv';
 
 interface User {
   id: string;
@@ -271,19 +272,17 @@ export const UserManagementPanel = () => {
   };
 
   const exportUsers = () => {
-    const csv = [
-      ['Email', 'Username', 'Role', 'Subscription', 'Created', 'Last Sign In'].join(','),
-      ...filteredUsers.map((user) =>
-        [
-          user.email,
-          user.profile?.username || '',
-          user.role,
-          user.subscription?.plan_name || 'none',
-          user.created_at,
-          user.last_sign_in_at || 'Never',
-        ].join(',')
-      ),
-    ].join('\n');
+    const csv = toCsv([
+      ['Email', 'Username', 'Role', 'Subscription', 'Created', 'Last Sign In'],
+      ...filteredUsers.map((user) => [
+        user.email ?? '',
+        user.profile?.username || '',
+        user.role ?? '',
+        user.subscription?.plan_name || 'none',
+        user.created_at,
+        user.last_sign_in_at || 'Never',
+      ]),
+    ]);
 
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);

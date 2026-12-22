@@ -1,15 +1,17 @@
 import { useState, useMemo, useId } from 'react';
 import { Search, SlidersHorizontal, ArrowUpDown, Home, X } from 'lucide-react';
 import ListingCard from './ListingCard';
-import { parsePrice } from '@/lib/format';
+import { compareListingPrices } from '@/lib/listingPrice';
 import { cn } from '@/lib/utils';
 import type { PublicProfileListing } from '@/types';
+import type { OpenHouseBadges } from '@/hooks/useOpenHouseBadges';
 
 interface ListingGalleryProps {
   listings: PublicProfileListing[];
   title?: string;
   /** Each card's link target — the listing's own page (US-408). */
   listingHref?: (listing: PublicProfileListing) => string;
+  openHouses?: OpenHouseBadges;
 }
 
 type SortOption = 'newest' | 'price-low' | 'price-high' | 'beds-high';
@@ -39,7 +41,12 @@ const SORT_LABELS: Record<SortOption, string> = {
   'beds-high': 'Most Bedrooms',
 };
 
-export default function ListingGallery({ listings, title, listingHref }: ListingGalleryProps) {
+export default function ListingGallery({
+  listings,
+  title,
+  listingHref,
+  openHouses,
+}: ListingGalleryProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [propertyTypeFilter, setPropertyTypeFilter] = useState<PropertyTypeFilter>('all');
@@ -89,9 +96,9 @@ export default function ListingGallery({ listings, title, listingHref }: Listing
     result.sort((a, b) => {
       switch (sortBy) {
         case 'price-low':
-          return parsePrice(a.price) - parsePrice(b.price);
+          return compareListingPrices(a.price, b.price, 'low');
         case 'price-high':
-          return parsePrice(b.price) - parsePrice(a.price);
+          return compareListingPrices(a.price, b.price, 'high');
         case 'beds-high':
           return (b.bedrooms ?? 0) - (a.bedrooms ?? 0);
         default:
@@ -292,7 +299,12 @@ export default function ListingGallery({ listings, title, listingHref }: Listing
       {filteredListings.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 lg:gap-6">
           {filteredListings.map((listing) => (
-            <ListingCard key={listing.id} listing={listing} href={listingHref?.(listing)} />
+            <ListingCard
+              key={listing.id}
+              listing={listing}
+              href={listingHref?.(listing)}
+              openHouse={openHouses?.[listing.id]}
+            />
           ))}
         </div>
       ) : (

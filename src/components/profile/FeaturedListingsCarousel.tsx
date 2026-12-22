@@ -8,11 +8,12 @@ import {
   Heart,
   Bed,
   Bath,
+  CalendarDays,
   Maximize,
   MapPin,
   Share2,
 } from 'lucide-react';
-import { formatPrice, parsePrice } from '@/lib/format';
+import { listingPriceText } from '@/lib/listingPrice';
 import {
   fallBackToOriginal,
   FEATURED_LISTING_IMAGE_SIZES,
@@ -22,6 +23,7 @@ import {
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import type { PublicProfileListing } from '@/types';
+import type { OpenHouseBadges } from '@/hooks/useOpenHouseBadges';
 import { currentListingShareUrl } from '@/lib/listingShare';
 
 import { listingStatusBadgeClass } from '@/lib/listingStatus';
@@ -33,6 +35,7 @@ interface FeaturedListingsCarouselProps {
    * tab. It was a <button> that navigated in an onClick handler.
    */
   listingHref?: (listing: PublicProfileListing) => string;
+  openHouses?: OpenHouseBadges;
   autoRotate?: boolean;
   interval?: number;
 }
@@ -76,6 +79,7 @@ const unsaveListing = (listingId: string): void => {
 export function FeaturedListingsCarousel({
   listings,
   listingHref,
+  openHouses,
   autoRotate = true,
   interval = 4000,
 }: FeaturedListingsCarouselProps) {
@@ -123,6 +127,7 @@ export function FeaturedListingsCarousel({
   }
 
   const currentListing = featuredListings[currentIndex];
+  const currentPrice = listingPriceText(currentListing?.price);
   const isCurrentSaved = savedListings.includes(currentListing.id);
 
   // Handle save/unsave listing
@@ -143,10 +148,9 @@ export function FeaturedListingsCarousel({
   const handleShareClick = async () => {
     const address = currentListing.address || 'Property';
     const city = currentListing.city || '';
-    const price = formatPrice(parsePrice(currentListing.price));
 
     const shareTitle = `Check out this property: ${address}`;
-    const shareText = `${address}${city ? `, ${city}` : ''} - ${price}`;
+    const shareText = `${address}${city ? `, ${city}` : ''}${currentPrice && ` - ${currentPrice}`}`;
     // The listing, not the profile it is featured on (US-114).
     const shareUrl = currentListingShareUrl(currentListing.id) ?? window.location.href;
 
@@ -276,17 +280,24 @@ export function FeaturedListingsCarousel({
 
             {/* Bottom Row - Property Details */}
             <div className="space-y-4">
+              {openHouses?.[currentListing.id] && (
+                <p className="mb-0 inline-flex items-center gap-2 rounded-md bg-amber-100 px-3 py-1.5 text-sm font-semibold text-amber-950">
+                  <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Open house {openHouses[currentListing.id]}
+                </p>
+              )}
+
               {/* Price */}
-              <div>
+              {currentPrice && (
                 <motion.h2
                   initial={reduceMotion ? false : { y: 20, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   transition={{ delay: 0.2 }}
-                  className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-2"
+                  className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-2 break-words"
                 >
-                  {formatPrice(parsePrice(currentListing.price))}
+                  {currentPrice}
                 </motion.h2>
-              </div>
+              )}
 
               {/* Address */}
               <motion.div

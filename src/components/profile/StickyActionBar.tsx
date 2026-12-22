@@ -5,7 +5,11 @@ import type { PublicProfile } from '@/types/profile';
 import { cn } from '@/lib/utils';
 import { trackContactTap } from '@/lib/analyticsEvents';
 import { AvatarImage } from './AvatarImage';
-import { CONTACT_BUTTON_BOTTOM, QUICK_ACTIONS_PANEL_BOTTOM } from './stickyActionBarLayout';
+import {
+  CONTACT_BUTTON_BOTTOM,
+  QUICK_ACTIONS_PANEL_BOTTOM,
+  QUICK_ACTIONS_PANEL_MAX_HEIGHT,
+} from './stickyActionBarLayout';
 
 interface StickyActionBarProps {
   profile: PublicProfile;
@@ -127,8 +131,14 @@ export function StickyActionBar({
               style={{ bottom: QUICK_ACTIONS_PANEL_BOTTOM }}
               data-testid="quick-actions-panel"
             >
-              <div className="bg-white rounded-2xl shadow-2xl p-4">
-                <div className="flex items-center justify-between mb-3">
+              <div
+                className={cn(
+                  'flex flex-col bg-white rounded-2xl shadow-2xl p-4',
+                  QUICK_ACTIONS_PANEL_MAX_HEIGHT
+                )}
+              >
+                {/* Outside the scroller, so the close button never scrolls away. */}
+                <div className="flex shrink-0 items-center justify-between mb-3">
                   <h3 className="font-semibold text-gray-900">Quick Actions</h3>
                   <button
                     onClick={() => setIsExpanded(false)}
@@ -138,7 +148,7 @@ export function StickyActionBar({
                     <X className="h-5 w-5 text-gray-500" aria-hidden="true" />
                   </button>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid min-h-0 grid-cols-2 gap-2 overflow-y-auto">
                   {actions.map((action, index) => {
                     const Icon = action.icon;
                     return (

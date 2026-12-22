@@ -7,6 +7,8 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import { getCorsHeaders, handleCorsPreFlight } from '../_shared/cors.ts';
 import { requireAuth, getClientIP } from '../_shared/auth.ts';
+import { isSecondFactorError, requireSecondFactor } from '../_shared/second-factor.ts';
+import { handleUnexpectedError } from '../_shared/response.ts';
 import {
   pauseBillingForDeletion,
   restoreBillingAfterCancel,
@@ -121,6 +123,9 @@ serve(async (req: Request) => {
 
     switch (body.action) {
       case 'request': {
+        // Erases every client with the account. Cancelling and the status do not
+        // need it: neither shows nor loses anything.
+        await requireSecondFactor(req);
         // Request account deletion
         const { data: requestId, error } = await serviceSupabase
           .rpc('request_account_deletion', {
@@ -224,6 +229,7 @@ serve(async (req: Request) => {
         );
     }
   } catch (error) {
+    if (isSecondFactorError(error)) return handleUnexpectedError(error, req);
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     const status = errorMessage.includes('Unauthorized') ? 401 :
                    errorMessage.includes('already scheduled') ? 409 : 500;

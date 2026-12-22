@@ -16,6 +16,7 @@ import {
   resolveKey,
   staticClosure,
   weighBeyond,
+  cssBeyond,
   bannedIn,
   type Manifest,
 } from '../scripts/check-dashboard-weight.mjs';
@@ -132,6 +133,24 @@ describe('dashboard-weight manifest helpers (US-535)', () => {
     ]);
   });
 
+  it('counts a stylesheet the route brings, its shared chunks included, and not one already loaded (US-548)', () => {
+    const styled: Manifest = {
+      ...manifest,
+      'index.html': { ...manifest['index.html'], css: ['assets/index.css'] },
+      'src/pages/dashboard/Overview.tsx': {
+        ...manifest['src/pages/dashboard/Overview.tsx'],
+        css: ['assets/index.css'],
+      },
+      '_date-vendor-d.js': { ...manifest['_date-vendor-d.js'], css: ['assets/calendar.css'] },
+    };
+    const base = ['index.html', 'src/components/layout/DashboardLayout.tsx'];
+    const size = () => 7;
+    expect(cssBeyond(styled, 'src/pages/dashboard/Overview.tsx', base, size)).toEqual([
+      { file: 'assets/calendar.css', bytes: 7 },
+    ]);
+    expect(cssBeyond(manifest, 'src/pages/dashboard/Overview.tsx', base, size)).toEqual([]);
+  });
+
   it('flags a banned vendor chunk unless the route is allowed it', () => {
     const files = ['assets/Leads-h1.js', 'assets/form-vendor-f.js'];
     const banned = { 'form-vendor': { why: 'forms', allow: ['src/pages/dashboard/Profile.tsx'] } };
@@ -173,7 +192,10 @@ describe('date-fns and closed panels stay off first paint (US-558)', () => {
     expect(analytics).not.toMatch(importsDateFns);
     expect(analytics).not.toMatch(/import\s+\{[^}]*\bReportBuilder\b[^}]*\}\s+from/);
     expect(analytics).not.toMatch(/import\s+\{[^}]*\bUpgradeModal\b[^}]*\}\s+from/);
-    expect(analytics).toMatch(/import\('@\/components\/analytics\/ReportBuilder'\)/);
+    expect(analytics).toMatch(/import\('@\/components\/analytics\/ReportsTab'\)/);
+    // US-566: the lead list and the lead statistics belong to closed tabs.
+    expect(analytics).toMatch(/import\('@\/components\/analytics\/FunnelTab'\)/);
+    expect(analytics).not.toMatch(/from '@\/hooks\/(useLeads|useLeadStats|useMLLeadScoring)'/);
     expect(analytics).toMatch(/import\('@\/components\/UpgradeModal'\)/);
   });
 });

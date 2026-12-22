@@ -78,8 +78,8 @@ export default function PropertyListings() {
             <div className="max-w-4xl mx-auto">
               <p className="text-base md:text-lg glass-body leading-relaxed">
                 <strong>
-                  AgentBio's property listing galleries let real estate agents show their active and
-                  sold properties
+                  AgentBio&apos;s property listing galleries let real estate agents show their
+                  active and sold properties
                 </strong>{' '}
                 with full photo galleries, pricing, beds/baths, square footage, MLS numbers, and
                 property descriptions directly on their bio page. Unlike generic link-in-bio tools,
@@ -172,7 +172,7 @@ export default function PropertyListings() {
                   </div>
                 </div>
                 <h3 className="text-2xl font-light text-foreground mb-4">
-                  Showcase What's Available
+                  Showcase What&apos;s Available
                 </h3>
                 <ul className="space-y-3">
                   <li className="flex items-start gap-3">

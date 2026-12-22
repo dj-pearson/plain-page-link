@@ -1,6 +1,11 @@
 import '@testing-library/jest-dom';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
+
+// How long findBy* and waitFor keep looking. The 1 s default failed tests that
+// open a lazy dialog, whose module can take longer than that to load on a busy
+// machine. What is asserted is unchanged, and a missing element still fails.
+configure({ asyncUtilTimeout: 5_000 });
 
 // Cleanup after each test
 afterEach(() => {

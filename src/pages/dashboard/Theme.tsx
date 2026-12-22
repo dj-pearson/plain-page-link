@@ -241,7 +241,7 @@ export default function Theme() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold">Theme Customization</h1>
           <p className="text-sm sm:text-base text-muted-foreground mt-0.5 sm:mt-1">
-            Customize your profile's look and feel
+            Customize your profile&apos;s look and feel
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
@@ -292,11 +292,11 @@ export default function Theme() {
             </p>
             <ol className="text-xs sm:text-sm text-blue-800 dark:text-blue-200 space-y-0.5 sm:space-y-1 list-decimal list-inside">
               <li>
-                Select a theme below and click <strong>"Save Theme"</strong>
+                Select a theme below and click <strong>&quot;Save Theme&quot;</strong>
               </li>
               <li>
-                Click <strong>"Preview Live"</strong> button above to open your public profile in a
-                new tab
+                Click <strong>&quot;Preview Live&quot;</strong> button above to open your public
+                profile in a new tab
               </li>
               <li>
                 Premium themes with 3D effects will show animated backgrounds on your public page!

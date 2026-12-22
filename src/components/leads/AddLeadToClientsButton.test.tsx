@@ -35,14 +35,21 @@ vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn() } }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 // No contact is linked to this lead yet.
-vi.mock('@/integrations/supabase/client', () => {
-  const chain = {
-    select: () => chain,
-    eq: () => chain,
-    maybeSingle: async () => ({ data: null, error: null }),
-  };
-  return { supabase: { from: () => chain } };
-});
+const links = vi.hoisted(() => ({ hasTable: true, insert: vi.fn() }));
+vi.mock('@/integrations/supabase/client', () => ({
+  supabase: {
+    from: (table: string) => {
+      const missing = table === 'contact_leads' && !links.hasTable;
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        insert: (row: unknown) => links.insert(table, row),
+        maybeSingle: async () => ({ data: null, error: missing ? { code: 'PGRST205' } : null }),
+      };
+      return chain;
+    },
+  },
+}));
 
 import { AddLeadToClientsButton } from './AddLeadToClientsButton';
 
@@ -65,10 +72,14 @@ const dana = {
   matched_on: 'email' as const,
 };
 
+const linkRow = { user_id: mockLead.user_id, contact_id: 'contact-1', lead_id: mockLead.id };
+
 beforeEach(() => {
   createContact.mockReset().mockResolvedValue('new-contact');
   updateContact.mockReset().mockResolvedValue(undefined);
   findContactsMatchingLead.mockReset();
+  links.hasTable = true;
+  links.insert.mockReset().mockResolvedValue({ error: null });
 });
 
 describe('AddLeadToClientsButton (US-629)', () => {
@@ -96,16 +107,38 @@ describe('AddLeadToClientsButton (US-629)', () => {
     expect(createContact).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole('button', { name: /link to this client/i }));
+    await waitFor(() => expect(links.insert).toHaveBeenCalledWith('contact_leads', linkRow));
+    expect(createContact).not.toHaveBeenCalled();
+  });
+
+  it('links a second enquiry without touching the first (US-715)', async () => {
+    findContactsMatchingLead.mockResolvedValue([{ ...dana, lead_id: 'older-lead' }]);
+    renderButton();
+    await userEvent.click(await screen.findByRole('button', { name: /add to clients/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /link to this client/i }));
+
+    await waitFor(() => expect(links.insert).toHaveBeenCalledWith('contact_leads', linkRow));
+    // Writing contacts.lead_id is what used to take the link from the older one.
+    expect(updateContact).not.toHaveBeenCalled();
+  });
+
+  it('links through the client record on a database without contact_leads', async () => {
+    links.hasTable = false;
+    findContactsMatchingLead.mockResolvedValue([dana]);
+    renderButton();
+    await userEvent.click(await screen.findByRole('button', { name: /add to clients/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /link to this client/i }));
     await waitFor(() =>
       expect(updateContact).toHaveBeenCalledWith({
         id: 'contact-1',
         input: { lead_id: mockLead.id },
       })
     );
-    expect(createContact).not.toHaveBeenCalled();
+    expect(links.insert).not.toHaveBeenCalled();
   });
 
-  it('opens a matched client already linked to another enquiry rather than moving its link', async () => {
+  it('there, opens a client already linked to another enquiry rather than moving its link', async () => {
+    links.hasTable = false;
     findContactsMatchingLead.mockResolvedValue([{ ...dana, lead_id: 'older-lead' }]);
     renderButton();
     await userEvent.click(await screen.findByRole('button', { name: /add to clients/i }));

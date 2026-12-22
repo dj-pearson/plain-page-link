@@ -17,6 +17,8 @@ import {
   type DigestProfile,
   type DigestStore,
 } from './digests.ts';
+import { supabaseDigestStore } from './digest-store.ts';
+import { digestHourOf } from '@/hooks/useNotificationPreferences';
 
 describe('digestKindFor (US-230)', () => {
   const monday = new Date('2026-10-05T13:00:00Z');
@@ -108,6 +110,8 @@ interface MemoryLead {
 function memoryStore(opts: {
   profiles: DigestProfile[];
   leads?: MemoryLead[];
+  appointments?: { user_id: string; kind: string; starts_at: string; person_name: string | null }[];
+  dueClients?: { user_id: string; first_name: string; last_name: string | null; next_touch_at: string }[];
   emails?: Record<string, string | null>;
   log?: { user_id: string; digest_date: string; kind: DigestKind }[];
   failSendFor?: Set<string>;
@@ -151,6 +155,17 @@ function memoryStore(opts: {
     },
     async listKeyDates() {
       return [];
+    },
+    async listDueClients(userIds, dueBy, offset, limit) {
+      return (opts.dueClients ?? [])
+        .filter((c) => userIds.includes(c.user_id) && c.next_touch_at <= dueBy)
+        .sort((x, y) => y.next_touch_at.localeCompare(x.next_touch_at))
+        .slice(offset, offset + limit);
+    },
+    async listAppointments(userIds, from, to, offset, limit) {
+      return (opts.appointments ?? [])
+        .filter((a) => userIds.includes(a.user_id) && a.starts_at >= from && a.starts_at <= to)
+        .slice(offset, offset + limit);
     },
     async weeklyStats() {
       if (opts.failWeekly) throw new Error('weekly numbers: boom');
@@ -207,6 +222,73 @@ const leadFor = (n: number, hoursAgo = 2, i = 0): MemoryLead => ({
   name: `Buyer ${n}`,
   lead_type: 'buyer',
   created_at: hoursBefore(hoursAgo),
+});
+
+describe('clients due a check-in (US-717)', () => {
+  const client = (n: number, i: number, next_touch_at: string) => ({
+    user_id: uid(n),
+    first_name: `Client${i}`,
+    last_name: null,
+    next_touch_at,
+  });
+
+  it('are in the email, a few by name and the rest as a number', async () => {
+    const dueClients = Array.from({ length: 1_203 }, (_, i) => client(1, i, hoursBefore(1 + i / 100)));
+    const { store, sent } = memoryStore({ profiles: [profile(1), profile(2)], dueClients });
+    await runDigests(store, { schedule: SCHEDULE, siteUrl: SITE });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body).toContain('Clients to check in with (1203)');
+    expect(sent[0].body).toContain('- Client0: https://agentbio.net/dashboard/clients');
+    expect(sent[0].body.match(/- Client\d/g)).toHaveLength(5);
+    expect(sent[0].body).toContain('and 1198 more');
+  });
+
+  it('go nowhere when the email is off', async () => {
+    const { store, sent } = memoryStore({ profiles: [profile(1, 'off')], dueClients: [client(1, 1, hoursBefore(1))] });
+    await runDigests(store, { schedule: SCHEDULE, siteUrl: SITE });
+    expect(sent).toHaveLength(0);
+  });
+
+  it('cause an email the day they come due, not every day they wait', async () => {
+    const env = memoryStore({ profiles: [profile(1)], dueClients: [client(1, 1, hoursBefore(-3))] });
+    await runDigests(env.store, { schedule: SCHEDULE, siteUrl: SITE });
+    const next = { day: '2026-11-11', anchor: new Date('2026-11-11T13:00:00Z') };
+    await runDigests(env.store, { schedule: next, siteUrl: SITE });
+    expect(env.sent).toHaveLength(1);
+  });
+
+  it('are listed while they wait when there is an email anyway', async () => {
+    const { store, sent } = memoryStore({
+      profiles: [profile(1)],
+      leads: [leadFor(1)],
+      dueClients: [client(1, 1, hoursBefore(400))],
+    });
+    await runDigests(store, { schedule: SCHEDULE, siteUrl: SITE });
+    expect(sent[0].body).toContain('Client1');
+  });
+
+  it('due earlier in the week still reach an agent who gets Mondays only', async () => {
+    const monday = { day: '2026-11-09', anchor: new Date('2026-11-09T13:00:00Z') };
+    const dueClients = [1, 2].map((n) => client(n, n, '2026-11-05T12:00:00.000Z'));
+    const { store, sent } = memoryStore({ profiles: [profile(1, 'weekly'), profile(2)], dueClients });
+    await runDigests(store, { schedule: monday, siteUrl: SITE });
+    expect(sent.map((m) => m.to)).toEqual([`${uid(1).slice(-4)}@example.com`]);
+  });
+
+  it('follow the agent\'s own day', async () => {
+    // 2am on the 11th in Chicago: due on the 11th, so not in the 10th's edition.
+    const dueClients = [client(1, 1, '2026-11-11T08:00:00.000Z')];
+    const profiles = [{ ...profile(1), timezone: 'America/Chicago' }];
+    const { store, sent } = memoryStore({ profiles, dueClients });
+    for (const now of ['2026-11-10T13:30:00Z', '2026-11-11T13:30:00Z']) {
+      await runDigests(store, {
+        schedule: null,
+        scheduleFor: (timeZone) => digestSchedule(new Date(now), { timeZone }),
+        siteUrl: SITE,
+      });
+      expect(sent).toHaveLength(now.startsWith('2026-11-11') ? 1 : 0);
+    }
+  });
 });
 
 describe('runDigests (US-331)', () => {
@@ -469,8 +551,9 @@ describe('scheduled-maintenance wiring (US-331)', () => {
   });
 
   it('agents with a zone get their own local edition (US-433)', () => {
-    expect(index).toMatch(/scheduleFor: \(timeZone, hour\) =>\s*digestSchedule\(now, \{ hour: hour \?\? localHour,[^}]*timeZone \}\)/);
-    expect(index).toMatch(/DIGEST_LOCAL_HOUR/);
+    expect(index).toMatch(/scheduleFor: \(timeZone, hour\) =>\s*digestSchedule\(now, \{ hour,[^}]*timeZone \}\)/);
+    // US-528: Settings shows the shared default, so nothing else may set it.
+    expect(index).not.toMatch(/DIGEST_LOCAL_HOUR/);
     expect(index).not.toMatch(/outside the digest window/);
     expect(store).toMatch(/notification_preferences, timezone/);
     expect(store).toMatch(/onConflict: 'digest_date,slot'/);
@@ -720,5 +803,81 @@ describe('runDigests at the hour the agent chose (US-518)', () => {
   it('editionSlot names a chosen hour', () => {
     expect(editionSlot({ ...SCHEDULE, timeZone: 'Europe/London', chosenHour: 9 })).toBe('Europe/London@9');
     expect(editionSlot({ ...SCHEDULE, chosenHour: 9 })).toBe('');
+  });
+});
+
+describe('the hour Settings shows (US-528)', () => {
+  it('is the hour the job sends at when none is chosen', () => {
+    // 7am in Denver is 14:00 UTC in winter; an hour earlier nothing is due.
+    const at = (iso: string) => digestSchedule(new Date(iso), { timeZone: 'America/Denver' });
+    expect(at('2026-12-22T13:59:00Z')).toBeNull();
+    const local = new Intl.DateTimeFormat('en-US', {
+      hour: 'numeric',
+      hourCycle: 'h23',
+      timeZone: 'America/Denver',
+    }).format(at('2026-12-22T14:00:00Z')!.anchor);
+    expect(digestHourOf({})).toBe(Number(local));
+  });
+});
+
+describe("the day's appointments (US-726)", () => {
+  const booked = (n: number, starts_at: string, who: string) => ({
+    user_id: uid(n),
+    kind: 'showing',
+    starts_at,
+    person_name: who,
+  });
+
+  it("are the ones on the agent's own calendar day, each to their own agent", async () => {
+    const { store, sent } = memoryStore({
+      profiles: [
+        { ...profile(1), timezone: 'America/Los_Angeles' },
+        { ...profile(2), timezone: 'America/Los_Angeles' },
+        { ...profile(3), timezone: 'America/Los_Angeles' },
+      ],
+      appointments: [
+        booked(1, '2026-11-10T07:00:00.000Z', 'Yesterday Night'), // 11 PM on the 9th
+        booked(1, '2026-11-10T18:00:00.000Z', 'Morning Buyer'),
+        booked(1, '2026-11-11T04:00:00.000Z', 'Evening Buyer'), // 8 PM on the 10th
+        booked(1, '2026-11-11T18:00:00.000Z', 'Tomorrow Buyer'),
+        booked(2, '2026-11-11T18:00:00.000Z', 'Tomorrow Only'),
+        booked(3, '2026-11-10T20:00:00.000Z', 'Somebody Else'),
+      ],
+    });
+    await runDigests(store, {
+      schedule: null,
+      scheduleFor: (timeZone) => ({ day: '2026-11-10', anchor: new Date('2026-11-10T15:00:00Z'), timeZone }),
+      siteUrl: SITE,
+    });
+    expect(sent).toHaveLength(2);
+    expect(sent[0].body).toContain('10:00 AM: Showing with Morning Buyer');
+    expect(sent[0].body).toContain('8:00 PM: Showing with Evening Buyer');
+    expect(sent[0].body).not.toMatch(/Yesterday|Tomorrow|Somebody Else/);
+    expect(sent[1].body).toContain('12:00 PM: Showing with Somebody Else');
+  });
+
+  const storeAnswering = (answer: { data: unknown; error: unknown }) => {
+    const asked: unknown[][] = [];
+    const chain: Record<string, unknown> = {};
+    for (const m of ['select', 'in', 'eq', 'gte', 'lte', 'order']) {
+      chain[m] = (...args: unknown[]) => (asked.push([m, ...args]), chain);
+    }
+    chain.range = async () => answer;
+    return { asked, read: () => supabaseDigestStore({ from: () => chain } as never).listAppointments(['u'], 'a', 'b', 0, 9) };
+  };
+
+  it('are none on a database without the table, and a failure on any other error', async () => {
+    expect(await storeAnswering({ data: null, error: { code: 'PGRST205' } }).read()).toEqual([]);
+    await expect(storeAnswering({ data: null, error: { code: '57014', message: 'timeout' } }).read()).rejects.toThrow('timeout');
+  });
+
+  it('never read the place or the notes, where a door code may be', async () => {
+    const { asked, read } = storeAnswering({
+      data: [{ user_id: 'u', kind: 'closing', starts_at: 'x', contacts: null, leads: { name: 'Sam' } }],
+      error: null,
+    });
+    expect(await read()).toEqual([{ user_id: 'u', kind: 'closing', starts_at: 'x', person_name: 'Sam' }]);
+    expect(asked[0][1]).not.toMatch(/location|notes/);
+    expect(asked).toContainEqual(['eq', 'status', 'scheduled']);
   });
 });

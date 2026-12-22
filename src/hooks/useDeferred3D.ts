@@ -33,7 +33,9 @@ export function prefersReducedMotion(): boolean {
 
 export function prefersSaveData(): boolean {
   if (typeof navigator === 'undefined') return false;
-  return navigator.connection?.saveData === true;
+  // The Network Information API is not in TypeScript's DOM types.
+  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+  return connection?.saveData === true;
 }
 
 /** True when a decorative 3D background must not load at all. */

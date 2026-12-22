@@ -47,7 +47,7 @@ export function CategoryBreakdown({ analysis, showDetails = false }: CategoryBre
       <div className="text-center mb-8">
         <h2 className="text-2xl font-bold mb-2">Category Breakdown</h2>
         <p className="text-gray-600">
-          Here's how your bio performs across the 6 key conversion factors
+          Here&apos;s how your bio performs across the 6 key conversion factors
         </p>
       </div>
 
@@ -151,7 +151,7 @@ export function CategoryBreakdown({ analysis, showDetails = false }: CategoryBre
         {analysis.competitiveAnalysis.missingElements.length > 0 && (
           <div>
             <p className="font-semibold text-gray-900 mb-2">
-              You're missing these elements that top performers have:
+              You&apos;re missing these elements that top performers have:
             </p>
             <div className="flex flex-wrap gap-2">
               {analysis.competitiveAnalysis.missingElements.map((element, i) => (

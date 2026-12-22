@@ -95,7 +95,7 @@ export function EmailCaptureModal({ isOpen, onClose, onSubmit, analysisId }: Ema
         <div className="space-y-4 mb-6">
           <h3 className="font-bold text-lg flex items-center gap-2">
             <Gift className="w-5 h-5 text-teal-700" />
-            Here's What You'll Get Instantly:
+            Here&apos;s What You&apos;ll Get Instantly:
           </h3>
 
           <div className="grid gap-3">
@@ -128,7 +128,7 @@ export function EmailCaptureModal({ isOpen, onClose, onSubmit, analysisId }: Ema
               {
                 icon: Star,
                 title: 'Weekly Instagram Tips Newsletter',
-                desc: 'Ongoing strategies from top-performing agents',
+                desc: 'Ideas for your bio, posts and link',
               },
             ].map((item, index) => (
               <div
@@ -289,7 +289,7 @@ export function UnlockCTA({ onUnlock }: { onUnlock: () => void }) {
         className="bg-white text-teal-700 hover:bg-gray-100 gap-2 text-lg px-8"
       >
         <Unlock className="w-5 h-5" />
-        Unlock Now - It's Free
+        Unlock Now - It&apos;s Free
       </Button>
 
       <div className="mt-4 flex items-center justify-center gap-6 text-sm">

@@ -22,7 +22,7 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0
 const OPTIONS: DryRunOptions = {
   now: NOW,
   siteUrl: 'https://agentbio.net',
-  digestTimes: { hourUtc: NaN, localHour: NaN, catchUpHours: NaN, force: false },
+  digestTimes: { hourUtc: NaN, catchUpHours: NaN, force: false },
   stripeConfigured: true,
   hashKeyConfigured: true,
   nudges: { ready: true, switchedOff: false, reason: '' },
@@ -67,11 +67,14 @@ const TABLES: Record<string, Row[]> = {
     { id: uuid(20), user_id: uuid(1), status: 'pending', created_at: ago(900), processed_at: null },
     { id: uuid(21), user_id: uuid(2), status: 'pending', created_at: ago(800), processed_at: null },
   ],
+  // One account erased earlier, its files still there (US-732).
+  account_deletion_log: [{ id: uuid(70), user_id: uuid(7), deleted_at: ago(24 * 9) }],
   contacts: [{ id: uuid(30) }, { id: uuid(31) }],
   digest_log: [],
   digest_runs: [],
   lead_activities: [],
   contact_key_dates: [],
+  appointments: [],
   analytics_views: [],
   analytics_events: [],
   // At 14:17 UTC: agent 1 has no zone, so waits for the US daytime; 2 is asleep
@@ -85,9 +88,15 @@ const TABLES: Record<string, Row[]> = {
   workflow_execution_queue: [workflowStep(1), workflowStep(96)],
 };
 
+/** Files per account folder and bucket; agent 1 is not being erased. */
+const FILES: Record<string, Record<string, string[]>> = {
+  avatars: { [uuid(8)]: ['avatar-1.jpg', 'avatar-1-256.webp'], [uuid(1)]: ['avatar-1.jpg'] },
+  'listing-photos': { [uuid(9)]: ['1.jpg'], [uuid(7)]: ['1.jpg', '2.jpg', '3.jpg'] },
+};
+
 /**
- * A PostgREST good enough for these reads. Any request that is not a plain
- * read throws, as does a table nobody listed.
+ * A PostgREST good enough for these reads, and storage's folder listing. Any
+ * request that is not a read throws, as does a table nobody listed.
  */
 function fakePostgrest(tables: Record<string, Row[]> = TABLES, broken: Record<string, string> = {}) {
   const requests: { method: string; url: URL }[] = [];
@@ -95,6 +104,13 @@ function fakePostgrest(tables: Record<string, Row[]> = TABLES, broken: Record<st
     const url = new URL(String(input));
     const method = init?.method ?? 'GET';
     requests.push({ method, url });
+    const bucket = /^\/storage\/v1\/object\/list\/([a-z-]+)$/.exec(url.pathname)?.[1];
+    if (bucket && method === 'POST') {
+      const { prefix, offset } = JSON.parse(String(init?.body)) as { prefix: string; offset: number };
+      if (broken[bucket]) return Promise.resolve(new Response(JSON.stringify({ message: broken[bucket] }), { status: 500 }));
+      const names = offset === 0 ? (FILES[bucket]?.[prefix] ?? []) : [];
+      return Promise.resolve(new Response(JSON.stringify(names.map((name) => ({ name, id: name, metadata: { size: 1 } }))), { status: 200 }));
+    }
     if (method !== 'GET' && method !== 'HEAD') throw new Error(`WRITE REACHED THE DATABASE: ${method} ${url}`);
     const table = url.pathname.split('/').pop()!;
     if (broken[table]) {
@@ -133,7 +149,7 @@ const byTask = (report: Awaited<ReturnType<typeof runDryRun>>) => Object.fromEnt
 afterEach(() => vi.unstubAllGlobals());
 
 describe('a dry run over the real stores', () => {
-  it('counts every task and makes no request but table reads', async () => {
+  it('counts every task and makes no request but table reads and folder listings', async () => {
     // Resend and Stripe are reached through the global fetch.
     const outside = vi.fn(() => Promise.reject(new Error('A SENDER WAS CALLED')));
     vi.stubGlobal('fetch', outside);
@@ -143,8 +159,10 @@ describe('a dry run over the real stores', () => {
 
     expect(report).toMatchObject({ dry_run: true, failed: 0 });
     expect(tasks.overdue_leads.counts).toEqual({ overdue_leads: 3, agents_emailed: 1, held_until_morning: 1, already_chased: 0 });
-    expect(tasks.account_deletions.counts).toEqual({ deletions_due: 2, with_live_subscription: 1, oldest_overdue_days: 90 });
-    expect(tasks.account_deletions.detail).toMatch(/permanently erase 2 accounts, the longest overdue by 90 days/);
+    expect(tasks.account_deletions.counts).toEqual({
+      deletions_due: 2, with_live_subscription: 1, oldest_overdue_days: 90, files_to_remove: 3, files_of_erased_accounts: 3,
+    });
+    expect(tasks.account_deletions.detail).toMatch(/permanently erase 2 accounts, the longest overdue by 90 days, with 3 uploaded files;.*3 files of accounts already erased would also be removed/);
     expect(tasks.data_exports.counts).toEqual({ exports_queued: 2, expired_files: 0 });
     expect(tasks.contact_lookup_hashes.counts).toEqual({ contacts_waiting: 2 });
     // Alice's edition is due (UTC, 13:00 plus catch-up); Bob's was this morning in Tokyo; Cy opted out.
@@ -158,6 +176,10 @@ describe('a dry run over the real stores', () => {
 
     expect(db.requests.length).toBeGreaterThan(10);
     for (const { method, url } of db.requests) {
+      if (method === 'POST') {
+        expect(url.pathname).toMatch(/^\/storage\/v1\/object\/list\/[a-z-]+$/);
+        continue;
+      }
       expect(['GET', 'HEAD']).toContain(method);
       expect(url.pathname).toMatch(/^\/rest\/v1\/[a-z_]+$/);
     }
@@ -189,6 +211,15 @@ describe('a dry run over the real stores', () => {
   it('says a paying account would be held back when Stripe is not configured', async () => {
     const report = await runDryRun(readsOver(fakePostgrest().fetchImpl), { ...OPTIONS, stripeConfigured: false });
     expect(byTask(report).account_deletions.detail).toMatch(/erase 1 account,.*1 would be held back/);
+    // The held account keeps its two files.
+    expect(byTask(report).account_deletions.counts.files_to_remove).toBe(1);
+  });
+
+  it('is marked for checking, and still counts the rest, when a bucket cannot be read', async () => {
+    const db = fakePostgrest(TABLES, { avatars: `storage is down for ${uuid(8)}` });
+    const task = byTask(await runDryRun(readsOver(db.fetchImpl), OPTIONS)).account_deletions;
+    expect(task).toMatchObject({ ok: false, detail: expect.stringContaining('storage is down'), counts: { deletions_due: 2 } });
+    expect(task.detail).not.toMatch(/00000000/);
   });
 
   it('would chase exactly the leads the real run then chases', async () => {
@@ -280,6 +311,7 @@ describe('a dry run handed stores that can write', () => {
         overdue: armed(real.overdue, touched),
         digests: armed(real.digests, touched),
         deletions: armed(real.deletions, touched),
+        files: armed(real.files, touched),
         exports: armed(real.exports, touched),
         nudges: armed(real.nudges, touched),
         workflows: armed(real.workflows, touched),
@@ -294,8 +326,8 @@ describe('a dry run handed stores that can write', () => {
 
   it('exposes no writing method on the real reads', () => {
     const reads = readsOver(fakePostgrest().fetchImpl);
-    const methods = [reads, reads.overdue, reads.digests, reads.deletions, reads.exports, reads.nudges, reads.workflows].flatMap((o) => Object.keys(o));
-    expect(methods.filter((m) => !/^(list|has|count|weeklyStats|due|live|agentSettings|overdue|digests|deletions|exports|nudges$|workflows$)/.test(m))).toEqual([]);
+    const methods = [reads, reads.overdue, reads.digests, reads.deletions, reads.files, reads.exports, reads.nudges, reads.workflows].flatMap((o) => Object.keys(o));
+    expect(methods.filter((m) => !/^(list|has|count|weeklyStats|due|live|agentSettings|overdue|digests|deletions|files$|exports|nudges$|workflows$)/.test(m))).toEqual([]);
   });
 });
 
@@ -313,10 +345,22 @@ describe('readOnlyFetch', () => {
     'http://db.test/rest/v1/rpc/cleanup_rate_limits',
     'http://db.test/rest/v1/rpc/process_scheduled_account_deletions',
     'http://db.test/storage/v1/object/gdpr-exports/a',
+    'http://db.test/storage/v1/object/list/avatars',
     'http://db.test/auth/v1/admin/users/1',
     'https://api.resend.com/emails',
   ])('refuses a GET of %s', async (url) => {
     await expect(guarded(url)).rejects.toThrow(/dry run refused/);
+    expect(inner).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['POST', 'http://db.test/storage/v1/object/avatars/a.jpg'],
+    ['DELETE', 'http://db.test/storage/v1/object/avatars'],
+    ['DELETE', 'http://db.test/storage/v1/object/list/avatars'],
+    ['POST', 'http://db.test/storage/v1/object/list/avatars/../../avatars/a.jpg'],
+    ['POST', 'http://db.test/storage/v1/object/sign/gdpr-exports/a.json'],
+  ])('refuses %s of %s', async (method, url) => {
+    await expect(guarded(url, { method })).rejects.toThrow(/dry run refused/);
     expect(inner).not.toHaveBeenCalled();
   });
 

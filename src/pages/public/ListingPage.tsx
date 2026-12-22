@@ -19,6 +19,7 @@ import { ArrowLeft } from 'lucide-react';
 import { ProfileSkeleton } from '@/components/LoadingSpinner';
 import ListingDetails, { listingPhotos } from '@/components/profile/ListingDetails';
 import ListingCard from '@/components/profile/ListingCard';
+import { useOpenHouseBadges } from '@/hooks/useOpenHouseBadges';
 import { UpcomingOpenHouses } from '@/components/profile/UpcomingOpenHouses';
 import { ProfileComplianceFooter } from '@/components/profile/ProfileComplianceFooter';
 import { ProfileLoadError } from '@/components/profile/ProfileLoadError';
@@ -35,7 +36,7 @@ import { usePublicProfile } from '@/hooks/usePublicProfile';
 import { useProfileShowsBranding } from '@/hooks/useProfileShowsBranding';
 import { PROFILE_MAIN_STYLE, useProfileTheme } from '@/hooks/useProfileTheme';
 import { trackListingView } from '@/lib/analyticsEvents';
-import { formatPrice, parsePrice } from '@/lib/format';
+import { exactListingPrice, listingPriceText } from '@/lib/listingPrice';
 import { listingPagePath } from '@/lib/listingShare';
 import { isUnpublishedPreview } from '@/lib/profilePublishing';
 import { selectAvailableListings, selectListingForPage } from '@/lib/publicListingVisibility';
@@ -80,6 +81,7 @@ export default function ListingPage() {
   const username = normalizeUsername(rawUsername);
   const { data, isLoading, error, refetch } = usePublicProfile(username);
   const showBranding = useProfileShowsBranding(data?.profile?.id);
+  const openHouseBadges = useOpenHouseBadges(data?.profile?.id);
   useProfileTheme(data?.profile?.theme);
 
   const listing = data ? selectListingForPage(data.listings ?? [], listingId, data.settings) : null;
@@ -165,11 +167,11 @@ export default function ListingPage() {
     );
   }
 
-  const price = parsePrice(listing.price);
+  const priceText = listingPriceText(listing.price);
   const photos = listingPhotos(listing);
   const pageUrl = `${origin}${listingPagePath(profile.username, listing.id)}`;
   const place = [listing.address, listing.city].filter(Boolean).join(', ');
-  const title = `${place || 'Property'}${price > 0 ? ` — ${formatPrice(price)}` : ''} | ${agentName}`;
+  const title = `${place || 'Property'}${priceText && ` — ${priceText}`} | ${agentName}`;
   const description = listingMetaDescription(listing, agentName);
 
   // The RealEstateListing + property model the crawler HTML declares too
@@ -190,7 +192,7 @@ export default function ListingPage() {
         bedrooms: listing.bedrooms,
         bathrooms: listing.bathrooms,
         squareFeet: listing.square_feet,
-        price,
+        price: exactListingPrice(listing.price),
         status: listing.status,
         propertyType: listing.property_type,
       }),
@@ -306,6 +308,7 @@ export default function ListingPage() {
                     key={other.id}
                     listing={other}
                     href={listingPagePath(username, other.id)}
+                    openHouse={openHouseBadges[other.id]}
                   />
                 ))}
               </div>

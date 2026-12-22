@@ -14,6 +14,7 @@ import type { Database } from '@/integrations/supabase/types';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { decryptContactDetails, encryptPIIBatch, indexOwnContacts } from '@/lib/pii';
 import { errorHandler } from '@/lib/errorHandler';
+import { readAllRows } from '@/lib/readAllRows';
 
 type ContactRow = Database['public']['Tables']['contacts']['Row'];
 export type KeyDateRow = Database['public']['Tables']['contact_key_dates']['Row'];
@@ -84,6 +85,26 @@ const SUMMARY_COLUMNS =
 const DETAIL_COLUMNS =
   'id, user_id, lead_id, first_name, last_name, encrypted_email, encrypted_phone, relationship, preferred_contact, address, city, state, zip_code, occupation, employer, referred_by, source, household, interests, tags, notes, touch_frequency_days, last_contacted_at, next_touch_at, created_at, updated_at';
 
+/**
+ * DETAIL_COLUMNS plus touch_never (US-717). The app can go out before the
+ * migration that adds it; the read then falls back to DETAIL_COLUMNS.
+ */
+const DETAIL_COLUMNS_WITH_NEVER = `${DETAIL_COLUMNS}, touch_never` as const;
+/** And who referred them (US-724), by the same rule. */
+const DETAIL_COLUMNS_WITH_REFERRER =
+  `${DETAIL_COLUMNS_WITH_NEVER}, referred_by_contact_id` as const;
+export const MISSING_COLUMN_CODE = '42703';
+
+type ContactDetailRow = Omit<
+  ContactRow,
+  | 'email_hash'
+  | 'phone_hash'
+  | 'lookup_hashed_at'
+  | 'touch_never'
+  | 'touch_spread_from'
+  | 'referred_by_contact_id'
+> & { touch_never?: boolean; referred_by_contact_id?: string | null };
+
 export type ContactSummary = Pick<
   ContactRow,
   | 'id'
@@ -111,10 +132,19 @@ export type Contact = Omit<
   | 'email_hash'
   | 'phone_hash'
   | 'lookup_hashed_at'
+  | 'touch_never'
+  | 'touch_spread_from'
+  | 'referred_by_contact_id'
 > & {
+  /** Undefined when the database does not have it yet. */
+  touch_never?: boolean;
+  /** The client who referred them. Undefined as above. */
+  referred_by_contact_id?: string | null;
   email: string | null;
   phone: string | null;
   household: HouseholdMember[];
+  /** There is an email or phone on record that could not be opened, and why. */
+  detailsUnread?: 'locked' | 'failed';
 };
 
 /** What the contact form writes. `next_touch_at` is derived by a trigger. */
@@ -132,13 +162,20 @@ export interface ContactInput {
   occupation?: string | null;
   employer?: string | null;
   referred_by?: string | null;
+  /** One of the agent's clients. Left out unless it changes (US-724). */
+  referred_by_contact_id?: string | null;
   source?: string | null;
   household?: HouseholdMember[];
   interests?: string[];
   tags?: string[];
   notes?: string | null;
+  /** Null follows the default for the relationship (US-717). */
   touch_frequency_days?: number | null;
+  /** Never remind. Left out unless the database has the column. */
+  touch_never?: boolean;
   lead_id?: string | null;
+  /** When the agent last spoke to them, if that is known as they are added. */
+  last_contacted_at?: string | null;
 }
 
 export interface KeyDateInput {
@@ -162,7 +199,7 @@ export function contactName(c: { first_name: string; last_name?: string | null }
   return [c.first_name, c.last_name].filter(Boolean).join(' ');
 }
 
-function toHousehold(value: unknown): HouseholdMember[] {
+export function toHousehold(value: unknown): HouseholdMember[] {
   if (!Array.isArray(value)) return [];
   return value
     .filter((m): m is Record<string, unknown> => !!m && typeof m === 'object')
@@ -225,14 +262,18 @@ export function useContacts() {
     queryKey: ['contacts', user?.id],
     queryFn: async (): Promise<ContactSummary[]> => {
       if (!user?.id) return [];
-      const { data, error } = await supabase
-        .from('contacts')
-        .select(SUMMARY_COLUMNS)
-        .eq('user_id', user.id)
-        .order('first_name', { ascending: true })
-        .limit(2000);
-      if (error) throw error;
-      return (data ?? []).map((row) => ({ ...row, household: toHousehold(row.household) }));
+      // Everyone: search and the counts work over this list, so a person
+      // missing from it cannot be found at all (US-713).
+      const rows = await readAllRows((from, to, counted) =>
+        supabase
+          .from('contacts')
+          .select(SUMMARY_COLUMNS, counted ? { count: 'exact' } : undefined)
+          .eq('user_id', user.id)
+          .order('first_name', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      );
+      return rows.map((row) => ({ ...row, household: toHousehold(row.household) }));
     },
     enabled: !!user?.id,
     staleTime: 60 * 1000,
@@ -253,11 +294,11 @@ export function useContacts() {
       if (error) throw error;
       return data.id as string;
     },
-    onSuccess: () => {
+    onSuccess: (id) => {
       invalidate();
       // US-640: fingerprint the new contact now, so converting a lead with
       // the same email or phone finds it. Best-effort; never awaited.
-      void indexOwnContacts();
+      void indexOwnContacts(id);
     },
     onError: (error) =>
       errorHandler.captureException(error as Error, {
@@ -277,12 +318,12 @@ export function useContacts() {
         .eq('user_id', user.id);
       if (error) throw error;
     },
-    onSuccess: (_data, { input }) => {
+    onSuccess: (_data, { id, input }) => {
       invalidate();
       // US-640: a changed email or phone clears the contact's fingerprints
       // (trigger, 20261108000629); recompute them now rather than leaving the
       // contact invisible to the duplicate check until the next sweep.
-      if (input.email !== undefined || input.phone !== undefined) void indexOwnContacts();
+      if (input.email !== undefined || input.phone !== undefined) void indexOwnContacts(id);
     },
     onError: (error) =>
       errorHandler.captureException(error as Error, {
@@ -327,37 +368,52 @@ export function useContact(contactId: string | null | undefined) {
     queryKey: ['contact', contactId],
     queryFn: async (): Promise<Contact | null> => {
       if (!user?.id || !contactId) return null;
-      const { data, error } = await supabase
-        .from('contacts')
-        .select(DETAIL_COLUMNS)
-        .eq('id', contactId)
-        .eq('user_id', user.id)
-        .maybeSingle();
+      const read = <Columns extends string>(columns: Columns) =>
+        supabase
+          .from('contacts')
+          .select(columns)
+          .eq('id', contactId)
+          .eq('user_id', user.id)
+          .maybeSingle();
+      let { data, error }: { data: ContactDetailRow | null; error: { code?: string } | null } =
+        await read(DETAIL_COLUMNS_WITH_REFERRER);
+      if (error?.code === MISSING_COLUMN_CODE) {
+        ({ data, error } = await read(DETAIL_COLUMNS_WITH_NEVER));
+      }
+      if (error?.code === MISSING_COLUMN_CODE) ({ data, error } = await read(DETAIL_COLUMNS));
       if (error) throw error;
       if (!data) return null;
 
       const details = await decryptContactDetails([data.id]);
-      const { encrypted_email: _e, encrypted_phone: _p, household, ...rest } = data;
+      const { encrypted_email, encrypted_phone, household, ...rest } = data;
+      const opened = details.get(data.id);
+      const email = opened?.email ?? null;
+      const phone = opened?.phone ?? null;
       return {
         ...rest,
         household: toHousehold(household),
-        email: details.get(data.id)?.email ?? null,
-        phone: details.get(data.id)?.phone ?? null,
+        email,
+        phone,
+        ...((encrypted_email && !email) || (encrypted_phone && !phone)
+          ? { detailsUnread: opened?.locked ? ('locked' as const) : ('failed' as const) }
+          : {}),
       };
     },
     enabled: !!user?.id && !!contactId,
   });
 }
 
-/** Contacts whose stay-in-touch date is today or overdue, most overdue first. */
-export function useContactsDueForTouch(limit = 10) {
+/**
+ * Contacts whose stay-in-touch date is at or before `dueBy`, most overdue first.
+ * The caller works out the end of the agent's today (endOfAgentToday), so the
+ * Clients page does not load the time zone code it has no use for.
+ */
+export function useContactsDueForTouch(limit: number, dueBy: string) {
   const user = useAuthStore((s) => s.user);
   return useQuery({
-    queryKey: ['contacts-due', user?.id, limit],
+    queryKey: ['contacts-due', user?.id, limit, dueBy],
     queryFn: async () => {
       if (!user?.id) return [];
-      const endOfToday = new Date();
-      endOfToday.setHours(23, 59, 59, 999);
       const { data, error } = await supabase
         .from('contacts')
         .select(
@@ -365,7 +421,7 @@ export function useContactsDueForTouch(limit = 10) {
         )
         .eq('user_id', user.id)
         .not('next_touch_at', 'is', null)
-        .lte('next_touch_at', endOfToday.toISOString())
+        .lte('next_touch_at', dueBy)
         .order('next_touch_at', { ascending: true })
         .limit(limit);
       if (error) throw error;
@@ -395,14 +451,17 @@ export function useKeyDates(contactId?: string) {
     queryKey: ['contact-key-dates', user?.id, contactId ?? 'all'],
     queryFn: async (): Promise<KeyDateWithContact[]> => {
       if (!user?.id) return [];
-      let q = supabase
-        .from('contact_key_dates')
-        .select('*, contacts(first_name, last_name)')
-        .eq('user_id', user.id);
-      if (contactId) q = q.eq('contact_id', contactId);
-      const { data, error } = await q.order('event_date', { ascending: true }).limit(5000);
-      if (error) throw error;
-      return (data ?? []) as KeyDateWithContact[];
+      const rows = await readAllRows((from, to, counted) => {
+        const q = supabase
+          .from('contact_key_dates')
+          .select('*, contacts(first_name, last_name)', counted ? { count: 'exact' } : undefined)
+          .eq('user_id', user.id);
+        return (contactId ? q.eq('contact_id', contactId) : q)
+          .order('event_date', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to);
+      });
+      return rows as KeyDateWithContact[];
     },
     enabled: !!user?.id,
     staleTime: 5 * 60 * 1000,
@@ -506,10 +565,13 @@ export function useContactInteractions(contactId: string | null | undefined) {
       occurred_at?: string;
     }) => {
       if (!user?.id) throw new Error('User not authenticated');
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('contact_interactions')
-        .insert({ ...blankToNull(input), user_id: user.id });
+        .insert({ ...blankToNull(input), user_id: user.id })
+        .select('id, occurred_at')
+        .single();
       if (error) throw error;
+      return data;
     },
     onSuccess: () => {
       // The insert trigger moves last_contacted_at and next_touch_at, so the

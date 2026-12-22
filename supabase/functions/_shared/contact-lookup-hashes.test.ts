@@ -42,6 +42,10 @@ function setup(rows: Row[], opts: { failSaveFor?: Set<string> } = {}) {
         .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
         .slice(0, limit)
     ),
+    loadUnhashedContact: vi.fn(
+      async (userId: string, id: string) =>
+        rows.find((r) => r.id === id && r.user_id === userId && !r.hashes) ?? null
+    ),
     saveContactHashes: vi.fn(async (r: UnhashedContactRow, hashes: ContactHashes) => {
       if (opts.failSaveFor?.has(r.id)) throw new Error('write failed');
       const stored = rows.find((x) => x.id === r.id);
@@ -71,6 +75,23 @@ describe('hashUnhashedContacts (US-640)', () => {
     expect(saved.phone_hash).toBe(await phoneLookupHash('(512) 555-0142', SECRET));
     expect(rows.find((r) => r.id === 'old')!.hashes).toBeUndefined();
     expect(rows.find((r) => r.id === 'theirs')!.hashes).toBeUndefined();
+  });
+
+  it('hashes the named contact before any other, however far down the list it is (US-662)', async () => {
+    const rows = [
+      row('named', AGENT, { updated_at: '2020-01-01T00:00:00Z' }),
+      ...Array.from({ length: 60 }, (_, i) => row(`newer-${i}`, AGENT)),
+    ];
+    const deps = setup(rows);
+    const result = await hashUnhashedContacts(deps, AGENT, 40, 20, 'named');
+    expect(vi.mocked(deps.saveContactHashes).mock.calls[0][0].id).toBe('named');
+    expect(result).toMatchObject({ hashed: 41, complete: false });
+  });
+
+  it("does not hash another agent's contact because it was named (US-662)", async () => {
+    const rows = [row('theirs', OTHER), row('mine', AGENT)];
+    await hashUnhashedContacts(setup(rows), AGENT, 40, 20, 'theirs');
+    expect(rows.map((r) => !!r.hashes)).toEqual([false, true]);
   });
 
   it('reports complete once nothing is left', async () => {

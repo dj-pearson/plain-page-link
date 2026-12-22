@@ -9,7 +9,7 @@
  * an app route, or fail the page when the database is unreachable.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { onRequestGet, onRequestHead } from '../[username]';
 import {
@@ -1016,5 +1016,141 @@ describe('the canonical origin (US-595)', () => {
     });
     expect(response.status).toBe(301);
     expect(response.headers.get('location')).toBe(`${ALIAS}/janedoe`);
+  });
+});
+
+describe('one database request per agent page (US-341)', () => {
+  const PROFILE = {
+    ...PROFILE_ROW,
+    license_number: 'UT-12345',
+    license_state: 'UT',
+    phone: '(801) 555-0100',
+    email_display: 'jane@summit.example',
+  };
+  const SOLD = { ...LISTING_ROW, id: 'sold-1', status: 'sold', address: '9 Birch Court' };
+  const LISTINGS = [
+    SOLD,
+    LISTING_ROW,
+    // More homes than the page body reads.
+    ...Array.from({ length: 45 }, (_, i) => ({
+      ...LISTING_ROW,
+      id: `home-${i}`,
+      address: `${i} Cedar Street`,
+    })),
+  ];
+  const DRAFT = { ...LISTING_ROW, id: 'draft-1', status: 'draft', address: '1 Secret Lane' };
+
+  /** A database with, or without, get_public_profile_page. */
+  const database = (settings: Record<string, unknown> | null, hasFunction: boolean) => {
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const table = url.pathname.split('/').pop();
+      if (table === 'get_public_profile_page') {
+        if (!hasFunction) return Response.json({ code: 'PGRST202' }, { status: 404 });
+        return Response.json(
+          url.searchParams.get('_username') === 'jane'
+            ? { profile: PROFILE, listings: LISTINGS, settings, testimonials: [], links: [] }
+            : null
+        );
+      }
+      if (table === 'profiles') {
+        return Response.json(url.searchParams.get('username') === 'eq.jane' ? [PROFILE] : []);
+      }
+      if (table === 'user_settings') return Response.json(settings ? [settings] : []);
+      const id = url.searchParams.get('id')?.replace('eq.', '');
+      return Response.json(
+        id
+          ? [...LISTINGS, DRAFT].filter((listing) => listing.id === id)
+          : LISTINGS.slice(0, Number(url.searchParams.get('limit')))
+      );
+    });
+  };
+
+  const crawl = async (path: string) => {
+    const [, username, , listingId] = new URL(path, 'https://agentbio.net').pathname.split('/');
+    const context = {
+      request: new Request(`https://agentbio.net${path}`, { headers: { 'user-agent': CRAWLER } }),
+      env: ENV as never,
+      next: async () => missingResponse(),
+    };
+    const response = listingId
+      ? await onListingRequestGet({ ...context, params: { username, listingId } })
+      : await onRequestGet({ ...context, params: { username } });
+    return {
+      status: response.status,
+      headers: [...response.headers],
+      html: await response.text(),
+    };
+  };
+
+  const SETTINGS = [
+    null,
+    { show_listings: true, show_sold_properties: true, show_contact_buttons: true },
+    { show_listings: true, show_sold_properties: false, show_contact_buttons: false },
+    { show_listings: false, show_sold_properties: true, show_contact_buttons: true },
+  ];
+  const PATHS = [
+    '/jane',
+    '/jane?listing=abc-123',
+    '/jane?listing=gone',
+    '/jane/listing/abc-123',
+    '/jane/listing/sold-1',
+    '/jane/listing/draft-1',
+    '/nobody',
+  ];
+
+  it.each(PATHS)(
+    'answers %s with the same response as the table reads, in one read',
+    async (path) => {
+      for (const settings of SETTINGS) {
+        database(settings, false);
+        const before = await crawl(path);
+        expect(before.html).not.toContain('1 Secret Lane');
+
+        database(settings, true);
+        expect(await crawl(path)).toEqual(before);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(String(fetchMock.mock.calls[0][0])).toBe(
+          `https://api.example.test/rest/v1/rpc/get_public_profile_page?_username=${path === '/nobody' ? 'nobody' : 'jane'}`
+        );
+      }
+    }
+  );
+
+  it('reads only columns the function returns', () => {
+    const root = join(__dirname, '..', '..');
+    const dir = join(root, 'supabase', 'migrations');
+    const definition = readdirSync(dir)
+      .filter((file) => file.endsWith('.sql'))
+      .sort()
+      .map((file) => readFileSync(join(dir, file), 'utf8'))
+      .flatMap((sql) => [
+        ...sql.matchAll(
+          /CREATE OR REPLACE FUNCTION public\.get_public_profile_page\([\s\S]*?\$function\$;/g
+        ),
+      ])
+      .at(-1)?.[0];
+    expect(definition).toBeDefined();
+    const source = readFileSync(join(root, 'functions', '_lib', 'profile-route.ts'), 'utf8');
+    for (const [constant, alias] of [
+      ['PROFILE_COLUMNS', 'p'],
+      ['LISTING_COLUMNS', 'li'],
+      ['BODY_LISTING_COLUMNS', 'li'],
+      ['PROFILE_SETTINGS_COLUMNS', 'us'],
+    ]) {
+      const columns = new RegExp(`const ${constant} =\\s*'([^']+)'`).exec(source)?.[1].split(',');
+      expect(columns?.length, constant).toBeGreaterThan(1);
+      for (const column of columns ?? []) {
+        expect(definition, constant).toMatch(new RegExp(`\\b${alias}\\.${column}\\b`));
+      }
+    }
+  });
+
+  it('does not wait a second time when the database did not answer', async () => {
+    fetchMock.mockReset();
+    fetchMock.mockRejectedValue(new Error('timed out'));
+    expect((await crawl('/jane')).status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

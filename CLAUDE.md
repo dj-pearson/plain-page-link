@@ -139,7 +139,6 @@ plain-page-link/
 │   │   ├── useSubscription.ts  # Subscription management
 │   │   ├── useArticles.ts      # Blog article management
 │   │   ├── useTestimonials.ts  # Testimonials management
-│   │   ├── useAutoSave.ts      # Auto-save functionality
 │   │   └── use*.ts             # Other domain-specific hooks
 │   │
 │   ├── stores/             # Zustand global state stores
@@ -156,7 +155,6 @@ plain-page-link/
 │   │   ├── analytics.ts            # Analytics utilities
 │   │   ├── lead-scoring.ts         # Lead scoring algorithms
 │   │   ├── seo.ts                  # SEO utilities
-│   │   ├── image-seo.ts            # Image SEO optimization
 │   │   ├── pageBuilder.ts          # Page builder utilities
 │   │   ├── themes.ts               # Theme definitions
 │   │   ├── instagram-bio-analyzer/ # Instagram bio tool
@@ -557,7 +555,7 @@ try {
 
 ### `src/integrations/supabase/types.ts` is authoritative
 
-The `public` schema has **134 tables**. Do not guess a table or column name from
+The `public` schema has **over 150 tables**. Do not guess a table or column name from
 this document, from a table's name, or from what a feature "should" have — read
 `src/integrations/supabase/types.ts`, which is generated from the applied
 schema and covers all of them.
@@ -609,6 +607,10 @@ the counters are private. Column grants are not row-aware, so the owner reads
 their full row through `get_own_profile()` (`fetchOwnProfile` in
 `src/lib/ownProfile.ts`) — `.select('*')` on profiles, or a bare `.select()`
 after an update, is refused for every browser caller.
+A username that is also a page on the site is refused (US-710): the words are
+`RESERVED_USERNAMES` in `src/lib/usernameValidation.ts` and
+`is_reserved_username()` in the database, and a test holds both to the routes. A
+new one-segment page needs both.
 
 **listings** — properties. Note `price` is **text**, not numeric, and there is
 no `title` or `images` column.
@@ -621,6 +623,10 @@ status ('active' | 'sold' | 'pending'), property_type, description, mls_number
 listed_date, sold_date (date), days_on_market (int), is_featured (bool), sort_order (int)
 created_at, updated_at
 ```
+Turn `price` into a number, a sort order, a total or display text only through
+`src/lib/listingPrice.ts` (US-714), never by stripping characters. It reads what
+`parse_listing_price()` reads; `src/lib/listingPrice.cases.json` holds the two
+together. Structured data takes `exactListingPrice()`: no price for a range.
 
 **leads** — captured leads. The type column is `lead_type`, **not** `type`; a
 trigger referencing `NEW.type` once aborted every insert.
@@ -655,21 +661,49 @@ profile's link targets. Do not add one back.
 referral partners). Email and phone are ciphertext, like `leads`; decrypt with
 pii-crypto's `decrypt_contacts` op (`decryptContactDetails` in `src/lib/pii.ts`).
 ```
-id, user_id (NOT NULL), lead_id (the lead it came from), first_name (NOT NULL), last_name
+id, user_id (NOT NULL), lead_id (the FIRST lead; all of them are in contact_leads), first_name (NOT NULL), last_name
 encrypted_email, encrypted_phone, relationship (NOT NULL, checked list), preferred_contact
 address, city, state, zip_code, occupation, employer, referred_by, source
+referred_by_contact_id (another of the agent's own contacts, US-724; referred_by text is kept)
 household (jsonb array of {name, relation, notes}), interests / tags (text[]), notes
-touch_frequency_days (int), last_contacted_at, next_touch_at (trigger-derived; do not write)
+touch_frequency_days (int; NULL = the default for the relationship), touch_never (bool)
+last_contacted_at, next_touch_at / touch_spread_from (trigger-derived; do not write)
 created_at, updated_at
 ```
+A client with no `touch_frequency_days` follows **contact_touch_defaults** (one row
+per agent and relationship the agent changed; no row means
+`suggested_touch_days()`, NULL `days` means never), and `touch_never` is the
+agent's "never" (US-717). `touch_spread_from` spreads first dates over one
+interval for an import, a changed default and everyone who was there before.
 Spreadsheet imports go through the `import-contacts` edge function and
 `import_contacts()` (US-700), which skips people already there and applies the
 plan limit itself: the contacts limit trigger does not meter the service role.
+The export (`src/lib/contactExport.ts`, US-722) starts with the import template's
+columns, so a new import column goes in both. Search by email or phone asks
+pii-crypto for a whole value only (`useContactLookup`).
+Two records of one person are merged only by `merge_contacts(p_keep_id,
+p_remove_id, p_take)` (US-681, `useMergeContacts`), which carries an opt-out to
+the address kept. A new table that references `contacts` must be moved there;
+`verify:schema` fails until it is.
+Read a whole list with `readAllRows()` (`src/lib/readAllRows.ts`, US-713): the
+API returns at most 1,000 rows per request and does not say there were more.
+**contact_leads** — every enquiry of every client (US-715): many leads to a
+client, one client to a lead for each agent (an owner and the teammate a lead is
+assigned to may each have their own). Read this, not `contacts.lead_id`, to ask
+which client a lead is; writing `contacts.lead_id` links the lead by trigger.
+Unlink only through `unlink_client_enquiry()` (US-743), which also takes back the
+appointments and last contact the link brought.
+Never link by guess: `useLeadClient` asks the agent.
 **contact_key_dates** — birthdays, anniversaries, closing/move-in dates, parties.
 `event_date` is a `date`; when `year_known` is false its year is a placeholder
 (2000). Upcoming dates are computed client-side by `src/lib/keyDates.ts`.
 **contact_interactions** — the touch log. An insert (any kind but `note`)
-moves `contacts.last_contacted_at` forward via trigger.
+moves `contacts.last_contacted_at` forward via trigger. So does a call, text,
+email or meeting logged on a linked enquiry (US-716, `lead_activity_is_touch()`):
+the agent's own, never a note, what the visitor sent or notify-lead's email.
+Deleting the entry goes back to `latest_contact_touch()`. A new way to log being
+in touch must land in one of those two logs. Links to a client's phone or email
+in the dashboard are `TouchLink`, which logs the tap and offers Undo.
 
 **deals** — one buyer or seller an agent is working with (US-704). Private to
 its owner: no `anon` grant, no team policy. Prices and commission are `numeric`.
@@ -693,15 +727,43 @@ buyers with a client, `active` non-sample listings, one row per client.
 `parse_listing_price` cannot read, or a fact never filled in); `reason` says
 what. Never count or email those rows as matches.
 **deal_stage_history** is written only by trigger and is read-only to its owner.
-A lead has at most one contact per agent (`contacts_one_per_lead`); make a
+A lead has at most one contact per agent (`contact_leads`, US-715); make a
 client from a lead through `useLeadClient`, which handles that collision.
 Close and reopen a deal only through `close_deal()` / `reopen_deal()` (US-707,
 `useCloseDeal`): one transaction that also writes the past client, the
 `home_anniversary` key date (`contact_key_dates.deal_id`), the sold listing
 (sell side only) and the review task. Calling `close_deal` on a closed deal
 corrects it and adds nothing. `before_close` is what reopening restores.
-**lead_activities** holds tasks for deals too: such a row has `deal_id` and
-`deal_task` and a NULL `lead_id`, and only the deal's owner sees it.
+**lead_activities** holds tasks for deals too: such a row has `deal_id` and a
+NULL `lead_id`, and only the deal's owner sees it. `deal_task` names an automatic
+one (`review_request`, one per deal, replaced or removed by a correction or a
+reopen) and is NULL on a task the agent added with `add_deal_task()` (US-718),
+which closing and reopening never touch. Finish either with
+`complete_deal_task()`.
+
+**appointments** — showings, consultations, closings (US-725). Private to the
+agent, like deals: `notes` holds lockbox and door codes and must never go in an
+email or a calendar entry. Can point at the agent's own contact, lead, deal and
+listing (`appointments_before_write` refuses anyone else's; all SET NULL).
+```
+id, user_id, contact_id, lead_id, deal_id, listing_id
+kind (checked: APPOINTMENT_KINDS in _shared/appointments.ts), starts_at, ends_at
+location, notes, status ('scheduled' | 'completed' | 'cancelled' | 'no_show')
+sequence (the calendar entry's version, trigger-maintained; do not write)
+```
+Setting `status = 'completed'` logs one `meeting` on the client (or on the lead,
+if they are not a client) by trigger, and moving it back removes it: never log
+that meeting from the app. Shown in the agent's zone through
+`useAppointmentZone`; `useAppointments` answers null on a database without it.
+The calendar entry is `appointmentEvent()` + `buildIcs()` (`_shared/calendar.ts`,
+which open houses use too): UID = the row id, SEQUENCE = `sequence`. The morning
+email lists the day's (US-726) without the place, which can hold a door code.
+The client is emailed only when the agent ticks it (US-727), by the
+`appointment-email` function: it takes an id, writes every word itself, never
+reads `notes`, and sends as `transactional` / `appointment` under the key
+`appointment:<id>:<sequence>:<contact or lead id>`, which
+`begin_client_email_send()` checks against the appointment. Its .ics is the only
+attachment `sendClientEmail()` can carry.
 
 **open_houses** — per listing: `starts_at`, `ends_at`, `status`
 ('scheduled' | 'completed' | 'cancelled'), `is_public`, `public_notes`,
@@ -709,8 +771,16 @@ corrects it and adds nothing. `before_close` is what reopening restores.
 `private_notes` holds lockbox codes. Visitors read through
 `list_public_open_houses(_user_id)` and `get_public_open_house(_open_house_id)`.
 Kiosk sign-ins are leads (`lead_type = 'open_house'`, `leads.open_house_id`)
-submitted through `submit-lead`. `listings.open_house_date` /
+submitted through `submit-lead`, which refuses them from 12 hours after `ends_at`
+(US-661, `_shared/open-house-sign-in.ts`). `listings.open_house_date` /
 `open_house_end_date` are superseded and no longer written.
+A sign-in taken without a signal waits on the tablet (US-719,
+`src/lib/openHouseSignInQueue.ts`) and is judged by when the guest signed in:
+`held_ms`, at most 72 hours, so the link still closes for good at end + 12h + 72h.
+`submission_id` makes the lead's own id, so a resend can never add a second lead.
+The flyer and sign (US-720) print from `/dashboard/open-houses/:id/print`, which
+names its columns and never selects `private_notes`. Listing cards say when the
+next one is through `useOpenHouseBadges`, public open houses only.
 
 **workflows** — follow-up sequences (US-705). `nodes` / `edges` (jsonb) hold one
 trigger and a straight line of steps; what may be in them, the words a message
@@ -748,7 +818,9 @@ step is proven but its time is not. Sample listings and leads do not count.
 sends new agents (US-702): at most two, days 3 and 7 after signup, never to an
 agent older than 14 days, off unless `ACTIVATION_NUDGES_ENABLED` is `true`. The
 step named comes from `_shared/profile-completion.ts`, which the dashboard
-checklist uses too. Rules in `scheduled-maintenance/nudges.ts`.
+checklist uses too; a new step there needs words in `STEP_WORDS`, and a fact that
+may not be readable yet is `null`, which leaves its step out (US-723). Rules in
+`scheduled-maintenance/nudges.ts`.
 
 **client_email_settings / _consents / _optouts / _sends** — email to a client in
 the agent's name (US-703). Anything that sends one calls `sendClientEmail()` in
@@ -780,7 +852,7 @@ generated_from_suggestion_id, keyword_id
 id, user_id (NOT NULL), role (app_role enum, NOT NULL)
 ```
 
-The other ~128 tables cluster into: SEO tooling (`seo_*`, ~40 tables), search
+The other tables cluster into: SEO tooling (`seo_*`, ~40 tables), search
 console integrations (`gsc_*`, `ga4_*`, `bing_*`, `yandex_*`), billing
 (`subscriptions`, `user_subscriptions`, `invoices`, `stripe_*`, `feature_*`),
 auth and security (`mfa_*`, `sso_*`, `login_attempts`, `user_sessions`,
@@ -1067,7 +1139,6 @@ const cleanHTML = DOMPurify.sanitize(userInput);
 
 - **Use WebP format** when possible
 - **Implement lazy loading** with `loading="lazy"`
-- **Use ProgressiveImage component** for large images
 - **Compress images** before upload
 
 ### Caching Strategy
@@ -1110,6 +1181,9 @@ useQuery({
   (`supabase/functions/**/*.test.ts`) and Pages Functions (`functions/**`)
 - **verify:schema** against a real Postgres, **Playwright** e2e, security and
   a11y suites, a route-weight budget — all run in CI
+- **knip** (`npm run knip`) fails CI on a file nothing reaches or an unused
+  package. Wire it up or delete it; `knip.jsonc` lists what is kept unused on
+  purpose, and why
 
 ### Recommended Testing Approach
 
@@ -1163,12 +1237,10 @@ logger.authEvent('login_success', user.id);
 ### Mobile Optimization
 
 **PWA Features:**
-- `usePullToRefresh` hook for mobile refresh patterns
 - 44px minimum touch targets for iOS compliance
 
 **Mobile Components (`src/components/mobile/`):**
 - `MobileNav` with responsive navigation
-- `PullToRefresh` component
 - Mobile-optimized form inputs with proper `inputMode`
 
 ### Error Handling Patterns
@@ -1231,7 +1303,6 @@ try {
 
 ### Mobile & PWA
 
-- `src/hooks/usePullToRefresh.ts` - Pull-to-refresh functionality
 - `src/components/mobile/MobileNav.tsx` - Mobile navigation
 
 ---

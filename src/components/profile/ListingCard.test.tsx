@@ -129,4 +129,17 @@ describe('ListingCard', () => {
     // And a keyboard user must not be tabbing through invisible controls.
     expect(actions.className).toContain('md:focus-within:opacity-100');
   });
+
+  it('shows the amount a typed price means, and never $0 (US-714)', () => {
+    const { rerender } = render(<ListingCard listing={{ ...listing, price: '$1.2M' }} />);
+    expect(screen.getByText('$1,200,000')).toBeInTheDocument();
+    expect(screen.getByText('$606/sqft')).toBeInTheDocument();
+    rerender(
+      <MemoryRouter>
+        <ListingCard listing={{ ...listing, price: 'Call for price' }} />
+      </MemoryRouter>
+    );
+    expect(screen.getByText('Call for price')).toBeInTheDocument();
+    expect(screen.queryByText(/\$|sqft\/|\/sqft/)).not.toBeInTheDocument();
+  });
 });

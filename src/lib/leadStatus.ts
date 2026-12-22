@@ -152,7 +152,8 @@ export interface LeadStatusPatch {
  * Passing the current lead is optional — the bulk action changes many leads at
  * once and does not hold each row — in which case the timestamps that depend on
  * the previous value (contacted_at, which records FIRST contact) are left
- * alone rather than guessed at. The clearing rules for a reset to 'new' do not
+ * alone rather than guessed at; bulkUpdateStatus in useLeads.ts fills it for the
+ * leads that have none. The clearing rules for a reset to 'new' do not
  * depend on the previous value and always apply.
  */
 export function buildLeadStatusPatch(

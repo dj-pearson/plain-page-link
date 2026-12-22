@@ -94,7 +94,7 @@ export function EmailCaptureModal({ isOpen, onClose, onSubmit, listingId }: Emai
         <div className="space-y-4 mb-6">
           <h3 className="font-bold text-lg flex items-center gap-2">
             <Gift className="w-5 h-5 text-blue-600" />
-            Here's What You'll Get Instantly:
+            Here&apos;s What You&apos;ll Get Instantly:
           </h3>
 
           <div className="grid gap-3">
@@ -112,12 +112,12 @@ export function EmailCaptureModal({ isOpen, onClose, onSubmit, listingId }: Emai
               {
                 icon: Lightbulb,
                 title: '50 Power Words for Real Estate',
-                desc: 'PDF guide with proven words that sell properties faster',
+                desc: 'PDF guide to words that describe a home well',
               },
               {
                 icon: TrendingUp,
                 title: 'Listing Photography Checklist',
-                desc: '25-point checklist for photos that get more showings',
+                desc: '25-point checklist for listing photos',
               },
               {
                 icon: CheckCircle,
@@ -127,7 +127,7 @@ export function EmailCaptureModal({ isOpen, onClose, onSubmit, listingId }: Emai
               {
                 icon: Star,
                 title: 'Weekly Marketing Tips',
-                desc: 'Email newsletter with proven listing marketing strategies',
+                desc: 'Email newsletter with listing marketing ideas',
               },
             ].map((item, index) => (
               <div
@@ -156,7 +156,7 @@ export function EmailCaptureModal({ isOpen, onClose, onSubmit, listingId }: Emai
             </div>
             <div>
               <p className="text-sm italic text-gray-700 mb-1">
-                "This AI tool writes better descriptions than I ever could. Saved me hours and my listings are getting way more interest!"
+                &quot;This AI tool writes better descriptions than I ever could. Saved me hours and my listings are getting way more interest!&quot;
               </p>
               {/* Attribution to "Sarah M., Top Producer in Austin, TX"
                   removed — hardcoded, untraceable, and the same initials appear
@@ -271,38 +271,5 @@ export function EmailCaptureModal({ isOpen, onClose, onSubmit, listingId }: Emai
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/**
- * Unlock CTA Component
- * Shows when content is locked
- */
-export function UnlockCTA({ onUnlock }: { onUnlock: () => void }) {
-  return (
-    <div className="bg-gradient-to-r from-blue-500 to-teal-500 rounded-lg p-8 text-center text-white">
-      <Sparkles className="w-16 h-16 mx-auto mb-4 opacity-90" />
-      <h3 className="text-2xl font-bold mb-2">Want All 3 Styles?</h3>
-      <p className="text-blue-100 mb-6 max-w-md mx-auto">
-        Unlock all description variations (Luxury, Family-Friendly, Investment-Focused) plus bonus resources.
-        100% free, no credit card required.
-      </p>
-
-      <Button
-        onClick={onUnlock}
-        size="lg"
-        className="bg-white text-blue-600 hover:bg-gray-100 gap-2 text-lg px-8"
-      >
-        <Unlock className="w-5 h-5" />
-        Unlock Now - It's Free
-      </Button>
-
-      <div className="mt-4 flex items-center justify-center gap-6 text-sm">
-        <div className="flex items-center gap-1">
-          <CheckCircle className="w-4 h-4" />
-          <span>No spam. Unsubscribe anytime.</span>
-        </div>
-      </div>
-    </div>
   );
 }

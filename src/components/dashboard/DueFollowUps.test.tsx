@@ -17,13 +17,15 @@ const { tasksMock, failState, completeState } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('@/hooks/useLeadActivities', () => ({
+vi.mock('@/hooks/useDueLeadTasks', () => ({
   useDueLeadTasks: () => ({
     data: tasksMock.current,
     isLoading: false,
     isError: failState.isError,
     refetch: failState.refetch,
   }),
+}));
+vi.mock('@/hooks/useLeadActivities', () => ({
   useLeadActivities: () => ({
     completeTask: completeState.completeTask,
     completeDealTask: completeState.completeDealTask,
@@ -31,6 +33,7 @@ vi.mock('@/hooks/useLeadActivities', () => ({
   }),
 }));
 
+vi.mock('@/hooks/useAgentTimeZone', () => ({ useAgentTimeZone: () => ({ timeZone: null }) }));
 vi.mock('@/hooks/useProfile', () => ({ useProfile: () => ({ profile: { username: 'janedoe' } }) }));
 
 import { DueFollowUps } from './DueFollowUps';
@@ -153,6 +156,25 @@ describe('DueFollowUps with a review task on a deal (US-707)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Mark "Task r" done' }));
     expect(completeState.completeDealTask).toHaveBeenCalledWith('r');
     expect(completeState.completeTask).not.toHaveBeenCalled();
+  });
+
+  it('opens the deal itself while the deal is open (US-718)', () => {
+    const own = {
+      ...review({
+        side: 'sell',
+        status: 'open',
+        contact_id: 'c1',
+        contacts: { first_name: 'Dana', last_name: 'Lee' },
+      }),
+      deal_task: null,
+    };
+    tasksMock.current = [own];
+    renderWithProviders(<DueFollowUps />);
+    expect(screen.getByRole('link', { name: 'Task r' })).toHaveAttribute(
+      'href',
+      '/dashboard/pipeline?side=sell&deal=d1'
+    );
+    expect(screen.queryByRole('button', { name: 'Copy review link' })).not.toBeInTheDocument();
   });
 
   it('still works once the client is deleted, and leaves lead tasks alone', () => {

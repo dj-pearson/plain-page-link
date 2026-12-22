@@ -21,6 +21,8 @@ import { LazyModal } from '@/components/profile/LazyModal';
 import { useMountOnFirstOpen } from '@/hooks/useMountOnFirstOpen';
 import { useProfile } from '@/hooks/useProfile';
 import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { useAuthStore } from '@/stores/useAuthStore';
 import { logger } from '@/lib/logger';
 import { todayCalendarDate } from '@/lib/localDate';
 import { Card, CardContent } from '@/components/ui/card';
@@ -50,6 +52,9 @@ const UpgradeModal = lazy(() =>
   import('@/components/UpgradeModal').then((m) => ({ default: m.UpgradeModal }))
 );
 
+/** Photo checks and shrinking come with the forms, not with the page. */
+const loadPhotoTools = () => import('@/lib/testimonialPhoto');
+
 /** A failed prefetch is retried by the click that needs the chunk. */
 const preloadAddTestimonial = () => void loadAddTestimonialModal().catch(() => undefined);
 
@@ -61,6 +66,8 @@ export default function Testimonials() {
   const addModal = useMountOnFirstOpen(isAddModalOpen);
   const upgradeModal = useMountOnFirstOpen(showUpgradeModal);
   const requestModal = useMountOnFirstOpen(showRequestModal);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const userId = useAuthStore((s) => s.user?.id);
   const { toast } = useToast();
   const {
     testimonials,
@@ -83,7 +90,9 @@ export default function Testimonials() {
     setIsAddModalOpen(true);
   };
 
+  // A failure is thrown on to the form, which stays open with what was typed.
   const handleAddTestimonial = async (data: TestimonialFormData) => {
+    const photo = await storePhoto(data.clientPhoto);
     try {
       // The form is camelCase (clientName/propertyType/featured); the table is
       // not. Passing the form object straight through sent PostgREST columns
@@ -96,66 +105,86 @@ export default function Testimonials() {
         property_type: data.propertyType,
         is_featured: data.featured,
         client_title: null,
-        // clientPhoto is a File the modal collects but nothing uploads yet;
-        // the column stores a URL, so it stays null rather than a filename.
-        client_photo: null,
+        client_photo: photo,
         listing_id: null,
         transaction_type: null,
         sort_order: null,
         date: todayCalendarDate(),
         is_published: true,
       });
-      toast({
-        title: 'Testimonial added!',
-        description: 'Client review has been added successfully.',
-      });
-      setIsAddModalOpen(false);
     } catch (error) {
+      await dropPhoto(photo);
+      throw error;
+    }
+    setIsAddModalOpen(false);
+  };
+
+  /** The address of the photo to save: a new file is stored first (US-721). */
+  const storePhoto = async (photo: File | string | null | undefined): Promise<string | null> => {
+    if (!(photo instanceof File)) return photo ?? null;
+    try {
+      if (!userId) throw new Error('User not authenticated');
+      return await (await loadPhotoTools()).uploadTestimonialPhoto(userId, photo);
+    } catch (error) {
+      logger.error('Failed to store a testimonial photo', error as Error);
       toast({
-        title: 'Error',
-        description: 'Failed to add testimonial. Please try again.',
+        title: 'The photo could not be uploaded',
+        description: 'Nothing was saved. Try again, or remove the photo and save without it.',
         variant: 'destructive',
       });
+      throw error;
     }
   };
 
-  const handleDeleteTestimonial = async (id: string) => {
+  const dropPhoto = async (url: string | null) => {
+    if (!userId || !url) return;
+    try {
+      await (await loadPhotoTools()).removeTestimonialPhoto(userId, url);
+    } catch (error) {
+      logger.warn('Could not load the photo tools', { error });
+    }
+  };
+
+  const handleDeleteTestimonial = async (testimonial: Testimonial) => {
     if (!confirm('Are you sure you want to delete this testimonial?')) return;
 
     try {
-      await deleteTestimonial.mutateAsync(id);
-      toast({
-        title: 'Testimonial deleted',
-        description: 'Client review has been removed.',
-      });
-    } catch (error) {
-      toast({
-        title: 'Error',
-        description: 'Failed to delete testimonial.',
-        variant: 'destructive',
-      });
+      await deleteTestimonial.mutateAsync(testimonial.id);
+      await dropPhoto(testimonial.client_photo);
+    } catch {
+      // useTestimonials has said so.
     }
   };
 
   const handleEditTestimonial = async (data: EditTestimonialFormData) => {
     if (!editingTestimonial) return;
+    const before = editingTestimonial.client_photo;
 
+    setSavingEdit(true);
+    let photo = before;
     try {
+      photo = await storePhoto(data.client_photo);
       await updateTestimonial.mutateAsync({
         id: editingTestimonial.id,
         client_name: data.client_name,
         client_title: data.client_title,
+        client_photo: photo,
         rating: data.rating,
         review: data.review,
         property_type: data.property_type,
         transaction_type: data.transaction_type,
+        is_featured: data.is_featured,
         updated_at: new Date().toISOString(),
       });
 
       setEditingTestimonial(null);
+      if (photo !== before) await dropPhoto(before);
     } catch (error) {
-      // Error toast is already handled by the mutation
+      // The upload and the mutation each tell the agent themselves.
       logger.error('Failed to update testimonial', error as Error);
+      if (photo !== before) await dropPhoto(photo);
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -211,7 +240,7 @@ export default function Testimonials() {
       <PlanLimitNotice limitKey="testimonials" />
 
       {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="bg-card border border-border rounded-lg p-4">
           <div className="text-2xl font-bold text-foreground">{testimonials.length}</div>
           <div className="text-sm text-muted-foreground">Total Reviews</div>
@@ -222,10 +251,6 @@ export default function Testimonials() {
             <div className="flex">{renderStars(Math.round(parseFloat(averageRating)))}</div>
           </div>
           <div className="text-sm text-muted-foreground">Average Rating</div>
-        </div>
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="text-2xl font-bold text-primary">{testimonials.length}</div>
-          <div className="text-sm text-muted-foreground">Total Reviews</div>
         </div>
       </div>
 
@@ -272,7 +297,9 @@ export default function Testimonials() {
               </div>
 
               {/* Review */}
-              <p className="text-foreground mb-6 leading-relaxed">"{testimonial.review}"</p>
+              <p className="text-foreground mb-6 leading-relaxed">
+                &quot;{testimonial.review}&quot;
+              </p>
 
               {/* Rating */}
               <div className="mb-4">{renderStars(testimonial.rating)}</div>
@@ -280,12 +307,15 @@ export default function Testimonials() {
               {/* Client Info */}
               <div className="flex items-center justify-between pt-4 border-t border-border">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold">
-                    {testimonial.client_name
-                      .split(' ')
-                      .map((n) => n[0])
-                      .join('')}
-                  </div>
+                  <Avatar className="w-12 h-12">
+                    <AvatarImage src={testimonial.client_photo ?? undefined} alt="" />
+                    <AvatarFallback className="bg-primary/10 text-primary font-semibold">
+                      {testimonial.client_name
+                        .split(' ')
+                        .map((n) => n[0])
+                        .join('')}
+                    </AvatarFallback>
+                  </Avatar>
                   <div>
                     <div className="font-medium text-foreground">{testimonial.client_name}</div>
                     <div className="text-sm text-muted-foreground">
@@ -322,12 +352,14 @@ export default function Testimonials() {
                   </button>
                   <button
                     onClick={() => setEditingTestimonial(testimonial)}
+                    aria-label="Edit testimonial"
                     className="p-2 hover:bg-accent rounded-lg transition-colors"
                   >
                     <Edit className="h-4 w-4 text-muted-foreground" />
                   </button>
                   <button
-                    onClick={() => handleDeleteTestimonial(testimonial.id)}
+                    onClick={() => handleDeleteTestimonial(testimonial)}
+                    aria-label="Delete testimonial"
                     className="p-2 hover:bg-red-50 rounded-lg transition-colors"
                   >
                     <Trash2 className="h-4 w-4 text-red-500" />
@@ -397,6 +429,7 @@ export default function Testimonials() {
             isOpen={!!editingTestimonial}
             onClose={() => setEditingTestimonial(null)}
             onSubmit={handleEditTestimonial}
+            saving={savingEdit}
             initialData={{
               client_name: editingTestimonial.client_name,
               review: editingTestimonial.review,
@@ -404,6 +437,8 @@ export default function Testimonials() {
               client_title: editingTestimonial.client_title ?? undefined,
               property_type: editingTestimonial.property_type ?? undefined,
               transaction_type: editingTestimonial.transaction_type ?? undefined,
+              is_featured: editingTestimonial.is_featured ?? false,
+              client_photo: editingTestimonial.client_photo,
             }}
           />
         </LazyModal>

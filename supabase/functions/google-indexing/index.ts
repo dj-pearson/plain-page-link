@@ -184,7 +184,7 @@ Deno.serve(async (req) => {
     // service account — URL_DELETED included — against a shared daily quota.
     // Any signed-in account used to be enough, so a free signup could ask
     // Google to drop agentbio.net pages from the index, or burn the quota.
-    // Nothing in the app calls it yet (useGoogleIndexing has no caller); it is
+    // Nothing in the app calls it yet; it is
     // tooling for the company's own site, not for an agent's page.
     const user = await requireAdmin(req, supabase);
 

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { getBaseUrl } from '@/config/seo.config';
-import { organizationId, websiteId } from '@/config/site-entities';
+import { organizationId, siteWebSite } from '@/config/site-entities';
 import { MARKETING_COPY } from '@/config/marketing-claims';
 import { Link } from 'react-router-dom';
 import { Home, BarChart3, Users, Brain, Target, Zap, Sparkles } from 'lucide-react';
@@ -40,7 +40,7 @@ const LANDING_FAQS = [
   {
     question: "What's the difference between AgentBio and Linktree?",
     answer:
-      'Linktree is a generic link organization tool, while AgentBio is purpose-built for real estate agents. AgentBio includes property listing galleries, lead capture forms with pre-qualification questions, sold property showcase, client testimonials, the Equal Housing Opportunity logo, your license number and the MLS number on each listing, and appointment booking integration. You also get lead tracking, analytics on which listings get the most interest, and mobile optimization specifically designed for real estate marketing.',
+      'Linktree is a generic link organization tool, while AgentBio is purpose-built for real estate agents. AgentBio includes property listing galleries, lead capture forms with pre-qualification questions, a sold property showcase, the Equal Housing Opportunity logo, your license number and the MLS number on each listing. You also get lead tracking, analytics on which listings get the most interest, and mobile optimization specifically designed for real estate marketing.',
   },
   {
     question: 'How much does a real estate agent website cost?',
@@ -100,10 +100,7 @@ export default function Landing() {
     '@context': 'https://schema.org',
     '@graph': [
       {
-        '@type': 'WebSite',
-        '@id': websiteId(origin),
-        url: origin,
-        name: 'AgentBio - Real Estate Agent Bio Page Builder',
+        ...siteWebSite(origin),
         description:
           'Turn your Instagram into a lead-generating real estate portfolio. Showcase listings, capture inquiries & book showings from one mobile-optimized bio page.',
         publisher: {
@@ -268,8 +265,8 @@ export default function Landing() {
                 </span>
               </h2>
               <p className="text-xl glass-body max-w-2xl mx-auto">
-                Linktree wasn't built for real estate. AgentBio was. Here's why agents are
-                switching...
+                Linktree is made for everyone. AgentBio is made for real estate agents. Here&apos;s
+                what that changes.
               </p>
             </header>
             <BeforeAfterComparison />
@@ -354,7 +351,7 @@ export default function Landing() {
                     </div>
                     <div className="flex items-start gap-3">
                       <span className="text-red-400 flex-shrink-0">❌</span>
-                      <p className="glass-body">They can't find your contact info</p>
+                      <p className="glass-body">They can&apos;t find your contact info</p>
                     </div>
                     <div className="flex items-start gap-3">
                       <span className="text-red-400 flex-shrink-0">❌</span>

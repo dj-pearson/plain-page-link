@@ -1,8 +1,13 @@
 import type { ImgHTMLAttributes } from 'react';
-import { avatarImage, fallBackToAvatarOriginal } from '@/lib/avatarVariant';
+import {
+  avatarImage,
+  fallBackToAvatarOriginal,
+  type AvatarImage as ImageWithOriginal,
+} from '@/lib/avatarVariant';
+import { logoImage } from '@/lib/logoVariant';
 
-interface AvatarImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'onError'> {
-  /** profiles.avatar_url. */
+interface ProfileImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'onError'> {
+  /** profiles.avatar_url or profiles.brokerage_logo. */
   url: string;
 }
 
@@ -11,13 +16,24 @@ interface AvatarImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'sr
  * the upload stored one (US-604) and from the photo otherwise. If the
  * companion fails to load, the photo is loaded instead.
  */
-export function AvatarImage({ url, alt, ...rest }: AvatarImageProps) {
-  const image = avatarImage(url);
+export function AvatarImage({ url, ...rest }: ProfileImageProps) {
+  return drawWithFallback(avatarImage(url), rest);
+}
+
+/** The brokerage logo, drawn from its 64px-tall companion in the same way (US-686). */
+export function LogoImage({ url, ...rest }: ProfileImageProps) {
+  return drawWithFallback(logoImage(url), rest);
+}
+
+function drawWithFallback(
+  image: ImageWithOriginal,
+  { alt, ...rest }: Omit<ProfileImageProps, 'url'>
+) {
   return (
     <img
       {...rest}
-      // A new avatar_url must not inherit the previous photo's fallback state.
-      key={url}
+      // A new image must not inherit the previous one's fallback state.
+      key={image.original}
       src={image.src}
       alt={alt}
       onError={(e) => fallBackToAvatarOriginal(e.currentTarget, image.original)}

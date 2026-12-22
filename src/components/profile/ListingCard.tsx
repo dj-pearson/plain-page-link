@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Bed, Bath, Maximize, MapPin, Heart, Eye, Share2, Star } from 'lucide-react';
-import { formatPrice, parsePrice, formatNumber } from '@/lib/format';
+import { Bed, Bath, CalendarDays, Maximize, MapPin, Heart, Eye, Share2, Star } from 'lucide-react';
+import { formatNumber } from '@/lib/format';
+import { exactListingPrice, listingPriceText } from '@/lib/listingPrice';
 import { fallBackToOriginal, LISTING_CARD_IMAGE_SIZES, responsiveImage } from '@/lib/images';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -19,6 +20,8 @@ interface ListingCardProps {
    * card renders as a non-interactive summary.
    */
   href?: string;
+  /** When its next public open house is (useOpenHouseBadges). */
+  openHouse?: string;
 }
 
 const statusLabels: Record<string, string> = {
@@ -31,14 +34,15 @@ const statusLabels: Record<string, string> = {
 
 const SAVED_LISTINGS_KEY = 'agentbio_saved_listings';
 
-export default function ListingCard({ listing, href }: ListingCardProps) {
+export default function ListingCard({ listing, href, openHouse }: ListingCardProps) {
   const [isSaved, setIsSaved] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
 
   const address = listing.address || 'Property';
   const city = listing.city || '';
   const state = listing.state || '';
-  const price = parsePrice(listing.price);
+  const priceText = listingPriceText(listing.price);
+  const exactPrice = exactListingPrice(listing.price);
   // Canonical columns only — beds/baths/sqft are derived and no longer read
   // (US-106).
   const beds = listing.bedrooms ?? 0;
@@ -82,7 +86,7 @@ export default function ListingCard({ listing, href }: ListingCardProps) {
 
   const handleShare = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    const shareText = `${address}${city ? `, ${city}` : ''} - ${formatPrice(price)}`;
+    const shareText = `${address}${city ? `, ${city}` : ''}${priceText && ` - ${priceText}`}`;
     // The listing, not the profile it sits on (US-114).
     const shareUrl = currentListingShareUrl(listing.id) ?? window.location.href;
     if (navigator.share) {
@@ -197,12 +201,21 @@ export default function ListingCard({ listing, href }: ListingCardProps) {
 
         {/* Price overlay */}
         <div className="absolute bottom-3 left-3">
-          <div className="text-2xl font-bold text-white drop-shadow-lg">{formatPrice(price)}</div>
+          <div className="text-2xl font-bold text-white drop-shadow-lg break-words">
+            {priceText}
+          </div>
         </div>
       </div>
 
       {/* Content */}
       <div className="p-4">
+        {openHouse && (
+          <p className="mb-3 flex items-start gap-1.5 rounded-md bg-amber-100 px-2.5 py-1.5 text-xs font-semibold text-amber-950">
+            <CalendarDays className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Open house {openHouse}
+          </p>
+        )}
+
         {/* Address */}
         <div className="flex items-start gap-1.5 mb-3">
           <MapPin className="h-4 w-4 text-gray-400 mt-0.5 flex-shrink-0" />
@@ -270,8 +283,8 @@ export default function ListingCard({ listing, href }: ListingCardProps) {
           ) : (
             <span />
           )}
-          {sqft > 0 && price > 0 && (
-            <span className="text-xs text-gray-600">${Math.round(price / sqft)}/sqft</span>
+          {sqft > 0 && exactPrice && (
+            <span className="text-xs text-gray-600">${Math.round(exactPrice / sqft)}/sqft</span>
           )}
         </div>
       </div>

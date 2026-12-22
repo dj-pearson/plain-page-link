@@ -17,7 +17,13 @@ import { supabaseWorkflowStore } from './workflow-store.ts';
 import { clientEmailDeps, sendClientEmail } from '../_shared/client-email.ts';
 import { CLEANUP_FUNCTIONS, parseMaintenanceRequest, type TaskResult } from './request.ts';
 import { dryRunReads, readOnlyFetch, runDryRun } from './dry-run.ts';
-import { processDueDeletions, supabaseDeletionStore } from '../_shared/account-deletion.ts';
+import {
+  erasureNeedsRetry,
+  processDueDeletions,
+  summarizeErasureReport,
+  supabaseDeletionStore,
+} from '../_shared/account-deletion.ts';
+import { supabaseAccountFileStore } from '../_shared/account-files.ts';
 import { createSubscriptionApi } from '../_shared/stripe-subscriptions.ts';
 import { decryptSecret } from '../_shared/encryption.ts';
 import {
@@ -83,7 +89,6 @@ serve(async (req) => {
 
     const digestTimes = {
       hourUtc: Number.parseInt(Deno.env.get('DIGEST_HOUR_UTC') ?? '', 10),
-      localHour: Number.parseInt(Deno.env.get('DIGEST_LOCAL_HOUR') ?? '', 10),
       catchUpHours: Number.parseInt(Deno.env.get('DIGEST_CATCHUP_HOURS') ?? '', 10),
       force: asked.forceDigest,
     };
@@ -148,19 +153,22 @@ serve(async (req) => {
     //    commitment nothing honoured. US-103 then called it over HTTP through
     //    the Supabase edge runtime, which serves no functions (500 on every
     //    name), so it still never ran. US-250: processed here directly, and
-    //    each account's live Stripe subscription is cancelled first.
+    //    each account's live Stripe subscription is cancelled first. US-732:
+    //    the files of accounts already erased are removed after.
     // ---------------------------------------------------------------------
     results.push(
       await run('account_deletions', async () => {
         const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
         const report = await processDueDeletions({
           store: supabaseDeletionStore(supabase),
+          files: supabaseAccountFileStore(supabase),
           stripe: stripeKey ? createSubscriptionApi(stripeKey) : null,
         });
-        const summary = `processed ${report.processed}, held for retry ${report.blocked}`;
-        // Held deletions are retried next run, but the task is reported failed
-        // so the 207 says someone's card is still being charged.
-        if (report.blocked > 0) {
+        const summary = summarizeErasureReport(report);
+        // Both are retried next run, but the task is reported failed so the
+        // 207 says someone's card is still being charged, or an erased
+        // agent's files are still public.
+        if (erasureNeedsRetry(report)) {
           throw new Error(`${summary}: ${report.errors.join('; ').slice(0, 500)}`);
         }
         return summary;
@@ -250,7 +258,7 @@ serve(async (req) => {
     //    DIGEST_CATCHUP_HOURS later make up a missed run (US-331); digest_log
     //    keeps it to one per agent per day. POST {"force_digest": true} runs
     //    it now (still once per agent per day). US-433: an agent with a time
-    //    zone gets it at DIGEST_LOCAL_HOUR on their own clock instead, so some
+    //    zone gets it at 7am (_shared/digest-hour.ts) on their own clock instead, so some
     //    agent's edition is due in most hours and every run pages through
     //    the profiles. US-518: an agent may choose that hour (5 to 10) in
     //    notification_preferences.digest_hour.
@@ -258,7 +266,7 @@ serve(async (req) => {
     results.push(
       await run('digests', async () => {
         const now = new Date();
-        const { hourUtc, localHour, catchUpHours, force } = digestTimes;
+        const { hourUtc, catchUpHours, force } = digestTimes;
         const schedule = digestSchedule(now, { hour: hourUtc, catchUpHours, force });
         // Editions an earlier clean pass completed today are skipped without
         // reading their agents' leads (digest_runs, US-354); a forced run
@@ -266,7 +274,7 @@ serve(async (req) => {
         const report = await runDigests(supabaseDigestStore(supabase), {
           schedule,
           scheduleFor: (timeZone, hour) =>
-            digestSchedule(now, { hour: hour ?? localHour, catchUpHours, force, timeZone }),
+            digestSchedule(now, { hour, catchUpHours, force, timeZone }),
           siteUrl: getSiteUrl(),
           useRunMarker: !force,
         });

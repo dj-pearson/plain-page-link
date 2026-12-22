@@ -828,7 +828,7 @@ function StepPreview({ wizardData }: { wizardData: OnboardingWizardData }) {
     <div>
       <h2 className="text-2xl font-bold mb-2">Preview Your Profile</h2>
       <p className="text-gray-600 mb-6">
-        Here's how your profile will look. You can edit everything later.
+        Here&apos;s how your profile will look. You can edit everything later.
       </p>
       <div className="bg-gradient-to-br from-gray-50 to-gray-100 rounded-xl p-8 border border-gray-200">
         {/* Mock Profile Preview */}

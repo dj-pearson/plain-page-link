@@ -475,7 +475,7 @@ export default function Login() {
 
             {/* Sign up link */}
             <p className="mt-8 text-center text-sm text-gray-500">
-              Don't have an account?{' '}
+              Don&apos;t have an account?{' '}
               <Link to="/auth/register" className="text-blue-600 hover:text-blue-700 font-semibold">
                 Create account
               </Link>

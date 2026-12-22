@@ -5,7 +5,7 @@
  * otherwise a list grouped by stage. A deal moves through the stage picker on
  * its card, which works the same by touch, mouse and keyboard.
  */
-import { lazy, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertCircle, Plus, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -18,7 +18,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { LazyModal } from '@/components/profile/LazyModal';
 import { ClosedDeals } from '@/components/deals/ClosedDeals';
 import {
@@ -33,9 +33,12 @@ import {
   DEAL_STAGES,
   dealStageLabel,
   dealTotals,
+  describeDaysInStage,
   isDealSide,
   type DealSide,
 } from '@/lib/deals';
+import { useOpenDealTasks, type DealTask } from '@/hooks/useOpenDealTasks';
+import { SectionLoadError } from '@/components/dashboard/SectionLoadError';
 import { formatDate } from '@/lib/dateFormat';
 import { formatPrice } from '@/lib/format';
 import { parseCalendarDate, todayCalendarDate } from '@/lib/localDate';
@@ -45,6 +48,12 @@ import { cn } from '@/lib/utils';
 const loadNewDeal = () => import('@/components/deals/NewDealDialog');
 const loadDealDetail = () => import('@/components/deals/DealDetailDialog');
 const NewDealDialog = lazy(() => loadNewDeal().then((m) => ({ default: m.NewDealDialog })));
+const NextDealTask = lazy(() =>
+  import('@/components/deals/NextDealTask')
+    .then((m) => ({ default: m.NextDealTask }))
+    // The pipeline must not go down with one line of a card.
+    .catch(() => ({ default: () => null }))
+);
 const DealDetailDialog = lazy(() =>
   loadDealDetail().then((m) => ({ default: m.DealDetailDialog }))
 );
@@ -57,6 +66,11 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 export default function Pipeline() {
   const { deals, isLoading, error, refetch, moveDeal } = useDeals();
+  const {
+    data: tasks = [],
+    isError: tasksFailed,
+    refetch: refetchTasks,
+  } = useOpenDealTasks(deals.length > 0);
   const [params, setParams] = useSearchParams();
   const [announcement, setAnnouncement] = useState('');
   const refocus = useRef<string | null>(null);
@@ -67,6 +81,10 @@ export default function Pipeline() {
   const side: DealSide = isDealSide(sideParam) ? sideParam : 'buy';
   const isStarting = params.get('new') !== null;
   const openDeal = deals.find((d) => d.id === params.get('deal'));
+
+  // Soonest due first, so the first one found is the next.
+  const nextTasks = new Map<string, DealTask>();
+  for (const task of tasks) if (!nextTasks.has(task.deal_id)) nextTasks.set(task.deal_id, task);
 
   const show = (next: Record<string, string>, replace = false) =>
     setParams({ side, ...next }, { replace });
@@ -181,11 +199,19 @@ export default function Pipeline() {
               </TabsTrigger>
             ))}
           </TabsList>
+          {tasksFailed && (
+            <SectionLoadError
+              message="The next task on each deal did not load."
+              onRetry={() => void refetchTasks()}
+              retryLabel="Retry loading tasks"
+            />
+          )}
           {DEAL_SIDES.map((s) => (
             <TabsContent key={s.value} value={s.value} className="mt-5 space-y-6">
               <Board
                 side={s.value}
                 deals={deals.filter((d) => d.side === s.value)}
+                nextTasks={nextTasks}
                 isComplete={deals.length < DEALS_LIMIT}
                 onMove={(deal, stage) => void move(deal, stage)}
                 onOpen={(deal) => show({ deal: deal.id })}
@@ -195,7 +221,9 @@ export default function Pipeline() {
         </Tabs>
       )}
 
-      {!isLoading && !error && <ClosedDeals />}
+      {!isLoading && !error && (
+        <ClosedDeals startOpen={params.get('closed') !== null} dealId={params.get('deal')} />
+      )}
 
       {isStarting && (
         <LazyModal onClose={close}>
@@ -231,13 +259,15 @@ function Heading() {
 interface BoardProps {
   side: DealSide;
   deals: Deal[];
+  /** The soonest due unfinished task, by deal. */
+  nextTasks: Map<string, DealTask>;
   /** False when there are more deals than were loaded, so nothing can be added up. */
   isComplete: boolean;
   onMove(deal: Deal, stage: string): void;
   onOpen(deal: Deal): void;
 }
 
-function Board({ side, deals, isComplete, onMove, onOpen }: BoardProps) {
+function Board({ side, deals, nextTasks, isComplete, onMove, onOpen }: BoardProps) {
   if (deals.length === 0) {
     return (
       <p className="py-6 text-muted-foreground">
@@ -280,7 +310,13 @@ function Board({ side, deals, isComplete, onMove, onOpen }: BoardProps) {
               </h2>
               <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
                 {inStage.map((deal) => (
-                  <DealCard key={deal.id} deal={deal} onMove={onMove} onOpen={onOpen} />
+                  <DealCard
+                    key={deal.id}
+                    deal={deal}
+                    nextTask={nextTasks.get(deal.id)}
+                    onMove={onMove}
+                    onOpen={onOpen}
+                  />
                 ))}
               </ul>
             </section>
@@ -317,10 +353,12 @@ function Totals({ deals }: { deals: Deal[] }) {
 
 function DealCard({
   deal,
+  nextTask,
   onMove,
   onOpen,
 }: {
   deal: Deal;
+  nextTask: DealTask | undefined;
   onMove(deal: Deal, stage: string): void;
   onOpen(deal: Deal): void;
 }) {
@@ -358,6 +396,14 @@ function DealCard({
           )}
         </p>
       )}
+      {nextTask && (
+        <Suspense fallback={<p className="mb-0 text-sm">Next: {nextTask.title || 'Follow up'}</p>}>
+          <NextDealTask task={nextTask} />
+        </Suspense>
+      )}
+      <p className="mb-0 text-sm text-muted-foreground">
+        {describeDaysInStage(deal.stage_changed_at)}
+      </p>
       <Select value={deal.stage} onValueChange={(stage) => onMove(deal, stage)}>
         <SelectTrigger
           id={pickerId(deal.id)}

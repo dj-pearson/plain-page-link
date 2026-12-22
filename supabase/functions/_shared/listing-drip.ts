@@ -3,7 +3,7 @@
  *
  * The keys are the sequence numbers init_listing_email_sequence() writes into
  * listing_email_sequences (there is no email 4), and the HTML in
- * send-scheduled-listing-emails is keyed the same way. `day` is when each one
+ * listing-drip-emails.ts is keyed the same way. `day` is when each one
  * becomes due, matching get_pending_listing_emails(): email n on day n.
  *
  * The welcome email (send-listing-generator-email) is separate and goes out at

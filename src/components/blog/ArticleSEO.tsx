@@ -1,7 +1,7 @@
 import { Helmet } from 'react-helmet-async';
 import { X_HANDLE } from '@/config/social-profiles';
 import { DEFAULT_SOCIAL_IMAGE, isDefaultSocialImage } from '@/config/og-image';
-import { publisherOrganization } from '@/config/site-entities';
+import { publisherOrganization, siteWebSite } from '@/config/site-entities';
 import { getBaseUrl } from '@/config/seo.config';
 import type { ArticleAuthor } from '@/lib/articleAuthor';
 
@@ -133,12 +133,8 @@ export function ArticleSEO({
     url: fullUrl,
     name: title,
     description: description,
-    isPartOf: {
-      '@type': 'WebSite',
-      '@id': siteUrl,
-      name: siteName,
-      url: siteUrl,
-    },
+    // Its @id was the bare origin, a second WebSite no other page names (US-510).
+    isPartOf: siteWebSite(siteUrl),
     primaryImageOfPage: {
       '@type': 'ImageObject',
       url: socialImage,

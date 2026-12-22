@@ -13,7 +13,10 @@ export default function CalendarBooking() {
   // "Schedule a Showing", which opens that Calendly inside the page
   // (CalendlyModal), and a confirmed booking is recorded as a lead through
   // submit-lead. Open houses get "Add to calendar" (an .ics file and a Google
-  // Calendar link, openHouseCalendar.ts). There is no Google Calendar
+  // Calendar link, openHouseCalendar.ts). Appointments the agent writes down
+  // themselves (US-725) are on the lead, client and deal, on Overview for today,
+  // in the morning email, and emailed to the client only when the agent ticks it
+  // (US-727); a Calendly booking does not become one. There is no Google Calendar
   // integration, no availability engine of our own, no approval step and no
   // SMS provider, so this page claims none of them. src/features-claims.test.ts
   // holds the old phrases out.
@@ -96,8 +99,8 @@ export default function CalendarBooking() {
                   <h3 className="text-xl font-light text-red-700 mb-4">Without a booking button</h3>
                   <ol className="space-y-3 text-sm glass-body list-decimal pl-5">
                     <li>Buyer sees a listing and calls or texts to ask for a time</li>
-                    <li>You're at another showing and miss the call</li>
-                    <li>You call back later and they don't answer</li>
+                    <li>You&apos;re at another showing and miss the call</li>
+                    <li>You call back later and they don&apos;t answer</li>
                     <li>A string of texts trying to find a time that works</li>
                     <li>By the time you connect, they may have moved on</li>
                   </ol>
@@ -108,10 +111,10 @@ export default function CalendarBooking() {
                     With your Calendly on AgentBio
                   </h3>
                   <ol className="space-y-3 text-sm glass-body list-decimal pl-5">
-                    <li>Buyer opens a listing and taps "Schedule a Showing"</li>
+                    <li>Buyer opens a listing and taps &quot;Schedule a Showing&quot;</li>
                     <li>They enter their name and email</li>
                     <li>Your Calendly opens inside the page with those details filled in</li>
-                    <li>They pick one of the times you've made available</li>
+                    <li>They pick one of the times you&apos;ve made available</li>
                     <li>The booking is saved to your leads with the listing address</li>
                   </ol>
                 </div>
@@ -231,12 +234,66 @@ export default function CalendarBooking() {
 
             <div className="max-w-3xl mx-auto p-8 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
               <p className="glass-body leading-relaxed">
-                Open houses you schedule in AgentBio appear on your public page with an "Add to
-                calendar" option: an .ics file for Apple Calendar, Outlook and most phones, or a
-                Google Calendar link. Visitors keep the date, time and address without writing them
-                down.
+                Open houses you schedule in AgentBio appear on your public page with an &quot;Add to
+                calendar&quot; option: an .ics file for Apple Calendar, Outlook and most phones, or
+                a Google Calendar link. Visitors keep the date, time and address without writing
+                them down.
               </p>
             </div>
+          </div>
+        </section>
+
+        {/* Appointments (US-725, US-726, US-727) */}
+        <section className="py-20 bg-background/50">
+          <div className="container mx-auto px-4">
+            <header className="text-center mb-12">
+              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
+                <span className="glass-heading">Appointments You Arrange Yourself</span>
+              </h2>
+              <p className="text-xl glass-body max-w-3xl mx-auto">
+                Plenty of showings are agreed on the phone. Add those to AgentBio and they stay with
+                the person they are for.
+              </p>
+            </header>
+
+            <dl className="max-w-3xl mx-auto divide-y divide-glass-border">
+              {[
+                {
+                  term: 'On the lead, client or deal',
+                  detail:
+                    'Record a showing, a consultation, a listing appointment or a closing, with the time, the place and private notes only you see.',
+                },
+                {
+                  term: 'In front of you on the day',
+                  detail:
+                    "Today's appointments are on your dashboard, and in your morning email if you have it switched on.",
+                },
+                {
+                  term: 'On your own calendar',
+                  detail:
+                    'Download an .ics file or open a Google Calendar link. AgentBio does not read your calendar, so add each appointment you want there.',
+                },
+                {
+                  term: 'In your client’s inbox, when you choose',
+                  detail:
+                    'On paid plans, tick a box to email them the time and place with a file for their calendar. Nothing is sent unless you tick it.',
+                },
+                {
+                  term: 'In the history afterwards',
+                  detail:
+                    'Mark it completed and the meeting is logged for that client or lead. You can also mark a no-show.',
+                },
+              ].map(({ term, detail }) => (
+                <div key={term} className="py-5 sm:grid sm:grid-cols-[14rem_1fr] sm:gap-8">
+                  <dt className="text-lg font-light text-foreground">{term}</dt>
+                  <dd className="glass-body leading-relaxed">{detail}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="max-w-3xl mx-auto mt-4 glass-body leading-relaxed">
+              Calendly bookings are kept in Calendly and saved here as leads. They are not added to
+              this list for you.
+            </p>
           </div>
         </section>
 
@@ -256,7 +313,7 @@ export default function CalendarBooking() {
             is the thing that feature exists to make unnecessary. */}
 
         {/* CTA */}
-        <section className="py-20 bg-background/50">
+        <section className="py-20 bg-background">
           <div className="container mx-auto px-4 text-center">
             <h2 className="text-4xl md:text-5xl font-light tracking-tight mb-4">
               <span className="glass-heading">Stop Playing Phone Tag: Start Booking Showings</span>

@@ -21,6 +21,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { analyseRowReads, findBadRowReads, selectedNames } from './test/row-reads';
 
 const ROOT = process.cwd();
 
@@ -394,5 +395,149 @@ describe('schema references (US-200)', () => {
       }
     }
     expect(unknown).toEqual([]);
+  });
+});
+
+/**
+ * The other half (US-207): a column read off a row that came back. The rows
+ * are `any` in edge functions, so nothing else notices. How a row is followed,
+ * and when it is not, is in src/test/row-reads.ts.
+ */
+describe('columns read off returned rows in edge functions (US-207)', () => {
+  const bad = (source: string) =>
+    findBadRowReads('/fixture.ts', source, SCHEMA).map(
+      (r) => `${r.relation}.${r.column}:${r.line}`
+    );
+
+  it('reads only columns the query returned', () => {
+    let followed = 0;
+    const found: string[] = [];
+    for (const file of SOURCES) {
+      const name = file.slice(ROOT.length + 1);
+      if (!name.startsWith('supabase/functions/')) continue;
+      const source = readFileSync(file, 'utf-8');
+      if (!source.includes('.from(')) continue;
+      const result = analyseRowReads(`/${name}`, source, SCHEMA);
+      followed += result.followed;
+      found.push(...result.bad.map((r) => `${r.relation}.${r.column} (${name}:${r.line})`));
+    }
+    expect(found).toEqual([]);
+    // Around 400 when written. Near zero would mean the check sees nothing.
+    expect(followed).toBeGreaterThan(200);
+  }, 60_000);
+
+  it('reports the four reads that shipped in analyze-blog-posts-seo', () => {
+    // Cut down from that function as it was at f21f5b0: a `let` filled in two
+    // branches, a loop, and a helper that takes the row as `any`.
+    const source = `
+serve(async (req) => {
+  let posts: any[] = [];
+  if (ids.length > 0) {
+    const { data } = await supabase.from('articles').select('*').in('id', ids);
+    posts = data || [];
+  } else {
+    const { data } = await supabase.from('articles').select('*').eq('status', 'published');
+    posts = data || [];
+  }
+  for (const post of posts) {
+    await analyze(post);
+    console.log(post.id, post.title);
+  }
+});
+async function analyze(post: any): Promise<any> {
+  if (!post.meta_description) issues.push('Missing meta description');
+  const words = post.content ? post.content.split(' ').length : 0;
+  if (!post.featured_image) issues.push('Missing featured image');
+  if (!post.published) issues.push('Post is not published');
+  const categories = post.categories || [];
+  return { words, categories, slug: post.slug };
+}`;
+    expect(bad(source)).toEqual([
+      'articles.meta_description:17',
+      'articles.featured_image:19',
+      'articles.published:20',
+      'articles.categories:21',
+    ]);
+  });
+
+  it.each([
+    [
+      'a real column the select left out',
+      `const { data } = await db.from('links').select('id, url').single(); data.title;`,
+    ],
+    ['a renamed response', `const res = await db.from('links').select('id'); res.data?.[0].title;`],
+    [
+      'a callback',
+      `const { data: rows } = await db.from('links').select('id'); rows!.filter(Boolean).map((r: any) => r.title);`,
+    ],
+    [
+      'destructuring',
+      `const { data } = await db.from('links').select('id'); for (const { id, title } of data ?? []) f(id, title);`,
+    ],
+    [
+      'a write that returns its row',
+      `const { data } = await db.from('links').insert({ url }).select('id').single(); data.title;`,
+    ],
+    [
+      'Promise.all',
+      `const [{ data }, x] = await Promise.all([db.from('links').select('id').single(), y]); data.title;`,
+    ],
+    [
+      'a select held in a constant',
+      `const COLS = 'id, url'; const { data } = await db.from('links').select(COLS).single(); data.title;`,
+    ],
+  ])('sees %s', (_name, source) => {
+    expect(bad(source)).toEqual(['links.title:1']);
+  });
+
+  it.each([
+    [
+      'aliases, casts and embedded relations',
+      `const { data } = await db.from('leads').select('who:name, id::text, listings(address), l:listings!fk(city)').single(); data.who; data.id; data.listings.address; data.l.city;`,
+    ],
+    [
+      'a select built at run time',
+      `const { data } = await db.from('links').select(cols.join(',')).single(); data.anything;`,
+    ],
+    [
+      'a variable also filled from elsewhere',
+      `let row = (await db.from('links').select('id').single()).data; row = other(); row.anything;`,
+    ],
+    [
+      'a list something else is pushed onto',
+      `const { data } = await db.from('links').select('id'); data.push(x); data.map((r) => r.anything);`,
+    ],
+    [
+      'a helper also called with something else',
+      `const { data } = await db.from('links').select('id').single(); f(data); f(other); function f(r: any) { r.anything; }`,
+    ],
+    [
+      'a property the code adds itself',
+      `const { data: row } = await db.from('links').select('id').single(); row.extra = 1; row.extra;`,
+    ],
+    [
+      'the list and the response themselves',
+      `const { data, error, count } = await db.from('links').select('id'); data.length; error.message; count;`,
+    ],
+    [
+      "a storage bucket with a table's name",
+      `const { data } = await db.storage.from('links').select('id'); data.map((r) => r.anything);`,
+    ],
+    [
+      'a different variable with the same name',
+      `const { data } = await db.from('links').select('id').single(); { const data = g(); data.anything; }`,
+    ],
+  ])('does not guess about %s', (_name, source) => {
+    expect(bad(source)).toEqual([]);
+  });
+
+  it('reads a select list the way PostgREST does', () => {
+    const columns = new Set(['id', 'url']);
+    expect([...selectedNames('*, owner:profiles!links_user_id_fkey(id, x(y))', columns)!]).toEqual([
+      'id',
+      'url',
+      'owner',
+    ]);
+    expect(selectedNames('id, data->>key', columns)).toBeNull();
   });
 });

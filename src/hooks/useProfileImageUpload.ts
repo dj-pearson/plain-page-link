@@ -6,8 +6,9 @@ import { useToast } from '@/hooks/use-toast';
 import { logger } from '@/lib/logger';
 import { validateUpload } from '@/lib/fileValidation';
 import { storeAvatarAppIcons } from '@/lib/storeAvatarAppIcons';
-import { storeAvatarVariant } from '@/lib/storeAvatarVariant';
+import { storeAvatarVariant, storeLogoVariant } from '@/lib/storeAvatarVariant';
 import { avatarObjectName } from '@/lib/avatarVariant';
+import { loadImageUse, unusedImages } from '@/lib/profileImageUse';
 import {
   PROFILE_IMAGE_CACHE_CONTROL,
   shrinkProfileImage,
@@ -41,9 +42,8 @@ export interface ProfileImageUploadConfig {
    */
   shrink?: ShrinkOptions;
   /**
-   * Also store a 256px WebP companion that the public page draws in place of
-   * the photo (US-604). The avatar only: the name scheme lives in
-   * src/lib/avatarVariant.ts and only knows the avatars bucket.
+   * Also store a small WebP companion that the public page draws in place of
+   * the image: src/lib/avatarVariant.ts (US-604) and logoVariant.ts (US-686).
    */
   smallVariant?: boolean;
 }
@@ -57,6 +57,10 @@ export interface ProfileImageUploadConfig {
  * useAvatarUpload used to delete first, so a failed upload left the profile
  * pointing at an object that no longer existed — a broken image on the public
  * page until the agent noticed.
+ *
+ * A replaced object stays while a page-builder page or the share image still
+ * uses it, or when that could not be checked (US-737). The next upload looks
+ * at it again.
  */
 export function useProfileImageUpload(config: ProfileImageUploadConfig) {
   const {
@@ -99,10 +103,8 @@ export function useProfileImageUpload(config: ProfileImageUploadConfig) {
       const fileExt = stored.name.split('.').pop() ?? 'jpg';
       const stem = `${filePrefix}-${Date.now()}`;
       // Stored first: the photo's name records whether it exists (US-604).
-      const variantName =
-        smallVariant && bucket === 'avatars'
-          ? await storeAvatarVariant(user.id, stem, stored)
-          : null;
+      const storeVariant = bucket === 'avatars' ? storeAvatarVariant : storeLogoVariant;
+      const variantName = smallVariant ? await storeVariant(user.id, stem, stored) : null;
       const objectName = avatarObjectName(stem, fileExt, variantName !== null);
       const path = `${user.id}/${objectName}`;
 
@@ -134,11 +136,17 @@ export function useProfileImageUpload(config: ProfileImageUploadConfig) {
       // Best effort: a leftover object costs storage, not correctness.
       try {
         const { data: existing } = await supabase.storage.from(bucket).list(user.id);
-        const stale = (existing ?? [])
+        const replaced = (existing ?? [])
+          .map((f) => f.name)
           .filter(
-            (f) => f.name !== objectName && f.name !== variantName && !iconNames.includes(f.name)
-          )
-          .map((f) => `${user.id}/${f.name}`);
+            (name) => name !== objectName && name !== variantName && !iconNames.includes(name)
+          );
+        const stale =
+          replaced.length > 0
+            ? unusedImages(bucket, user.id, replaced, await loadImageUse(user.id)).map(
+                (name) => `${user.id}/${name}`
+              )
+            : [];
         if (stale.length > 0) await supabase.storage.from(bucket).remove(stale);
       } catch (cleanupError) {
         logger.warn(`Could not remove the previous ${label}`, { error: cleanupError });

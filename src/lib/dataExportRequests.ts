@@ -14,6 +14,7 @@
  */
 
 import { EdgeFunctionError } from '@/lib/edgeFunctions';
+import { SECOND_FACTOR_CODE } from '@/lib/secondFactor';
 
 /** Every column the settings screen reads. Never file_url. */
 export const EXPORT_REQUEST_COLUMNS =
@@ -175,6 +176,7 @@ export function shouldOfferQueuedExport(error: unknown): boolean {
 /** The message for a failed link re-send, in words for the subject (US-404). */
 export function describeResendError(error: unknown): string {
   if (error instanceof EdgeFunctionError) {
+    if (error.code === SECOND_FACTOR_CODE) return error.message;
     switch (error.status) {
       case 410:
         return 'That export has expired and its file was deleted. Please request a new export.';
@@ -194,6 +196,7 @@ export function describeResendError(error: unknown): string {
 /** The message for a failed POST, in words for the subject. */
 export function describeQueueError(error: unknown): string {
   if (error instanceof EdgeFunctionError) {
+    if (error.code === SECOND_FACTOR_CODE) return error.message;
     if (error.status === 409) {
       return 'An export is already on its way. We will email you the link when it is ready.';
     }

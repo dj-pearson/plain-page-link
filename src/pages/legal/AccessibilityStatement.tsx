@@ -100,9 +100,9 @@ export default function AccessibilityStatement() {
                     AgentBio.net is substantially conformant with WCAG 2.1 Level AA.
                   </p>
                   <p className="text-sm text-green-800 dark:text-green-200 mt-2">
-                    "Substantially conformant" means that while we have made significant efforts to
-                    meet WCAG 2.1 Level AA standards, some parts of the content may not yet fully
-                    conform.
+                    &quot;Substantially conformant&quot; means that while we have made significant
+                    efforts to meet WCAG 2.1 Level AA standards, some parts of the content may not
+                    yet fully conform.
                   </p>
                 </div>
                 <p className="mb-4">
@@ -153,7 +153,7 @@ export default function AccessibilityStatement() {
 
                 <h3 className="text-xl font-semibold mt-6 mb-3">Motion and Animation</h3>
                 <ul className="list-disc pl-6 mb-4 space-y-2">
-                  <li>Respects user's "prefers-reduced-motion" system setting</li>
+                  <li>Respects user&apos;s &quot;prefers-reduced-motion&quot; system setting</li>
                   <li>No content flashes more than three times per second</li>
                   <li>Animations can be paused or disabled</li>
                 </ul>
@@ -399,7 +399,7 @@ export default function AccessibilityStatement() {
                     >
                       U.S. Department of Justice
                     </a>{' '}
-                    or your state's attorney general office
+                    or your state&apos;s attorney general office
                   </li>
                 </ul>
               </section>

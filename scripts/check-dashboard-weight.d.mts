@@ -4,6 +4,8 @@
  */
 export interface ManifestChunk {
   file: string;
+  /** Stylesheets this chunk brings. */
+  css?: string[];
   name?: string;
   src?: string;
   isEntry?: boolean;
@@ -16,6 +18,8 @@ export type Manifest = Record<string, ManifestChunk>;
 export interface DashboardRoute {
   src: string;
   maxKb: number;
+  /** Defaults to MAX_ROUTE_CSS_KB. */
+  maxCssKb?: number;
   /** Measured beyond the entry only (it is what the routes are measured beyond). */
   isLayout?: boolean;
   /** Further sources whose closure is already loaded when this one loads. */
@@ -34,6 +38,13 @@ export function entryKey(manifest: Manifest): string;
 export function resolveKey(manifest: Manifest, src: string): string;
 export function staticClosure(manifest: Manifest, key: string): Set<string>;
 export function weighBeyond(
+  manifest: Manifest,
+  key: string,
+  baseKeys: string[],
+  sizeOf: (file: string) => number
+): { file: string; bytes: number }[];
+export const MAX_ROUTE_CSS_KB: number;
+export function cssBeyond(
   manifest: Manifest,
   key: string,
   baseKeys: string[],

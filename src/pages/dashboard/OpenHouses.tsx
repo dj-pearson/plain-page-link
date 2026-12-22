@@ -3,21 +3,20 @@
  *
  * Upcoming first (soonest at the top), then past (newest first), with
  * cancelled ones folded away underneath. Each row carries what the agent needs
- * on the day: the sign-in kiosk link for the tablet, a QR code for a printed
- * sign-in sheet, and the visitors who have signed in so far.
+ * on the day: the sign-in kiosk link for the tablet, its QR code, a flyer and a
+ * sign to print, and the visitors who have signed in so far.
  */
 import { lazy, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import {
   AlertCircle,
   CalendarPlus,
   ChevronDown,
-  Copy,
   ExternalLink,
   MoreHorizontal,
   Plus,
+  Printer,
   QrCode,
   RefreshCw,
   Users,
@@ -48,13 +47,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import { QrCodePanel } from '@/components/qr/QrCodePanel';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { LazyModal } from '@/components/profile/LazyModal';
 import { useMountOnFirstOpen } from '@/hooks/useMountOnFirstOpen';
 import { usePlanUsage } from '@/hooks/usePlanUsage';
 import { formatOpenHouseAddress, useOpenHouses, type OpenHouse } from '@/hooks/useOpenHouses';
 import { useAgentTimeZone } from '@/hooks/useAgentTimeZone';
-import { formatOpenHouseWhen } from '@/lib/openHouseSchedule';
+import { formatOpenHouseWhen, openHouseLocalDate } from '@/lib/openHouseSchedule';
 import { useListings } from '@/hooks/useListings';
 import { fallBackToOriginal, sizedImage, type SizedImage } from '@/lib/images';
 import { toStringList } from '@/types/profile';
@@ -88,6 +88,8 @@ type Confirm = { kind: 'cancel' | 'delete'; openHouse: OpenHouse } | null;
 function kioskUrl(id: string): string {
   return `${window.location.origin}/open-house/${id}`;
 }
+
+const printPath = (id: string) => `/dashboard/open-houses/${id}/print`;
 
 /** A 96x72 thumbnail: the 200px variant, not the original upload (US-260). */
 function photoOf(oh: OpenHouse): SizedImage {
@@ -208,6 +210,11 @@ function OpenHouseRow({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-[11rem]">
+            {variant === 'upcoming' && (
+              <DropdownMenuItem className="min-h-[44px]" asChild>
+                <Link to={printPath(oh.id)}>Print flyer or sign</Link>
+              </DropdownMenuItem>
+            )}
             {variant !== 'cancelled' && (
               <DropdownMenuItem className="min-h-[44px]" onSelect={onEdit}>
                 Edit
@@ -324,15 +331,6 @@ export default function OpenHouses() {
       );
     } finally {
       setConfirm(null);
-    }
-  };
-
-  const copyLink = async (id: string) => {
-    try {
-      await navigator.clipboard.writeText(kioskUrl(id));
-      toast.success('Sign-in link copied');
-    } catch {
-      toast.error("Couldn't copy the link. Select it and copy it instead.");
     }
   };
 
@@ -454,6 +452,12 @@ export default function OpenHouses() {
             <h2 id="oh-upcoming" className="text-lg font-semibold text-foreground">
               Upcoming
             </h2>
+            {upcoming.length > 0 && (
+              <p className="mt-1 max-w-prose text-sm text-muted-foreground">
+                Open the sign-in kiosk on your tablet once before you go. If the signal drops at the
+                door it keeps working, and sends the sign-ins when it’s back.
+              </p>
+            )}
             {upcoming.length === 0 ? (
               <p className="mt-2 text-sm text-muted-foreground">
                 Nothing scheduled.{' '}
@@ -572,42 +576,24 @@ export default function OpenHouses() {
           <DialogHeader>
             <DialogTitle>Sign-in QR code</DialogTitle>
             <DialogDescription>
-              Print this on your sign-in sheet or tape it by the door. Visitors scan it to sign in
-              on their own phone.
+              Visitors scan this at the door to sign in on their own phone.
             </DialogDescription>
           </DialogHeader>
           {qrFor && (
-            <div className="flex flex-col items-center gap-4">
-              <div className="rounded-lg bg-white p-4">
-                <QRCodeSVG
-                  value={kioskUrl(qrFor.id)}
-                  size={224}
-                  level="M"
-                  includeMargin={false}
-                  role="img"
-                  aria-label={`QR code for the sign-in link for ${addressOf(qrFor)}`}
-                />
-              </div>
-              <p className="text-center text-sm font-medium text-gray-900">{addressOf(qrFor)}</p>
-              <div className="flex w-full flex-col gap-2 sm:flex-row">
-                <input
-                  readOnly
-                  value={kioskUrl(qrFor.id)}
-                  aria-label="Sign-in link"
-                  onFocus={(e) => e.currentTarget.select()}
-                  className="min-h-[44px] w-full min-w-0 rounded-md border border-gray-300 bg-gray-50 px-3 text-sm text-gray-900"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="shrink-0 gap-2"
-                  onClick={() => void copyLink(qrFor.id)}
-                >
-                  <Copy className="h-4 w-4" aria-hidden="true" />
-                  Copy link
-                </Button>
-              </div>
-            </div>
+            <>
+              <p className="text-center text-sm font-medium text-foreground">{addressOf(qrFor)}</p>
+              <QrCodePanel
+                url={kioskUrl(qrFor.id)}
+                label={`QR code for the sign-in link for ${addressOf(qrFor)}`}
+                fileName={`open-house-sign-in-${openHouseLocalDate(qrFor.starts_at, timeZone)}`}
+              />
+              <Button asChild variant="outline" className="min-h-[44px] gap-2">
+                <Link to={`${printPath(qrFor.id)}?sheet=sign`}>
+                  <Printer className="h-4 w-4" aria-hidden="true" />
+                  Print a sign with this code
+                </Link>
+              </Button>
+            </>
           )}
         </DialogContent>
       </Dialog>

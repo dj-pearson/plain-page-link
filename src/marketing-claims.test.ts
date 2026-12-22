@@ -293,6 +293,19 @@ describe('feature claims', () => {
       rule: 'predictive analytics or scoring, which does not exist',
       pattern: /\bpredictive\s+(lead\s+scoring|analytics)\b/i,
     },
+    // US-739: the score is a fixed set of rules nothing has trained, and the
+    // signup page still sold "AI Lead Scoring" beside "Join thousands of
+    // top-performing agents". Case matters: file and hook names say ml.
+    {
+      rule: 'lead scoring called AI or machine learning, when it is a set of rules',
+      pattern:
+        /\b(?:AI|ML|Machine [Ll]earning|machine learning)(?:[- ](?:[Pp]owered|[Dd]riven|[Bb]ased))?[- ](?:[Ll]ead\s+[Ss]cor|[Ss]cored\b)|\bAI-[Pp]owered\s+(?:[Ss]ales\s+)?[Ii]ntelligence\b/,
+    },
+    {
+      rule: 'a crowd of customers or a result nobody measured',
+      pattern:
+        /\b(?:join|trusted by|used by)\s+(?:thousands|hundreds)\s+of\b|\bhow likely they are to convert\b|\b(?:higher|better) conversion\b(?! rate)|\bsell properties faster\b/i,
+    },
     {
       rule: 'property matching or market intelligence, which do not exist',
       pattern: /\b(smart\s+)?property\s+matching\b|\bmarket\s+intelligence\b/i,
@@ -383,6 +396,14 @@ describe('feature claims', () => {
       '<p className="font-semibold">MLS Integration</p>',
       'AgentBio integrates with major MLS and IDX providers used in Denver.',
       'with predictive lead scoring and smart property matching',
+      // US-739
+      "title: 'AI Lead Scoring',",
+      'AI Lead Score',
+      'ML-scored leads',
+      'Machine learning-powered lead scoring',
+      "text: 'AI-Powered Sales Intelligence',",
+      'Join thousands of top-performing agents',
+      'Fast response = higher conversion.',
       'accelerates deals with market intelligence',
       'The platform integrates with popular CRM systems used by {city} real estate professionals',
       'track which {city} neighborhoods and property types generate the most engagement',

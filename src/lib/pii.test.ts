@@ -7,6 +7,7 @@ import {
   decryptOwnProfilePhone,
   findContactsMatchingLead,
   findContactsMatchingDetails,
+  lookUpContactsByDetails,
   indexOwnContacts,
 } from './pii';
 
@@ -304,6 +305,16 @@ describe('findContactsMatchingDetails (US-670)', () => {
     expect(invocations).toHaveLength(0);
   });
 
+  it('says when some clients were not compared (US-722)', async () => {
+    matchReplies = [{ matches: [], complete: false }];
+    expect(await lookUpContactsByDetails({ phone: '5125550142' })).toEqual({
+      matches: [],
+      complete: false,
+    });
+    matchReplies = [{ matches: [], complete: true }];
+    expect((await lookUpContactsByDetails({ phone: '5125550142' })).complete).toBe(true);
+  });
+
   it('asks again while fingerprinting, but stops at a match or after three rounds', async () => {
     matchReplies = [
       { matches: [], complete: false },
@@ -329,6 +340,11 @@ describe('indexOwnContacts (US-640)', () => {
   it('sends only the op: the rows are chosen by the JWT, not the caller', async () => {
     expect(await indexOwnContacts()).toBe(true);
     expect(invocations).toEqual([{ op: 'index_contacts', body: { op: 'index_contacts' } }]);
+  });
+
+  it('names the contact to hash first when given one (US-662)', async () => {
+    await indexOwnContacts('contact-1');
+    expect(invocations[0].body).toEqual({ op: 'index_contacts', contactId: 'contact-1' });
   });
 
   it('never throws when pii-crypto is unreachable', async () => {

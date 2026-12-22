@@ -19,6 +19,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
+import { useTouchDefaults } from '@/hooks/useTouchDefaults';
 import { RELATIONSHIPS, type ContactRelationship } from '@/hooks/useContacts';
 import { useImportContacts } from '@/hooks/useImportContacts';
 import { usePlanUsage } from '@/hooks/usePlanUsage';
@@ -614,6 +615,7 @@ function DoneStep({
   onDownload: (rejected: RejectedRow[]) => void;
   onClose: () => void;
 }) {
+  const { defaults: touchDefaults } = useTouchDefaults();
   const left = [...problems, ...outcome.notAdded];
   const others = left.length - outcome.duplicates - outcome.overLimit;
   const ok = !outcome.stopped;
@@ -627,6 +629,16 @@ function DoneStep({
         )}
         <div className="space-y-1 text-sm text-gray-700">
           <p className="text-base font-medium text-gray-900">{people(outcome.added)} added</p>
+          {outcome.added > 0 && touchDefaults && (
+            <p>
+              Reminders to check in with them will come a few at a time. Choose how often under
+              Staying in touch in{' '}
+              <Link to="/dashboard/settings" className="font-medium underline underline-offset-4">
+                Settings
+              </Link>
+              .
+            </p>
+          )}
           {outcome.duplicates > 0 && (
             <p>{people(outcome.duplicates)} skipped: already a client, or in the file twice</p>
           )}

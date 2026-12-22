@@ -134,6 +134,9 @@ deletion came due months ago**. Do these in order:
      sent while `ACTIVATION_NUDGES_ENABLED` is unset.
    - `workflow_steps`: how many follow-up steps are due and how many client
      emails that could be. Zero until agents switch a workflow on.
+   - `files_to_remove` and `files_of_erased_accounts`: how many stored files would
+     be deleted. The first live run also deletes the files of accounts that were
+     erased before this existed. Read both before going on.
    - Anything marked CHECK could not be worked out, usually because a table or
      column is still missing. Go back to Part 1.
    - The dry run reads; it does not prove the writes will work. That is what
@@ -154,6 +157,8 @@ deletion came due months ago**. Do these in order:
 2. **Check the functions app settings** on functions.agentbio.net (Coolify):
    - `PII_ENCRYPTION_KEY` (or `ENCRYPTION_KEY`) is set. Lead intake and the
      free-tool emails need it.
+   - `SUPABASE_ANON_KEY` is set. The two-step sign-in check asks the database as
+     the agent.
    - `SUPABASE_URL` is the public API origin. Data-export links are built
      from it.
    - The email provider settings are set (`RESEND_API_KEY`).
@@ -164,8 +169,7 @@ deletion came due months ago**. Do these in order:
      `https://agentbio.net`. Pages Functions now read it for canonical URLs.
    - `COMPANY_POSTAL_ADDRESS` is set (a street address or registered PO box).
      The free-tool drip emails must carry it (CAN-SPAM).
-   - Optional: `DIGEST_LOCAL_HOUR` (default 7) and `DIGEST_CATCHUP_HOURS`
-     (default 6).
+   - Optional: `DIGEST_CATCHUP_HOURS` (default 6).
 3. **Optional check before migration `20261108000456`.** It blanks agent URLs
    it cannot repair. The file starts with a count query to run first if you
    want to see how many rows it touches.
@@ -190,7 +194,8 @@ app and the frontend depend on each other in both directions:
      which is why this order is used.
 2. **Rebuild the functions.agentbio.net Coolify app.** It serves every
    directory under `supabase/functions/`, so new functions (`email-unsubscribe`,
-   `resend-webhook`, `import-contacts`, `client-consent`, `send-listing`) come up
+   `resend-webhook`, `import-contacts`, `client-consent`, `send-listing`,
+   `appointment-email`, `sweep-listing-photos`) come up
    with it, and `execute-workflow` goes.
 3. **Deploy Cloudflare Pages.** The new routes (`/:username/listing/:id`,
    `/:username/manifest.json`, `/sitemap-profiles.xml`) and the `_headers`
@@ -271,6 +276,22 @@ drift report (Part 1), not from here.
 20261222000707_close_deal.sql
 20261222000708_listing_buyer_matches.sql
 20261222000709_listing_once_per_address.sql
+20261223000541_lead_listing_view_counts.sql
+20261223000546_lead_stats_include_assigned.sql
+20261223000661_open_house_sign_in_ended.sql
+20261223000710_reserved_usernames.sql
+20261223000715_contact_leads.sql
+20261223000716_enquiry_touches_client.sql
+20261223000717_touch_defaults.sql
+20261223000718_deal_tasks.sql
+20261223000723_has_copied_link.sql
+20261223000724_contact_referrals.sql
+20261223000725_appointments.sql
+20261223000727_appointment_email.sql
+20261223000732_erased_account_files.sql
+20261223000736_routing_reads_price_ranges.sql
+20261223000738_merge_contacts.sql
+20261223000743_unlink_client_enquiry.sql
 ```
 
 ## What changes for users the moment it ships
@@ -288,6 +309,17 @@ drift report (Part 1), not from here.
 - Setup emails to new agents (US-702) stay off until `ACTIVATION_NUDGES_ENABLED`
   is `true` on the functions app. The privacy policy (section 3.3) promises tips
   only to people who opted in, so settle that first.
+- Lead scores are recalibrated (US-739). Having contact details no longer makes a
+  lead hot, so many leads now marked hot will drop. Agents may ask.
+- Tapping a client's phone or email logs that the agent was in touch, with an
+  undo (US-716).
+- An agent can email a client the details of an appointment (US-727). It is off
+  until they tick it, each time. What they type under "Where" is sent, so a door
+  code belongs in the private notes. Send one to yourself first, to see how your
+  mail app shows the calendar file.
+- Two-step sign-in is asked for by exports and client details only once the
+  migration in `supabase/migrations/pending/` is applied. Leave it there until
+  then; it is not part of the list above.
 - Free-tool drip emails that used to go to an empty address, while being
   logged as sent, will really send once a cron schedules them.
 - Installed apps update without asking (silent updates are the owner's

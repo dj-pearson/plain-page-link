@@ -287,6 +287,11 @@ export interface PageConfig {
    * setAsActivePage does. Absent on a page created in this session.
    */
   isActive?: boolean;
+  /**
+   * custom_pages.updated_at exactly as stored, microseconds included, which a
+   * Date drops. Read-only; absent on a page created in this session (US-682).
+   */
+  storedVersion?: string;
   createdAt: Date;
   updatedAt: Date;
 }

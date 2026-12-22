@@ -127,7 +127,7 @@ export function LeadNotificationPreferences() {
                 Morning email
               </p>
               <p className="text-xs text-muted-foreground">
-                New leads, follow-ups due today and your clients&apos; upcoming birthdays and
+                New leads, follow-ups due today, clients to check in with and upcoming birthdays and
                 anniversaries — sent only when there is something. Monday&apos;s adds last
                 week&apos;s numbers.
               </p>

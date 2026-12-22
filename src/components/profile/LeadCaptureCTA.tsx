@@ -89,7 +89,7 @@ export function LeadCaptureCTA({ agentId, agentName }: LeadCaptureCTAProps) {
                   <TrendingUp className="w-8 h-8 text-purple-600" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-semibold mb-2">What's It Worth?</h3>
+                  <h3 className="text-xl font-semibold mb-2">What&apos;s It Worth?</h3>
                   <p className="text-sm text-muted-foreground mb-4">
                     Get a free home valuation report with market insights
                   </p>
@@ -117,7 +117,7 @@ export function LeadCaptureCTA({ agentId, agentName }: LeadCaptureCTAProps) {
                 <div>
                   <h3 className="text-xl font-semibold mb-2">Just Have Questions?</h3>
                   <p className="text-sm text-muted-foreground mb-4">
-                    Send a message and I'll get back to you right away
+                    Send a message and I&apos;ll get back to you right away
                   </p>
                 </div>
                 <Button

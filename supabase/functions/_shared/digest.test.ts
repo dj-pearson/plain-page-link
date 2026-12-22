@@ -46,6 +46,22 @@ describe('buildDigest (US-230)', () => {
     expect(mail.body).not.toContain('lead=null');
   });
 
+  it('goes out for an appointment today, with the time where the agent is (US-726)', () => {
+    const appointments = [
+      { kind: 'showing', starts_at: '2026-10-01T19:00:00Z', person_name: 'Dana Rivers' },
+      { kind: 'other', starts_at: '2026-10-01T21:30:00Z', person_name: null },
+    ];
+    const mail = buildDigest({ ...base, appointments, timeZone: 'America/Chicago' })!;
+    expect(mail.body).toContain('Appointments today (2)');
+    expect(mail.body).toContain('- 2:00 PM: Showing with Dana Rivers: https://agentbio.test/dashboard');
+    expect(mail.body).toContain('- 4:30 PM: Appointment: ');
+    // With no zone saved a time could be hours out, so none is given.
+    const unzoned = buildDigest({ ...base, appointments })!;
+    expect(unzoned.body).toContain('- Showing with Dana Rivers: ');
+    expect(unzoned.body).not.toMatch(/\d:\d\d/);
+    expect(unzoned.body).toContain('Set your time zone in Settings');
+  });
+
   it('the Monday edition leads with the week', () => {
     const mail = buildDigest({ ...base, weekly: { views: 120, leads: 4, linkClicks: 30 } })!;
     expect(mail.subject).toMatch(/your week/i);

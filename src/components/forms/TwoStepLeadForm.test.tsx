@@ -11,6 +11,7 @@ vi.mock('@/lib/leadSubmission', () => ({
   enrichLead: (...a: unknown[]) => enrichLead(...a),
   trackFormSubmission: vi.fn(),
 }));
+vi.mock('@/config/email-consent', () => ({ ASK_VISITORS_FOR_EMAIL_CONSENT: true }));
 vi.mock('@/hooks/useFormOpenTracking', () => ({ useFormOpenTracking: () => undefined }));
 
 import { BuyerInquiryForm } from './BuyerInquiryForm';

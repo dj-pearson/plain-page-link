@@ -3,7 +3,7 @@
  * Full lead information with status management, notes, and quick actions
  */
 
-import { useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Dialog,
@@ -33,9 +33,6 @@ import {
   Home,
   FileText,
   Send,
-  Flame,
-  TrendingUp,
-  Brain,
   StickyNote,
   CalendarClock,
   CheckSquare,
@@ -80,15 +77,43 @@ import {
 import { getLeadNextStep } from '@/lib/leadNextStep';
 import { buildLeadStatusPatch, LEAD_STATUSES, type LeadStatus } from '@/lib/leadStatus';
 import { logger } from '@/lib/logger';
-import { calendarDateInDays, dueDateToIso, taskDueAt } from '@/lib/localDate';
+import { agentDateInDays, agentDueDateToIso, agentTaskDueAt } from '@/lib/agentDate';
+import { useAgentTimeZone } from '@/hooks/useAgentTimeZone';
+import { needsZoneLabel } from '@/lib/zonedTime';
+import { timeZoneLabel } from '@/lib/timeZone';
 import { describeLeadOrigin } from '@/lib/leadAttribution';
-import { AddLeadToClientsButton } from '@/components/leads/AddLeadToClientsButton';
+import { AppointmentsFor } from '@/components/appointments/LazyAppointments';
 import { LockedLeadDetails } from '@/components/leads/LockedLeadDetails';
-import { LeadListingCard } from '@/components/leads/LeadListingCard';
-import { LeadViewedListings } from '@/components/leads/LeadViewedListings';
 import { LeadAssigneeControl } from '@/components/leads/LeadAssigneeControl';
 import { describeLeadAnswers } from '@/lib/leadFormSchema';
 import { isAgentAuthoredActivityType } from '@/lib/leadActivityTypes';
+
+// Only a lead who asked about a listing needs it (US-725).
+const LeadListingCard = lazy(() =>
+  import('@/components/leads/LeadListingCard')
+    .then((m) => ({ default: m.LeadListingCard }))
+    .catch(() => ({ default: () => <></> }))
+);
+
+// Loaded after the dialog opens, and only extra: like a failed read, a failed
+// download shows nothing rather than taking the lead's details down with it.
+// Brings the client hooks. It has nothing to offer until it has asked whether
+// the lead is a client, so it loads beside the lead rather than before it.
+const AddLeadToClientsButton = lazy(() =>
+  import('@/components/leads/AddLeadToClientsButton').then((m) => ({
+    default: m.AddLeadToClientsButton,
+  }))
+);
+const LeadScoreCard = lazy(() =>
+  import('@/components/leads/LeadScoreCard')
+    .then((m) => ({ default: m.LeadScoreCard }))
+    .catch(() => ({ default: () => null }))
+);
+const LeadViewedListings = lazy(() =>
+  import('@/components/leads/LeadViewedListings')
+    .then((m) => ({ default: m.LeadViewedListings }))
+    .catch(() => ({ default: () => null }))
+);
 
 interface LeadDetailModalProps {
   lead: Lead | null;
@@ -188,6 +213,9 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
   } | null>(null);
   const currentUserId = useAuthStore((s) => s.user?.id ?? null);
   const leadScore = useLeadScore(lead);
+  // US-549: follow-ups are due in the saved zone, which the morning email uses.
+  const { timeZone } = useAgentTimeZone();
+  const showDueZone = !!timeZone && needsZoneLabel(timeZone, new Date());
   const recordContact = useLeadContactAction(setStatus);
 
   // The timeline. This used to read public.lead_notes while every trigger
@@ -300,7 +328,7 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
     if (nextStep.action === 'task') {
       // Prefill the follow-up form rather than inventing a due date.
       setTaskTitle(nextStep.label);
-      setTaskDue(calendarDateInDays(nextStep.urgency === 'today' ? 0 : 7));
+      setTaskDue(agentDateInDays(nextStep.urgency === 'today' ? 0 : 7, timeZone));
       return;
     }
     // call / email / sms all open the relevant app and record the response.
@@ -315,7 +343,7 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
   };
 
   const handleAddTask = () => {
-    const dueDate = dueDateToIso(taskDue);
+    const dueDate = agentDueDateToIso(taskDue, timeZone);
     if (!lead || !taskTitle.trim() || !dueDate) return;
     createTask({
       leadId: lead.id,
@@ -441,7 +469,9 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
               </div>
             </div>
             <div className="mr-6 flex flex-shrink-0 flex-col items-end gap-2">
-              <AddLeadToClientsButton lead={lead} />
+              <Suspense fallback={null}>
+                <AddLeadToClientsButton lead={lead} />
+              </Suspense>
               {/* The owner's only: a deal cannot hang off a teammate's lead. */}
               {lead.user_id === currentUserId && !lead.contact_locked && (
                 <Button asChild variant="outline" size="sm" className="min-h-[44px] sm:min-h-0">
@@ -470,7 +500,7 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
           )}
         </DialogHeader>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           {/* Status Selector */}
           <div className="space-y-2">
             <Label>Lead Status</Label>
@@ -497,65 +527,10 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
           {/* Who holds the lead; the owner can hand it to a teammate (US-497). */}
           <LeadAssigneeControl lead={lead} onAssigned={onLeadUpdated} />
 
-          {/* AI Lead Score */}
           {leadScore && (
-            <div className="space-y-3">
-              <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide flex items-center gap-2">
-                <Brain className="h-4 w-4" />
-                AI Lead Score
-              </h3>
-              <div className="p-4 rounded-lg border bg-gradient-to-r from-background to-muted/30">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    {leadScore.priority === 'hot' && <Flame className="h-5 w-5 text-red-500" />}
-                    {leadScore.priority === 'warm' && (
-                      <TrendingUp className="h-5 w-5 text-amber-500" />
-                    )}
-                    <span
-                      className={`text-lg font-bold ${
-                        leadScore.priority === 'hot'
-                          ? 'text-red-600'
-                          : leadScore.priority === 'warm'
-                            ? 'text-amber-600'
-                            : 'text-slate-600'
-                      }`}
-                    >
-                      {leadScore.priority === 'hot'
-                        ? 'Hot Lead'
-                        : leadScore.priority === 'warm'
-                          ? 'Warm Lead'
-                          : 'Cold Lead'}
-                    </span>
-                  </div>
-                  <span className="text-2xl font-bold text-foreground">{leadScore.score}</span>
-                </div>
-                <div className="w-full bg-muted rounded-full h-2">
-                  <div
-                    className={`h-2 rounded-full transition-all ${
-                      leadScore.priority === 'hot'
-                        ? 'bg-red-500'
-                        : leadScore.priority === 'warm'
-                          ? 'bg-amber-500'
-                          : 'bg-slate-400'
-                    }`}
-                    style={{ width: `${Math.min(leadScore.score, 100)}%` }}
-                  />
-                </div>
-                {leadScore.featureImportance && leadScore.featureImportance.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {leadScore.featureImportance.slice(0, 3).map((f) => (
-                      <span
-                        key={f.feature}
-                        className="inline-flex items-center px-2 py-0.5 rounded text-xs bg-muted text-muted-foreground"
-                      >
-                        {f.feature}: {f.contribution > 0 ? '+' : ''}
-                        {f.contribution.toFixed(1)}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
+            <Suspense fallback={<div className="min-h-[8.5rem]" />}>
+              <LeadScoreCard score={leadScore} />
+            </Suspense>
           )}
 
           {/* Contact Information */}
@@ -625,15 +600,36 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
               <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">
                 Asked about
               </h3>
-              <LeadListingCard
-                listingId={lead.listing_id}
-                fallbackAddress={lead.property_address}
-              />
+              <Suspense fallback={<div className="h-20 rounded-lg border bg-muted/40" />}>
+                <LeadListingCard
+                  listingId={lead.listing_id}
+                  fallbackAddress={lead.property_address}
+                />
+              </Suspense>
             </div>
           )}
 
+          {/* The owner's only, like a deal (US-725). */}
+          {lead.user_id === currentUserId && !lead.contact_locked && (
+            <AppointmentsFor
+              scope={{ leadId: lead.id }}
+              preset={{
+                kind:
+                  lead.lead_type === 'seller' || lead.lead_type === 'valuation'
+                    ? 'listing_appointment'
+                    : 'showing',
+                leadId: lead.id,
+                listingId: lead.listing_id,
+                location: lead.property_address,
+                personName: lead.name,
+              }}
+            />
+          )}
+
           {/* The listings this visitor opened first (US-531). */}
-          <LeadViewedListings lead={lead} />
+          <Suspense fallback={null}>
+            <LeadViewedListings lead={lead} />
+          </Suspense>
 
           {/* What they told you (US-264). Every answer the form collected,
               columns and form_data alike; this used to show source, address
@@ -836,11 +832,12 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
                   value={taskTitle}
                   onChange={(e) => setTaskTitle(e.target.value)}
                   placeholder="Call back about the Maple listing"
-                  className="flex-1 rounded-md border bg-background px-3 py-2 text-sm"
+                  className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm"
                 />
                 <input
                   type="date"
                   aria-label="Follow-up due date"
+                  aria-describedby={showDueZone ? 'task-due-zone' : undefined}
                   value={taskDue}
                   onChange={(e) => setTaskDue(e.target.value)}
                   className="rounded-md border bg-background px-3 py-2 text-sm"
@@ -865,6 +862,12 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
                   Add
                 </Button>
               </div>
+              {timeZone && showDueZone && (
+                <p id="task-due-zone" className="text-xs text-muted-foreground">
+                  Due dates use your saved time zone, {timeZoneLabel(timeZone)}, not this
+                  device&apos;s.
+                </p>
+              )}
             </div>
 
             {/* Log a meeting: logMeeting has written meeting_type, time and
@@ -993,7 +996,8 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
                             ? `${a.task_completed_at ? 'Completed' : 'Due'} ${formatDistanceToNowWithSuffix(
                                 (a.task_completed_at
                                   ? new Date(a.task_completed_at)
-                                  : taskDueAt(a.task_due_date)) ?? new Date(a.task_due_date)
+                                  : agentTaskDueAt(a.task_due_date, timeZone)) ??
+                                  new Date(a.task_due_date)
                               )}`
                             : formatDistanceToNowWithSuffix(
                                 new Date(a.activity_at ?? a.created_at)

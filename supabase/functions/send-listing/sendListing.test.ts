@@ -208,7 +208,8 @@ describe('the preview', () => {
     expect(preview?.to_check).toEqual([{ contact_id: client(5), name: 'Client 5', fit: 'Price could not be compared' }]);
     expect(preview?.emails_left).toBe(40);
     expect(begin.mock.calls.every(([args]) => args._dry_run)).toBe(true);
-    expect(begin.mock.calls[0][0]).toMatchObject({
+    // Clients are asked about side by side, so the calls come in any order.
+    expect(begin.mock.calls.find(([args]) => args._contact_id === client(1))?.[0]).toMatchObject({
       _purpose: 'listing_match',
       _category: 'marketing',
       _idempotency_key: `listing:${LISTING}:${client(1)}`,

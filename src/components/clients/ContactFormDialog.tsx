@@ -7,6 +7,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { toastSaveError } from '@/lib/planLimitToast';
 import { usePlanUsage } from '@/hooks/usePlanUsage';
+import { HOUSEHOLD_RELATIONS } from '@/lib/householdRelations';
 import {
   Dialog,
   DialogContent,
@@ -33,9 +34,13 @@ import {
   type ContactInput,
   type ContactRelationship,
 } from '@/hooks/useContacts';
+import { useCanLinkReferrer } from '@/hooks/useReferrals';
+import { useTouchDefaults } from '@/hooks/useTouchDefaults';
 import { TOUCH_FREQUENCIES } from '@/lib/keyDates';
+import { touchFrequencyLabel } from '@/lib/touchDefaults';
 import { findContactsMatchingDetails, type ContactMatchForDetails } from '@/lib/pii';
 import { logger } from '@/lib/logger';
+import { ReferrerPicker } from './ReferrerPicker';
 
 export interface ContactFormDialogProps {
   open: boolean;
@@ -44,15 +49,6 @@ export interface ContactFormDialogProps {
   initial?: Partial<ContactInput>;
   onSaved?(id: string): void;
 }
-
-export const HOUSEHOLD_RELATIONS: { value: string; label: string }[] = [
-  { value: 'spouse', label: 'Spouse / partner' },
-  { value: 'child', label: 'Child' },
-  { value: 'parent', label: 'Parent' },
-  { value: 'sibling', label: 'Sibling' },
-  { value: 'pet', label: 'Pet' },
-  { value: 'other', label: 'Other' },
-];
 
 const RELATIONSHIP_VALUES = RELATIONSHIPS.map((r) => r.value) as [
   ContactRelationship,
@@ -73,6 +69,7 @@ const schema = z.object({
   occupation: z.string(),
   employer: z.string(),
   referred_by: z.string(),
+  referred_by_contact_id: z.string(),
   source: z.string(),
   touch_frequency: z.string(),
   interests: z.string(),
@@ -113,8 +110,13 @@ function toDefaults(source: Partial<ContactInput> | null | undefined): FormValue
     occupation: s.occupation ?? '',
     employer: s.employer ?? '',
     referred_by: s.referred_by ?? '',
+    referred_by_contact_id: s.referred_by_contact_id ?? '',
     source: s.source ?? '',
-    touch_frequency: s.touch_frequency_days ? String(s.touch_frequency_days) : 'none',
+    touch_frequency: s.touch_never
+      ? 'never'
+      : s.touch_frequency_days
+        ? String(s.touch_frequency_days)
+        : 'none',
     interests: (s.interests ?? []).join(', '),
     tags: (s.tags ?? []).join(', '),
     notes: s.notes ?? '',
@@ -139,7 +141,14 @@ function contactToInput(contact: Contact): Partial<ContactInput> {
   };
 }
 
-function toInput(values: FormValues, leadId: string | null | undefined): ContactInput {
+function toInput(
+  values: FormValues,
+  leadId: string | null | undefined,
+  /** What the client has now; undefined for a new one, or before the database has the column. */
+  wasNever: boolean | undefined,
+  wasReferredBy: string | null | undefined
+): ContactInput {
+  const never = values.touch_frequency === 'never';
   return {
     first_name: values.first_name.trim(),
     last_name: values.last_name.trim() || null,
@@ -154,8 +163,15 @@ function toInput(values: FormValues, leadId: string | null | undefined): Contact
     occupation: values.occupation.trim() || null,
     employer: values.employer.trim() || null,
     referred_by: values.referred_by.trim() || null,
+    // Only a change is sent: the database may not have the column yet (US-724).
+    ...(values.referred_by_contact_id !== (wasReferredBy ?? '')
+      ? { referred_by_contact_id: values.referred_by_contact_id || null }
+      : {}),
     source: values.source.trim() || null,
-    touch_frequency_days: values.touch_frequency === 'none' ? null : Number(values.touch_frequency),
+    // 'none' is no number of their own: they follow the default (US-717).
+    touch_frequency_days:
+      never || values.touch_frequency === 'none' ? null : Number(values.touch_frequency),
+    ...(never || wasNever !== undefined ? { touch_never: never } : {}),
     interests: splitList(values.interests),
     tags: splitList(values.tags),
     notes: values.notes.trim() || null,
@@ -272,8 +288,11 @@ interface ContactFormProps {
 }
 
 function ContactForm({ contact, initial, onSaved, onClose }: ContactFormProps) {
-  const { createContact, updateContact } = useContacts();
+  const { contacts, createContact, updateContact } = useContacts();
+  const canLinkReferrer =
+    useCanLinkReferrer() && !!contacts?.some((other) => other.id !== contact?.id);
   const { planName } = usePlanUsage();
+  const { defaults: touchDefaults, isUnavailable: noTouchDefaults } = useTouchDefaults();
   const isEdit = !!contact;
   const leadId = contact?.lead_id ?? initial?.lead_id ?? null;
 
@@ -287,6 +306,8 @@ function ContactForm({ contact, initial, onSaved, onClose }: ContactFormProps) {
     resolver: zodResolver(schema),
     defaultValues: toDefaults(contact ? contactToInput(contact) : initial),
   });
+
+  const relationship = watch('relationship');
 
   const { fields, append, remove } = useFieldArray({ control, name: 'household' });
 
@@ -312,7 +333,7 @@ function ContactForm({ contact, initial, onSaved, onClose }: ContactFormProps) {
   const skipDuplicateCheck = useRef(false);
 
   const onSubmit = async (values: FormValues) => {
-    const input = toInput(values, leadId);
+    const input = toInput(values, leadId, contact?.touch_never, contact?.referred_by_contact_id);
     setDuplicates(null);
     const skipCheck = skipDuplicateCheck.current;
     skipDuplicateCheck.current = false;
@@ -546,7 +567,18 @@ function ContactForm({ contact, initial, onSaved, onClose }: ContactFormProps) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">None</SelectItem>
+                    {noTouchDefaults ? (
+                      <SelectItem value="none">None</SelectItem>
+                    ) : (
+                      <>
+                        <SelectItem value="none">
+                          My usual
+                          {touchDefaults &&
+                            ` (${touchFrequencyLabel(touchDefaults[relationship])})`}
+                        </SelectItem>
+                        <SelectItem value="never">Never remind me</SelectItem>
+                      </>
+                    )}
                     {TOUCH_FREQUENCIES.map((f) => (
                       <SelectItem key={f.value} value={String(f.value)}>
                         {f.label}
@@ -638,6 +670,20 @@ function ContactForm({ contact, initial, onSaved, onClose }: ContactFormProps) {
           <div className="space-y-1.5">
             <Label htmlFor="contact-referred-by">Referred by</Label>
             <Input id="contact-referred-by" className="h-11" {...register('referred_by')} />
+            {canLinkReferrer && (
+              <Controller
+                control={control}
+                name="referred_by_contact_id"
+                render={({ field }) => (
+                  <ReferrerPicker
+                    value={field.value}
+                    onChange={field.onChange}
+                    exclude={contact?.id}
+                    typed={watch('referred_by')}
+                  />
+                )}
+              />
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="contact-source">Source</Label>

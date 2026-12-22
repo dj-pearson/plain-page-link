@@ -1,12 +1,10 @@
 /**
- * ML Lead Scoring System
+ * Lead scoring
  *
- * A machine learning-based lead scoring system that:
- * - Extracts features from lead data and behavioral metrics
- * - Uses logistic regression for interpretable predictions
- * - Supports online learning with feedback
- * - Includes A/B testing infrastructure
- * - Provides confidence scores and feature importance
+ * A fixed set of rules: points for what a lead tells the agent, put on a 0-100
+ * scale. The names here say ML because the arithmetic is a logistic model that
+ * could be trained, but nothing has ever trained it, so no screen or page may
+ * call the score AI, machine learning or a prediction (US-739).
  */
 
 // ============================================================================
@@ -24,16 +22,17 @@ export interface LeadFeatures {
   // Message quality
   messageLength: number;
 
-  // Behavioural features are ABSENT on purpose.
-  //
-  // listingViews, pageViewCount, timeOnSite, scrollDepth and
-  // hasViewedMultipleListings were read from lead.form_data and nothing has
-  // ever written them — no code in src/ or supabase/functions/ records a
-  // listing view against a lead. They arrived as 0/false for every lead, and
-  // carried 4.8 of the weight vector's mass between them, so the model's
-  // remaining signal was source, phone, message length and the hour of the
-  // day: a Hot badge meant "included a phone number and wrote at 10am"
-  // (US-105). Add them back with the capture that measures them, not before.
+  /**
+   * Different listings the visitor opened before the enquiry (US-541), from
+   * lead_listing_view_counts(). Left out or 0 when there is nothing to count: an
+   * older lead, a kiosk sign-in, or a browser that kept no visitor id.
+   *
+   * The other behavioural features (page views, time on site, scroll depth) are
+   * absent on purpose. Nothing records them against a lead, and as constant
+   * zeros they only diluted the score (US-105). Add one with the capture that
+   * measures it, not before.
+   */
+  listingViews?: number;
 
   // Timing features
   timeOfDay: number; // 0-23
@@ -44,7 +43,8 @@ export interface LeadFeatures {
 
   // Additional signals
   isPreapproved?: boolean;
-  hasTimeline?: boolean;
+  /** leads.timeline as the visitor answered it; see timelineReadiness(). */
+  timeline?: string | null;
   deviceType?: 'mobile' | 'desktop' | 'tablet';
 
   // Attribution
@@ -113,27 +113,58 @@ export interface ABTestResult {
 // Feature Extraction
 // ============================================================================
 
+/**
+ * How soon somebody says they want to move, 0 to 1. "Just looking" is an answer
+ * and is worth nothing: counting any answer the same is part of why nearly every
+ * lead scored hot (US-739). Reads the buyer and seller forms' values, the open
+ * house kiosk's labels, and a plain "3 months".
+ */
+export function timelineReadiness(timeline: string | null | undefined): number {
+  const text = (timeline ?? '').trim().toLowerCase();
+  if (!text || /\b(just|looking|browsing|exploring|not sure|no rush)\b/.test(text)) return 0;
+  if (/\b(immediate(ly)?|asap|now)\b|\bdays?\b/.test(text)) return 1;
+  if (/\byears?\b/.test(text)) return 0.25;
+  const months = text.match(/\d+/g)?.map(Number);
+  // An answer this cannot place: they have some date in mind.
+  if (!months) return 0.5;
+  if (/\d\s*\+/.test(text)) return 0.25;
+  const latest = Math.max(...months);
+  if (latest <= 3) return 0.8;
+  if (latest <= 6) return 0.5;
+  return 0.25;
+}
+
 export class FeatureExtractor {
-  // Known sources with learned quality
+  // How much the way in says about intent. The first group is what the product's
+  // own forms send; the rest come from a campaign link or an import.
   private static SOURCE_ENCODING: Record<string, number> = {
+    calendly_showing: 1.0,
+    listing_inquiry: 0.8,
+    website: 0.5,
+    profile: 0.5,
+    contact_form: 0.4,
+    open_house: 0.4,
+
     referral: 1.0,
-    direct: 0.8,
-    google: 0.7,
     zillow: 0.7,
     realtor: 0.7,
-    website: 0.6,
-    facebook: 0.5,
-    instagram: 0.5,
+    google: 0.6,
+    direct: 0.5,
+    facebook: 0.4,
+    instagram: 0.4,
     email: 0.4,
     unknown: 0.3,
   };
 
+  // The values submit-lead stores in leads.lead_type. This used to list
+  // 'buyer_inquiry' and the like, which no lead has, so every kind of enquiry
+  // counted the same (US-739).
   private static LEAD_TYPE_ENCODING: Record<string, number> = {
-    buyer_inquiry: 0.9,
-    seller_inquiry: 0.95,
-    showing_request: 0.85,
-    home_valuation: 0.8,
-    general_contact: 0.5,
+    valuation: 0.9,
+    seller: 0.8,
+    buyer: 0.6,
+    open_house: 0.3,
+    contact: 0.2,
   };
 
   private static DEVICE_ENCODING: Record<string, number> = {
@@ -166,12 +197,15 @@ export class FeatureExtractor {
 
       // Additional signals
       features.isPreapproved ? 1 : 0,
-      features.hasTimeline ? 1 : 0,
+      timelineReadiness(features.timeline),
       this.encodeDevice(features.deviceType),
 
       // UTM signals (presence)
       features.utmSource ? 0.5 : 0,
       features.utmMedium === 'cpc' ? 0.6 : features.utmMedium ? 0.3 : 0,
+
+      // Listings opened before the enquiry
+      listingViewPoints(features.listingViews) / MAX_LISTING_VIEW_POINTS,
     ];
   }
 
@@ -188,10 +222,11 @@ export class FeatureExtractor {
       'day_of_week',
       'lead_type',
       'is_preapproved',
-      'has_timeline',
+      'timeline',
       'device_type',
       'has_utm_source',
       'utm_is_paid',
+      'listing_views',
     ];
   }
 
@@ -202,7 +237,7 @@ export class FeatureExtractor {
 
   private static encodeLeadType(leadType: string): number {
     const normalized = leadType.toLowerCase();
-    return this.LEAD_TYPE_ENCODING[normalized] ?? 0.5;
+    return this.LEAD_TYPE_ENCODING[normalized] ?? 0.3;
   }
 
   private static encodeDevice(device?: string): number {
@@ -360,24 +395,40 @@ export class MLLeadScoringSystem {
   private modelVersion: string;
   private trainingExamples: TrainingExample[];
 
-  // Default model weights (pre-trained on synthetic data)
+  /**
+   * Weights set by hand, not learned from anything.
+   *
+   * The first set put nearly every lead at 94 to 99 (US-739). Each weight was
+   * plausible alone, but a name, an email, a phone, a message and a daytime
+   * enquiry, which almost every lead has because the forms ask for them, already
+   * added up to z = 2.7 (94), and any answered question went on top.
+   *
+   * So the bias is set for that ordinary enquiry: contact details and nothing
+   * else is cold, a sentence or an answer makes it warm, and hot takes a reason
+   * to call now, which is how soon they want to move or money already arranged.
+   * When it was sent says next to nothing. leadScoreSpread.test.ts holds the
+   * scale to real kinds of lead.
+   */
   private static DEFAULT_WEIGHTS: ModelWeights = {
     weights: {
-      source_quality: 2.1,
-      has_phone: 1.8,
-      has_email: 0.5,
-      message_quality: 1.2,
-      time_of_day: 0.4,
-      day_of_week: 0.3,
-      lead_type: 1.4,
-      is_preapproved: 2.0,
-      has_timeline: 1.1,
-      device_type: 0.2,
-      has_utm_source: 0.3,
-      utm_is_paid: 0.5,
+      source_quality: 1.0,
+      has_phone: 0.7,
+      has_email: 0.1,
+      message_quality: 0.7,
+      time_of_day: 0.1,
+      day_of_week: 0.1,
+      lead_type: 0.8,
+      is_preapproved: 1.4,
+      timeline: 1.7,
+      device_type: 0.05,
+      has_utm_source: 0.1,
+      utm_is_paid: 0.1,
+      // Near the middle of the scale this moves the score by about the 13
+      // points the rules give for the same browsing.
+      listing_views: 0.65,
     },
-    bias: -2.5,
-    version: '1.0.0',
+    bias: -2.6,
+    version: '2.0.0',
     trainedAt: new Date('2025-01-01'),
     trainingExamples: 0,
     // Not measured. These were 0.75 and 0.82 as literals against a model with
@@ -403,7 +454,7 @@ export class MLLeadScoringSystem {
   }
 
   /**
-   * Load default pre-trained weights
+   * Load the default weights
    */
   private loadDefaultWeights(): void {
     const featureNames = FeatureExtractor.getFeatureNames();
@@ -417,7 +468,7 @@ export class MLLeadScoringSystem {
   }
 
   /**
-   * Score a lead using ML model
+   * Score a lead with the weights above (or a trained model, if one is ever loaded)
    */
   scoreLeadML(features: LeadFeatures): MLPrediction {
     const featureVector = FeatureExtractor.extractFeatureVector(features);
@@ -594,7 +645,11 @@ export class MLLeadScoringSystem {
    */
   importModel(modelWeights: ModelWeights): void {
     const featureNames = FeatureExtractor.getFeatureNames();
-    const weights = featureNames.map((name) => modelWeights.weights[name] ?? 0);
+    // A model saved before a feature existed says nothing about it, which is not
+    // the same as finding it worthless: use the default weight.
+    const weights = featureNames.map(
+      (name) => modelWeights.weights[name] ?? MLLeadScoringSystem.DEFAULT_WEIGHTS.weights[name] ?? 0
+    );
 
     this.model.importWeights({
       weights,
@@ -838,7 +893,7 @@ export class ABTestManager {
 // Unified Lead Scoring Interface
 // ============================================================================
 
-import { LeadScoringSystem } from './lead-scoring';
+import { LeadScoringSystem, listingViewPoints, MAX_LISTING_VIEW_POINTS } from './lead-scoring';
 
 export class UnifiedLeadScorer {
   private mlSystem: MLLeadScoringSystem;
@@ -885,9 +940,8 @@ export class UnifiedLeadScorer {
       };
     } else {
       // Use rule-based system
-      // The behavioural fields LeadData still accepts are omitted: nothing
-      // measures them, so passing 0 through would only re-add the dead weight
-      // this change removed (US-105).
+      // The other behavioural fields LeadData accepts are omitted: nothing
+      // measures them (US-105).
       const ruleBasedScore = LeadScoringSystem.calculateScore({
         source: features.source,
         hasPhone: features.hasPhone,
@@ -895,6 +949,7 @@ export class UnifiedLeadScorer {
         messageLength: features.messageLength,
         timeOfDay: features.timeOfDay,
         dayOfWeek: features.dayOfWeek,
+        listingViews: features.listingViews,
       });
 
       const priority = LeadScoringSystem.getPriority(ruleBasedScore);

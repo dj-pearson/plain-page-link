@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { logger } from '@/lib/logger';
-import { formatPrice, parsePrice } from '@/lib/format';
+import { listingPriceText } from '@/lib/listingPrice';
 
 /**
  * Just the fields this dialog reads.
@@ -19,8 +19,8 @@ import { formatPrice, parsePrice } from '@/lib/format';
  * `price` is text in the schema, and both callers pass it through unchanged —
  * but this declared `number`, so formatPrice() received the raw string. For a
  * price the agent typed as "$450,000" that is Intl.NumberFormat.format() on a
- * non-numeric string, i.e. a share caption reading "$NaN". Everywhere else in
- * the dashboard the pair is formatPrice(parsePrice(...)); it is here now too.
+ * non-numeric string, i.e. a share caption reading "$NaN". It goes through
+ * listingPriceText(), as everywhere else.
  *
  * The component also carried its own `const formatPrice`, declared two lines
  * AFTER `useState(generatePostText())` called it — a temporal dead zone, so
@@ -56,7 +56,8 @@ export function SocialShareDialog({ open, onOpenChange, listing }: SocialShareDi
     parts.push(`🏡 NEW LISTING ALERT! 🏡`);
     parts.push('');
     parts.push(`📍 ${listing.address}, ${listing.city}`);
-    parts.push(`💰 ${formatPrice(parsePrice(listing.price))}`);
+    const price = listingPriceText(listing.price);
+    if (price) parts.push(`💰 ${price}`);
 
     if (listing.beds || listing.baths) {
       const details = [];
@@ -227,8 +228,8 @@ export function SocialShareDialog({ open, onOpenChange, listing }: SocialShareDi
               <div className="text-sm">
                 <p className="font-semibold text-purple-900 mb-1">For Instagram:</p>
                 <p className="text-purple-800">
-                  Copy the text above and paste it when creating your Instagram post. Don't forget
-                  to upload your listing photo!
+                  Copy the text above and paste it when creating your Instagram post. Don&apos;t
+                  forget to upload your listing photo!
                 </p>
               </div>
             </div>

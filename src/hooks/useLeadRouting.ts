@@ -14,12 +14,11 @@ type RoutingRuleRow = Database['public']['Tables']['lead_routing_rules']['Row'];
 /**
  * Exactly what auto_assign_lead evaluates, and nothing more.
  *
- * price_min / price_max were here and are gone: the trigger matches them
- * against `price_range`, a free-text column ("400000-450000", "under 500k",
- * "$1.2M"), by stripping non-digits — so a rule on them fired according to how
- * the visitor phrased their budget rather than what it was. The UI never
- * exposed them, which is the only reason nobody was bitten. Bring them back
- * with a numeric column, not before (US-105).
+ * The trigger also reads price_min / price_max, which no screen offers. They
+ * were taken out of here because it misread leads.price_range (US-105); it
+ * reads it properly since US-736. But the buyer form asks for the budget in
+ * step two, after the lead has been routed, so a rule on price would never see
+ * that answer: offering one needs routing to run again at step two.
  */
 export interface RoutingCriteria {
   lead_type?: string;

@@ -76,6 +76,10 @@ vi.mock('@/hooks/useMLLeadScoring', () => ({
   }),
 }));
 
+vi.mock('@/components/leads/LeadDetailModal', () => ({
+  LeadDetailModal: ({ lead }: { lead: { name: string } }) => <div role="dialog">{lead.name}</div>,
+}));
+
 import Leads from './Leads';
 
 /** A `leads` select that resolves to the given rows, and records the columns asked for. */
@@ -164,6 +168,25 @@ describe('Leads page', () => {
       'href',
       `tel:${mockLead.phone}`
     );
+  });
+
+  // US-715: a client's record links to enquiries of any age.
+  it('opens a linked lead that the list has not loaded, and clears the link', async () => {
+    const old = { ...mockLeadRow, id: 'old-lead', name: 'Past Enquiry' };
+    window.history.replaceState(null, '', '/?lead=old-lead');
+    fromMock.mockImplementation((table: string) => {
+      const builder = stubLeadsQuery([mockLeadRow], selected, updates);
+      builder.maybeSingle = vi.fn(async () => ({
+        data: table === 'leads' ? old : null,
+        error: null,
+      }));
+      return builder;
+    });
+    renderWithProviders(<Leads />);
+
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Past Enquiry');
+    expect(eqCalls).toContainEqual(['id', 'old-lead']);
+    expect(window.location.search).toBe('');
   });
 
   // US-246: a phone-only lead showed an envelope beside an empty mailto: link.
@@ -270,7 +293,7 @@ describe('Leads page', () => {
 
       await userEvent.click(screen.getByRole('button', { name: /export/i }));
 
-      expect(exportToCSVMock).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(exportToCSVMock).toHaveBeenCalledTimes(1));
       const payload = exportToCSVMock.mock.calls[0][0];
       expect(payload.headers).toEqual(
         expect.arrayContaining(['Phone', 'Source', 'First Responded At'])
@@ -295,7 +318,11 @@ describe('Leads page', () => {
       await screen.findByText(mockLead.name);
 
       await waitFor(() => expect(statsArgs().length).toBeGreaterThan(0));
-      for (const args of statsArgs()) expect(args.p_assignee).toBeUndefined();
+      for (const args of statsArgs()) {
+        expect(args.p_assignee).toBeUndefined();
+        // US-546: the list below holds the leads assigned to me as well.
+        expect(args.p_include_assigned).toBe(true);
+      }
     });
 
     it('counts the chips over the teammate the list is filtered to', async () => {

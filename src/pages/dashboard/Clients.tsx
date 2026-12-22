@@ -1,7 +1,17 @@
-import { lazy, useMemo, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { formatDistanceToNowWords } from '@/lib/relativeTime';
-import { AlertCircle, ChevronRight, Plus, RefreshCw, Search, Upload, Users } from 'lucide-react';
+import {
+  AlertCircle,
+  ChevronRight,
+  Download,
+  Plus,
+  RefreshCw,
+  Search,
+  Upload,
+  Users,
+} from 'lucide-react';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
 import { LazyModal } from '@/components/profile/LazyModal';
 import { useMountOnFirstOpen } from '@/hooks/useMountOnFirstOpen';
@@ -26,9 +36,13 @@ import {
   type ContactSummary,
   type HouseholdMember,
 } from '@/hooks/useContacts';
+import { useContactLookup } from '@/hooks/useContactLookup';
 import { daysBetween, isTouchDue } from '@/lib/keyDates';
 
 const ALL = 'all';
+
+/** Rows drawn at first, and added each time the agent nears the end (US-713). */
+export const ROWS_AT_A_TIME = 100;
 
 /*
  * The add form, the import, the contact detail and the upgrade prompt load when they are
@@ -49,6 +63,13 @@ const ImportContactsDialog = lazy(() =>
 const ContactDetail = lazy(() => loadContactDetail().then((m) => ({ default: m.ContactDetail })));
 const UpgradeModal = lazy(() =>
   import('@/components/UpgradeModal').then((m) => ({ default: m.UpgradeModal }))
+);
+
+// If it cannot be fetched, the page still says the main thing.
+const NoClientFound = lazy(() =>
+  import('@/components/clients/NoClientFound').catch(() => ({
+    default: () => <p className="text-foreground">No clients match.</p>,
+  }))
 );
 
 /** A failed prefetch is retried by the click that needs the chunk. */
@@ -92,6 +113,47 @@ function NextTouch({ contact, now }: { contact: ContactSummary; now: Date }) {
   );
 }
 
+/** Memoised: drawing the next hundred must not draw the thousands above again. */
+const ClientRow = memo(function ClientRow({
+  contact: c,
+  now,
+  onOpen,
+}: {
+  contact: ContactSummary;
+  now: Date;
+  onOpen: (id: string) => void;
+}) {
+  const household = householdSummary(c.household);
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => onOpen(c.id)}
+        onPointerEnter={preloadContactDetail}
+        onFocus={preloadContactDetail}
+        className="flex min-h-[44px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
+      >
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium text-foreground">{contactName(c)}</span>
+            <Badge variant="secondary">{relationshipLabel(c.relationship)}</Badge>
+          </div>
+          {household && <p className="truncate text-sm text-muted-foreground">{household}</p>}
+          <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm">
+            <NextTouch contact={c} now={now} />
+            <span className="text-muted-foreground">
+              {c.last_contacted_at
+                ? `Last contacted ${formatDistanceToNowWords(new Date(c.last_contacted_at))} ago`
+                : 'Not contacted yet'}
+            </span>
+          </p>
+        </div>
+        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </button>
+    </li>
+  );
+});
+
 export default function Clients() {
   const { contacts, isLoading, error, refetch } = useContacts();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -102,6 +164,9 @@ export default function Clients() {
   const [importing, setImporting] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const { canAdd, planName } = usePlanUsage();
+  const lookup = useContactLookup(query);
+  /** How far an export has got; null when none is running. */
+  const [exported, setExported] = useState<number | null>(null);
   const addForm = useMountOnFirstOpen(adding);
   const importDialog = useMountOnFirstOpen(importing);
   const upgradeModal = useMountOnFirstOpen(upgradeOpen);
@@ -120,11 +185,14 @@ export default function Clients() {
   // The open contact lives in the URL so the Overview widget can deep-link to it.
   const selectedId = searchParams.get('client');
 
-  const openContact = (id: string) => {
-    const next = new URLSearchParams(searchParams);
-    next.set('client', id);
-    setSearchParams(next);
-  };
+  const openContact = useCallback(
+    (id: string) => {
+      const next = new URLSearchParams(searchParams);
+      next.set('client', id);
+      setSearchParams(next);
+    },
+    [searchParams, setSearchParams]
+  );
 
   const closeContact = () => {
     const next = new URLSearchParams(searchParams);
@@ -142,12 +210,56 @@ export default function Clients() {
     () =>
       contacts.filter(
         (c) =>
-          matchesSearch(c, query) &&
+          (matchesSearch(c, query) || lookup.ids.has(c.id)) &&
           (relationship === ALL || c.relationship === relationship) &&
           (!dueOnly || isTouchDue(c.next_touch_at, now))
       ),
-    [contacts, query, relationship, dueOnly, now]
+    [contacts, query, lookup.ids, relationship, dueOnly, now]
   );
+
+  // Everyone is loaded and searched, but a list of thousands is drawn in steps,
+  // so typing in the search box stays quick. A new search starts from the top.
+  const listKey = JSON.stringify([query, relationship, dueOnly]);
+  const [drawn, setDrawn] = useState({ listKey, count: ROWS_AT_A_TIME });
+  const drawnCount = drawn.listKey === listKey ? drawn.count : ROWS_AT_A_TIME;
+  const notDrawn = Math.max(0, filtered.length - drawnCount);
+
+  const listRef = useRef<HTMLUListElement>(null);
+  const [moreButton, setMoreButton] = useState<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!moreButton || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setDrawn({ listKey, count: drawnCount + ROWS_AT_A_TIME });
+        }
+      },
+      { rootMargin: '800px' }
+    );
+    observer.observe(moreButton);
+    return () => observer.disconnect();
+  }, [moreButton, listKey, drawnCount]);
+
+  // Pressing the button moves focus to the first of the new rows, which would
+  // otherwise all have been added behind the reader.
+  const focusRow = useRef<number | null>(null);
+  useEffect(() => {
+    if (focusRow.current === null) return;
+    listRef.current?.children[focusRow.current]?.querySelector('button')?.focus();
+    focusRow.current = null;
+  }, [drawnCount]);
+
+  /** Downloads who is on the page: everyone, or the ones the filters leave. */
+  const exportCsv = async () => {
+    setExported(0);
+    try {
+      const { exportShown } = await import('@/lib/contactExport');
+      await exportShown(filtered, contacts.length, setExported);
+    } catch {
+      toast.error('Your clients were not exported. Please try again.');
+    }
+    setExported(null);
+  };
 
   // An agent with nobody here is best served by their old spreadsheet (US-700),
   // so the empty page leads with that and the header steps back.
@@ -166,6 +278,18 @@ export default function Clients() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+          {contacts.length > 0 && (
+            <Button
+              variant="outline"
+              onClick={() => void exportCsv()}
+              disabled={exported !== null || filtered.length === 0}
+            >
+              <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+              {exported === null
+                ? 'Export'
+                : `Exporting ${exported.toLocaleString()} of ${filtered.length.toLocaleString()}`}
+            </Button>
+          )}
           {!isEmpty && (
             <Button
               variant="outline"
@@ -249,7 +373,7 @@ export default function Clients() {
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Name, family member, tag or interest"
+                  placeholder="Name, email, phone, family or tag"
                   className="h-11 pl-9"
                 />
               </div>
@@ -283,13 +407,19 @@ export default function Clients() {
 
           <p className="text-sm text-muted-foreground" aria-live="polite">
             {filtered.length === contacts.length
-              ? `${contacts.length} ${contacts.length === 1 ? 'client' : 'clients'}`
-              : `Showing ${filtered.length} of ${contacts.length}`}
+              ? `${contacts.length.toLocaleString()} ${contacts.length === 1 ? 'client' : 'clients'}`
+              : `Showing ${filtered.length.toLocaleString()} of ${contacts.length.toLocaleString()}`}
           </p>
 
           {filtered.length === 0 ? (
             <div className="rounded-xl border border-border bg-card px-6 py-10 text-center">
-              <p className="text-foreground">No clients match.</p>
+              {lookup.kind ? (
+                <Suspense fallback={null}>
+                  <NoClientFound lookup={lookup} />
+                </Suspense>
+              ) : (
+                <p className="text-foreground">No clients match.</p>
+              )}
               {hasFilters && (
                 <Button
                   variant="link"
@@ -305,46 +435,28 @@ export default function Clients() {
             </div>
           ) : (
             <ul
+              ref={listRef}
               className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card"
               aria-label="Clients"
             >
-              {filtered.map((c) => {
-                const household = householdSummary(c.household);
-                return (
-                  <li key={c.id}>
-                    <button
-                      type="button"
-                      onClick={() => openContact(c.id)}
-                      onPointerEnter={preloadContactDetail}
-                      onFocus={preloadContactDetail}
-                      className="flex min-h-[44px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
-                    >
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-medium text-foreground">{contactName(c)}</span>
-                          <Badge variant="secondary">{relationshipLabel(c.relationship)}</Badge>
-                        </div>
-                        {household && (
-                          <p className="truncate text-sm text-muted-foreground">{household}</p>
-                        )}
-                        <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm">
-                          <NextTouch contact={c} now={now} />
-                          <span className="text-muted-foreground">
-                            {c.last_contacted_at
-                              ? `Last contacted ${formatDistanceToNowWords(new Date(c.last_contacted_at))} ago`
-                              : 'Not contacted yet'}
-                          </span>
-                        </p>
-                      </div>
-                      <ChevronRight
-                        className="h-5 w-5 shrink-0 text-muted-foreground"
-                        aria-hidden="true"
-                      />
-                    </button>
-                  </li>
-                );
-              })}
+              {filtered.slice(0, drawnCount).map((c) => (
+                <ClientRow key={c.id} contact={c} now={now} onOpen={openContact} />
+              ))}
             </ul>
+          )}
+          {notDrawn > 0 && (
+            <div className="flex justify-center">
+              <Button
+                ref={setMoreButton}
+                variant="outline"
+                onClick={() => {
+                  focusRow.current = drawnCount;
+                  setDrawn({ listKey, count: drawnCount + ROWS_AT_A_TIME });
+                }}
+              >
+                Show more clients ({notDrawn.toLocaleString()} more)
+              </Button>
+            </div>
           )}
         </>
       )}

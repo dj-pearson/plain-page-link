@@ -76,10 +76,13 @@ export const SECTIONS: readonly SectionSpec[] = [
   { key: 'leads', table: 'leads', columns: '*', ownerColumn: 'user_id' },
   { key: 'leadActivities', table: 'lead_activities', columns: '*', ownerColumn: 'user_id' },
   { key: 'contacts', table: 'contacts', columns: '*', ownerColumn: 'user_id' },
+  { key: 'contactEnquiries', table: 'contact_leads', columns: '*', ownerColumn: 'user_id', mayNotExist: true },
+  { key: 'contactTouchDefaults', table: 'contact_touch_defaults', columns: '*', ownerColumn: 'user_id', mayNotExist: true },
   { key: 'contactKeyDates', table: 'contact_key_dates', columns: '*', ownerColumn: 'user_id' },
   { key: 'contactInteractions', table: 'contact_interactions', columns: '*', ownerColumn: 'user_id' },
   { key: 'deals', table: 'deals', columns: '*', ownerColumn: 'user_id', mayNotExist: true },
   { key: 'dealStageHistory', table: 'deal_stage_history', columns: '*', ownerColumn: 'user_id', mayNotExist: true },
+  { key: 'appointments', table: 'appointments', columns: '*', ownerColumn: 'user_id', mayNotExist: true },
   // US-703. The keyed address hashes are left out: they mean nothing to the
   // subject and are what the opt-outs are matched on.
   { key: 'clientEmailSettings', table: 'client_email_settings', columns: '*', ownerColumn: 'user_id', single: true, mayNotExist: true },
@@ -242,6 +245,18 @@ export function maskLoginAttempt(attempt: Row): Row {
   return { ...attempt, device_fingerprint: attempt.device_fingerprint ? '[PRESENT]' : null };
 }
 
+/**
+ * Says who reported an audit entry (US-688): 'browser' for one that came
+ * through the audit-log function, which tags it `details.client_reported`,
+ * 'server' for the rest. The same test as isClientReported in
+ * src/lib/auditSource.ts, which the dashboard labels entries with.
+ */
+export function withAuditSource(entry: Row): Row {
+  const details = entry.details as Row | null | undefined;
+  const fromBrowser = typeof details === 'object' && !Array.isArray(details) && details?.client_reported === true;
+  return { ...entry, source: fromBrowser ? 'browser' : 'server' };
+}
+
 /** PostgREST PGRST205 (not in the schema cache) or Postgres 42P01 (undefined_table). */
 function tableIsMissing(error: ReadError | null): boolean {
   return error?.code === 'PGRST205' || error?.code === '42P01';
@@ -331,10 +346,13 @@ export async function buildExportDocument(
     leads,
     leadActivities: rows.leadActivities ?? [],
     contacts,
+    contactEnquiries: rows.contactEnquiries ?? [],
+    contactTouchDefaults: rows.contactTouchDefaults ?? [],
     contactKeyDates: rows.contactKeyDates ?? [],
     contactInteractions: rows.contactInteractions ?? [],
     deals: rows.deals ?? [],
     dealStageHistory: rows.dealStageHistory ?? [],
+    appointments: rows.appointments ?? [],
     clientEmail: {
       settings: singles.clientEmailSettings ?? null,
       consents: rows.clientEmailConsents ?? [],
@@ -365,7 +383,7 @@ export async function buildExportDocument(
       loginAttempts: (rows.loginAttempts ?? []).map(maskLoginAttempt),
       mfaSettings: singles.mfaSettings ?? null,
       apiKeys: rows.apiKeys ?? [],
-      auditLogs: rows.auditLogs ?? [],
+      auditLogs: (rows.auditLogs ?? []).map(withAuditSource),
     },
     gdprRequests: rows.gdprRequests ?? [],
     activationEvents: rows.activationEvents ?? [],
@@ -419,10 +437,13 @@ const DOCUMENT_LAYOUT: LayoutNode = {
     ['leads', section('leads')],
     ['leadActivities', section('leadActivities')],
     ['contacts', section('contacts')],
+    ['contactEnquiries', section('contactEnquiries')],
+    ['contactTouchDefaults', section('contactTouchDefaults')],
     ['contactKeyDates', section('contactKeyDates')],
     ['contactInteractions', section('contactInteractions')],
     ['deals', section('deals')],
     ['dealStageHistory', section('dealStageHistory')],
+    ['appointments', section('appointments')],
     [
       'clientEmail',
       {
@@ -475,6 +496,7 @@ const ROW_TRANSFORMS: Record<string, (rows: Row[], decrypt: Decrypt) => Row[] | 
   leads: decryptPiiRows,
   contacts: decryptPiiRows,
   loginAttempts: (rows) => rows.map(maskLoginAttempt),
+  auditLogs: (rows) => rows.map(withAuditSource),
 };
 
 /** JSON.stringify(value, null, 2) for a value nested at `indent`. */
@@ -646,7 +668,8 @@ export async function* exportDocumentChunks(
 
 /**
  * The export document as text, read and written one page at a time, with
- * every chunk held for the caller (the queued job uploads them as one Blob).
+ * every chunk held for the caller (what the queued job falls back to when a
+ * streamed upload does not work).
  * Throws {@link ExportIncompleteError}, naming every section that could not
  * be read, rather than returning a document missing one.
  */

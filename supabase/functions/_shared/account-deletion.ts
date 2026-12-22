@@ -19,11 +19,14 @@
  *              runs. That function refuses to erase an account whose row still
  *              shows a live subscription, so a Stripe failure leaves the
  *              deletion for the next run rather than orphaning the charge.
+ *              The files of the accounts that are then gone are removed last
+ *              (US-732, account-files.ts, which says why in that order).
  *
  * Free of Deno globals and esm.sh runtime imports so vitest can run it.
  */
 
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
+import { removeErasedAccountFiles, type AccountFileStore, type FileRemovalReport } from './account-files.ts';
 import { ENDED_SUBSCRIPTION_STATUSES, type SubscriptionApi } from './stripe-subscriptions.ts';
 
 export interface PendingDeletion {
@@ -138,7 +141,19 @@ export interface ErasureReport {
   processed: number;
   /** Due deletions held back because their subscription could not be cancelled. */
   blocked: number;
+  /** Files of erased accounts; a failure here is retried and undoes nothing. */
+  files: FileRemovalReport;
+  /** Everything that needs another run, the files included. */
   errors: string[];
+}
+
+export const erasureNeedsRetry = (report: ErasureReport): boolean => report.errors.length > 0;
+
+export function summarizeErasureReport({ processed, blocked, files }: ErasureReport): string {
+  return (
+    `processed ${processed}, held for retry ${blocked}, removed ${files.filesRemoved} files of erased accounts` +
+    (files.accountsLeft > 0 ? `, ${files.accountsLeft} erased accounts may still have files` : '')
+  );
 }
 
 /**
@@ -146,7 +161,9 @@ export interface ErasureReport {
  * subscription could not be cancelled stays scheduled — the database refuses
  * to erase it — and is retried on the next run.
  */
-export async function processDueDeletions(deps: DeletionDeps): Promise<ErasureReport> {
+export async function processDueDeletions(
+  deps: DeletionDeps & { files: AccountFileStore; now?: Date }
+): Promise<ErasureReport> {
   const errors: string[] = [];
   let blocked = 0;
 
@@ -174,7 +191,9 @@ export async function processDueDeletions(deps: DeletionDeps): Promise<ErasureRe
   }
 
   const processed = await deps.store.eraseDue();
-  return { processed, blocked, errors };
+  const files = await removeErasedAccountFiles(deps.files, deps.now ?? new Date());
+  for (const error of files.errors) logOf(deps)(`[account-deletion] ${error}`);
+  return { processed, blocked, files, errors: [...errors, ...files.errors] };
 }
 
 function must<T extends { error: { message: string } | null }>(result: T, what: string): T {

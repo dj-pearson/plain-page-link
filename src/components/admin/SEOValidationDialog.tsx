@@ -221,7 +221,7 @@ export function SEOValidationDialog({
             Pre-Publish SEO Validation
           </DialogTitle>
           <DialogDescription>
-            Review SEO requirements before publishing "{article.title}"
+            Review SEO requirements before publishing &quot;{article.title}&quot;
           </DialogDescription>
         </DialogHeader>
 

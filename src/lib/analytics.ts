@@ -24,7 +24,7 @@ function eachDay(start: Date, end: Date): Date[] {
   }
   return reversed ? days.reverse() : days;
 }
-import { logger } from '@/lib/logger';
+import { toCsv } from '@/lib/csv';
 
 // Types
 export interface AnalyticsData {
@@ -425,11 +425,13 @@ export class AnalyticsEngine {
     // Get headers from first object
     const headers = Object.keys(data[0]);
 
-    // Create CSV content
-    const csvContent = [
-      headers.join(','), // Header row
-      ...data.map((row) => headers.map((header) => JSON.stringify(row[header] || '')).join(',')),
-    ].join('\n');
+    const cell = (value: unknown): string | number =>
+      typeof value === 'number'
+        ? value
+        : value !== null && typeof value === 'object'
+          ? JSON.stringify(value)
+          : String(value ?? '');
+    const csvContent = toCsv([headers, ...data.map((row) => headers.map((h) => cell(row[h])))]);
 
     // Create download link
     const blob = new Blob([csvContent], {
@@ -447,16 +449,6 @@ export class AnalyticsEngine {
     document.body.removeChild(link);
   }
 }
-
-// Track page views (client-side analytics)
-export const trackPageView = (path: string) => {
-  // Log page view
-  logger.info('[Analytics] Page view:', { path });
-
-  // Future: Send to analytics service
-  // Example: Google Analytics, PostHog, etc.
-  // gtag('event', 'page_view', { page_path: path });
-};
 
 // Export helper functions (bound to preserve `this` context)
 export const calculateKPIs = AnalyticsEngine.calculateKPIs.bind(AnalyticsEngine);

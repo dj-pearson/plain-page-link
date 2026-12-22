@@ -158,7 +158,10 @@ export default function Settings() {
       // (US-117).
       const username = data.username.trim().toLowerCase();
 
-      const validation = validateUsername(username);
+      // An agent keeps the username they already have. The rules can grow after
+      // it was chosen, and must not stop them saving their name or bio (US-710).
+      const validation =
+        username === profile?.username ? { valid: true } : validateUsername(username);
       if (!validation.valid) {
         throw new Error(validation.error || 'That username is not valid');
       }

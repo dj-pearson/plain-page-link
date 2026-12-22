@@ -266,9 +266,9 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
               scheduling, and testimonial showcases. {city} agents use AgentBio to consolidate their
               property portfolio, contact information, and lead generation tools into one
               mobile-optimized link that turns Instagram traffic into actual clients. Every new lead
-              can be sent on to the agent's CRM through a Zapier webhook or, on paid plans, exported
-              as a CSV, and the dashboard shows how many people viewed each listing, clicked each
-              link and which campaign sources turned into leads.
+              can be sent on to the agent&apos;s CRM through a Zapier webhook or, on paid plans,
+              exported as a CSV, and the dashboard shows how many people viewed each listing,
+              clicked each link and which campaign sources turned into leads.
             </p>
           </div>
         </section>

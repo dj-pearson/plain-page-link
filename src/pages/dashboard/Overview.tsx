@@ -20,11 +20,12 @@ import { Button } from '@/components/ui/button';
 import { ProfileCompletionWidget } from '@/components/dashboard/ProfileCompletionWidget';
 import { QuickActionsWidget } from '@/components/dashboard/QuickActionsWidget';
 import { DueFollowUps } from '@/components/dashboard/DueFollowUps';
+import { AppointmentsToday } from '@/components/appointments/LazyAppointments';
 import { ComingUp } from '@/components/dashboard/ComingUp';
 import { PlanUsageCard } from '@/components/dashboard/PlanUsageCard';
 import { LazyLoadErrorBoundary } from '@/components/LazyLoadErrorBoundary';
 import { SectionLoadError } from '@/components/dashboard/SectionLoadError';
-import LoadingSpinner from '@/components/ui/LoadingSpinner';
+import LoadingSpinner from '@/components/LoadingSpinner';
 import { LeadStatusPill } from '@/components/leads/LeadStatusPill';
 import { recordFirstLinkCopied } from '@/lib/activation';
 import { topByClicks } from '@/lib/linkOrder';
@@ -34,6 +35,11 @@ import { CHECKOUT_RETURN_PATH, CHECKOUT_STATUS_PARAM } from '@/lib/checkoutRetur
 // screen does not carry it (US-697, the dashboard-weight budget).
 const TimeZonePrompt = lazy(() =>
   import('@/components/dashboard/TimeZonePrompt').then((m) => ({ default: m.TimeZonePrompt }))
+);
+
+// Only an agent with deals sees this, and it brings the stage names with it.
+const DealsStrip = lazy(() =>
+  import('@/components/dashboard/DealsStrip').then((m) => ({ default: m.DealsStrip }))
 );
 
 // Below the fold on every screen, and it brings the select menu with it.
@@ -164,7 +170,15 @@ export default function Overview() {
       )}
 
       {/* What needs doing today, before anything that only reports numbers. */}
+      <AppointmentsToday />
+
       <DueFollowUps />
+
+      <LazyLoadErrorBoundary fallback={null}>
+        <Suspense fallback={null}>
+          <DealsStrip />
+        </Suspense>
+      </LazyLoadErrorBoundary>
 
       <ComingUp />
 

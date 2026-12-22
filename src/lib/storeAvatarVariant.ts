@@ -13,18 +13,40 @@
 import { supabase } from '@/integrations/supabase/client';
 import { logger } from '@/lib/logger';
 import { AVATAR_VARIANT_SIDE, avatarVariantObjectName } from '@/lib/avatarVariant';
-import { PROFILE_IMAGE_CACHE_CONTROL, renderAvatarVariant } from '@/lib/shrinkProfileImage';
+import { LOGO_VARIANT_HEIGHT, logoVariantObjectName } from '@/lib/logoVariant';
+import {
+  PROFILE_IMAGE_CACHE_CONTROL,
+  renderAvatarVariant,
+  renderLogoVariant,
+} from '@/lib/shrinkProfileImage';
 
-export async function storeAvatarVariant(
+export function storeAvatarVariant(
   userId: string,
   stem: string,
   photo: Blob
 ): Promise<string | null> {
+  return storeVariant('avatars', userId, avatarVariantObjectName(stem), () =>
+    renderAvatarVariant(photo, AVATAR_VARIANT_SIDE)
+  );
+}
+
+/** The same for the brokerage logo (US-686, src/lib/logoVariant.ts). */
+export function storeLogoVariant(userId: string, stem: string, logo: Blob): Promise<string | null> {
+  return storeVariant('brokerage-logos', userId, logoVariantObjectName(stem), () =>
+    renderLogoVariant(logo, LOGO_VARIANT_HEIGHT)
+  );
+}
+
+async function storeVariant(
+  bucket: 'avatars' | 'brokerage-logos',
+  userId: string,
+  name: string,
+  render: () => Promise<Blob | null>
+): Promise<string | null> {
   try {
-    const variant = await renderAvatarVariant(photo, AVATAR_VARIANT_SIDE);
+    const variant = await render();
     if (!variant) return null;
-    const name = avatarVariantObjectName(stem);
-    const { error } = await supabase.storage.from('avatars').upload(`${userId}/${name}`, variant, {
+    const { error } = await supabase.storage.from(bucket).upload(`${userId}/${name}`, variant, {
       // Named after a timestamped photo and never rewritten (US-591).
       cacheControl: PROFILE_IMAGE_CACHE_CONTROL,
       contentType: 'image/webp',
@@ -33,7 +55,7 @@ export async function storeAvatarVariant(
     if (error) throw error;
     return name;
   } catch (error) {
-    logger.warn('Could not store the small copy of this photo', { error });
+    logger.warn('Could not store the small copy of this image', { error });
     return null;
   }
 }

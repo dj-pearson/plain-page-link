@@ -1,5 +1,6 @@
 import { lazy, useState } from 'react';
 import {
+  CalendarPlus,
   Plus,
   Search,
   Edit,
@@ -29,7 +30,11 @@ import {
 } from '@/components/ui/alert-dialog';
 import { parseSquareFeet } from '@/lib/format';
 import { logger } from '@/lib/logger';
-import { CLOSED_LISTING_STATUSES, LISTING_STATUSES } from '@/lib/listingStatus';
+import {
+  CLOSED_LISTING_STATUSES,
+  LISTING_STATUSES,
+  OPEN_HOUSE_LISTING_STATUSES,
+} from '@/lib/listingStatus';
 import { todayCalendarDate } from '@/lib/localDate';
 import { describeListingSaveError, normalizeVirtualTourUrl } from '@/lib/listingUrls';
 import { buildImportedListing } from '@/lib/listingImport';
@@ -62,7 +67,8 @@ import { KeyboardShortcutsHelper } from '@/components/dashboard/KeyboardShortcut
 import { QuickStatusUpdate } from '@/components/dashboard/QuickStatusUpdate';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { parsePrice, formatPrice } from '@/lib/format';
+import { formatPrice } from '@/lib/format';
+import { listingPriceText, totalListingPrices } from '@/lib/listingPrice';
 import { fallBackToOriginal, getImageUrl } from '@/lib/images';
 
 /*
@@ -99,6 +105,10 @@ const MatchingBuyersDialog = lazy(() =>
 );
 const UpgradeModal = lazy(() =>
   import('@/components/UpgradeModal').then((m) => ({ default: m.UpgradeModal }))
+);
+
+const ScheduleOpenHouseDialog = lazy(
+  () => import('@/components/openHouses/ScheduleOpenHouseDialog')
 );
 
 /** Warm the chunks behind the Add menu; a failed prefetch is retried by the click. */
@@ -152,6 +162,7 @@ export default function Listings() {
   // How many of the agent's open buyers each active listing suits (US-708).
   const { counts: matchCounts, refetch: refetchMatchCounts } = useListingMatchCounts();
   const [buyersFor, setBuyersFor] = useState<Listing | null>(null);
+  const [openHouseFor, setOpenHouseFor] = useState<string | null>(null);
   const { uploadListingImages } = useListingImageUpload();
   const { subscription, canAdd } = useSubscriptionLimits();
   const { profile } = useProfile();
@@ -199,7 +210,7 @@ export default function Listings() {
     pending: listings.filter((l) => l.status === 'pending').length,
     sold: listings.filter((l) => l.status === 'sold').length,
     underContract: listings.filter((l) => l.status === 'under_contract').length,
-    totalValue: listings.reduce((sum, l) => sum + parsePrice(l.price), 0),
+    totalValue: totalListingPrices(listings).total,
   };
 
   /**
@@ -664,7 +675,7 @@ export default function Listings() {
         </div>
         <div className="bg-card border border-border rounded-lg p-3">
           <div className="text-lg sm:text-xl font-bold text-foreground truncate">
-            {formatPrice(stats.totalValue)}
+            {stats.totalValue > 0 || listings.length === 0 ? formatPrice(stats.totalValue) : '—'}
           </div>
           <div className="text-xs text-muted-foreground mt-0.5">Total Value</div>
         </div>
@@ -851,7 +862,7 @@ export default function Listings() {
               <div className="p-4">
                 <div className="mb-2">
                   <div className="text-xl font-bold text-primary mb-0.5">
-                    {formatPrice(parsePrice(listing.price))}
+                    {listingPriceText(listing.price)}
                   </div>
                   <div className="font-medium text-sm text-foreground truncate">
                     {listing.address}
@@ -879,6 +890,17 @@ export default function Listings() {
                   count={matchCounts[listing.id]}
                   onOpen={() => setBuyersFor(listing)}
                 />
+                {OPEN_HOUSE_LISTING_STATUSES.has(listing.status ?? '') && (
+                  <button
+                    type="button"
+                    onClick={() => setOpenHouseFor(listing.id)}
+                    aria-label={`Schedule open house at ${listing.address}`}
+                    className="mb-1 inline-flex min-h-[44px] items-center gap-2 rounded text-sm font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    <CalendarPlus className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                    Schedule open house
+                  </button>
+                )}
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-border">
                   <div className="min-w-0 text-xs text-muted-foreground">
                     <div>
@@ -1019,7 +1041,7 @@ export default function Listings() {
                     />
                   </td>
                   <td className="px-4 py-3 text-right font-semibold text-sm">
-                    {formatPrice(parsePrice(listing.price))}
+                    {listingPriceText(listing.price)}
                   </td>
                   <td className="px-4 py-3 text-center text-sm hidden sm:table-cell">
                     {listing.beds || listing.bedrooms || '-'}
@@ -1040,6 +1062,17 @@ export default function Listings() {
                   )}
                   <td className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1">
+                      {OPEN_HOUSE_LISTING_STATUSES.has(listing.status ?? '') && (
+                        <button
+                          type="button"
+                          onClick={() => setOpenHouseFor(listing.id)}
+                          className="p-2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center hover:bg-accent rounded-lg transition-colors"
+                          title="Schedule open house"
+                          aria-label={`Schedule open house at ${listing.address}`}
+                        >
+                          <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      )}
                       <button
                         onClick={() => setEditingListing(listing)}
                         className="p-2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center hover:bg-accent rounded-lg transition-colors"
@@ -1208,6 +1241,12 @@ export default function Listings() {
       {buyersFor && (
         <LazyModal onClose={() => setBuyersFor(null)}>
           <MatchingBuyersDialog listing={buyersFor} onClose={() => setBuyersFor(null)} />
+        </LazyModal>
+      )}
+
+      {openHouseFor && (
+        <LazyModal onClose={() => setOpenHouseFor(null)}>
+          <ScheduleOpenHouseDialog listingId={openHouseFor} onClose={() => setOpenHouseFor(null)} />
         </LazyModal>
       )}
 

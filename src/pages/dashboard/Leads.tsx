@@ -16,7 +16,6 @@ import {
   AlertCircle,
   RefreshCw,
   Flame,
-  TrendingUp,
   ArrowUpDown,
   Clock,
   AlertTriangle,
@@ -25,7 +24,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useLeads, fetchAllLeads } from '@/hooks/useLeads';
+import { useLeads, fetchAllLeads, fetchVisibleLead } from '@/hooks/useLeads';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -50,6 +49,7 @@ import { leadAddressLabel } from '@/lib/leadAddressLabel';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { LeadScoreBadge } from '@/components/leads/LeadScoreBadge';
 import { LeadStatusPill } from '@/components/leads/LeadStatusPill';
 import {
   Select,
@@ -62,8 +62,8 @@ import type { Lead } from '@/types/lead';
 import { useMLLeadScoring } from '@/hooks/useMLLeadScoring';
 import type { LeadScore } from '@/hooks/useMLLeadScoring';
 import { logger } from '@/lib/logger';
-import { describeLeadOrigin } from '@/lib/leadAttribution';
 import { timeAgo } from '@/lib/timeAgo';
+import { useLeadListingViews } from '@/hooks/useLeadListingViews';
 import { useLeadStats } from '@/hooks/useLeadStats';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useLeadAssignees } from '@/hooks/useLeadAssignees';
@@ -169,6 +169,8 @@ export default function Leads() {
     assignee: assignedToMe ? (user?.id ?? null) : assigneeFilter,
     leadType: typeFilter,
     search: searchQuery,
+    // US-546: the unfiltered list shows a teammate the leads assigned to them too.
+    includeAssigned: true,
   });
   const [needsAttentionOnly, setNeedsAttentionOnly] = useState(false);
 
@@ -261,19 +263,22 @@ export default function Leads() {
     return map;
   }, [activitySummaries]);
 
+  // US-541: homes each lead opened before asking, part of the score.
+  const listingViews = useLeadListingViews(leads);
+
   // Score all leads and cache results
   const leadScores = useMemo(() => {
     if (!leads) return new Map<string, LeadScore>();
     const scores = new Map<string, LeadScore>();
     for (const lead of leads) {
       try {
-        scores.set(lead.id, scoreLeadObject(lead));
+        scores.set(lead.id, scoreLeadObject(lead, listingViews[lead.id]));
       } catch {
         // If scoring fails for a lead, skip it
       }
     }
     return scores;
-  }, [leads, scoreLeadObject]);
+  }, [leads, scoreLeadObject, listingViews]);
 
   const slaMs = slaHours * 60 * 60 * 1000;
 
@@ -360,17 +365,41 @@ export default function Leads() {
   // The trigger has always written data.lead_id and nothing ever read it, so
   // an agent told about a lead was left to go find it (US-103). The param is
   // cleared once consumed so a later close does not reopen the modal.
+  //
+  // A client's enquiries link to leads of any age, so one the list has not
+  // loaded, or is filtering out, is read by itself (US-715).
+  const userId = user?.id;
   useEffect(() => {
     const wanted = searchParams.get('lead');
-    if (!wanted || !leads.length) return;
+    if (!wanted || isLoading || !userId) return;
+    let cancelled = false;
+    const open = (lead: Lead | null, problem = 'It may have been deleted.') => {
+      if (cancelled) return;
+      if (lead) {
+        setSelectedLead(lead);
+        setShowLeadDetail(true);
+      } else {
+        toast({
+          title: 'That lead could not be opened',
+          description: problem,
+          variant: 'destructive',
+        });
+      }
+      const next = new URLSearchParams(searchParams);
+      next.delete('lead');
+      setSearchParams(next, { replace: true });
+    };
     const match = leads.find((l) => l.id === wanted);
-    if (!match) return;
-    setSelectedLead(match);
-    setShowLeadDetail(true);
-    const next = new URLSearchParams(searchParams);
-    next.delete('lead');
-    setSearchParams(next, { replace: true });
-  }, [searchParams, leads, setSearchParams]);
+    if (match) open(match);
+    else {
+      fetchVisibleLead(userId, wanted).then(open, () =>
+        open(null, 'Check your connection and try again.')
+      );
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams, leads, isLoading, userId, setSearchParams, toast]);
 
   const handleLeadClick = (lead: Lead) => {
     setSelectedLead(lead);
@@ -538,10 +567,11 @@ export default function Leads() {
     let exportLeads: Lead[];
     let truncated = false;
     let exportToCSV: (typeof import('@/lib/exportUtils'))['exportToCSV'];
+    let leadsCsv: (typeof import('@/lib/leadsCsv'))['leadsCsv'];
     try {
       // The CSV writer is only needed here, so it loads with the leads it
       // writes rather than with the page (US-476).
-      const [all, exportUtils] = await Promise.all([
+      const [all, exportUtils, columns] = await Promise.all([
         fetchAllLeads(user.id, {
           status: statusFilter,
           leadType: typeFilter,
@@ -550,8 +580,10 @@ export default function Leads() {
           assignee: assigneeFilter,
         }),
         import('@/lib/exportUtils'),
+        import('@/lib/leadsCsv'),
       ]);
       exportToCSV = exportUtils.exportToCSV;
+      leadsCsv = columns.leadsCsv;
       truncated = all.truncated;
       exportLeads = needsAttentionOnly ? all.leads.filter(isNeedsAttention) : all.leads;
     } catch (err) {
@@ -575,53 +607,7 @@ export default function Leads() {
       return;
     }
 
-    // exportToCSV quotes any cell containing a comma, quote or newline. The
-    // hand-rolled version this replaced quoted only `message`, so a lead named
-    // "Smith, John" split into two columns in Excel and shifted every field
-    // after it. It also exported every lead rather than the filtered set
-    // (US-104).
-    exportToCSV({
-      title: 'Leads',
-      headers: [
-        'Name',
-        'Email',
-        'Phone',
-        'Type',
-        'Status',
-        'Source',
-        // The form's own label ('contact_form') answers a different question
-        // from the campaign that produced the lead, so both are exported
-        // (US-189). An agent reconciling ad spend needs the campaign columns
-        // in the same sheet as the leads.
-        'Channel',
-        'Campaign',
-        'Medium',
-        'Referred By',
-        'Device',
-        'Message',
-        'Created At',
-        'First Responded At',
-      ],
-      rows: exportLeads.map((lead) => {
-        const origin = describeLeadOrigin(lead);
-        return [
-          lead.name,
-          lead.email ?? '',
-          lead.phone ?? '',
-          lead.lead_type ?? '',
-          lead.status ?? '',
-          lead.source ?? '',
-          origin.label,
-          lead.utm_campaign ?? '',
-          lead.utm_medium ?? '',
-          origin.referrerHost ?? '',
-          lead.device ?? '',
-          lead.message ?? '',
-          lead.created_at ? new Date(lead.created_at).toLocaleDateString() : '',
-          lead.first_responded_at ? new Date(lead.first_responded_at).toLocaleString() : '',
-        ];
-      }),
-    });
+    exportToCSV(leadsCsv(exportLeads));
 
     toast({
       title: 'Leads exported',
@@ -644,40 +630,6 @@ export default function Leads() {
       default:
         return <MessageSquare className="h-4 w-4" />;
     }
-  };
-
-  const getScoreBadge = (leadId: string) => {
-    const score = leadScores.get(leadId);
-    if (!score) return null;
-
-    const config = {
-      hot: {
-        className: 'bg-red-100 text-red-700 border-red-200',
-        label: 'Hot',
-        icon: <Flame className="h-3 w-3" />,
-      },
-      warm: {
-        className: 'bg-amber-100 text-amber-700 border-amber-200',
-        label: 'Warm',
-        icon: <TrendingUp className="h-3 w-3" />,
-      },
-      cold: {
-        className: 'bg-slate-100 text-slate-600 border-slate-200',
-        label: 'Cold',
-        icon: null,
-      },
-    }[score.priority];
-
-    return (
-      <span
-        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border ${config.className}`}
-        title={`Priority ${config.label.toLowerCase()} (${score.score}/100) — from the lead's source, contact details, type and timing. Rules-based; no model has been trained.`}
-      >
-        {config.icon}
-        {config.label}
-        <span className="text-[10px] opacity-70">{score.score}</span>
-      </span>
-    );
   };
 
   const filteredLeads = useMemo(() => {
@@ -931,7 +883,7 @@ export default function Leads() {
             aria-pressed={sortBy === 'score'}
             title={
               sortBy === 'score'
-                ? 'Sorted by priority — a rules-based score over source, contact details, lead type and timing'
+                ? 'Sorted by priority — a set of rules: how soon they want to move, pre-approval, contact details, message, kind of enquiry, source and listings viewed'
                 : 'Sort by priority'
             }
           >
@@ -987,19 +939,19 @@ export default function Leads() {
 
         {/* Bulk Actions Toolbar */}
         {selectedLeadIds.size > 0 && (
-          <Card className="bg-blue-50 border-blue-200">
+          <Card className="bg-blue-50 border-blue-200 dark:bg-blue-950 dark:border-blue-900">
             <CardContent className="p-3 sm:p-4">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-3">
-                  <CheckCircle2 className="h-5 w-5 text-blue-600" />
-                  <span className="text-sm font-medium text-blue-900">
+                  <CheckCircle2 className="h-5 w-5 text-blue-600 dark:text-blue-300" />
+                  <span className="text-sm font-medium text-blue-900 dark:text-blue-100">
                     {selectedLeadIds.size} lead{selectedLeadIds.size !== 1 ? 's' : ''} selected
                   </span>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <Select onValueChange={handleBulkStatusUpdate} disabled={isBulkActing}>
                     <SelectTrigger
-                      className="w-[140px] sm:w-[160px] min-h-[44px] bg-white"
+                      className="w-[140px] sm:w-[160px] min-h-[44px] bg-background"
                       aria-label="Update status of selected leads"
                     >
                       <SelectValue placeholder="Update status" />
@@ -1020,7 +972,7 @@ export default function Leads() {
                       disabled={isBulkActing}
                     >
                       <SelectTrigger
-                        className="w-[140px] sm:w-[160px] min-h-[44px] bg-white"
+                        className="w-[140px] sm:w-[160px] min-h-[44px] bg-background"
                         aria-label="Assign selected leads to"
                       >
                         <SelectValue placeholder="Assign to…" />
@@ -1162,7 +1114,7 @@ export default function Leads() {
                         <h3 className="font-semibold text-sm sm:text-base text-foreground truncate">
                           {lead.name}
                         </h3>
-                        {getScoreBadge(lead.id)}
+                        <LeadScoreBadge score={leadScores.get(lead.id)} />
                         {/* US-663: the same grouped tones as Overview (new / in progress /
                             won / lost), with dark pairs. The Badge mapping here
                             gave 'closed' the same black pill as 'new'. */}

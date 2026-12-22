@@ -73,6 +73,8 @@ describe('normalizeCsvHeader', () => {
     ['Sq Ft', 'square_feet'],
     ['SqFt', 'square_feet'],
     ['List Price', 'price'],
+    ['Photo URLs', 'photos'],
+    ['photos', 'photos'],
   ])('%s -> %s', (raw, expected) => {
     expect(normalizeCsvHeader(raw)).toBe(expected);
   });
@@ -93,6 +95,19 @@ describe('validateListingCsvRow', () => {
     expect(validateListingCsvRow({ ...row, status: 'whatever' }, 0).status).toBe('active');
   });
 
+  it.each([
+    ['$1.2M', '1200000'],
+    ['$425,000', '425000'],
+    ['450k-475k', '450k-475k'],
+    ['950', '950'],
+    ['call', ''],
+    ['0', ''],
+  ])('stores the price %j as %j (US-714)', (cell, stored) => {
+    const row = validateListingCsvRow({ address: 'a', city: 'b', state: 'IL', price: cell }, 0);
+    expect(row.price).toBe(stored);
+    expect(row.errors).toEqual(stored ? [] : ['Valid price is required']);
+  });
+
   it('flags missing required fields and a bad price', () => {
     expect(validateListingCsvRow({ price: 'call' }, 0).errors).toEqual([
       'Address is required',
@@ -100,6 +115,24 @@ describe('validateListingCsvRow', () => {
       'State is required',
       'Valid price is required',
     ]);
+  });
+
+  it('leaves out and flags a photo that is not an http(s) address, and keeps the row', () => {
+    const row = validateListingCsvRow(
+      {
+        address: 'a',
+        city: 'b',
+        state: 'IL',
+        price: '425000',
+        photos:
+          'javascript:alert(1)|front.jpg|data:image/png;base64,AAAA|https://cdn.example.com/a.jpg',
+      },
+      0
+    );
+    expect(row.photos).toEqual(['https://cdn.example.com/a.jpg']);
+    expect(row.errors).toEqual([]);
+    expect(row.warnings).toHaveLength(4);
+    expect(row.warnings[1]).toBe('"front.jpg" is not a photo web address starting with https://');
   });
 
   it('flags a tour URL the database would refuse', () => {
@@ -122,6 +155,23 @@ describe('buildCsvListing', () => {
       price: '425000',
     });
     expect(buildCsvListing(valid({ status: 'sold' }), '2026-11-08').sold_date).toBe('2026-11-08');
+  });
+
+  // US-598: written the way buildImportedListing writes them.
+  it('writes photos, with the cover as image, and null when the row has none', () => {
+    const [row] = parseListingCsv(
+      'address,city,state,price,photo_urls\n' +
+        '1 Oak St,Springfield,IL,425000,https://cdn.example.com/a.jpg | http://cdn.example.com/b.jpg;https://cdn.example.com/a.jpg'
+    ).map(validateListingCsvRow);
+    const insert = buildCsvListing(row, '2026-11-08');
+    expect(insert.photos).toEqual([
+      'https://cdn.example.com/a.jpg',
+      'http://cdn.example.com/b.jpg',
+    ]);
+    expect(insert.image).toBe('https://cdn.example.com/a.jpg');
+    expect(row.warnings).toEqual([]);
+
+    expect(buildCsvListing(valid(), '2026-11-08')).toMatchObject({ photos: null, image: null });
   });
 
   it('writes no generated column', () => {

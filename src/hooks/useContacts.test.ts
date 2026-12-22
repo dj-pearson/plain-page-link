@@ -20,15 +20,15 @@ vi.mock('@/stores/useAuthStore', () => ({
     select({ user: { id: 'agent-1' } }),
 }));
 
-const indexOwnContacts = vi.fn(async () => true);
+const indexOwnContacts = vi.fn(async (_contactId?: string) => true);
 
 vi.mock('@/lib/pii', () => ({
   encryptPIIBatch: vi.fn(async (values: (string | null)[]) => values),
   decryptContactDetails: vi.fn(async () => new Map()),
-  indexOwnContacts: () => indexOwnContacts(),
+  indexOwnContacts: (contactId?: string) => indexOwnContacts(contactId),
 }));
 
-import { useContactInteractions, useContacts } from './useContacts';
+import { useContactInteractions, useContacts, useKeyDates } from './useContacts';
 
 describe('useContacts fingerprints contacts as they are written (US-640)', () => {
   beforeEach(() => {
@@ -53,7 +53,7 @@ describe('useContacts fingerprints contacts as they are written (US-640)', () =>
         email: 'dana@example.com',
       });
     });
-    expect(indexOwnContacts).toHaveBeenCalledTimes(1);
+    expect(indexOwnContacts.mock.calls).toEqual([['contact-1']]);
   });
 
   it('indexes after an edit that rewrites email or phone (the trigger cleared the hashes)', async () => {
@@ -64,7 +64,7 @@ describe('useContacts fingerprints contacts as they are written (US-640)', () =>
         input: { phone: '(512) 555-0142' },
       });
     });
-    expect(indexOwnContacts).toHaveBeenCalledTimes(1);
+    expect(indexOwnContacts.mock.calls).toEqual([['contact-1']]);
   });
 
   it('does not index after an edit that leaves email and phone alone', async () => {
@@ -90,9 +90,40 @@ describe('useContacts fingerprints contacts as they are written (US-640)', () =>
   });
 });
 
+describe('useContacts and useKeyDates load every row (US-713)', () => {
+  /** 2,500 rows behind a server that gives 1,000 at a time. */
+  function pagedBuilder() {
+    const all = Array.from({ length: 2500 }, (_, i) => ({ id: `row-${i}`, household: [] }));
+    const builder = createQueryBuilder({ data: null, error: null });
+    builder.range = vi.fn((from: number, to: number) =>
+      Promise.resolve({
+        data: all.slice(from, Math.min(to + 1, from + 1000)),
+        error: null,
+        count: from === 0 ? all.length : null,
+      })
+    );
+    return builder;
+  }
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client: createTestQueryClient() }, children);
+
+  it('gives the page all 2,500 clients', async () => {
+    fromMock.mockImplementation(pagedBuilder);
+    const { result } = renderHook(() => useContacts(), { wrapper });
+    await waitFor(() => expect(result.current.contacts).toHaveLength(2500));
+  });
+
+  it('gives "coming up" every key date', async () => {
+    fromMock.mockImplementation(pagedBuilder);
+    const { result } = renderHook(() => useKeyDates(), { wrapper });
+    await waitFor(() => expect(result.current.keyDates).toHaveLength(2500));
+  });
+});
+
 describe('useContactInteractions.deleteInteraction (US-610)', () => {
   beforeEach(() => {
-    fromMock.mockClear();
+    fromMock.mockReset();
+    fromMock.mockImplementation(() => createQueryBuilder(queryResult));
     queryResult = { data: [], error: null };
   });
 

@@ -57,6 +57,20 @@ describe('recordFirstLinkCopied', () => {
     expect(rpc.mock.calls).toEqual([['record_first_link_copied']]);
   });
 
+  it('tells a checklist on screen, once it is saved (US-723)', async () => {
+    const heard = vi.fn();
+    const { recordFirstLinkCopied, LINK_COPIED_EVENT } = await import('./activation');
+    window.addEventListener(LINK_COPIED_EVENT, heard);
+    rpc.mockResolvedValueOnce({ error: { message: 'offline' } });
+    recordFirstLinkCopied();
+    await new Promise((r) => setTimeout(r));
+    expect(heard).not.toHaveBeenCalled();
+    rpc.mockResolvedValue({ error: null });
+    recordFirstLinkCopied();
+    await new Promise((r) => setTimeout(r));
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
   it('is silent when it cannot be recorded, and tries again next time', async () => {
     rpc.mockResolvedValueOnce({ error: { message: 'function does not exist' } });
     rpc.mockRejectedValueOnce(new Error('offline'));

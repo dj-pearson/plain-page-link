@@ -711,7 +711,7 @@ export function AddListingModal({ open, onOpenChange, onSave }: AddListingModalP
                 </div>
                 <div className="mt-6 p-4 bg-green-50 border border-green-200 rounded-lg">
                   <p className="text-sm font-medium text-green-800">
-                    Ready to publish! Review and click "Add Listing" to save.
+                    Ready to publish! Review and click &quot;Add Listing&quot; to save.
                   </p>
                 </div>
               </div>

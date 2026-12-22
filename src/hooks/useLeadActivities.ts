@@ -5,7 +5,6 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { useAuthStore } from '@/stores/useAuthStore';
 import { toast } from 'sonner';
 import { logger } from '@/lib/logger';
 import type { Json } from '@/integrations/supabase/types';
@@ -131,6 +130,16 @@ export function useLeadActivities(leadId?: string) {
     queryClient.invalidateQueries({ queryKey: ['lead-activity-summaries'] });
   };
 
+  /**
+   * Being in touch about a lead moves the last contact of the client it is
+   * linked to (US-716), and marks an open house visitor as contacted.
+   */
+  const invalidateContacted = () => {
+    for (const key of ['contacts', 'contact', 'contacts-due', 'open-house-visitors']) {
+      queryClient.invalidateQueries({ queryKey: [key] });
+    }
+  };
+
   // Fetch activities for a specific lead
   const activitiesQuery = useQuery({
     queryKey: ['lead-activities', leadId],
@@ -187,6 +196,7 @@ export function useLeadActivities(leadId?: string) {
       // sms (and call/email/meeting) set contacted_at server-side.
       if (CONTACT_ACTIVITY_TYPES.has(params.activityType)) {
         queryClient.invalidateQueries({ queryKey: ['leads'] });
+        invalidateContacted();
       }
     },
     onError: (error) => {
@@ -235,6 +245,7 @@ export function useLeadActivities(leadId?: string) {
     onSuccess: (_data, params) => {
       invalidateTimeline(params.leadId);
       queryClient.invalidateQueries({ queryKey: ['leads'] }); // Update last_contacted_at
+      invalidateContacted();
       toast.success('Email logged');
     },
     onError: (error) => {
@@ -259,6 +270,7 @@ export function useLeadActivities(leadId?: string) {
     onSuccess: (_data, params) => {
       invalidateTimeline(params.leadId);
       queryClient.invalidateQueries({ queryKey: ['leads'] }); // Update last_contacted_at
+      invalidateContacted();
       toast.success('Call logged');
     },
     onError: (error) => {
@@ -286,6 +298,7 @@ export function useLeadActivities(leadId?: string) {
     onSuccess: (_data, params) => {
       invalidateTimeline(params.leadId);
       queryClient.invalidateQueries({ queryKey: ['leads'] }); // Update contacted_at
+      invalidateContacted();
       toast.success('Meeting logged');
     },
     onError: (error) => {
@@ -364,13 +377,16 @@ export function useLeadActivities(leadId?: string) {
       if (error) throw error;
       if (!data) throw new Error('This follow-up has been replaced or removed');
     },
-    onSuccess: () => toast.success('Follow-up completed'),
+    onSuccess: () => toast.success('Task completed'),
     onError: (error) => {
       logger.error('Failed to complete deal task', error as Error);
-      toast.error('Failed to complete the follow-up');
+      toast.error('The task was not marked done. Please try again.');
     },
     // On a failure too: a corrected closing replaces the task shown.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['lead-tasks'] }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['deal-standing'] });
+      return queryClient.invalidateQueries({ queryKey: ['lead-tasks'] });
+    },
   });
 
   // Delete an activity
@@ -382,6 +398,7 @@ export function useLeadActivities(leadId?: string) {
     },
     onSuccess: () => {
       invalidateTimeline(leadId);
+      invalidateContacted();
       toast.success('Activity deleted');
     },
     onError: (error) => {
@@ -447,73 +464,4 @@ export function useLeadsActivitySummaries(leadIds: string[]) {
     },
     enabled: leadIds.length > 0,
   });
-}
-
-/**
- * Open follow-up tasks across every lead, for the Overview "Due today" block.
- *
- * Overdue tasks are included deliberately: a reminder that has already slipped
- * is the one the agent most needs to see, and hiding it once its date passes is
- * how a follow-up gets lost (US-103).
- */
-export function useDueLeadTasks(dueBefore?: Date) {
-  const cutoff = (dueBefore ?? endOfToday()).toISOString();
-  // US-256: keyed by agent, so one agent's cached tasks are never served to
-  // the next one to sign in on the same device.
-  const userId = useAuthStore((s) => s.user?.id ?? null);
-
-  return useQuery({
-    queryKey: ['lead-tasks', 'due', userId, cutoff.slice(0, 10)],
-    enabled: !!userId,
-    queryFn: async () => {
-      const read = (columns: string) =>
-        supabase
-          .from('lead_activities')
-          .select(columns)
-          .eq('activity_type', 'task')
-          .is('task_completed_at', null)
-          .lte('task_due_date', cutoff)
-          .order('task_due_date', { ascending: true })
-          .limit(50);
-
-      let { data, error } = await read(`${LEAD_TASK_COLUMNS}, ${DEAL_TASK_COLUMNS}`);
-      // The app can go out before the migration that gives a task a deal
-      // (20261222000707). An agent's lead follow-ups must not vanish meanwhile.
-      if (error && NO_DEAL_TASKS_CODES.has(error.code)) {
-        ({ data, error } = await read(LEAD_TASK_COLUMNS));
-      }
-      if (error) throw error;
-      return (data ?? []) as unknown as DueLeadTask[];
-    },
-  });
-}
-
-const LEAD_TASK_COLUMNS = 'id, lead_id, title, content, task_due_date, task_priority, leads(name)';
-const DEAL_TASK_COLUMNS = 'deal_id, deal_task, deals(contact_id, contacts(first_name, last_name))';
-/** Unknown column, unknown relationship: the database has no deal tasks yet. */
-const NO_DEAL_TASKS_CODES = new Set(['42703', 'PGRST200', 'PGRST204']);
-
-/** A follow-up on a lead or, since US-707, on a deal. */
-export interface DueLeadTask {
-  id: string;
-  lead_id: string | null;
-  deal_id?: string | null;
-  deal_task?: string | null;
-  deals?: {
-    /** Null once the client has been deleted. */
-    contact_id: string | null;
-    contacts: { first_name: string; last_name: string | null } | null;
-  } | null;
-  title: string | null;
-  content: string | null;
-  task_due_date: string | null;
-  task_priority: TaskPriority | null;
-  leads: { name: string } | null;
-}
-
-/** End of the current day, local time. */
-function endOfToday(): Date {
-  const d = new Date();
-  d.setHours(23, 59, 59, 999);
-  return d;
 }

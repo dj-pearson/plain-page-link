@@ -79,7 +79,7 @@ export function PlanUsageCard() {
         {endsOn && (
           <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
             {tier.name} ends on {endsOn}. After that your account moves to the Free limits —
-            anything over them stays, but you won't be able to add more.
+            anything over them stays, but you won&apos;t be able to add more.
           </p>
         )}
 

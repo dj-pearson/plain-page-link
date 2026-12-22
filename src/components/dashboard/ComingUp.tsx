@@ -16,7 +16,9 @@ import { formatDistanceToNowWithSuffix } from '@/lib/relativeTime';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { contactName, useContactsDueForTouch, useKeyDates } from '@/hooks/useContacts';
+import { useAgentTimeZone } from '@/hooks/useAgentTimeZone';
 import { useOpenHouses, formatOpenHouseAddress } from '@/hooks/useOpenHouses';
+import { agentClock, agentDay, endOfAgentToday } from '@/lib/agentDate';
 import {
   describeDaysAway,
   describeOccasion,
@@ -29,6 +31,7 @@ import { SectionLoadError } from './SectionLoadError';
 const WINDOW_DAYS = 30;
 
 export function ComingUp() {
+  const { timeZone, isLoading: zoneLoading } = useAgentTimeZone();
   const {
     keyDates,
     isLoading: datesLoading,
@@ -40,10 +43,10 @@ export function ComingUp() {
     isLoading: dueLoading,
     isError: dueFailed,
     refetch: refetchDue,
-  } = useContactsDueForTouch(5);
+  } = useContactsDueForTouch(5, endOfAgentToday(timeZone));
   const { openHouses, isLoading: ohLoading, error: ohError, refetch: refetchOh } = useOpenHouses();
 
-  if (datesLoading || dueLoading || ohLoading) return null;
+  if (zoneLoading || datesLoading || dueLoading || ohLoading) return null;
 
   // US-590: each failed source used to read as "nothing coming up", and with
   // all three failed the block vanished. Name what did not load, keep what did.
@@ -52,7 +55,10 @@ export function ComingUp() {
   if (datesError) failed.push({ label: 'client dates', retry: refetchDates });
   if (dueFailed) failed.push({ label: 'clients due for a touch', retry: refetchDue });
 
-  const upcoming = upcomingKeyDates(keyDates, new Date(), WINDOW_DAYS).slice(0, 6);
+  const upcoming = upcomingKeyDates(keyDates, agentDay(new Date(), timeZone), WINDOW_DAYS).slice(
+    0,
+    6
+  );
   const now = Date.now();
   const nextOpenHouse = openHouses
     .filter((o) => o.status === 'scheduled' && new Date(o.ends_at).getTime() > now)
@@ -91,9 +97,9 @@ export function ComingUp() {
                   {formatOpenHouseAddress(nextOpenHouse.listings)}
                 </span>
                 <span className="block text-xs text-muted-foreground">
-                  {formatDate(new Date(nextOpenHouse.starts_at), 'EEE, MMM d · h:mm a')}
+                  {formatDate(agentClock(nextOpenHouse.starts_at, timeZone), 'EEE, MMM d · h:mm a')}
                   {' – '}
-                  {formatDate(new Date(nextOpenHouse.ends_at), 'h:mm a')}
+                  {formatDate(agentClock(nextOpenHouse.ends_at, timeZone), 'h:mm a')}
                 </span>
               </span>
               {nextOpenHouse.signInCount > 0 && (

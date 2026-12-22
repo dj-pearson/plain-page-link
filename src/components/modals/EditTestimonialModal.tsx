@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { ClientPhotoField } from '@/components/testimonials/ClientPhotoField';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 export interface EditTestimonialFormData {
@@ -12,6 +13,9 @@ export interface EditTestimonialFormData {
   client_title?: string;
   property_type?: string;
   transaction_type?: string;
+  is_featured: boolean;
+  /** A new file, the stored photo's address, or null for none. */
+  client_photo: File | string | null;
 }
 
 interface EditTestimonialModalProps {
@@ -19,6 +23,7 @@ interface EditTestimonialModalProps {
   onClose: () => void;
   onSubmit: (data: EditTestimonialFormData) => void;
   initialData: EditTestimonialFormData;
+  saving?: boolean;
 }
 
 export function EditTestimonialModal({
@@ -26,6 +31,7 @@ export function EditTestimonialModal({
   onClose,
   onSubmit,
   initialData,
+  saving = false,
 }: EditTestimonialModalProps) {
   // Seeded once; the caller keys this by testimonial id. A reset effect on
   // initialData (built inline by the caller) wiped typed edits on every
@@ -116,12 +122,30 @@ export function EditTestimonialModal({
             </select>
           </div>
 
+          <ClientPhotoField
+            value={formData.client_photo}
+            onChange={(client_photo) => setFormData({ ...formData, client_photo })}
+          />
+
+          <div className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              id="is_featured"
+              checked={formData.is_featured}
+              onChange={(e) => setFormData({ ...formData, is_featured: e.target.checked })}
+              className="rounded border-border"
+            />
+            <Label htmlFor="is_featured" className="cursor-pointer">
+              Feature this testimonial on my profile
+            </Label>
+          </div>
+
           <div className="flex gap-3 pt-4">
             <Button type="button" variant="outline" onClick={onClose} className="flex-1">
               Cancel
             </Button>
-            <Button type="submit" className="flex-1">
-              Save Changes
+            <Button type="submit" className="flex-1" disabled={saving}>
+              {saving ? 'Saving…' : 'Save Changes'}
             </Button>
           </div>
         </form>

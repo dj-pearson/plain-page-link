@@ -7,5 +7,4 @@
  * Import directly from './HeroSection' if you need the non-lazy version.
  */
 
-export { Hero3D } from './Hero3DLazy';
 export { HeroSectionLazy } from './HeroSectionLazy';

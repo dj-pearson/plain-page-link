@@ -18,7 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { SectionLoadError } from '@/components/dashboard/SectionLoadError';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { contactName, useContacts } from '@/hooks/useContacts';
@@ -174,7 +174,7 @@ function FromLead(props: NewDealDialogProps & { leadId: string }) {
 
 function FromLoadedLead(props: NewDealDialogProps & { lead: Lead }) {
   const { lead } = props;
-  const { existing, createFromLead, linkTo } = useLeadClient(lead);
+  const { existing, canLinkMore, createFromLead, linkTo } = useLeadClient(lead);
   const { contacts } = useContacts();
   const start = useStartDeal(props);
   const isClient = !!existing.data;
@@ -224,11 +224,12 @@ function FromLoadedLead(props: NewDealDialogProps & { lead: Lead }) {
   const clientFor = async (choice: string): Promise<string> => {
     // Asked again now: another tab may have made the client since this opened,
     // or this may be a second try after the client was saved and the deal was not.
-    const already = (await existing.refetch()).data;
+    const already = await existing.refetch();
     if (already) return already;
     if (choice === NEW_CLIENT) return createFromLead();
-    // A client holds one lead link; one already used stays where it is.
-    return found.find((m) => m.id === choice)?.lead_id ? choice : linkTo(choice);
+    // Where a client can hold only one lead, one already used stays where it is.
+    const isTaken = !canLinkMore && found.some((m) => m.id === choice && m.lead_id);
+    return isTaken ? choice : linkTo(choice);
   };
 
   return (

@@ -1,15 +1,9 @@
 import { ExternalLink } from 'lucide-react';
 import { useLeadListing } from '@/hooks/useLeadListing';
 import { fallBackToOriginal, sizedImage } from '@/lib/images';
-import { formatPrice } from '@/lib/format';
+import { listingPriceText } from '@/lib/listingPrice';
 import { buildListingShareUrl } from '@/lib/listingShare';
 import { listingStatusBadgeClass, listingStatusLabel } from '@/lib/listingStatus';
-
-/** `listings.price` is text; a bare number is formatted, anything else shown as typed. */
-export function displayListingPrice(price: string): string {
-  const trimmed = price.trim();
-  return /^\d+(\.\d+)?$/.test(trimmed) ? formatPrice(Number(trimmed)) : trimmed;
-}
 
 interface LeadListingCardProps {
   listingId: string;
@@ -64,7 +58,7 @@ export function LeadListingCard({ listingId, fallbackAddress }: LeadListingCardP
         <p className="truncate text-sm font-medium">{listing.address}</p>
         {place && <p className="truncate text-xs text-muted-foreground">{place}</p>}
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          <span className="text-sm font-semibold">{displayListingPrice(listing.price)}</span>
+          <span className="text-sm font-semibold">{listingPriceText(listing.price)}</span>
           <span
             className={`rounded px-1.5 py-0.5 text-xs font-medium ${listingStatusBadgeClass(listing.status)}`}
           >

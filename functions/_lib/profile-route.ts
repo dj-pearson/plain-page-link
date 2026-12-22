@@ -97,6 +97,55 @@ async function fetchJson<T>(url: string, apiKey: string): Promise<T[] | null> {
   }
 }
 
+/** The slice of get_public_profile_page's answer the crawler HTML is built from. */
+interface PublicPage {
+  profile: ProfileRow;
+  /** Every public listing, in the page's own order. */
+  listings: (ListingRow & BodyListing)[];
+  /** Null when the agent has no settings row: the defaults, which show everything. */
+  settings: VisibilitySettings | null;
+}
+
+/**
+ * The profile, its listings and its toggles in one request (US-341), from the
+ * function the page itself reads (US-329). It runs as the anon role, so row
+ * security and the column grants apply as they do to the table reads below.
+ *
+ * `null` for no published profile of that name; `'failed'` when nothing
+ * answered in time; `'absent'` when the database answered anything else, such
+ * as not having the function yet, and the table reads should be tried.
+ */
+async function fetchPublicPage(
+  base: string,
+  apiKey: string,
+  username: string
+): Promise<PublicPage | null | 'absent' | 'failed'> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  try {
+    const response = await fetch(
+      `${base}/rest/v1/rpc/get_public_profile_page?_username=${encodeURIComponent(username)}`,
+      {
+        headers: {
+          apikey: apiKey,
+          Authorization: `Bearer ${apiKey}`,
+          Accept: 'application/json',
+        },
+        signal: controller.signal,
+      }
+    );
+    if (!response.ok) return 'absent';
+    const page = (await response.json()) as Partial<PublicPage> | null;
+    if (page === null) return null;
+    if (!page.profile?.id || !Array.isArray(page.listings)) return 'absent';
+    return { profile: page.profile, listings: page.listings, settings: page.settings ?? null };
+  } catch {
+    return 'failed';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * The site's 404 document, with a 404 status.
  *
@@ -178,8 +227,13 @@ async function fetchVisibleListing(
   base: string,
   apiKey: string,
   profileId: string,
-  listingId: string
+  listingId: string,
+  page: PublicPage | null
 ): Promise<ListingLookup> {
+  if (page) {
+    const shown = selectListingForPage(page.listings, listingId, page.settings);
+    return shown ? { state: 'visible', listing: shown } : { state: 'hidden', listing: null };
+  }
   const [listings, settings] = await Promise.all([
     fetchJson<ListingRow>(
       `${base}/rest/v1/listings?select=${LISTING_COLUMNS}&id=eq.${encodeURIComponent(listingId)}&user_id=eq.${encodeURIComponent(profileId)}&limit=1`,
@@ -208,8 +262,19 @@ async function fetchVisibleListing(
 async function fetchProfileBodyOptions(
   base: string,
   apiKey: string,
-  profileId: string
+  profileId: string,
+  page: PublicPage | null
 ): Promise<ProfileBodyOptions> {
+  if (page) {
+    return {
+      // The same rows the table read below would fetch.
+      listings: selectVisibleProfileListings(
+        page.listings.slice(0, BODY_LISTING_FETCH_LIMIT),
+        page.settings
+      ),
+      showContact: page.settings?.show_contact_buttons !== false,
+    };
+  }
   const [listings, settings] = await Promise.all([
     fetchJson<BodyListing>(
       `${base}/rest/v1/listings?select=${BODY_LISTING_COLUMNS}&user_id=eq.${encodeURIComponent(profileId)}&status=in.(active,pending,under_contract,sold)&order=sort_order.asc,created_at.desc,id.asc&limit=${BODY_LISTING_FETCH_LIMIT}`,
@@ -387,10 +452,17 @@ export async function serveProfileRoute(
   }
 
   const base = restUrl.replace(/\/$/, '');
-  const profiles = await fetchJson<ProfileRow>(
-    `${base}/rest/v1/profiles?select=${PROFILE_COLUMNS}&username=eq.${encodeURIComponent(username)}&is_published=is.true&limit=1`,
-    apiKey
-  );
+  const answer = await fetchPublicPage(base, apiKey, username);
+  const page = typeof answer === 'object' ? answer : null;
+  // `null` when the lookup failed, [] when there is no such agent.
+  let profiles: ProfileRow[] | null;
+  if (answer === 'failed') profiles = null;
+  else if (answer === 'absent') {
+    profiles = await fetchJson<ProfileRow>(
+      `${base}/rest/v1/profiles?select=${PROFILE_COLUMNS}&username=eq.${encodeURIComponent(username)}&is_published=is.true&limit=1`,
+      apiKey
+    );
+  } else profiles = page ? [page.profile] : [];
 
   const profile = profiles?.[0];
   if (!profile) {
@@ -427,7 +499,7 @@ export async function serveProfileRoute(
   let wantsProfileBody = !listingId;
 
   if (listingId) {
-    const lookup = await fetchVisibleListing(base, apiKey, profile.id, listingId);
+    const lookup = await fetchVisibleListing(base, apiKey, profile.id, listingId, page);
     // A listing that does not resolve, or that the agent has hidden, keeps the
     // agent's card rather than producing a broken one.
     if (lookup.state === 'visible') {
@@ -459,7 +531,9 @@ export async function serveProfileRoute(
   // Read alongside the document rather than before it.
   const [assetResponse, bodyOptions] = await Promise.all([
     appDocument(context, asset),
-    wantsProfileBody ? fetchProfileBodyOptions(base, apiKey, profile.id) : Promise.resolve(null),
+    wantsProfileBody
+      ? fetchProfileBodyOptions(base, apiKey, profile.id, page)
+      : Promise.resolve(null),
   ]);
   if (bodyOptions) {
     // The JSON-LD names the same visible homes the body lists (US-551).

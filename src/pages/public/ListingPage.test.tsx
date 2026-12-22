@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   calendly: [] as Array<{ listingId?: string; listingAddress?: string }>,
 }));
 
+vi.mock('@/hooks/useOpenHouseBadges', () => ({ useOpenHouseBadges: () => ({}) }));
 vi.mock('@/hooks/usePublicProfile', () => ({ usePublicProfile: () => h.result }));
 vi.mock('@/hooks/useProfileTracking', () => ({
   useProfileTracking: vi.fn(),

@@ -138,8 +138,8 @@ export default function RequireAuth({ requireAdmin = false }: RequireAuthProps) 
             <ShieldAlert className="h-12 w-12 text-amber-500 mx-auto mb-4" />
             <h1 className="text-xl font-semibold text-gray-900 mb-2">Admin access required</h1>
             <p className="text-gray-600 text-sm mb-6">
-              This page is part of the platform's own tooling. Your account does not have access to
-              it.
+              This page is part of the platform&apos;s own tooling. Your account does not have
+              access to it.
             </p>
             <a
               href="/dashboard"

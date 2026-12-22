@@ -22,9 +22,9 @@ const createMockFeatures = (overrides: Partial<LeadFeatures> = {}): LeadFeatures
   messageLength: 100,
   timeOfDay: 14,
   dayOfWeek: 2,
-  leadType: 'buyer_inquiry',
+  leadType: 'buyer',
   isPreapproved: false,
-  hasTimeline: true,
+  timeline: 'immediate',
   deviceType: 'desktop',
   ...overrides,
 });
@@ -331,7 +331,7 @@ describe('MLLeadScoringSystem', () => {
         hasEmail: true,
         messageLength: 200,
         isPreapproved: true,
-        hasTimeline: true,
+        timeline: 'immediate',
       });
 
       const prediction = mlSystem.scoreLeadML(highQuality);
@@ -345,7 +345,7 @@ describe('MLLeadScoringSystem', () => {
         hasEmail: true,
         messageLength: 200,
         isPreapproved: true,
-        hasTimeline: true,
+        timeline: 'immediate',
       });
 
       const lowQuality = createMockFeatures({
@@ -354,7 +354,7 @@ describe('MLLeadScoringSystem', () => {
         hasEmail: true,
         messageLength: 5,
         isPreapproved: false,
-        hasTimeline: false,
+        timeline: null,
       });
 
       const highPrediction = mlSystem.scoreLeadML(highQuality);
@@ -834,7 +834,7 @@ describe('Integration Tests', () => {
         hasPhone: true,
         messageLength: 400,
         isPreapproved: true,
-        hasTimeline: true,
+        timeline: 'immediate',
         source: 'direct',
       });
 
@@ -842,7 +842,7 @@ describe('Integration Tests', () => {
         hasPhone: false,
         messageLength: 5,
         isPreapproved: false,
-        hasTimeline: false,
+        timeline: null,
         source: 'unknown',
       });
 
@@ -892,5 +892,41 @@ describe('Convenience Functions', () => {
     const scorer2 = getUnifiedScorer();
 
     expect(scorer1).toBe(scorer2);
+  });
+});
+
+// US-541: the score shown on a lead counts the homes they opened first.
+describe('listing views in the score', () => {
+  const views = (listingViews?: number) =>
+    createMockFeatures({ hasPhone: false, timeline: null, messageLength: 20, listingViews });
+
+  it('raises the score at 1, 3 and 5 views and leaves it alone at 0 or unknown', () => {
+    const score = (n?: number) => new UnifiedLeadScorer().scoreLead('l', views(n)).score;
+    expect(score(0)).toBe(score(undefined));
+    expect(score(1)).toBeGreaterThan(score(0));
+    expect(score(3)).toBeGreaterThan(score(1));
+    expect(score(5)).toBeGreaterThan(score(3));
+    expect(score(50)).toBe(score(5));
+    // About what the rules give, so neither path turns browsing alone into Hot.
+    expect(score(5) - score(0)).toBeLessThanOrEqual(15);
+  });
+
+  it('counts them for a model saved before the feature existed', () => {
+    const scorer = new UnifiedLeadScorer();
+    const saved = scorer.exportModel();
+    delete saved.weights.listing_views;
+    scorer.importModel(saved);
+    expect(scorer.scoreLead('l', views(5)).score).toBeGreaterThan(
+      scorer.scoreLead('l', views(0)).score
+    );
+  });
+
+  it('counts them on the rules side of an A/B test too', () => {
+    const scorer = new UnifiedLeadScorer();
+    scorer.startABTest(0);
+    const none = scorer.scoreLead('l', views(0));
+    const three = scorer.scoreLead('l', views(3));
+    expect(three.variant).toBe('rules');
+    expect(three.score - none.score).toBe(10);
   });
 });

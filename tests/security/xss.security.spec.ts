@@ -6,6 +6,7 @@
  */
 
 import { test, expect } from '../support/consent';
+import { mockPublicProfilePage } from '../support/profilePage';
 import { XSS_PAYLOADS, setupXSSDetection, testXSSVulnerability } from './security-utils';
 
 test.describe('XSS Security', () => {
@@ -131,27 +132,35 @@ test.describe('XSS Security', () => {
   });
 
   test.describe('Stored XSS', () => {
-    test.skip('should sanitize XSS in profile bio', async ({ page }) => {
-      // This test requires authentication
-      // Skip in automated runs - should be run manually with auth
-      await page.goto('/dashboard/settings');
+    // US-730: what is stored reaches a visitor through the public page, so the
+    // page is served a hostile bio. No sign-in and no backend are needed.
+    test('shows a profile bio as text, never as HTML', async ({ page }) => {
+      // One bio holding every payload, so each has to survive as text.
+      const bio = `Homes in Townsville. ${XSS_PAYLOADS.join(' ')}`;
+      await page.route('**/rest/v1/**', (route) =>
+        route.fulfill({ contentType: 'application/json', body: '[]' })
+      );
+      await mockPublicProfilePage(page, {
+        profile: {
+          id: '00000000-0000-4000-8000-000000000730',
+          username: 'xssagent',
+          full_name: 'Xss Agent',
+          is_published: true,
+          theme: 'modern',
+          bio,
+        },
+      });
+      await page.goto('/xssagent');
 
-      const bioInput = page.locator('textarea[name="bio"]');
-      if ((await bioInput.count()) > 0) {
-        for (const payload of XSS_PAYLOADS.slice(0, 3)) {
-          await bioInput.fill(payload);
-          await page.click('button[type="submit"]');
+      const shown = page.getByText('Homes in Townsville.');
+      await expect(shown).toBeVisible();
+      await expect(shown).toHaveText(bio);
+      expect(await shown.locator('*').count(), 'the bio may not add elements').toBe(0);
 
-          // Navigate to public profile
-          await page.goto('/profile/testuser');
-
-          const xssTriggered = await page.evaluate(
-            () => (window as unknown as { xssTriggered?: boolean }).xssTriggered
-          );
-
-          expect(xssTriggered).not.toBe(true);
-        }
-      }
+      const xssTriggered = await page.evaluate(
+        () => (window as unknown as { xssTriggered?: boolean }).xssTriggered
+      );
+      expect(xssTriggered).not.toBe(true);
     });
   });
 
