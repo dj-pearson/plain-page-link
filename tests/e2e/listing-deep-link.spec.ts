@@ -79,6 +79,9 @@ async function setupMocks(page: Page) {
     is_published: true,
     theme: 'modern',
     bio: 'Selling homes in Townsville.',
+    phone: '5125550100',
+    sms_enabled: true,
+    email_display: 'agent@example.test',
   };
   await page.route('**/rest/v1/profiles**', (route) =>
     route.fulfill({ contentType: 'application/json', body: JSON.stringify(profile) })
@@ -171,5 +174,27 @@ test.describe('Listing page (US-275)', () => {
 
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toMatch(new RegExp(`/${AGENT.username}/listing/${FIRST.id}$`));
+  });
+});
+
+test.describe('Quick actions on a landscape phone (US-691)', () => {
+  test.use({ viewport: { width: 667, height: 375 } });
+
+  test('the panel stays on screen and can be closed', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await setupMocks(page);
+    await page.goto(`/${AGENT.username}`);
+    await page.getByRole('button', { name: 'Open quick actions' }).click();
+
+    const panel = page.getByTestId('quick-actions-panel');
+    await expect(panel).toBeInViewport({ ratio: 1 });
+    const last = panel.getByRole('button').last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 1 });
+
+    const close = panel.getByRole('button', { name: 'Close quick actions' });
+    await expect(close).toBeInViewport({ ratio: 1 });
+    await close.click();
+    await expect(panel).toHaveCount(0);
   });
 });
