@@ -2584,8 +2584,8 @@
         "A CI check runs the detector so the count cannot silently climb back."
       ],
       "priority": "medium",
-      "passes": false,
-      "notes": "Opened 2026-09-09 during the platform-improvement loop. Take the palette/type decision first in one iteration, then the two tools pages (16 of the 49 palette findings sit in those two files), then the rest. OWNER DECISION 2026-12-22: mock up three directions for the owner to choose from. OWNER DECISION 2026-12-22 (second): option A, Street Sign (docs/design/look-options/README.md). Agents already on today's default theme keep it; only new agents start with the new look."
+      "passes": true,
+      "notes": "Opened 2026-09-09 during the platform-improvement loop. Take the palette/type decision first in one iteration, then the two tools pages (16 of the 49 palette findings sit in those two files), then the rest. OWNER DECISION 2026-12-22: mock up three directions for the owner to choose from. OWNER DECISION 2026-12-22 (second): option A, Street Sign (docs/design/look-options/README.md). Agents already on today's default theme keep it; only new agents start with the new look.\n\nRound 23 (2026-12-22). Street Sign, chosen by the owner. docs/design/STREET_SIGN.md, npm run check:look in CI. Existing agents' pages unchanged; new agents start on it (20261224000161)."
     },
     {
       "id": "US-162",
@@ -2786,8 +2786,8 @@
         "The 577 KB PNG is reconsidered against the 90 KB WebP, including which platforms accept WebP for og:image"
       ],
       "priority": "low",
-      "passes": false,
-      "notes": "Opened 2026-09-10 (iteration 6). Deliberately not done there: US-174 was a correctness bug with a right answer, this is a design decision with several. Do not crop the current Cover.png blindly — it was looked at, and the composition uses the full height. OWNER DECISION 2026-12-22: simple branded images with each page title, after the look is chosen."
+      "passes": true,
+      "notes": "Opened 2026-09-10 (iteration 6). Deliberately not done there: US-174 was a correctness bug with a right answer, this is a design decision with several. Do not crop the current Cover.png blindly — it was looked at, and the composition uses the full height. OWNER DECISION 2026-12-22: simple branded images with each page title, after the look is chosen.\n\nRound 23 (2026-12-22). 48 images at 1200x630 with each page's title; npm run social-images; verify:seo checks the titles."
     },
     {
       "id": "US-176",
@@ -11681,6 +11681,35 @@
       "priority": 2,
       "passes": true,
       "notes": "Owner decision, 2026-12-22.\n\nRound 23 (2026-12-22). Show the price publicly, ticked, when closing a seller's deal; Hide/Show price on sold listings. A hidden price is off the listings row (listing_private_prices, owner only). Needs migration 20261224000747; without it the choice is not offered."
+    },
+    {
+      "id": "US-748",
+      "lane": "owner-decisions",
+      "round": 23,
+      "title": "Let an owner close a team nobody else is on",
+      "description": "With one team each (US-420), an owner who made a team by mistake could never join another.",
+      "acceptanceCriteria": [
+        "The owner of a team with no other accepted member can close it on the Team page, after confirming",
+        "A team with someone else on it, or its own subscription, is refused",
+        "Open invitations stop working; leads, clients and the page are untouched"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Owner decision, 2026-12-22.\n\nRound 23 (2026-12-22). teams 'close' action and a Close team card; no migration."
+    },
+    {
+      "id": "US-749",
+      "lane": "owner-decisions",
+      "round": 23,
+      "title": "Hide the API Keys page",
+      "description": "The page makes keys that nothing in AgentBio accepts.",
+      "acceptanceCriteria": [
+        "No route or navigation offers it",
+        "Existing keys are kept, and the page's code stays for when something accepts one"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Owner decision, 2026-12-22.\n\nRound 23 (2026-12-22). Route and nav entry removed; page kept in knip.jsonc's allowlist."
     }
   ]
 }

@@ -119,6 +119,35 @@ export function leaveTeamRefusal(outcome: {
   return null;
 }
 
+/**
+ * Why an owner cannot close their team, or null when they can (US-748). Only a
+ * team with nobody else on it: closing one takes its members, lead rules and
+ * roster with it. A pending invitation is nobody yet and does not count.
+ */
+export function closeTeamRefusal(team: {
+  isOwner: boolean;
+  otherMembers: number;
+  isBilled: boolean;
+}): LeaveRefusal | null {
+  // The same answer whether the team is someone else's or does not exist.
+  if (!team.isOwner) return { message: 'You don’t have a team to close', code: 'NOT_FOUND', status: 404 };
+  if (team.otherMembers > 0) {
+    return {
+      message: 'Other people are on this team. Remove them first, then close it.',
+      code: 'TEAM_NOT_EMPTY',
+      status: 409,
+    };
+  }
+  if (team.isBilled) {
+    return {
+      message: `This team has its own subscription. Email ${SUPPORT_EMAIL} to close it.`,
+      code: 'TEAM_IS_BILLED',
+      status: 409,
+    };
+  }
+  return null;
+}
+
 /** How an agent is already on a team. An owner is on the team they own. */
 export type TeamStanding = 'owner' | 'member';
 
@@ -132,7 +161,7 @@ export function secondTeamRefusal(standing: TeamStanding | null, doing: 'join' |
     standing === 'owner'
       ? doing === 'create'
         ? 'You already have a team.'
-        : `You have your own team, so you can’t join another one. To close yours first, email ${SUPPORT_EMAIL}.`
+        : 'You have your own team, so you can’t join another one. Close yours on the Team page first, then open this invitation again.'
       : doing === 'create'
         ? 'You’re already on a team. Leave it before you create your own.'
         : 'You’re already on a team. Leave it on the Team page first, then open this invitation again.';

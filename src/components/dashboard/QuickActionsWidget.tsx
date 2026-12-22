@@ -24,7 +24,7 @@ interface QuickAction {
   href: string;
 }
 
-export function QuickActionsWidget() {
+export function QuickActionsWidget({ username }: { username?: string | null }) {
   const actions: QuickAction[] = [
     {
       id: 'add-listing',
@@ -38,12 +38,17 @@ export function QuickActionsWidget() {
       icon: <LinkIcon className="w-5 h-5" />,
       href: '/dashboard/links?action=new',
     },
-    {
-      id: 'view-profile',
-      label: 'View Profile',
-      icon: <Eye className="w-5 h-5" />,
-      href: '#', // Will be dynamically set
-    },
+    // No address to open until the profile has loaded.
+    ...(username
+      ? [
+          {
+            id: 'view-profile',
+            label: 'View Profile',
+            icon: <Eye className="w-5 h-5" />,
+            href: `/${username}`,
+          },
+        ]
+      : []),
     {
       id: 'check-leads',
       label: 'Check Leads',

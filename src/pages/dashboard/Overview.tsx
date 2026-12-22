@@ -103,7 +103,7 @@ export default function Overview() {
       <ProfileCompletionWidget />
 
       {/* Quick Actions Widget */}
-      <QuickActionsWidget />
+      <QuickActionsWidget username={profile?.username} />
 
       {/* US-246: a failed analytics query used to fall through to its
           defaults, so the agent read "0 views, 0 leads" as fact. */}

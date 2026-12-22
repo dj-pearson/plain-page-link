@@ -96,7 +96,6 @@ export const DASHBOARD_ROUTES = [
   { src: 'src/pages/dashboard/Analytics.tsx', maxKb: 30 },
   { src: 'src/pages/dashboard/Settings.tsx', maxKb: 18 },
   { src: 'src/pages/dashboard/SubscriptionPage.tsx', maxKb: 10 },
-  { src: 'src/pages/dashboard/ApiKeysPage.tsx', maxKb: 7 },
   { src: 'src/pages/dashboard/TeamPage.tsx', maxKb: 11 },
   { src: 'src/pages/dashboard/DeleteAccount.tsx', maxKb: 5 },
   { src: 'src/pages/dashboard/workflows/WorkflowsListPage.tsx', maxKb: 17 },

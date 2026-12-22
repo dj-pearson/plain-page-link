@@ -110,7 +110,6 @@ const Testimonials = lazy(() => import('./pages/dashboard/Testimonials'));
 const Analytics = lazy(() => import('./pages/dashboard/Analytics'));
 const Settings = lazy(() => import('./pages/dashboard/Settings'));
 const SubscriptionPage = lazy(() => import('./pages/dashboard/SubscriptionPage'));
-const ApiKeysPage = lazy(() => import('./pages/dashboard/ApiKeysPage'));
 const TeamPage = lazy(() => import('./pages/dashboard/TeamPage'));
 const DeleteAccount = lazy(() => import('./pages/dashboard/DeleteAccount'));
 const QuickActionsDashboard = lazy(() => import('./pages/QuickActionsDashboard'));
@@ -408,7 +407,6 @@ function App() {
                 <Route path="testimonials" element={<Testimonials />} />
                 <Route path="analytics" element={<Analytics />} />
                 <Route path="subscription" element={<SubscriptionPage />} />
-                <Route path="api-keys" element={<ApiKeysPage />} />
                 <Route path="team" element={<TeamPage />} />
                 <Route path="settings" element={<Settings />} />
                 <Route path="settings/delete-account" element={<DeleteAccount />} />

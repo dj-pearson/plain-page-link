@@ -12,6 +12,7 @@ import {
   isInvitableEmail,
   isSecondTeamError,
   leaveTeamRefusal,
+  closeTeamRefusal,
   normaliseTeamName,
   secondTeamRefusal,
   teamNameForEmail,
@@ -85,6 +86,20 @@ describe('team invite abuse limits (US-259)', () => {
   });
 });
 
+describe('closeTeamRefusal (US-748)', () => {
+  const empty = { isOwner: true, otherMembers: 0, isBilled: false };
+  it('lets an owner close a team nobody else is on', () => {
+    expect(closeTeamRefusal(empty)).toBeNull();
+  });
+  it('refuses anyone else, without saying whether the team exists', () => {
+    expect(closeTeamRefusal({ ...empty, isOwner: false, otherMembers: 3 })?.status).toBe(404);
+  });
+  it('refuses while someone is on it, or it is billed', () => {
+    expect(closeTeamRefusal({ ...empty, otherMembers: 1 })?.code).toBe('TEAM_NOT_EMPTY');
+    expect(closeTeamRefusal({ ...empty, isBilled: true })?.code).toBe('TEAM_IS_BILLED');
+  });
+});
+
 describe('leaveTeamRefusal (US-430)', () => {
   it('lets a member whose row was removed leave', () => {
     expect(leaveTeamRefusal({ teamExists: true, isOwner: false, rowsRemoved: 1 })).toBeNull();
@@ -110,7 +125,7 @@ describe('one team each (US-420)', () => {
   it('tells a member how to switch, and an owner why they cannot', () => {
     expect(secondTeamRefusal('member', 'join')).toMatchObject({ status: 409, code: 'ALREADY_ON_A_TEAM' });
     expect(secondTeamRefusal('member', 'join').message).toMatch(/Leave it on the Team page first/);
-    expect(secondTeamRefusal('owner', 'join').message).toMatch(/your own team.*support@agentbio\.net/);
+    expect(secondTeamRefusal('owner', 'join').message).toMatch(/Close yours on the Team page first/);
     expect(secondTeamRefusal('member', 'create').message).toMatch(/Leave it before you create/);
     // Caught by the database only: the same advice as a member's.
     expect(secondTeamRefusal(null, 'join')).toEqual(secondTeamRefusal('member', 'join'));

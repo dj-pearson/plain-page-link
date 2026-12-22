@@ -296,6 +296,7 @@ drift report (Part 1), not from here.
 20261223000738_merge_contacts.sql
 20261223000743_unlink_client_enquiry.sql
 20261224000124_drop_feature_flags.sql   # only after the new functions are live
+20261224000161_new_agents_start_with_street_sign.sql
 20261224000420_one_team_per_agent.sql
 20261224000745_setup_tips_consent.sql
 20261224000747_private_sale_price.sql

@@ -443,7 +443,7 @@ export function OnboardingWizard({
             Back
           </Button>
           <div className="hidden sm:block text-sm text-gray-600">
-            Step {currentStep} of {totalSteps} • ~{10 - currentStep * 2} min remaining
+            Step {currentStep} of {totalSteps}
           </div>
           <Button
             onClick={handleNext}

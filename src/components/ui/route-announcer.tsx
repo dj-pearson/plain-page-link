@@ -32,7 +32,6 @@ const ROUTE_TITLES: Record<string, string> = {
   '/dashboard/workflows': 'Workflows',
   '/dashboard/subscription': 'Subscription',
   '/dashboard/team': 'Team',
-  '/dashboard/api-keys': 'API Keys',
   '/dashboard/settings/delete-account': 'Delete Account',
   '/admin': 'Admin Dashboard',
   '/for-real-estate-agents': 'For Real Estate Agents',

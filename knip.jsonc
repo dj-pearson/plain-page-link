@@ -28,6 +28,9 @@
     // SSO login and settings screens, mounted nowhere. Whether to finish or
     // drop SSO is the owner's decision.
     "src/components/auth/sso/index.ts!",
+    // Making and revoking API keys. Hidden because nothing accepts a key yet
+    // (owner decision, US-749); add the route and nav entry back when one does.
+    "src/pages/dashboard/ApiKeysPage.tsx!",
     // Client-side permission, ownership and input checks that no screen uses
     // (row level security does the enforcing). An unused safeguard: decide,
     // do not sweep. verify:schema reads ownership.ts.

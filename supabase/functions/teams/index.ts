@@ -14,6 +14,7 @@ import {
   INVITE_TOKEN_RE,
   INVITE_LIMITS,
   MAX_TEAMS_PER_OWNER,
+  closeTeamRefusal,
   isInvitableEmail,
   isSecondTeamError,
   leaveTeamRefusal,
@@ -30,10 +31,11 @@ import {
  *   POST { action: 'accept', teamId, token }   (token from the emailed link, US-226)
  *   POST { action: 'remove', teamId, memberId }
  *   POST { action: 'leave', teamId }           (caller removes their own row, US-430)
+ *   POST { action: 'close', teamId }           (owner only, nobody else on it, US-748)
  *   POST { action: 'updateRole', teamId, memberId, role }
  *
  * Authorization is enforced with the is_team_admin RPC (owner/admin only for
- * mutations beyond create/accept/leave).
+ * mutations beyond create/accept/leave/close).
  */
 
 serve(async (req) => {
@@ -276,6 +278,56 @@ serve(async (req) => {
       const refusal = leaveTeamRefusal({ teamExists: !!teamRow, isOwner, rowsRemoved });
       if (refusal) return errorResponse(refusal.message, refusal.code, req, refusal.status);
       return successResponse({ left: true }, req);
+    }
+
+    if (action === 'close') {
+      const { teamId } = body;
+      if (!teamId || typeof teamId !== 'string') {
+        return errorResponse('teamId is required', 'REQUEST_VALIDATION_FAILED', req);
+      }
+      const { data: teamRow, error: teamError } = await service
+        .from('teams')
+        .select('owner_id, stripe_subscription_id')
+        .eq('id', teamId)
+        .maybeSingle();
+      if (teamError) throw teamError;
+
+      const refusal = async () => {
+        const { count, error } = await service
+          .from('team_members')
+          .select('id', { count: 'exact', head: true })
+          .eq('team_id', teamId)
+          .neq('role', 'owner')
+          .not('accepted_at', 'is', null);
+        if (error) throw error;
+        return closeTeamRefusal({
+          isOwner: teamRow?.owner_id === user.id,
+          otherMembers: count ?? 0,
+          isBilled: !!teamRow?.stripe_subscription_id,
+        });
+      };
+      const refuse = (r: NonNullable<Awaited<ReturnType<typeof refusal>>>) =>
+        errorResponse(r.message, r.code, req, r.status);
+
+      const before = await refusal();
+      if (before) return refuse(before);
+
+      // Withdraw the open invitations, then look again: once they are gone
+      // nobody can join, and whoever accepted a moment ago is counted.
+      const { error: inviteError } = await service
+        .from('team_members')
+        .delete()
+        .eq('team_id', teamId)
+        .is('accepted_at', null)
+        .neq('role', 'owner');
+      if (inviteError) throw inviteError;
+      const after = await refusal();
+      if (after) return refuse(after);
+
+      // The owner's own row and the lead rules go with it.
+      const { error } = await service.from('teams').delete().eq('id', teamId).eq('owner_id', user.id);
+      if (error) throw error;
+      return successResponse({ closed: true }, req);
     }
 
     if (action === 'updateRole') {

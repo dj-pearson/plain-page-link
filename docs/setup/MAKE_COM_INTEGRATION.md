@@ -57,8 +57,8 @@ post or a test. Fields: `postType`, `purpose`, `longFormPost`, `shortFormPost`,
 
 ## What does not work: Make calling AgentBio
 
-**No AgentBio function accepts an API key.** Keys can be created at
-`/dashboard/api-keys`, and nothing takes them yet. A request with
+**No AgentBio function accepts an API key.** The page that
+made them, `/dashboard/api-keys`, is hidden until something takes one (US-749). A request with
 `x-api-key: ab_...` or `Authorization: Bearer ab_...` is refused with 401.
 
 Earlier versions of this guide said Make could create blog articles by calling

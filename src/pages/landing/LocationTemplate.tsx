@@ -214,11 +214,6 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
         {/* Hero Section */}
         <section className="container mx-auto px-4 pt-12 pb-16">
           <div className="max-w-4xl mx-auto text-center">
-            <div className="inline-flex items-center gap-2 bg-primary/10 text-primary px-4 py-2 rounded-full text-sm font-medium mb-6">
-              <TrendingUp className="h-4 w-4" />
-              Trusted by {city} Real Estate Professionals
-            </div>
-
             <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold mb-6 text-foreground">
               The Link in Bio Platform for {city} Real Estate Agents
             </h1>

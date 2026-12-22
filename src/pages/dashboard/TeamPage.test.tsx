@@ -376,6 +376,48 @@ describe('TeamPage', () => {
     expect(screen.queryByRole('button', { name: /^leave /i })).toBeNull();
   });
 
+  describe('closing a team (US-748)', () => {
+    const INVITED = { ...AGENT, user_id: null, accepted_at: null };
+
+    it('is not offered while someone else is on it', async () => {
+      renderWithProviders(<TeamPage />);
+      expect(await screen.findByText('jo@acme.test')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Close Acme Realty' })).toBeNull();
+    });
+
+    it('closes a team with only an open invitation, after confirming', async () => {
+      results.teams = [
+        { data: TEAM, error: null },
+        { data: null, error: null },
+      ];
+      results.team_members = [{ data: [OWNER, INVITED], error: null }];
+      invoke.mockResolvedValue({ data: { closed: true }, error: null });
+      renderWithProviders(<TeamPage />);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Close Acme Realty' }));
+      expect(await screen.findByText('Close Acme Realty?')).toBeInTheDocument();
+      expect(invoke).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole('button', { name: 'Close team' }));
+      await waitFor(() =>
+        expect(invoke).toHaveBeenCalledWith('teams', { body: { action: 'close', teamId: 't1' } })
+      );
+      expect((await screen.findAllByText(/create your team/i)).length).toBeGreaterThan(0);
+    });
+
+    it('is not offered to an admin', async () => {
+      auth.userId = 'me';
+      results.teams = [
+        { data: null, error: null },
+        { data: TEAM, error: null },
+      ];
+      results.membership = [{ data: { team_id: 't1', role: 'admin' }, error: null }];
+      results.team_members = [{ data: [OWNER], error: null }];
+      renderWithProviders(<TeamPage />);
+      expect(await screen.findByText('owner@acme.test')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Close Acme Realty' })).toBeNull();
+    });
+  });
+
   it('canManageTeam matches is_team_admin: owner and admin, not member', () => {
     expect(canManageTeam('owner')).toBe(true);
     expect(canManageTeam('admin')).toBe(true);

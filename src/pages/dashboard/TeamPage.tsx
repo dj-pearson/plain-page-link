@@ -123,6 +123,7 @@ export default function TeamPage() {
   const [inviteRole, setInviteRole] = useState<AssignableRole>('member');
   const [removeTarget, setRemoveTarget] = useState<TeamMember | null>(null);
   const [leaveOpen, setLeaveOpen] = useState(false);
+  const [closeOpen, setCloseOpen] = useState(false);
 
   // US-328: a failed load used to fall through to "Create your team", which
   // invited an owner to make a second team. Errors are now thrown and shown.
@@ -312,6 +313,29 @@ export default function TeamPage() {
       }),
   });
 
+  // US-748: only a team with nobody else on it; the function checks again.
+  const closeTeam = useMutation({
+    mutationFn: async (teamToClose: Team) => {
+      const { error } = await edgeFunctions.invoke('teams', {
+        body: { action: 'close', teamId: teamToClose.id },
+      });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: (_data, closed) => {
+      queryClient.removeQueries({ queryKey: ['team-members', closed.id] });
+      queryClient.invalidateQueries({ queryKey: ['my-team', user?.id] });
+      toast({ title: `${closed.name} is closed` });
+    },
+    onError: (e, teamToClose) => {
+      queryClient.invalidateQueries({ queryKey: ['team-members', teamToClose.id] });
+      toast({
+        title: `Couldn’t close ${teamToClose.name}`,
+        description: e instanceof Error ? e.message : 'Please try again.',
+        variant: 'destructive',
+      });
+    },
+  });
+
   if (teamLoading) {
     return (
       <div className="flex items-center justify-center p-12 text-muted-foreground">
@@ -374,6 +398,7 @@ export default function TeamPage() {
 
   const canManage = canManageTeam(myTeam.role);
   const memberList = members ?? [];
+  const hasTeammates = memberList.some((m) => m.role !== 'owner' && m.accepted_at);
   const acceptedCount = memberList.filter((m) => m.accepted_at).length;
 
   const roleIcon = (role: string) =>
@@ -555,6 +580,59 @@ export default function TeamPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* Close — the owner, once the roster has loaded and shows nobody else. */}
+      {myTeam.role === 'owner' && members && !hasTeammates && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Close team</CardTitle>
+            <CardDescription>
+              Nobody else is on {team.name}, so you can close it. You can then join someone else’s
+              team or start a new one.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button
+              variant="outline"
+              className="gap-2 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              disabled={closeTeam.isPending}
+              aria-busy={closeTeam.isPending || undefined}
+              onClick={() => setCloseOpen(true)}
+            >
+              {closeTeam.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              )}
+              Close {team.name}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      <AlertDialog open={closeOpen} onOpenChange={setCloseOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Close {team.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The team, its lead routing rules and any open invitations are deleted. This can’t be
+              undone. Your leads, clients, listings and page stay as they are.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                closeTeam.mutate(team);
+                setCloseOpen(false);
+              }}
+            >
+              Close team
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={leaveOpen} onOpenChange={setLeaveOpen}>
         <AlertDialogContent>

@@ -282,31 +282,6 @@ export default function Register() {
                 </div>
               ))}
             </div>
-
-            {/* Social proof */}
-            <div className="flex items-center gap-4">
-              <div className="flex -space-x-2">
-                {['JD', 'MK', 'AL', 'RS'].map((initials, i) => (
-                  <div
-                    key={initials}
-                    className="w-8 h-8 rounded-full border-2 border-brand-600 flex items-center justify-center text-[10px] font-bold text-white"
-                    style={{
-                      // US-206: the 500-level shades gave white 10px bold text 2.42-4.23:1.
-                      // These are darker, all >= 7:1 (US-161).
-                      background: ['#073826', '#36433d', '#094a31', '#495850'][i],
-                    }}
-                  >
-                    {initials}
-                  </div>
-                ))}
-              </div>
-              <div className="text-sm text-brand-100">
-                {/* Said "2,500+" while the landing page said
-                                    "5,000+" — two invented numbers for the same
-                                    thing, one click apart (US-111). */}
-                {MARKETING_COPY.joinLine.replace('Join ', '')}
-              </div>
-            </div>
           </div>
 
           {/* Footer */}

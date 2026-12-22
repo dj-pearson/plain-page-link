@@ -20,7 +20,6 @@ import {
   HeartHandshake,
   CreditCard,
   FileText,
-  KeyRound,
   LayoutDashboard,
   Link as LinkIcon,
   Palette,
@@ -110,12 +109,6 @@ export const SETTINGS_TOOLS: NavDestination[] = [
     href: '/dashboard/team',
     icon: Users,
     description: 'Invite colleagues and manage access',
-  },
-  {
-    label: 'API Keys',
-    href: '/dashboard/api-keys',
-    icon: KeyRound,
-    description: 'Keys for connecting other tools',
   },
   {
     label: 'Delete Account',
