@@ -11,7 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useContacts } from '@/hooks/useContacts';
-import { relationshipForLead, splitName } from '@/lib/leadToClient';
+import { clientFromLead } from '@/lib/leadToClient';
 import type { ContactMatchForLead } from '@/lib/pii';
 import type { Lead } from '@/types/lead';
 
@@ -60,18 +60,7 @@ export function useLeadClient(lead: Lead) {
   };
 
   /** Adds the lead's person as a new client. Refused by the plan's client limit. */
-  const createFromLead = () =>
-    orExisting(() =>
-      createContact.mutateAsync({
-        ...splitName(lead.name),
-        email: lead.email,
-        phone: lead.phone,
-        relationship: relationshipForLead(lead.lead_type),
-        source: lead.source ?? 'lead',
-        lead_id: lead.id,
-        notes: lead.message ?? null,
-      })
-    );
+  const createFromLead = () => orExisting(() => createContact.mutateAsync(clientFromLead(lead)));
 
   /** Links the lead to a client the agent already has. */
   const linkTo = (contactId: string) =>

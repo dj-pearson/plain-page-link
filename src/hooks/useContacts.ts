@@ -139,6 +139,8 @@ export interface ContactInput {
   notes?: string | null;
   touch_frequency_days?: number | null;
   lead_id?: string | null;
+  /** When the agent last spoke to them, if that is known as they are added. */
+  last_contacted_at?: string | null;
 }
 
 export interface KeyDateInput {
