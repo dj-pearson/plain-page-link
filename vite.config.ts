@@ -9,17 +9,12 @@ import { buildIdFromFileNames, stampServiceWorkerVersion } from './src/config/sw
 import { vendorChunkFor } from './src/config/vendor-chunks';
 // Cache bust: 2026-01-02 - Performance optimization
 
-// Bundle size baseline (2026-05-17, production build, minified, pre-gzip).
-// Budgets enforced by scripts/check-bundle-size.mjs in CI:
+// Bundle size budgets are enforced by scripts/check-bundle-size.mjs in CI:
 //   - app/route chunks: max 500 KB
 //   - *-vendor chunks:   max 600 KB
-// Largest chunks at baseline:
-//   three-vendor   820 KB  (lazy-loaded 3D; documented exception — only
-//                            loaded on hero sections, never on first paint)
-//   export-vendor  594 KB  (jspdf/html2canvas; lazy, under vendor budget)
-//   index          407 KB  (entry)
-//   charts-vendor  402 KB  (recharts; lazy, admin screens only since US-395)
-//   supabase       175 KB  | react-vendor 164 KB | animation-vendor 185 KB
+// It prints any chunk over budget and names the one documented exception
+// (three-vendor). It also holds which chunks may load on first paint. jspdf
+// loads only when someone exports a PDF (see src/config/vendor-chunks.ts).
 // ANALYZE=true `vite build` writes dist/stats.html and opens it.
 const ANALYZE = process.env.ANALYZE === 'true';
 
