@@ -12,6 +12,10 @@ const PATTERNS = [
   'MMM d, h:mm a',
   'yyyy-dd hh:mm',
   'MMM d, yyyy',
+  // The open house visitor list and its CSV (US-664).
+  'yyyy-MM-dd HH:mm',
+  'yyyy-MM-dd',
+  'EEE, MMM d, yyyy',
 ];
 
 /** Deterministic pseudo-random numbers, so a failure reproduces. */
@@ -57,7 +61,7 @@ describe('formatDate (US-574)', () => {
 
   it('refuses a token it does not implement instead of printing it', () => {
     expect(() => formatDate(new Date(2026, 0, 1), 'MMMM d')).toThrow(/unsupported token/);
-    expect(() => formatDate(new Date(2026, 0, 1), 'HH:mm')).toThrow(/unsupported token/);
+    expect(() => formatDate(new Date(2026, 0, 1), 'M/d')).toThrow(/unsupported token/);
     expect(() => formatDate(new Date(2026, 0, 1), 'Q')).toThrow(/unsupported token/);
   });
 });

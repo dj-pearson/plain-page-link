@@ -8,7 +8,6 @@
  * phone during the event.
  */
 import { LockedLeadDetails } from '@/components/leads/LockedLeadDetails';
-import { format } from 'date-fns';
 import { Link } from 'react-router-dom';
 import { Download, Loader2, Mail, Phone } from 'lucide-react';
 import {
@@ -20,6 +19,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { toCsv } from '@/lib/csv';
+import { formatDate } from '@/lib/dateFormat';
 import {
   formatOpenHouseAddress,
   useOpenHouseVisitors,
@@ -68,7 +68,7 @@ function exportVisitorsCsv(openHouse: OpenHouse, visitors: Lead[]): void {
       v.name ?? '',
       v.email ?? '',
       v.phone ?? '',
-      v.created_at ? format(new Date(v.created_at), 'yyyy-MM-dd HH:mm') : '',
+      v.created_at ? formatDate(new Date(v.created_at), 'yyyy-MM-dd HH:mm') : '',
       v.timeline ?? '',
       yesNo(v.preapproved),
       yesNo(a.hasAgent),
@@ -81,7 +81,7 @@ function exportVisitorsCsv(openHouse: OpenHouse, visitors: Lead[]): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `open-house-visitors-${format(new Date(openHouse.starts_at), 'yyyy-MM-dd')}.csv`;
+  a.download = `open-house-visitors-${formatDate(new Date(openHouse.starts_at), 'yyyy-MM-dd')}.csv`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -99,7 +99,7 @@ export function OpenHouseVisitorsDialog({ openHouse, onOpenChange }: OpenHouseVi
           <DialogTitle>Visitors</DialogTitle>
           <DialogDescription>
             {address}
-            {openHouse && ` · ${format(new Date(openHouse.starts_at), 'EEE, MMM d, yyyy')}`}
+            {openHouse && ` · ${formatDate(new Date(openHouse.starts_at), 'EEE, MMM d, yyyy')}`}
           </DialogDescription>
         </DialogHeader>
 
@@ -171,7 +171,7 @@ export function OpenHouseVisitorsDialog({ openHouse, onOpenChange }: OpenHouseVi
                     </Link>
                     {v.created_at && (
                       <time dateTime={v.created_at} className="shrink-0 text-sm text-gray-600">
-                        {format(new Date(v.created_at), 'h:mm a')}
+                        {formatDate(new Date(v.created_at), 'h:mm a')}
                       </time>
                     )}
                   </div>
