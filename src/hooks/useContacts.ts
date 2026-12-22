@@ -403,15 +403,17 @@ export function useContact(contactId: string | null | undefined) {
   });
 }
 
-/** Contacts whose stay-in-touch date is today or overdue, most overdue first. */
-export function useContactsDueForTouch(limit = 10) {
+/**
+ * Contacts whose stay-in-touch date is at or before `dueBy`, most overdue first.
+ * The caller works out the end of the agent's today (endOfAgentToday), so the
+ * Clients page does not load the time zone code it has no use for.
+ */
+export function useContactsDueForTouch(limit: number, dueBy: string) {
   const user = useAuthStore((s) => s.user);
   return useQuery({
-    queryKey: ['contacts-due', user?.id, limit],
+    queryKey: ['contacts-due', user?.id, limit, dueBy],
     queryFn: async () => {
       if (!user?.id) return [];
-      const endOfToday = new Date();
-      endOfToday.setHours(23, 59, 59, 999);
       const { data, error } = await supabase
         .from('contacts')
         .select(
@@ -419,7 +421,7 @@ export function useContactsDueForTouch(limit = 10) {
         )
         .eq('user_id', user.id)
         .not('next_touch_at', 'is', null)
-        .lte('next_touch_at', endOfToday.toISOString())
+        .lte('next_touch_at', dueBy)
         .order('next_touch_at', { ascending: true })
         .limit(limit);
       if (error) throw error;
