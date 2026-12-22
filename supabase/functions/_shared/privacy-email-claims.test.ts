@@ -10,6 +10,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { createElement } from 'react';
 import { render, within } from '@testing-library/react';
 import { HelmetProvider } from 'react-helmet-async';
 import { MemoryRouter } from 'react-router-dom';
@@ -18,7 +19,7 @@ import PrivacyPolicy from '@/pages/legal/PrivacyPolicy';
 import {
   unsubscribeFooterHtml,
   unsubscribeFooterText,
-} from '../supabase/functions/_shared/marketing-unsubscribe';
+} from './marketing-unsubscribe.ts';
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), 'utf8');
 
@@ -92,11 +93,7 @@ let policy: HTMLElement;
 beforeAll(() => {
   // A copy: the original is unmounted after the first test.
   policy = render(
-    <HelmetProvider>
-      <MemoryRouter>
-        <PrivacyPolicy />
-      </MemoryRouter>
-    </HelmetProvider>
+    createElement(HelmetProvider, null, createElement(MemoryRouter, null, createElement(PrivacyPolicy)))
   ).container.cloneNode(true) as HTMLElement;
 });
 

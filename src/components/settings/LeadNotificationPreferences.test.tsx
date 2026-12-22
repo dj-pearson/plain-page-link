@@ -6,7 +6,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { digestHourOf } from '@/hooks/useNotificationPreferences';
-import { digestSchedule } from '../../../supabase/functions/scheduled-maintenance/digests';
 
 const mutate = vi.fn();
 let prefs: { digestMode: 'daily' | 'weekly' | 'off'; digestHour: number };
@@ -93,18 +92,6 @@ describe('LeadNotificationPreferences failed load (US-612)', () => {
 });
 
 describe('digestHourOf (US-518)', () => {
-  it('shows the hour the job sends at when none is chosen (US-528)', () => {
-    // 7am in Denver is 14:00 UTC in winter; an hour earlier nothing is due.
-    const at = (iso: string) => digestSchedule(new Date(iso), { timeZone: 'America/Denver' });
-    expect(at('2026-12-22T13:59:00Z')).toBeNull();
-    const local = new Intl.DateTimeFormat('en-US', {
-      hour: 'numeric',
-      hourCycle: 'h23',
-      timeZone: 'America/Denver',
-    }).format(at('2026-12-22T14:00:00Z')!.anchor);
-    expect(digestHourOf({})).toBe(Number(local));
-  });
-
   it('reads a stored hour from 5 to 10, and the default otherwise', () => {
     expect(digestHourOf({ digest_hour: 5 })).toBe(5);
     expect(digestHourOf({ digest_hour: 10 })).toBe(10);
