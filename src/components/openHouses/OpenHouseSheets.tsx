@@ -4,7 +4,8 @@
  *
  * Real estate advertising, so both carry the agent's name, brokerage and
  * license number and the Equal Housing Opportunity mark, as the public page
- * does. The sign is type and vector shapes only, so a sign shop can enlarge it.
+ * does. The sign is type, vector shapes and HUD's print-size logo, so a sign shop
+ * can enlarge it.
  */
 import type { ReactNode } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -90,7 +91,7 @@ function AgentLine({ agent, large }: { agent: SheetAgent; large?: boolean }) {
 function EqualHousingLine() {
   return (
     <p className="mt-4 flex shrink-0 items-center gap-2 text-[13px] text-gray-700">
-      <EqualHousingMark className="h-8 w-8 text-gray-950" />
+      <EqualHousingMark loading="eager" className="h-12 w-12 p-0" />
       Equal Housing Opportunity
     </p>
   );
