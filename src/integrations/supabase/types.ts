@@ -10067,6 +10067,7 @@ export type Database = {
       lead_stats: {
         Args: {
           p_assignee?: string;
+          p_include_assigned?: boolean;
           p_lead_type?: string;
           p_search?: string;
           p_since?: string;

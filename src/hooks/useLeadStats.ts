@@ -17,6 +17,10 @@ import { useAuthStore } from '@/stores/useAuthStore';
  *
  * US-557: `leadType` and `search` narrow the counts the same way the list's
  * type filter and name search do. Blank or 'all' means no filter.
+ *
+ * US-546: `includeAssigned` also counts the leads another agent assigned to the
+ * caller, as the unfiltered Leads list shows them. Analytics leaves it off: its
+ * totals are the caller's own leads.
  */
 export interface LeadStats {
   total: number;
@@ -45,36 +49,52 @@ export function parseLeadStats(raw: unknown): LeadStats {
   };
 }
 
+/** The database has no lead_stats() taking p_include_assigned yet. */
+const NO_INCLUDE_ASSIGNED_CODES = new Set(['PGRST202', '42883']);
+
 export const useLeadStats = ({
   since,
   slaHours = 24,
   assignee = null,
   leadType = null,
   search = null,
+  includeAssigned = false,
 }: {
   since?: Date;
   slaHours?: number;
   assignee?: string | null;
   leadType?: string | null;
   search?: string | null;
+  includeAssigned?: boolean;
 } = {}) => {
   const user = useAuthStore((s) => s.user);
   const sinceIso = since ? since.toISOString().slice(0, 10) : null;
   const type = leadType && leadType !== 'all' ? leadType : null;
   const term = search?.trim() || null;
+  // An assignee filter already looks at both the caller's leads and those they hold.
+  const withAssigned = includeAssigned && !assignee;
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ['lead-stats', user?.id, sinceIso, slaHours, assignee, type, term],
+    queryKey: ['lead-stats', user?.id, sinceIso, slaHours, assignee, type, term, withAssigned],
     enabled: !!user?.id,
     staleTime: 60 * 1000,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('lead_stats', {
+      const args = {
         p_since: sinceIso ?? undefined,
         p_sla_hours: slaHours,
         p_assignee: assignee ?? undefined,
         p_lead_type: type ?? undefined,
         p_search: term ?? undefined,
-      });
+      };
+      let { data, error } = await supabase.rpc(
+        'lead_stats',
+        withAssigned ? { ...args, p_include_assigned: true } : args
+      );
+      // The app can go out before 20261223000546: count the caller's own leads,
+      // as the page did until then, rather than nothing.
+      if (error && withAssigned && NO_INCLUDE_ASSIGNED_CODES.has(error.code)) {
+        ({ data, error } = await supabase.rpc('lead_stats', args));
+      }
       if (error) throw error;
       return parseLeadStats(data);
     },

@@ -169,6 +169,8 @@ export default function Leads() {
     assignee: assignedToMe ? (user?.id ?? null) : assigneeFilter,
     leadType: typeFilter,
     search: searchQuery,
+    // US-546: the unfiltered list shows a teammate the leads assigned to them too.
+    includeAssigned: true,
   });
   const [needsAttentionOnly, setNeedsAttentionOnly] = useState(false);
 

@@ -3177,6 +3177,14 @@ check('lead_stats counts every lead the caller owns, and only those', () => {
     );
     const assigned = JSON.parse(assignedRaw);
     if (assigned.total !== 10) out.push(`an assignee's "assigned to me" counted ${assigned.total}, expected 10`);
+    // US-546: unfiltered, a teammate's list is their 7 plus the 10 they hold,
+    // but only when asked: Analytics counts their own.
+    const asOther = (args) =>
+      JSON.parse(q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${other}'; SELECT public.lead_stats(${args})::text;`)[0]);
+    if (asOther('').total !== 7) out.push(`a teammate's own count is ${asOther('').total}, expected 7`);
+    const listed = asOther('p_include_assigned => true');
+    if (listed.total !== 17) out.push(`p_include_assigned counted ${listed.total}, expected 17`);
+    if (asMe('p_include_assigned => true').total !== 120) out.push('p_include_assigned changed the owner\'s own count');
     // US-557: the type filter and the name search narrow the counts too.
     // Names run L1..L120, so 'l11' (case-insensitive) matches L11 and L110-L119.
     q(`UPDATE public.leads SET lead_type = 'seller'
