@@ -734,6 +734,14 @@ Close and reopen a deal only through `close_deal()` / `reopen_deal()` (US-707,
 `home_anniversary` key date (`contact_key_dates.deal_id`), the sold listing
 (sell side only) and the review task. Calling `close_deal` on a closed deal
 corrects it and adds nothing. `before_close` is what reopening restores.
+
+**listing_private_prices** — a final sale price the agent hides (US-747). A row
+means hidden: while the listing is sold, `listings.price` is `''` and the number
+is only here, readable by its owner. Visitors read `listings` directly, so never
+copy it back onto the row or into anything public. Written by
+`set_listing_price_private()`, `close_deal(p_show_price)` and the trigger
+`keep_sale_price_private`; `useListings` puts the price back for the dashboard
+and sets `price_private`.
 **lead_activities** holds tasks for deals too: such a row has `deal_id` and a
 NULL `lead_id`, and only the deal's owner sees it. `deal_task` names an automatic
 one (`review_request`, one per deal, replaced or removed by a correction or a

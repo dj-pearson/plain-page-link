@@ -3855,6 +3855,48 @@ export type Database = {
           },
         ];
       };
+      listing_private_prices: {
+        Row: {
+          asking_price: string | null;
+          created_at: string;
+          id: string;
+          listing_id: string;
+          price: string;
+          user_id: string;
+        };
+        Insert: {
+          asking_price?: string | null;
+          created_at?: string;
+          id?: string;
+          listing_id: string;
+          price: string;
+          user_id: string;
+        };
+        Update: {
+          asking_price?: string | null;
+          created_at?: string;
+          id?: string;
+          listing_id?: string;
+          price?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'listing_private_prices_listing_id_fkey';
+            columns: ['listing_id'];
+            isOneToOne: true;
+            referencedRelation: 'listings';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'listing_private_prices_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       listings: {
         Row: {
           address: string;
@@ -10009,6 +10051,7 @@ export type Database = {
           p_listing_id?: string;
           p_mark_listing_sold?: boolean;
           p_property_address: string;
+          p_show_price?: boolean;
           p_time_zone?: string;
         };
         Returns: Json;
@@ -10546,6 +10589,10 @@ export type Database = {
       };
       revoke_user_session: {
         Args: { p_reason?: string; p_session_id: string; p_user_id: string };
+        Returns: boolean;
+      };
+      set_listing_price_private: {
+        Args: { p_listing_id: string; p_private: boolean };
         Returns: boolean;
       };
       stop_ended_workflow_runs: {

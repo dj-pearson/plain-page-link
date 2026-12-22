@@ -175,7 +175,7 @@ export function CreateSocialPostDialog() {
                 <SelectContent>
                   {listings.map((listing: any) => (
                     <SelectItem key={listing.id} value={listing.id}>
-                      {listing.address} - {listing.price}
+                      {[listing.address, listing.price].filter(Boolean).join(' - ')}
                     </SelectItem>
                   ))}
                 </SelectContent>
