@@ -7,13 +7,28 @@ non-recursive glob, so this directory is skipped the same way `archive/` is.
 Move a file up one level to `supabase/migrations/` only when the note at the
 top of it says its precondition is met.
 
-## 20260901000002_require_aal2_for_mfa_users.sql — US-085
+## 20260901000002_require_aal2_for_mfa_users.sql — US-085, US-729
 
-Requires an `aal2` token for MFA-enrolled users on `leads` and the two
-subscription tables. This is the part of US-085 that makes the second factor
-actually enforce something, and it is also the part that can lock people out,
-because **an aal1 token is all a user has until the client-side native MFA
-flow is live and they have re-enrolled.**
+Requires an `aal2` token for MFA-enrolled users on every table that holds
+clients' details (leads, clients, key dates, interactions, deals, client email,
+workflow runs) and on the two subscription tables. An agent who never turned on
+two-step sign-in is not affected. This is the part of US-085 that makes the
+second factor actually enforce something, and it is also the part that can lock
+people out, because **an aal1 token is all a user has until the client-side
+native MFA flow is live and they have re-enrolled.**
+
+It adds one restrictive policy per table and leaves the existing policies alone.
+`npm run verify:schema` applies it inside a transaction it rolls back, proves
+what each kind of agent can read, and fails when a new table of clients' details
+is not in it.
+
+To undo it, drop the policies named `Second factor completed…`.
+
+What it does not cover: edge functions that read with the service role after
+checking only that the caller is signed in. `gdpr-export` returns an agent's
+whole account and `pii-crypto` decrypts contact details, and neither looks at
+the token's `aal`. They need the same rule before two-step sign-in can be said to
+protect clients' details.
 
 Apply it only once all of the following hold:
 
