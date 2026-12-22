@@ -205,7 +205,7 @@ export function QuickStatusDashboard({
 
       {/* Bulk Actions Bar */}
       {selectedListings.size > 0 && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 flex items-center justify-between">
+        <div className="bg-brand-50 border border-brand-200 rounded-lg p-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <span className="font-semibold">{selectedListings.size} selected</span>
             <Button variant="ghost" size="sm" onClick={selectAll}>
@@ -287,7 +287,7 @@ function StatsCard({ label, count, active, onClick, color, alert }: StatsCardPro
   const colors = {
     green: 'text-green-600 bg-green-50 border-green-200',
     yellow: 'text-yellow-600 bg-yellow-50 border-yellow-200',
-    blue: 'text-blue-600 bg-blue-50 border-blue-200',
+    blue: 'text-brand-600 bg-brand-50 border-brand-200',
     orange: 'text-orange-600 bg-orange-50 border-orange-200',
   };
 

@@ -73,7 +73,7 @@ export function LeadsTable({ leads, onLeadClick }: LeadsTableProps) {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'new':
-        return 'bg-blue-100 text-blue-800';
+        return 'bg-brand-100 text-brand-800';
       case 'contacted':
         return 'bg-yellow-100 text-yellow-800';
       case 'qualified':
@@ -81,7 +81,7 @@ export function LeadsTable({ leads, onLeadClick }: LeadsTableProps) {
       case 'nurturing':
         return 'bg-amber-100 text-amber-800';
       case 'converted':
-        return 'bg-purple-100 text-purple-800';
+        return 'bg-brand-100 text-brand-800';
       case 'closed':
         return 'bg-emerald-100 text-emerald-800';
       case 'lost':
@@ -190,7 +190,7 @@ export function LeadsTable({ leads, onLeadClick }: LeadsTableProps) {
                         <div className="flex flex-col gap-1 text-sm">
                           <a
                             href={`mailto:${lead.email}`}
-                            className="flex items-center text-blue-600 hover:underline"
+                            className="flex items-center text-brand-600 hover:underline"
                             onClick={(e) => e.stopPropagation()}
                           >
                             <Mail className="w-3 h-3 mr-1" />
@@ -199,7 +199,7 @@ export function LeadsTable({ leads, onLeadClick }: LeadsTableProps) {
                           {lead.phone && (
                             <a
                               href={`tel:${lead.phone}`}
-                              className="flex items-center text-blue-600 hover:underline"
+                              className="flex items-center text-brand-600 hover:underline"
                               onClick={(e) => e.stopPropagation()}
                             >
                               <Phone className="w-3 h-3 mr-1" />

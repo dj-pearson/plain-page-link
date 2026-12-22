@@ -2,7 +2,7 @@
  * The Instagram Bio Analyzer drip, emails 2-7 (US-415).
  *
  * send-bio-analyzer-email writes the subjects into instagram_bio_email_sequences
- * when a visitor captures their results; send-scheduled-bio-emails sends the
+ * when a visitor captures their results; scheduled-maintenance sends the
  * emails. The subjects used to be typed out in both functions, and the copy
  * lived in the sender. What it said, before this file:
  *
@@ -74,7 +74,7 @@ function paragraphs(text: string): string {
 }
 
 function link(href: string, label: string): string {
-  return `<p><a href="${href}" style="display:inline-block;background:#6d28d9;color:#ffffff;padding:12px 24px;border-radius:12px;text-decoration:none;font-weight:600;">${label}</a></p>`;
+  return `<p><a href="${href}" style="display:inline-block;background:#0b5a3c;color:#ffffff;padding:12px 24px;border-radius:12px;text-decoration:none;font-weight:600;">${label}</a></p>`;
 }
 
 /**

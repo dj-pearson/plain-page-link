@@ -277,7 +277,7 @@ async function renderRoute(
     // did exactly that the moment they hydrated. A non-zero count names a page
     // that is still reading its own host.
     const rewrites = result.html.split(PREVIEW_ORIGIN).length - 1;
-    const html = result.html.split(PREVIEW_ORIGIN).join(SITE_ORIGIN);
+    const html = await inlineEqualHousingLogo(result.html.split(PREVIEW_ORIGIN).join(SITE_ORIGIN));
     if (html.includes('127.0.0.1') || html.includes('localhost')) {
       problems.push('a preview-server URL survived into the output');
     }
@@ -286,6 +286,23 @@ async function renderRoute(
   } finally {
     page.off('pageerror', onPageError);
   }
+}
+
+/**
+ * The Equal Housing logo, carried inside the saved page. As a file it was
+ * fetched twice: React replaces the saved page while the browser is still
+ * fetching the first copy, which cancels it, and the new one asks again
+ * (route-weight failed on it, on and off). It is 7 KB, and the bytes are HUD's.
+ */
+async function inlineEqualHousingLogo(html: string): Promise<string> {
+  const src = /src="(?:[^"]*)(\/assets\/equal-housing-opportunity-[\w-]+\.png)"/;
+  const file = src.exec(html)?.[1];
+  if (!file) return html;
+  const bytes = await readFile(join(DIST, file));
+  return html.replace(
+    new RegExp(src.source, 'g'),
+    `src="data:image/png;base64,${bytes.toString('base64')}"`
+  );
 }
 
 /**
@@ -395,11 +412,7 @@ async function interceptArticleAuthors(
   const authors = authorsById(articles);
   await context.route('**/rest/v1/profiles*', async (route) => {
     const request = route.request();
-    const rows = answerAuthorLookup(
-      request.method(),
-      new URL(request.url()).searchParams,
-      authors
-    );
+    const rows = answerAuthorLookup(request.method(), new URL(request.url()).searchParams, authors);
     if (!rows) return route.fallback();
 
     return route.fulfill({

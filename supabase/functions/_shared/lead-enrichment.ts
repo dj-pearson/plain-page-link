@@ -8,6 +8,7 @@
  */
 import { sanitizeString, validateStringLength } from './validation.ts';
 import { appendVisitorMessage } from './lead-repeat.ts';
+import { heardFromSource } from './leadFormSchema.ts';
 
 export const ENRICH_TOKEN_TTL_MINUTES = 30;
 export const ENRICH_TOKEN_RE = /^[0-9a-f]{64}$/;
@@ -74,7 +75,18 @@ export function buildEnrichment(raw: Record<string, unknown>): EnrichmentUpdate 
 export interface EnrichTarget {
   message: string | null;
   form_data: Record<string, unknown> | null;
+  source?: string | null;
+  price_range?: string | null;
+  timeline?: string | null;
+  property_address?: string | null;
+  preapproved?: boolean | null;
 }
+
+/**
+ * Sources that only name the form the visitor used. Anything else says where
+ * the lead really came from, and an answer does not replace it (US-731).
+ */
+const FORM_SOURCES = new Set(['', 'website', 'profile', 'profile_page', 'contact_form']);
 
 /**
  * The columns step two writes onto the lead (updated_at and the token reset
@@ -97,5 +109,35 @@ export function enrichmentUpdate(target: EnrichTarget, enrichment: EnrichmentUpd
     const { message, isNew } = appendVisitorMessage(target.message, incomingMessage);
     if (isNew) update.message = message;
   }
+  // The utm_* columns and referrer_url are never step two's to touch: what was
+  // tracked stays beside what the visitor said.
+  const heardFrom = heardFromSource(enrichment.formData.heardFrom);
+  if (heardFrom && FORM_SOURCES.has(target.source ?? '')) update.source = heardFrom;
   return update;
+}
+
+/** describeLeadAnswers' name for what a column holds. */
+const ANSWER_KEY: Record<string, string> = {
+  price_range: 'priceRange',
+  timeline: 'timeline',
+  property_address: 'property_address',
+  preapproved: 'preApproved',
+  message: 'message',
+};
+
+/**
+ * The answers this update really adds to the lead (US-418), by the names the
+ * agent's email knows them by. Empty when step two only repeated step one, and
+ * then there is nothing to email about.
+ */
+export function addedAnswers(target: EnrichTarget, update: Record<string, unknown>): string[] {
+  const added = new Set<string>();
+  for (const [column, key] of Object.entries(ANSWER_KEY)) {
+    if (column in update && update[column] !== (target[column as keyof EnrichTarget] ?? null)) added.add(key);
+  }
+  const before = target.form_data ?? {};
+  for (const [key, value] of Object.entries((update.form_data ?? {}) as Record<string, unknown>)) {
+    if (value !== before[key]) added.add(key === 'preApprovalStatus' ? 'preApproved' : key);
+  }
+  return [...added];
 }

@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, waitFor, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const h = vi.hoisted(() => ({
@@ -115,11 +115,16 @@ describe('open house print page', () => {
     expect(screen.getByText(/Your profile has no license number/)).toBeInTheDocument();
   });
 
-  it('prints from the button', async () => {
+  it('prints from the button, once the Equal Housing logo has loaded (US-746)', async () => {
     window.print = vi.fn();
     show();
     await userEvent.click(screen.getByRole('button', { name: 'Print flyer' }));
-    expect(window.print).toHaveBeenCalledTimes(1);
+    expect(window.print).not.toHaveBeenCalled();
+    const mark = sheet().getByRole('img', { name: 'Equal Housing Opportunity' });
+    // A lazy picture can be missing from the paper.
+    expect(mark).toHaveAttribute('loading', 'eager');
+    fireEvent.load(mark);
+    await waitFor(() => expect(window.print).toHaveBeenCalledTimes(1));
   });
 
   it('will not print one that was cancelled', () => {

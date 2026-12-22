@@ -34,9 +34,7 @@ export function ThemeCard({ theme, isSelected, onSelect, onPreview }: ThemeCardP
           style={{ backgroundColor: theme.colors.background }}
         >
           {/* Show sparkle effect for 3D themes */}
-          {theme.has3D && (
-            <div className="absolute inset-0 bg-gradient-to-br from-teal-500/10 via-transparent to-teal-500/10 animate-pulse" />
-          )}
+          {theme.has3D && <div className="absolute inset-0 bg-brand-600/10 animate-pulse" />}
 
           <div className="flex items-start gap-2 mb-3 relative z-10">
             <div
@@ -96,10 +94,7 @@ export function ThemeCard({ theme, isSelected, onSelect, onPreview }: ThemeCardP
                 </Badge>
               )}
               {theme.has3D && (
-                <Badge
-                  variant="outline"
-                  className="text-xs bg-gradient-to-r from-teal-500 to-teal-500 text-white border-0"
-                >
+                <Badge variant="outline" className="text-xs bg-brand-600 text-white border-0">
                   3D
                 </Badge>
               )}

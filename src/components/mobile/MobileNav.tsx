@@ -156,7 +156,7 @@ export function MobileNav() {
               className="flex items-center gap-3 px-3 py-3 rounded-lg text-gray-700 hover:bg-gray-100 transition-colors min-h-[44px]"
               onClick={() => setIsMenuOpen(false)}
             >
-              <ExternalLink className="h-5 w-5 text-blue-600 flex-shrink-0" />
+              <ExternalLink className="h-5 w-5 text-brand-600 flex-shrink-0" />
               <div className="flex-1">
                 <span className="font-medium text-sm">View My Public Profile</span>
                 <p className="text-xs text-gray-500">See how visitors see your page</p>
@@ -173,7 +173,7 @@ export function MobileNav() {
                   className={cn(
                     'flex items-center gap-3 px-3 py-3 rounded-lg transition-colors w-full text-left min-h-[44px]',
                     isActive('/admin')
-                      ? 'bg-blue-50 text-blue-600 font-medium'
+                      ? 'bg-primary font-bold text-primary-foreground'
                       : 'text-gray-600 hover:bg-gray-50'
                   )}
                 >
@@ -201,7 +201,7 @@ export function MobileNav() {
                   className={cn(
                     'flex items-center gap-3 px-3 py-3 rounded-lg transition-colors w-full text-left min-h-[44px]',
                     itemActive
-                      ? 'bg-blue-50 text-blue-600 font-medium'
+                      ? 'bg-primary font-bold text-primary-foreground'
                       : 'text-gray-600 hover:bg-gray-50'
                   )}
                 >

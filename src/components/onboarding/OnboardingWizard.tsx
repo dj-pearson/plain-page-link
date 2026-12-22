@@ -14,12 +14,14 @@ import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import type { TablesInsert } from '@/integrations/supabase/types';
 import { recordFirstLinkCopied } from '@/lib/activation';
+import { STREET_SIGN_THEME_ID } from '@/lib/profileLook';
 import {
   detectBrowserTimeZone,
   isValidTimeZone,
   listTimeZones,
   timeZoneLabel,
 } from '@/lib/timeZone';
+import { SETUP_TIPS_WORDING } from '../../../supabase/functions/_shared/setup-tips-consent';
 
 /**
  * OnboardingWizard Component
@@ -45,6 +47,12 @@ interface OnboardingTemplate {
 // labels are kept; only the ids are corrected.
 export const ONBOARDING_TEMPLATES = [
   {
+    id: STREET_SIGN_THEME_ID,
+    name: 'Street Sign',
+    description: 'Bold & easy to read',
+    colors: ['#0b5a3c', '#ffffff'],
+  },
+  {
     id: 'luxe',
     name: 'Luxury',
     description: 'High-end properties',
@@ -69,6 +77,24 @@ export const ONBOARDING_TEMPLATES = [
     colors: ['#7c3aed', '#a855f7'],
   },
 ];
+
+/** The first day an account starts with Street Sign. */
+const STREET_SIGN_SINCE = Date.parse('2026-12-23T00:00:00Z');
+
+/**
+ * The card already chosen when the wizard opens: Street Sign for a new account
+ * and nothing for one that was here before, so an agent who comes back to an
+ * unfinished setup keeps the page they had (US-161). By date as well as by the
+ * stored theme, for a database that does not have the new default yet.
+ */
+export function initialTemplate(
+  profile?: { theme?: string | null; created_at?: string | null } | null
+): string | null {
+  if (profile?.theme === STREET_SIGN_THEME_ID) return STREET_SIGN_THEME_ID;
+  if (profile?.theme && profile.theme !== 'default') return null;
+  const created = Date.parse(profile?.created_at ?? '');
+  return created >= STREET_SIGN_SINCE ? STREET_SIGN_THEME_ID : null;
+}
 
 interface ProfileBasics {
   photo: File | null;
@@ -111,6 +137,8 @@ export interface OnboardingWizardData {
   profileBasics: ProfileBasics;
   firstListing: FirstListing;
   importOption: 'scratch' | 'linktree' | null;
+  /** US-745: ticked the box for setup emails. Never ticked for them. */
+  setupTips: boolean;
 }
 
 /**
@@ -177,12 +205,16 @@ interface OnboardingWizardProps {
   onFinish: () => void;
   /** True while onComplete is in flight; the page draws the overlay. */
   isSaving?: boolean;
+  /** Show the setup-emails box: this agent's signup had no form to ask on (US-745). */
+  askSetupTips?: boolean;
   /** Why the last save failed, shown inline next to the button that retries it. */
   saveError?: string | null;
   userProfile?: {
     full_name?: string | null;
     username?: string | null;
     timezone?: string | null;
+    theme?: string | null;
+    created_at?: string | null;
   } | null;
 }
 
@@ -191,6 +223,7 @@ export function OnboardingWizard({
   onFinish,
   isSaving = false,
   saveError = null,
+  askSetupTips = false,
   userProfile,
 }: OnboardingWizardProps) {
   const [currentStep, setCurrentStep] = useState(1);
@@ -198,7 +231,7 @@ export function OnboardingWizard({
   // "Your Profile is Live!" and offer Copy Link before anything was saved.
   const [saved, setSaved] = useState(false);
   const [wizardData, setWizardData] = useState<OnboardingWizardData>({
-    templateChoice: null as string | null,
+    templateChoice: initialTemplate(userProfile),
     profileBasics: {
       photo: null as File | null,
       photoPreview: null as string | null,
@@ -222,6 +255,7 @@ export function OnboardingWizard({
       status: 'active' as 'active' | 'sold',
     },
     importOption: null as 'scratch' | 'linktree' | null,
+    setupTips: false,
   });
 
   const totalSteps = 5;
@@ -306,7 +340,7 @@ export function OnboardingWizard({
                 key={step.number}
                 className={`flex items-center gap-2 ${
                   step.number === currentStep
-                    ? 'text-blue-600 font-semibold'
+                    ? 'text-brand-600 font-semibold'
                     : step.number < currentStep
                       ? 'text-green-700'
                       : 'text-gray-600'
@@ -320,7 +354,7 @@ export function OnboardingWizard({
                   <div
                     className={`w-8 h-8 rounded-full flex items-center justify-center ${
                       step.number === currentStep
-                        ? 'bg-blue-600 text-white'
+                        ? 'bg-brand-600 text-white'
                         : 'bg-gray-200 text-gray-700'
                     }`}
                   >
@@ -344,10 +378,23 @@ export function OnboardingWizard({
           )}
 
           {currentStep === 2 && (
-            <StepProfileBasics
-              data={wizardData.profileBasics}
-              onChange={(data) => setWizardData({ ...wizardData, profileBasics: data })}
-            />
+            <>
+              <StepProfileBasics
+                data={wizardData.profileBasics}
+                onChange={(data) => setWizardData({ ...wizardData, profileBasics: data })}
+              />
+              {askSetupTips && (
+                <label className="mt-6 flex min-h-[44px] cursor-pointer items-start gap-3 text-sm text-gray-700">
+                  <input
+                    type="checkbox"
+                    checked={wizardData.setupTips}
+                    onChange={(e) => setWizardData({ ...wizardData, setupTips: e.target.checked })}
+                    className="mt-1 flex-shrink-0 rounded border-gray-300"
+                  />
+                  <span>{SETUP_TIPS_WORDING} (Optional)</span>
+                </label>
+              )}
+            </>
           )}
 
           {currentStep === 3 && (
@@ -396,7 +443,7 @@ export function OnboardingWizard({
             Back
           </Button>
           <div className="hidden sm:block text-sm text-gray-600">
-            Step {currentStep} of {totalSteps} • ~{10 - currentStep * 2} min remaining
+            Step {currentStep} of {totalSteps}
           </div>
           <Button
             onClick={handleNext}
@@ -434,23 +481,26 @@ function StepChooseTemplate({
       <p className="text-gray-600 mb-6">
         Select a template to match your brand. You can customize it later.
       </p>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {templates.map((template) => (
           <button
             key={template.id}
+            type="button"
+            aria-pressed={selected === template.id}
             onClick={() => onSelect(template.id)}
             className={`p-4 rounded-xl border-2 transition-all ${
               selected === template.id
-                ? 'border-blue-600 bg-blue-50'
+                ? 'border-brand-600 bg-brand-50'
                 : 'border-gray-200 hover:border-gray-300'
             }`}
           >
             <div
-              className="w-full h-24 rounded-lg mb-3"
-              style={{
-                background: `linear-gradient(135deg, ${template.colors[0]}, ${template.colors[1]})`,
-              }}
-            />
+              className="mb-3 flex h-24 w-full flex-col overflow-hidden rounded-lg border border-gray-200"
+              aria-hidden="true"
+            >
+              <span className="flex-1" style={{ background: template.colors[0] }} />
+              <span className="h-8" style={{ background: template.colors[1] }} />
+            </div>
             <div className="font-semibold text-sm">{template.name}</div>
             <div className="text-xs text-gray-500">{template.description}</div>
           </button>
@@ -542,7 +592,7 @@ function StepProfileBasics({
               value={data.fullName}
               onChange={(e) => onChange({ ...data, fullName: e.target.value })}
               placeholder="Sarah Johnson"
-              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-brand-500"
               required
             />
           </div>
@@ -556,7 +606,7 @@ function StepProfileBasics({
               value={data.title}
               onChange={(e) => onChange({ ...data, title: e.target.value })}
               placeholder="Luxury Home Specialist"
-              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-brand-500"
               required
             />
           </div>
@@ -571,7 +621,7 @@ function StepProfileBasics({
             value={data.bio}
             onChange={(e) => onChange({ ...data, bio: e.target.value })}
             placeholder="Helping families find their dream homes..."
-            className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 h-24 resize-none"
+            className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-brand-500 h-24 resize-none"
           />
         </div>
 
@@ -586,7 +636,7 @@ function StepProfileBasics({
               value={data.phone}
               onChange={(e) => onChange({ ...data, phone: e.target.value })}
               placeholder="(555) 123-4567"
-              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-brand-500"
             />
           </div>
           <div>
@@ -599,7 +649,7 @@ function StepProfileBasics({
               value={data.location}
               onChange={(e) => onChange({ ...data, location: e.target.value })}
               placeholder="Austin, TX"
-              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-brand-500"
             />
           </div>
         </div>
@@ -613,7 +663,7 @@ function StepProfileBasics({
             value={data.timeZone}
             onChange={(e) => onChange({ ...data, timeZone: e.target.value })}
             aria-describedby="onboarding-timezone-hint"
-            className="w-full min-h-[44px] px-4 py-2 border rounded-lg bg-white focus:ring-2 focus:ring-blue-500"
+            className="w-full min-h-[44px] px-4 py-2 border rounded-lg bg-white focus:ring-2 focus:ring-brand-500"
           >
             {data.timeZone === '' && <option value="">Choose your time zone</option>}
             {zones.map((zone) => (
@@ -702,7 +752,7 @@ function StepFirstListing({
             value={data.address}
             onChange={(e) => onChange({ ...data, address: e.target.value })}
             placeholder="123 Main St"
-            className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+            className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-brand-500"
           />
         </div>
 
@@ -718,7 +768,7 @@ function StepFirstListing({
               value={data.city}
               onChange={(e) => onChange({ ...data, city: e.target.value })}
               placeholder="Austin"
-              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-brand-500"
             />
           </div>
           <div>
@@ -732,7 +782,7 @@ function StepFirstListing({
               value={data.state}
               onChange={(e) => onChange({ ...data, state: e.target.value })}
               placeholder="TX"
-              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-brand-500"
             />
           </div>
           <div>
@@ -747,7 +797,7 @@ function StepFirstListing({
               value={data.zip}
               onChange={(e) => onChange({ ...data, zip: e.target.value })}
               placeholder="78701"
-              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-brand-500"
             />
           </div>
         </div>
@@ -764,7 +814,7 @@ function StepFirstListing({
               value={data.price}
               onChange={(e) => onChange({ ...data, price: e.target.value })}
               placeholder="$750,000"
-              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-brand-500"
             />
           </div>
           <div>
@@ -777,7 +827,7 @@ function StepFirstListing({
               value={data.beds}
               onChange={(e) => onChange({ ...data, beds: e.target.value })}
               placeholder="3"
-              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-brand-500"
             />
           </div>
           <div>
@@ -790,7 +840,7 @@ function StepFirstListing({
               value={data.baths}
               onChange={(e) => onChange({ ...data, baths: e.target.value })}
               placeholder="2"
-              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-brand-500"
             />
           </div>
         </div>
@@ -803,7 +853,7 @@ function StepFirstListing({
                 type="radio"
                 checked={data.status === 'active'}
                 onChange={() => onChange({ ...data, status: 'active' })}
-                className="text-blue-600"
+                className="text-brand-600"
               />
               <span>Active Listing</span>
             </label>
@@ -812,7 +862,7 @@ function StepFirstListing({
                 type="radio"
                 checked={data.status === 'sold'}
                 onChange={() => onChange({ ...data, status: 'sold' })}
-                className="text-blue-600"
+                className="text-brand-600"
               />
               <span>Sold Property</span>
             </label>
@@ -830,7 +880,7 @@ function StepPreview({ wizardData }: { wizardData: OnboardingWizardData }) {
       <p className="text-gray-600 mb-6">
         Here&apos;s how your profile will look. You can edit everything later.
       </p>
-      <div className="bg-gradient-to-br from-gray-50 to-gray-100 rounded-xl p-8 border border-gray-200">
+      <div className="bg-gray-50 rounded-xl p-8 border border-gray-200">
         {/* Mock Profile Preview */}
         <div className="bg-white rounded-xl shadow-lg p-6 max-w-md mx-auto">
           <div className="flex flex-col items-center mb-6">
@@ -866,7 +916,7 @@ function StepPreview({ wizardData }: { wizardData: OnboardingWizardData }) {
                 className="w-full h-48 object-cover"
               />
               <div className="p-4">
-                <div className="font-semibold text-lg text-blue-600 mb-1">
+                <div className="font-semibold text-lg text-brand-600 mb-1">
                   {wizardData.firstListing.price || '$XXX,XXX'}
                 </div>
                 <div className="text-sm text-gray-700 mb-2">
@@ -919,7 +969,7 @@ function StepShare({ username, saved }: { username: string; saved: boolean }) {
 
       <div className="bg-muted rounded-xl p-6 mb-6">
         <div className="text-sm text-gray-600 mb-2">Your AgentBio Link</div>
-        <div className="text-2xl font-bold text-blue-600 mb-4 break-all">{profileUrl}</div>
+        <div className="text-2xl font-bold text-brand-600 mb-4 break-all">{profileUrl}</div>
         <Button onClick={handleCopy} size="lg" className="mb-4" disabled={!saved}>
           {copied ? 'Copied!' : 'Copy Link'}
         </Button>
@@ -928,7 +978,7 @@ function StepShare({ username, saved }: { username: string; saved: boolean }) {
       <div className="space-y-3 text-left max-w-md mx-auto">
         <h3 className="font-semibold text-center mb-4">Next Steps:</h3>
         <div className="flex items-start gap-3">
-          <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
+          <div className="w-6 h-6 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0">
             1
           </div>
           <div>
@@ -939,7 +989,7 @@ function StepShare({ username, saved }: { username: string; saved: boolean }) {
           </div>
         </div>
         <div className="flex items-start gap-3">
-          <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
+          <div className="w-6 h-6 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0">
             2
           </div>
           <div>
@@ -950,7 +1000,7 @@ function StepShare({ username, saved }: { username: string; saved: boolean }) {
           </div>
         </div>
         <div className="flex items-start gap-3">
-          <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
+          <div className="w-6 h-6 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0">
             3
           </div>
           <div>

@@ -57,8 +57,8 @@ function goodPage(
 <meta data-rh="true" name="description" content="${description}" />
 <link data-rh="true" rel="canonical" href="${ORIGIN}${route === '/' ? '/' : route}" />
 <meta data-rh="true" property="og:image" content="${ORIGIN}/Cover.png" />
-<meta data-rh="true" property="og:image:width" content="1536" />
-<meta data-rh="true" property="og:image:height" content="1024" />
+<meta data-rh="true" property="og:image:width" content="1200" />
+<meta data-rh="true" property="og:image:height" content="630" />
 </head><body><div id="root">${body}</div><script src="/assets/index.js"></script></body></html>`,
   };
 }
@@ -348,7 +348,7 @@ describe('BreadcrumbList', () => {
  * Proof that the US-174 image rules have teeth.
  *
  * All 58 pages declared og:image:width 1200 and og:image:height 630 beside a
- * Cover.png that is 1536x1024, and ArticleSEO asserted the same pair for
+ * Cover.png that was then 1536x1024, and ArticleSEO asserted the same pair for
  * whatever featured_image_url an article carried — inside BlogPosting JSON-LD,
  * where Google reads it to decide large-image rich-result eligibility. Nothing
  * compared the markup to the file, because one is HTML and the other is a PNG.
@@ -367,13 +367,13 @@ describe('image dimensions', () => {
 
   const problemsFor = (html: string) => auditStructuredData('/x', html).map((p) => p.problem);
 
-  it('rejects the 1200x630 every page declared for a 1536x1024 file', () => {
-    const problems = problemsFor(page(ogTags('https://agentbio.net/Cover.png', 1200, 630)));
-    expect(problems).toContain('og:image is 1536x1024 but the tags declare 1200x630');
+  it('rejects a size that is not the size of the file', () => {
+    const problems = problemsFor(page(ogTags('https://agentbio.net/Cover.png', 1536, 1024)));
+    expect(problems).toContain('og:image is 1200x630 but the tags declare 1536x1024');
   });
 
   it('accepts the real size', () => {
-    expect(problemsFor(page(ogTags('https://agentbio.net/Cover.png', 1536, 1024)))).toEqual([]);
+    expect(problemsFor(page(ogTags('https://agentbio.net/Cover.png', 1200, 630)))).toEqual([]);
   });
 
   it('accepts an image with no dimensions declared at all', () => {
@@ -393,7 +393,7 @@ describe('image dimensions', () => {
 
   it('rejects the BlogPosting ImageObject asserting a size for an article upload', () => {
     const problems = problemsFor(
-      page(ogTags('https://agentbio.net/Cover.png', 1536, 1024), [
+      page(ogTags('https://agentbio.net/Cover.png', 1200, 630), [
         {
           '@context': 'https://schema.org',
           '@type': 'BlogPosting',
@@ -413,7 +413,7 @@ describe('image dimensions', () => {
   it('accepts an ImageObject that only states the url', () => {
     expect(
       problemsFor(
-        page(ogTags('https://agentbio.net/Cover.png', 1536, 1024), [
+        page(ogTags('https://agentbio.net/Cover.png', 1200, 630), [
           {
             '@context': 'https://schema.org',
             '@type': 'BlogPosting',
@@ -427,12 +427,12 @@ describe('image dimensions', () => {
 
   it('rejects one dimension without the other', () => {
     const problems = problemsFor(
-      page(ogTags('https://agentbio.net/Cover.png', 1536, 1024), [
+      page(ogTags('https://agentbio.net/Cover.png', 1200, 630), [
         {
           '@context': 'https://schema.org',
           '@type': 'BlogPosting',
           headline: 'x',
-          image: { '@type': 'ImageObject', url: 'https://agentbio.net/Cover.png', width: 1536 },
+          image: { '@type': 'ImageObject', url: 'https://agentbio.net/Cover.png', width: 1200 },
         },
       ])
     );

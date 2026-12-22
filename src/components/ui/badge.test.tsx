@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { renderWithProviders, screen } from '@/test/test-utils';
+import { contrast, look } from '@/test/palette';
 import { Badge, badgeVariants } from './badge';
 
 describe('Badge', () => {
@@ -25,7 +26,8 @@ describe('Badge', () => {
    * detector only flagged one of the three, because it looks for grey on
    * colour and says nothing about white on colour.
    *
-   * Tailwind's palette is a fixed table, so the pairing can be checked here
+   * Both palettes are checked: the app's own (US-161), and Tailwind's, which an
+   * agent's page on an older theme still has. Tailwind's is a fixed table, so the pairing can be checked here
    * instead of being eyeballed once and drifting afterwards. If a variant's
    * shade changes, this fails rather than the contrast quietly regressing.
    */
@@ -68,6 +70,7 @@ describe('Badge', () => {
       ['outline', 'gray-900', 'white'],
     ])('%s clears WCAG AA for normal text', (_variant, fg, bg) => {
       expect(ratio(TAILWIND[fg], TAILWIND[bg])).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(look(fg), look(bg))).toBeGreaterThanOrEqual(4.5);
     });
 
     // US-663: the dark-mode pairs, read off the class string itself so a

@@ -74,7 +74,7 @@ export function EmailCaptureModal({ isOpen, onClose, onSubmit, listingId }: Emai
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl overflow-y-auto">
         {/* Header with gradient */}
-        <div className="bg-gradient-to-r from-blue-500 to-teal-500 -mx-6 -mt-6 p-8 text-white mb-6">
+        <div className="bg-brand-600 -mx-6 -mt-6 p-8 text-white mb-6">
           <div className="flex items-center gap-3 mb-2">
             <div className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center">
               <Unlock className="w-6 h-6" />
@@ -83,7 +83,7 @@ export function EmailCaptureModal({ isOpen, onClose, onSubmit, listingId }: Emai
               <DialogTitle className="text-2xl font-bold text-white">
                 Unlock All 3 Styles + Bonuses
               </DialogTitle>
-              <DialogDescription className="text-blue-100">
+              <DialogDescription className="text-brand-100">
                 Get complete access to all description formats and bonus resources
               </DialogDescription>
             </div>
@@ -93,7 +93,7 @@ export function EmailCaptureModal({ isOpen, onClose, onSubmit, listingId }: Emai
         {/* What's Included */}
         <div className="space-y-4 mb-6">
           <h3 className="font-bold text-lg flex items-center gap-2">
-            <Gift className="w-5 h-5 text-blue-600" />
+            <Gift className="w-5 h-5 text-brand-600" />
             Here&apos;s What You&apos;ll Get Instantly:
           </h3>
 
@@ -132,10 +132,10 @@ export function EmailCaptureModal({ isOpen, onClose, onSubmit, listingId }: Emai
             ].map((item, index) => (
               <div
                 key={index}
-                className="flex items-start gap-3 p-3 bg-blue-50 rounded-lg border border-blue-100"
+                className="flex items-start gap-3 p-3 bg-brand-50 rounded-lg border border-brand-100"
               >
-                <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                  <item.icon className="w-4 h-4 text-blue-600" />
+                <div className="w-8 h-8 bg-brand-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                  <item.icon className="w-4 h-4 text-brand-600" />
                 </div>
                 <div>
                   <div className="font-semibold text-gray-900">{item.title}</div>
@@ -147,7 +147,7 @@ export function EmailCaptureModal({ isOpen, onClose, onSubmit, listingId }: Emai
         </div>
 
         {/* Social Proof */}
-        <div className="bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-lg p-4 mb-6">
+        <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
           <div className="flex items-start gap-3">
             <div className="flex text-yellow-400">
               {[1, 2, 3, 4, 5].map((star) => (
@@ -249,7 +249,7 @@ export function EmailCaptureModal({ isOpen, onClose, onSubmit, listingId }: Emai
           <Button
             type="submit"
             disabled={isSubmitting}
-            className="w-full bg-gradient-to-r from-blue-500 to-teal-500 hover:from-blue-600 hover:to-teal-600 text-lg py-6"
+            className="w-full bg-brand-600 hover:bg-brand-700 text-lg py-6"
           >
             {isSubmitting ? (
               <span className="flex items-center gap-2">

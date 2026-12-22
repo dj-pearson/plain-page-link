@@ -21,10 +21,14 @@ const h = vi.hoisted(() => ({
   closed: [] as unknown[],
   listings: [] as unknown[],
   onFile: null as unknown,
+  hidden: {} as { data?: unknown; error?: unknown },
 }));
 
 vi.mock('@/integrations/supabase/client', () => {
-  const from = () => {
+  const from = (table: string) => {
+    if (table === 'listing_private_prices') {
+      return { select: () => ({ eq: async () => h.hidden }) };
+    }
     let writing = false;
     const chain: Record<string, unknown> = {
       update: (patch: unknown) => ((writing = true), h.update(patch), chain),
@@ -101,6 +105,7 @@ beforeEach(() => {
   h.updated = [{ id: 'd1' }];
   h.closed = [];
   h.onFile = null;
+  h.hidden = { data: null, error: { code: 'PGRST205' } };
   h.rpc.mockReset().mockResolvedValue({
     data: {
       outcome: 'closed',
@@ -340,5 +345,53 @@ describe('closed and lost deals', () => {
       ['reopen_deal', true],
       ['reopen_deal', false],
     ]);
+  });
+});
+
+describe('keeping the final price from visitors (US-747)', () => {
+  const box = () => screen.queryByRole('checkbox', { name: 'Show the price publicly' });
+  const sent = () => h.rpc.mock.lastCall?.[1];
+
+  it('asks on a sale, ticked, and says what visitors will see', async () => {
+    h.hidden = { data: [], error: null };
+    await openClose();
+    await waitFor(() => expect(box()).toBeChecked());
+    expect(screen.getByText(/shows it as sold for this price/)).toBeInTheDocument();
+    await userEvent.click(box()!);
+    expect(screen.getByText(/shows it as sold, with no price/)).toBeInTheDocument();
+    await click('Mark closed');
+    await waitFor(() => expect(sent()).toMatchObject({ p_show_price: false }));
+  });
+
+  it('is not offered, or sent, where the database cannot keep it', async () => {
+    await openClose();
+    const submit = screen.getByRole('button', { name: 'Mark closed' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    expect(box()).toBeNull();
+    await userEvent.click(submit);
+    await waitFor(() => expect(h.rpc).toHaveBeenCalled());
+    expect(sent()).not.toHaveProperty('p_show_price');
+  });
+
+  it('is not asked of a buyer, whose close publishes nothing', async () => {
+    h.hidden = { data: [], error: null };
+    await openClose({ side: 'buy' });
+    await click('Mark closed');
+    await waitFor(() => expect(h.rpc).toHaveBeenCalled());
+    expect(box()).toBeNull();
+    expect(sent()).not.toHaveProperty('p_show_price');
+  });
+
+  it('starts from the choice already made when a closing is corrected', async () => {
+    h.hidden = { data: [{ listing_id: 'l1', price: '455000' }], error: null };
+    h.listings = [{ id: 'l1', address: '1 Oak', status: 'sold', price_private: true }];
+    h.closed = [deal({ status: 'won', final_price: 455000, actual_close_date: '2026-03-05' })];
+    show(<ClosedDeals />);
+    await click('Closed and lost deals');
+    await click('Correct details of the deal with Dana Lee');
+    await waitFor(() => expect(box()).not.toBeNull());
+    expect(box()).not.toBeChecked();
+    await click('Save corrections');
+    await waitFor(() => expect(sent()).toMatchObject({ p_show_price: false }));
   });
 });

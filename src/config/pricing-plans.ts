@@ -304,13 +304,4 @@ export function linkAllowanceSummary(plans: PricingTier[] = PRICING_PLANS): stri
   return parts.join(', ');
 }
 
-/** The cheapest plan whose listing allowance is unlimited, if any. */
-export function firstUnlimitedListingsPlan(
-  plans: PricingTier[] = PRICING_PLANS
-): PricingTier | undefined {
-  return [...plans]
-    .sort((a, b) => a.price_monthly - b.price_monthly)
-    .find((plan) => plan.limits.listings === -1);
-}
-
 export default PRICING_PLANS;

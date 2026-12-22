@@ -742,7 +742,7 @@ export default function Leads() {
             )}
           >
             <CardContent className="pt-4 sm:pt-6 pb-4 sm:pb-6">
-              <div className="text-xl sm:text-2xl font-bold text-blue-600">
+              <div className="text-xl sm:text-2xl font-bold text-brand-600">
                 {leadStats.inProgress}
               </div>
               <div className="text-xs sm:text-sm text-muted-foreground mt-0.5">In progress</div>
@@ -939,12 +939,12 @@ export default function Leads() {
 
         {/* Bulk Actions Toolbar */}
         {selectedLeadIds.size > 0 && (
-          <Card className="bg-blue-50 border-blue-200 dark:bg-blue-950 dark:border-blue-900">
+          <Card className="bg-brand-50 border-brand-200 dark:bg-brand-950 dark:border-brand-900">
             <CardContent className="p-3 sm:p-4">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-3">
-                  <CheckCircle2 className="h-5 w-5 text-blue-600 dark:text-blue-300" />
-                  <span className="text-sm font-medium text-blue-900 dark:text-blue-100">
+                  <CheckCircle2 className="h-5 w-5 text-brand-600 dark:text-brand-300" />
+                  <span className="text-sm font-medium text-brand-900 dark:text-brand-100">
                     {selectedLeadIds.size} lead{selectedLeadIds.size !== 1 ? 's' : ''} selected
                   </span>
                 </div>

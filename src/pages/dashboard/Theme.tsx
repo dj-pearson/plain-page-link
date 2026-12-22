@@ -15,7 +15,8 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Save, RotateCcw, Eye, Palette, Monitor, Smartphone } from 'lucide-react';
-import { DEFAULT_THEMES, getCurrentTheme, applyTheme, type ThemeConfig } from '@/lib/themes';
+import { DEFAULT_THEMES, getCurrentTheme, type ThemeConfig } from '@/lib/themes';
+import { profileLook } from '@/lib/profileLook';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -87,7 +88,7 @@ export default function Theme() {
           } else {
             // It's a preset name, find the matching theme
             const matchingTheme = DEFAULT_THEMES.find((t) => t.id === data.theme);
-            savedTheme = matchingTheme || DEFAULT_THEMES[0];
+            savedTheme = matchingTheme || getCurrentTheme();
           }
         } else {
           savedTheme = data.theme as ThemeConfig;
@@ -96,12 +97,11 @@ export default function Theme() {
         setSelectedTheme(savedTheme);
         setCustomColors(savedTheme.colors);
         setCustomFonts(savedTheme.fonts);
-        applyTheme(savedTheme);
       }
     } catch (error) {
       logger.error('Failed to load saved theme', error as Error);
       // Load default theme on error
-      const defaultTheme = DEFAULT_THEMES[0];
+      const defaultTheme = getCurrentTheme();
       setSelectedTheme(defaultTheme);
       setCustomColors(defaultTheme.colors);
       setCustomFonts(defaultTheme.fonts);
@@ -121,9 +121,6 @@ export default function Theme() {
     setCustomColors(theme.colors);
     setCustomFonts(theme.fonts);
     setIsCustomizing(false);
-
-    // Auto-apply theme for instant preview
-    applyTheme(theme);
   };
 
   const handleSaveTheme = async () => {
@@ -156,9 +153,6 @@ export default function Theme() {
         .single();
 
       if (error) throw error;
-
-      // Apply locally
-      applyTheme(themeToApply);
 
       toast({
         title: 'Theme saved!',
@@ -283,14 +277,14 @@ export default function Theme() {
       </div>
 
       {/* Info Banner - Mobile optimized */}
-      <div className="bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-950/20 dark:to-purple-950/20 border border-blue-200 dark:border-blue-900 rounded-lg p-3 sm:p-4">
+      <div className="bg-brand-50 dark:bg-brand-950/20 border border-brand-200 dark:border-brand-900 rounded-lg p-3 sm:p-4">
         <div className="flex items-start gap-2 sm:gap-3">
           <div className="text-xl sm:text-2xl flex-shrink-0">✨</div>
           <div className="flex-1">
-            <p className="text-xs sm:text-sm font-semibold text-blue-900 dark:text-blue-100 mb-1">
+            <p className="text-xs sm:text-sm font-semibold text-brand-900 dark:text-brand-100 mb-1">
               How to see your theme changes:
             </p>
-            <ol className="text-xs sm:text-sm text-blue-800 dark:text-blue-200 space-y-0.5 sm:space-y-1 list-decimal list-inside">
+            <ol className="text-xs sm:text-sm text-brand-800 dark:text-brand-200 space-y-0.5 sm:space-y-1 list-decimal list-inside">
               <li>
                 Select a theme below and click <strong>&quot;Save Theme&quot;</strong>
               </li>
@@ -302,7 +296,7 @@ export default function Theme() {
                 Premium themes with 3D effects will show animated backgrounds on your public page!
               </li>
             </ol>
-            <p className="text-xs text-blue-700 dark:text-blue-300 mt-1 sm:mt-2">
+            <p className="text-xs text-brand-700 dark:text-brand-300 mt-1 sm:mt-2">
               💡 Note: Theme effects only appear on your <strong>public profile page</strong>, not
               in this dashboard.
             </p>
@@ -377,7 +371,6 @@ export default function Theme() {
               setSelectedTheme(theme);
               setCustomColors(theme.colors);
               setCustomFonts(theme.fonts);
-              applyTheme(theme);
             }}
           />
         </TabsContent>
@@ -549,6 +542,7 @@ export default function Theme() {
             </CardHeader>
             <CardContent>
               <ThemeLivePreview
+                look={profileLook(selectedTheme)}
                 colors={customColors}
                 fonts={customFonts}
                 mode={previewMode}

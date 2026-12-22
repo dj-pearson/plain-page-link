@@ -154,7 +154,7 @@ These can be used in marketing emails, social media, or anywhere you want a quic
 
 | Variable | Required | Type | Description | Default | Used In |
 |----------|----------|------|-------------|---------|---------|
-| `RESEND_API_KEY` | **Yes** | String | Resend API key for transactional emails | - | `_shared/email.ts`, `send-bio-analyzer-email`, `send-listing-generator-email`, `send-scheduled-listing-emails` |
+| `RESEND_API_KEY` | **Yes** | String | Resend API key for transactional emails | - | `_shared/email.ts`, `send-bio-analyzer-email`, `send-listing-generator-email` |
 | `FROM_EMAIL` | No | String | From email address for outgoing emails | `noreply@agentbio.net` | `_shared/email.ts`, email functions |
 | `AGENT_EMAIL` | No | String | Agent notification email recipient | - | `_shared/email.ts` |
 
@@ -164,16 +164,14 @@ These can be used in marketing emails, social media, or anywhere you want a quic
 |----------|----------|------|-------------|---------|---------|
 | `SITE_URL` | No | URL | Public site URL | `https://agentbio.net` | Email templates, `sitemap`, `submit-lead`, `publish-article-to-social` |
 | `APP_URL` | No | URL | Application URL | `https://agentbio.net` | `sso-initiate`, `sso-callback`, `sitemap` |
-| `PUBLIC_SITE_URL` | No | URL | Public-facing site URL | Falls back to `SITE_URL` | `schedule-seo-audit` |
 | `ENVIRONMENT` | No | String | Environment mode (`development` or `production`) | - | `_shared/cors.ts` |
 
 ### Google OAuth & APIs
 
 | Variable | Required | Type | Description | Used In |
 |----------|----------|------|-------------|---------|
-| `GOOGLE_CLIENT_ID` | Conditional | String | Google OAuth client ID | `gsc-oauth`, `google-analytics-oauth-callback`, `google-analytics-sync` |
-| `GOOGLE_CLIENT_SECRET` | Conditional | String | Google OAuth client secret | `gsc-oauth`, `google-analytics-oauth-callback`, `google-analytics-sync` |
-| `GOOGLE_REDIRECT_URI` | Conditional | URL | Google OAuth redirect URI | `gsc-oauth` |
+| `GOOGLE_CLIENT_ID` | Conditional | String | Google OAuth client ID | `google-analytics-oauth-callback`, `google-analytics-sync` |
+| `GOOGLE_CLIENT_SECRET` | Conditional | String | Google OAuth client secret | `google-analytics-oauth-callback`, `google-analytics-sync` |
 | `GOOGLE_ANALYTICS_REDIRECT_URI` | Conditional | URL | Google Analytics OAuth redirect URI | `google-analytics-oauth-callback` |
 
 ### Microsoft/Bing OAuth
@@ -195,17 +193,15 @@ These can be used in marketing emails, social media, or anywhere you want a quic
 
 | Variable | Required | Type | Description | Used In |
 |----------|----------|------|-------------|---------|
-| `LOVABLE_API_KEY` | Conditional | String | Lovable AI API key for content generation | `generate-blog-content`, `generate-social-post`, `manage-blog-titles`, `publish-article-to-social`, `generate-content-suggestions`, `test-ai-model` |
-| `OPENAI_API_KEY` | Conditional | String | OpenAI API key | `generate-listing-description`, `optimize-page-content` |
+| `LOVABLE_API_KEY` | Conditional | String | Lovable AI API key for content generation | `generate-social-post`, `publish-article-to-social`, `generate-content-suggestions`, `test-ai-model` |
+| `OPENAI_API_KEY` | Conditional | String | OpenAI API key | `generate-listing-description` |
 | `CLAUDE_API_KEY` | Conditional | String | Anthropic Claude API key | `generate-marketing-post` |
 
 ### SEO & Performance APIs
 
 | Variable | Required | Type | Description | Used In |
 |----------|----------|------|-------------|---------|
-| `PAGESPEED_INSIGHTS_API_KEY` | Conditional | String | Google PageSpeed Insights API key | `check-core-web-vitals`, `gsc-fetch-core-web-vitals` |
-| `PAGESPEED_API_KEY` | Conditional | String | Alternative name for PageSpeed API key | `monitor-performance-budget` |
-| `CHROME_UX_API_KEY` | Conditional | String | Chrome UX Report API key (falls back to PageSpeed key) | `gsc-fetch-core-web-vitals` |
+| `PAGESPEED_API_KEY` | Conditional | String | Google PageSpeed Insights API key | `check-core-web-vitals` |
 
 ### Rate Limiting (Upstash Redis)
 
@@ -242,11 +238,10 @@ SITE_URL=https://your-domain.com
 | Feature | Required Variables |
 |---------|-------------------|
 | **Push Notifications** | All `VITE_FIREBASE_*` variables |
-| **Google Search Console** | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` |
 | **Bing Webmaster** | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` |
 | **Yandex Webmaster** | `YANDEX_CLIENT_ID`, `YANDEX_CLIENT_SECRET`, `YANDEX_WEBMASTER_REDIRECT_URI` |
 | **AI Content Generation** | `LOVABLE_API_KEY` or `OPENAI_API_KEY` |
-| **Core Web Vitals** | `PAGESPEED_INSIGHTS_API_KEY` |
+| **Core Web Vitals** | `PAGESPEED_API_KEY` |
 | **Rate Limiting** | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` |
 | **SSO/SAML** | `APP_URL` (already defaults to https://agentbio.net) |
 
@@ -315,7 +310,7 @@ Set these via the Supabase Dashboard:
 **Optional Secrets (Based on features used):**
 - AI Keys: `LOVABLE_API_KEY`, `OPENAI_API_KEY`, `CLAUDE_API_KEY`
 - OAuth: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, etc.
-- SEO: `PAGESPEED_INSIGHTS_API_KEY`
+- SEO: `PAGESPEED_API_KEY`
 - Rate Limiting: `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`
 
 ### 3. Cloudflare Pages (Production)
@@ -393,40 +388,31 @@ Used in nearly all edge functions for database operations.
 - `_shared/email.ts`
 - `send-bio-analyzer-email/index.ts`
 - `send-listing-generator-email/index.ts`
-- `send-scheduled-listing-emails/index.ts`
 
 ### SITE_URL
 - `send-bio-analyzer-email/index.ts`
-- `send-scheduled-bio-emails/index.ts`
-- `send-scheduled-listing-emails/index.ts`
+- `scheduled-maintenance/index.ts`
 - `send-listing-generator-email/index.ts`
 - `send-welcome-email/index.ts`
 - `submit-lead/index.ts`
 - `publish-article-to-social/index.ts`
-- `schedule-seo-audit/index.ts`
 - `sitemap/index.ts`
 
 ### LOVABLE_API_KEY
-- `generate-blog-content/index.ts`
 - `generate-social-post/index.ts`
-- `manage-blog-titles/index.ts`
 - `publish-article-to-social/index.ts`
 - `generate-content-suggestions/index.ts`
 - `test-ai-model/index.ts`
 
 ### OPENAI_API_KEY
 - `generate-listing-description/index.ts`
-- `optimize-page-content/index.ts`
 
 ### GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET
-- `gsc-oauth/index.ts`
 - `google-analytics-oauth-callback/index.ts`
 - `google-analytics-sync/index.ts`
 
-### PAGESPEED_INSIGHTS_API_KEY
+### PAGESPEED_API_KEY
 - `check-core-web-vitals/index.ts`
-- `gsc-fetch-core-web-vitals/index.ts`
-- `monitor-performance-budget/index.ts`
 
 </details>
 

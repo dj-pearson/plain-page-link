@@ -43,7 +43,7 @@ export function ProfileCompletionWidget() {
   const nextStep = nextCompletionStep(steps);
 
   return (
-    <Card className="border-blue-200 bg-blue-50/50">
+    <Card className="border-brand-200 bg-brand-50/50">
       <CardHeader>
         <div className="flex items-start justify-between">
           <div className="flex-1">
@@ -51,7 +51,7 @@ export function ProfileCompletionWidget() {
               {completionPercentage < 50 ? (
                 <AlertCircle className="w-5 h-5 text-orange-500" />
               ) : (
-                <Circle className="w-5 h-5 text-blue-500" />
+                <Circle className="w-5 h-5 text-brand-500" />
               )}
               Profile Completion
             </CardTitle>
@@ -66,11 +66,11 @@ export function ProfileCompletionWidget() {
       <CardContent className="space-y-4">
         {/* Next Recommended Step */}
         {nextStep && (
-          <div className="bg-white rounded-lg p-4 border border-blue-200">
+          <div className="bg-white rounded-lg p-4 border border-brand-200">
             <div className="flex items-start gap-3">
               <div className="flex-shrink-0">
-                <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center">
-                  <span className="text-blue-600 font-semibold text-sm">{completedSteps + 1}</span>
+                <div className="w-8 h-8 rounded-full bg-brand-100 flex items-center justify-center">
+                  <span className="text-brand-600 font-semibold text-sm">{completedSteps + 1}</span>
                 </div>
               </div>
               <div className="flex-1 min-w-0">
@@ -78,7 +78,7 @@ export function ProfileCompletionWidget() {
                 <p className="text-sm text-gray-600 mt-1">{nextStep.description}</p>
                 <Link
                   to={nextStep.link}
-                  className="inline-block mt-2 text-sm font-medium text-blue-600 hover:text-blue-700"
+                  className="inline-block mt-2 text-sm font-medium text-brand-600 hover:text-brand-700"
                 >
                   Complete this step →
                 </Link>

@@ -1,10 +1,10 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import { Check, X, Home } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { SEOHead } from '@/components/SEOHead';
 import { PublicHeader } from '@/components/layout/PublicHeader';
 import { PublicFooter } from '@/components/layout/PublicFooter';
-import { HeroSectionLazy } from '@/components/hero';
+import { HeroSection } from '@/components/hero/HeroSection';
 import { generateEnhancedOrganizationSchema } from '@/lib/seo';
 import { getBaseUrl, getCanonicalUrl } from '@/config/seo.config';
 import { FaqSection, faqPageSchema, type FaqEntry } from '@/components/seo/FaqSection';
@@ -20,7 +20,7 @@ import {
  * Every AgentBio figure on this page comes from PRICING_PLANS, and nothing
  * here quotes a Beacons price (US-501, following US-156 on /vs/linktree and
  * /vs/later). The page used to compare our Professional price with a bare
- * Beacons figure, rate the ROI "High" against "Low" and say agents "report"
+ * Beacons figure, rate the ROI"High" against"Low" and say agents"report"
  * a number of qualified leads a month, with nothing behind any of them, and it
  * gave AgentBio unlimited links although Free and Starter are capped.
  */
@@ -29,24 +29,24 @@ const PAID_PLANS = PRICING_PLANS.filter((p) => p.price_monthly > 0).sort(
 );
 const FREE_PLAN = PRICING_PLANS.find((p) => p.price_monthly === 0);
 
-/** Every paid plan, e.g. "Starter $29, Professional $49, Team $99, Enterprise $299" */
+/** Every paid plan, e.g."Starter $29, Professional $49, Team $99, Enterprise $299" */
 const AGENTBIO_PLANS_CELL =
   PAID_PLANS.length > 0
     ? PAID_PLANS.map((p) => `${p.name} $${p.price_monthly}`).join(', ')
     : 'No paid plans';
 
-/** e.g. "3 listings, 5 links" */
+/** e.g."3 listings, 5 links" */
 const AGENTBIO_FREE_CELL = FREE_PLAN
   ? `${FREE_PLAN.limits.listings} listings, ${FREE_PLAN.limits.links} links`
   : 'No free plan';
 
-/** e.g. "5 on Free, 15 on Starter, unlimited from Professional" */
+/** e.g."5 on Free, 15 on Starter, unlimited from Professional" */
 const AGENTBIO_LINKS_CELL = linkAllowanceSummary();
 
 /*
- * Names every paid plan. A two-plan "from X to Y" range understated the top
+ * Names every paid plan. A two-plan"from X to Y" range understated the top
  * of the range (Team and Enterprise cost more than Professional).
- * e.g. "paid plans at $29 (Starter), $49 (Professional), $99 (Team) and $299 (Enterprise) a month"
+ * e.g."paid plans at $29 (Starter), $49 (Professional), $99 (Team) and $299 (Enterprise) a month"
  */
 const PAID_PLANS_PHRASE = ((): string => {
   const parts = PAID_PLANS.map((p) => `$${p.price_monthly} (${p.name})`);
@@ -138,10 +138,10 @@ export default function VsBeacons() {
         <PublicHeader />
 
         {/* Direct Answer Section */}
-        <section className="py-8 bg-background/95 border-b border-glass-border">
+        <section className="py-8 bg-background/95 border-b border-gray-200">
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto">
-              <p className="text-base md:text-lg glass-body leading-relaxed">
+              <p className="text-base md:text-lg leading-relaxed">
                 <strong>AgentBio is better than Beacons for real estate agents</strong> because
                 it&apos;s purpose-built for real estate workflows with property listing galleries,
                 the MLS number on each listing, real estate-specific lead capture forms, and showing
@@ -155,7 +155,7 @@ export default function VsBeacons() {
         </section>
 
         {/* Hero */}
-        <HeroSectionLazy
+        <HeroSection
           title="AgentBio vs Beacons for Real Estate Agents"
           subtitle="Creator Tools vs Real Estate Tools: Why the Difference Matters"
           description="Beacons is built for content creators and influencers. AgentBio is built for real estate professionals. See which real estate features each one has for turning Instagram followers into leads."
@@ -167,24 +167,19 @@ export default function VsBeacons() {
             text: 'See Feature Comparison',
             href: '#comparison',
           }}
-          badge={{
-            icon: <Home className="h-4 w-4" aria-hidden="true" />,
-            text: 'Built for Real Estate, Not Creators',
-          }}
-          showStats={false}
         />
 
         {/* Feature Comparison Table */}
         <section id="comparison" className="py-20 bg-background/50">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-12">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">Feature Comparison: AgentBio vs Beacons</span>
+            <header className="mx-auto max-w-5xl mb-12">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                Feature Comparison: AgentBio vs Beacons
               </h2>
-              <p className="text-xl glass-body max-w-3xl mx-auto">
+              <p className="text-xl max-w-3xl">
                 See why real estate agents need specialized tools, not general creator platforms
               </p>
-              <p className="mt-4 text-sm text-muted-foreground max-w-3xl mx-auto">
+              <p className="mt-4 text-sm text-muted-foreground max-w-3xl">
                 Beacons&rsquo; {COMPETITORS.beacons.verifiedScope} checked against{' '}
                 <a
                   href={COMPETITORS.beacons.homepage}
@@ -203,17 +198,17 @@ export default function VsBeacons() {
             <div className="max-w-5xl mx-auto overflow-x-auto">
               <table className="w-full border-collapse">
                 <thead>
-                  <tr className="border-b-2 border-glass-border">
-                    <th className="text-left py-4 px-4 font-light text-lg">Feature</th>
-                    <th className="text-center py-4 px-4 font-light text-lg">
+                  <tr className="border-b-2 border-gray-200">
+                    <th className="text-left py-4 px-4 text-lg">Feature</th>
+                    <th className="text-center py-4 px-4 text-lg">
                       <div className="flex flex-col items-center">
-                        <span className="text-[#0f766e] dark:text-[#0f766e] font-semibold">
+                        <span className="text-brand-600 dark:text-brand-600 font-semibold">
                           AgentBio
                         </span>
                         <span className="text-sm text-muted-foreground mt-1">Real Estate</span>
                       </div>
                     </th>
-                    <th className="text-center py-4 px-4 font-light text-lg">
+                    <th className="text-center py-4 px-4 text-lg">
                       <div className="flex flex-col items-center">
                         <span>Beacons</span>
                         <span className="text-sm text-muted-foreground mt-1">Creator Platform</span>
@@ -223,10 +218,10 @@ export default function VsBeacons() {
                 </thead>
                 <tbody className="text-sm">
                   {/* Real Estate Specific Features */}
-                  <tr className="border-b border-glass-border/50">
+                  <tr className="border-b border-gray-200">
                     <td
                       colSpan={3}
-                      className="py-3 px-4 font-semibold text-foreground bg-glass-background/30"
+                      className="py-3 px-4 font-semibold text-foreground bg-gray-50/30"
                     >
                       Real Estate Specific Features
                     </td>
@@ -269,10 +264,10 @@ export default function VsBeacons() {
                   />
 
                   {/* Core Link-in-Bio Features */}
-                  <tr className="border-b border-glass-border/50">
+                  <tr className="border-b border-gray-200">
                     <td
                       colSpan={3}
-                      className="py-3 px-4 font-semibold text-foreground bg-glass-background/30"
+                      className="py-3 px-4 font-semibold text-foreground bg-gray-50/30"
                     >
                       Core Link Features
                     </td>
@@ -303,10 +298,10 @@ export default function VsBeacons() {
                   />
 
                   {/* Creator-Specific Features */}
-                  <tr className="border-b border-glass-border/50">
+                  <tr className="border-b border-gray-200">
                     <td
                       colSpan={3}
-                      className="py-3 px-4 font-semibold text-foreground bg-glass-background/30"
+                      className="py-3 px-4 font-semibold text-foreground bg-gray-50/30"
                     >
                       Creator/Influencer Features
                     </td>
@@ -337,10 +332,10 @@ export default function VsBeacons() {
                   />
 
                   {/* Pricing */}
-                  <tr className="border-b border-glass-border/50">
+                  <tr className="border-b border-gray-200">
                     <td
                       colSpan={3}
-                      className="py-3 px-4 font-semibold text-foreground bg-glass-background/30"
+                      className="py-3 px-4 font-semibold text-foreground bg-gray-50/30"
                     >
                       Pricing
                     </td>
@@ -363,27 +358,27 @@ export default function VsBeacons() {
           </div>
         </section>
 
-        {/* Was "Why Real Estate Agents Switch from Beacons": nothing records
+        {/* Was"Why Real Estate Agents Switch from Beacons": nothing records
             anyone switching (US-519). */}
-        {/* Was "Where Beacons Falls Short for Real Estate", which said Beacons
-            "can't display" galleries and has "basic contact forms". Nothing
+        {/* Was"Where Beacons Falls Short for Real Estate", which said Beacons
+"can't display" galleries and has"basic contact forms". Nothing
             recorded checking that (US-648, following US-507); this block now
             says what Beacons is built for, from COMPETITORS.beacons.builtFor. */}
         <section className="py-20 bg-background">
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto">
-              <header className="text-center mb-12">
-                <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                  <span className="glass-heading">Creator Tools and Real Estate Tools</span>
+              <header className="mx-auto max-w-5xl mb-12">
+                <h2 className="text-4xl md:text-5xl font-black mb-4">
+                  Creator Tools and Real Estate Tools
                 </h2>
               </header>
 
               <div className="space-y-12">
                 <div className="space-y-4">
-                  <h3 className="text-2xl font-light text-foreground">What Beacons Is Built For</h3>
+                  <h3 className="text-2xl font-bold text-foreground">What Beacons Is Built For</h3>
                   <div className="space-y-3">
-                    <p className="glass-body leading-relaxed">{COMPETITORS.beacons.builtFor}</p>
-                    <p className="glass-body leading-relaxed">
+                    <p className="leading-relaxed">{COMPETITORS.beacons.builtFor}</p>
+                    <p className="leading-relaxed">
                       Its headline features, a store, a media kit, email marketing and tipping, are
                       creator tools. If you sell courses or work brand deals as well as homes, they
                       may be exactly what you want. If your bio link exists to win buyers and
@@ -393,26 +388,26 @@ export default function VsBeacons() {
                 </div>
 
                 <div className="space-y-4">
-                  <h3 className="text-2xl font-light text-foreground flex items-center gap-3">
+                  <h3 className="text-2xl font-bold text-foreground flex items-center gap-3">
                     <Check className="h-6 w-6 text-green-700" />
                     The AgentBio Advantage for Real Estate
                   </h3>
                   <div className="pl-9 space-y-3">
-                    <p className="glass-body leading-relaxed">
+                    <p className="leading-relaxed">
                       <strong>Purpose-built property galleries:</strong> Showcase your listings with
                       full photo galleries, prices, bed/bath counts, square footage, and Active,
                       Pending or Sold badges.
                     </p>
-                    <p className="glass-body leading-relaxed">
+                    <p className="leading-relaxed">
                       <strong>Real estate-specific lead forms:</strong> Capture buyer budget,
                       pre-approval status, timeline, and property preferences. Get seller lead info
                       including the property, timeline and reason for selling.
                     </p>
-                    <p className="glass-body leading-relaxed">
+                    <p className="leading-relaxed">
                       <strong>Showing appointment booking:</strong> Add your Calendly link and
                       buyers book showing times from your page, without the phone tag.
                     </p>
-                    <p className="glass-body leading-relaxed">
+                    <p className="leading-relaxed">
                       <strong>Disclosures on your page:</strong> The Equal Housing Opportunity logo
                       and statement, your license number and state, and the MLS number on each
                       listing. Your broker and MLS have the final word on anything else.
@@ -425,10 +420,10 @@ export default function VsBeacons() {
         </section>
 
         {/*
-          Three testimonials stood here, attributed to "Marcus T., Luxury Agent,
-          Miami", "Jessica R., First-Time Buyer Specialist, Denver" and "David
-          K., Team Leader, Phoenix", carrying the metrics "18 leads/month from
-          Instagram", "3x more bio link clicks" and "$2.4M closed from
+          Three testimonials stood here, attributed to"Marcus T., Luxury Agent,
+          Miami","Jessica R., First-Time Buyer Specialist, Denver" and"David
+          K., Team Leader, Phoenix", carrying the metrics"18 leads/month from
+          Instagram","3x more bio link clicks" and"$2.4M closed from
           Instagram".
 
           Hardcoded JSX, not rows from the `testimonials` table the product
@@ -446,8 +441,8 @@ export default function VsBeacons() {
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto">
               <header className="mb-8">
-                <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                  <span className="glass-heading">When to Choose Beacons, and When AgentBio</span>
+                <h2 className="text-4xl md:text-5xl font-black mb-4">
+                  When to Choose Beacons, and When AgentBio
                 </h2>
               </header>
 
@@ -466,13 +461,13 @@ export default function VsBeacons() {
                   </ul>
                 </div>
 
-                {/* Was "Beacons is NOT Good For:" with a cross (US-648). */}
-                <div className="p-6 rounded-xl bg-glass-background border border-glass-border">
+                {/* Was"Beacons is NOT Good For:" with a cross (US-648). */}
+                <div className="p-6 rounded-xl bg-gray-50">
                   <h3 className="text-xl font-semibold text-foreground mb-4 flex items-center gap-2">
                     <Check className="h-5 w-5" />
                     AgentBio is Built For:
                   </h3>
-                  <ul className="space-y-2 glass-body">
+                  <ul className="space-y-2">
                     <li>• Real estate agents showcasing listings</li>
                     <li>• Capturing buyer and seller leads with timeline and pre-approval</li>
                     <li>• Booking showing appointments</li>
@@ -482,8 +477,8 @@ export default function VsBeacons() {
                 </div>
               </div>
 
-              <div className="mt-8 p-6 rounded-xl bg-glass-background border border-glass-border">
-                <p className="glass-body text-center">
+              <div className="mt-8 p-6 rounded-xl bg-gray-50">
+                <p className="text-center">
                   <strong>Bottom Line:</strong> Beacons is built for creators who sell; AgentBio is
                   built for agents who win clients from their bio link. Pick the one whose features
                   you will use, or keep both and link from one to the other.
@@ -497,11 +492,11 @@ export default function VsBeacons() {
         <section className="py-20 bg-background/50">
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto">
-              <header className="text-center mb-12">
-                <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                  <span className="glass-heading">How to Migrate from Beacons to AgentBio</span>
+              <header className="mx-auto max-w-5xl mb-12">
+                <h2 className="text-4xl md:text-5xl font-black mb-4">
+                  How to Migrate from Beacons to AgentBio
                 </h2>
-                <p className="text-xl glass-body">
+                <p className="text-xl">
                   There is no automatic import, but there is not much to move:
                 </p>
               </header>
@@ -542,9 +537,9 @@ export default function VsBeacons() {
               <div className="mt-12 text-center">
                 <Link
                   to="/auth/register"
-                  className="inline-flex items-center gap-2 px-8 py-4 bg-glass-background backdrop-blur-md border border-glass-border rounded-xl font-light tracking-tight transition-all hover:border-[#80d0c7] hover:shadow-lg hover:shadow-[#80d0c7]/20"
+                  className="inline-flex items-center gap-2 px-8 py-4 bg-brand-600 text-white font-bold rounded-lg hover:bg-brand-700 transition-colors"
                 >
-                  <span className="glass-accent">Start Your Free AgentBio Account →</span>
+                  Start Your Free AgentBio Account →
                 </Link>
                 <p className="text-sm text-muted-foreground mt-4">
                   No credit card required • Cancel anytime
@@ -557,10 +552,8 @@ export default function VsBeacons() {
         {/* FAQ */}
         <section className="py-20 bg-background">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-12">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">Frequently Asked Questions</span>
-              </h2>
+            <header className="mx-auto max-w-3xl mb-12">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">Frequently Asked Questions</h2>
             </header>
 
             <div className="max-w-3xl mx-auto space-y-4">
@@ -590,24 +583,20 @@ export default function VsBeacons() {
 
         {/* Final CTA */}
         <section className="py-20 relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-br from-[#80d0c7]/20 via-[#a1c4fd]/20 to-[#c2e9fb]/20" />
-          <div className="absolute inset-0 bg-glass-background backdrop-blur-sm" />
           <div className="container mx-auto px-4 text-center relative z-10">
-            <h2 className="text-4xl md:text-5xl font-light tracking-tight mb-4">
-              <span className="glass-heading">
-                Ready to Switch to a Real Estate-Focused Platform?
-              </span>
+            <h2 className="text-4xl md:text-5xl font-black mb-4">
+              Ready to Switch to a Real Estate-Focused Platform?
             </h2>
-            <p className="text-xl mb-8 glass-body max-w-2xl mx-auto">
+            <p className="text-xl mb-8 max-w-2xl mx-auto">
               Listings, lead forms and showing booking on the page your Instagram bio links to
             </p>
             <Link
               to="/auth/register"
-              className="inline-flex items-center gap-2 px-8 py-4 bg-glass-background backdrop-blur-md border border-glass-border rounded-xl font-light tracking-tight transition-all hover:border-[#80d0c7] hover:shadow-lg hover:shadow-[#80d0c7]/20"
+              className="inline-flex items-center gap-2 px-8 py-4 bg-brand-600 text-white font-bold rounded-lg hover:bg-brand-700 transition-colors"
             >
-              <span className="glass-accent">Create Your AgentBio Account Free</span>
+              Create Your AgentBio Account Free
             </Link>
-            <p className="text-sm text-muted-foreground font-light mt-4">
+            <p className="text-sm text-muted-foreground mt-4">
               No credit card required • Cancel anytime
             </p>
           </div>
@@ -632,7 +621,7 @@ function ComparisonRow({
   description?: string;
 }) {
   return (
-    <tr className="border-b border-glass-border/30 hover:bg-glass-background/20 transition-colors">
+    <tr className="border-b border-gray-200 hover:bg-gray-50/20 transition-colors">
       <td className="py-4 px-4">
         <div>
           <div className="font-normal text-foreground">{feature}</div>
@@ -675,13 +664,13 @@ function MigrationStep({
   description: string;
 }) {
   return (
-    <div className="flex gap-4 items-start p-6 rounded-xl bg-glass-background border border-glass-border">
-      <div className="flex-shrink-0 w-10 h-10 rounded-full bg-gradient-to-r from-[#80d0c7] to-[#a1c4fd] flex items-center justify-center text-white font-semibold">
+    <div className="flex gap-4 items-start p-6 rounded-xl bg-gray-50">
+      <div className="flex-shrink-0 w-10 h-10 rounded-full bg-brand-600 flex items-center justify-center text-white font-semibold">
         {number}
       </div>
       <div className="flex-1">
         <h3 className="text-lg font-semibold text-foreground mb-2">{title}</h3>
-        <p className="glass-body">{description}</p>
+        <p>{description}</p>
       </div>
     </div>
   );
@@ -691,17 +680,15 @@ function FAQItem({ question, answer }: { question: string; answer: string }) {
   const [isOpen, setIsOpen] = React.useState(false);
 
   return (
-    <div className="border border-glass-border rounded-xl bg-glass-background backdrop-blur-md overflow-hidden transition-all hover:border-[#80d0c7]/50">
+    <div className="border border-gray-200 rounded-xl bg-gray-50 overflow-hidden transition-all hover:border-brand-300">
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="w-full px-6 py-4 text-left flex items-center justify-between group"
         aria-expanded={isOpen}
       >
-        <h3 className="text-lg font-light tracking-tight text-foreground pr-4 group-hover:text-[#0f766e] transition-colors">
-          {question}
-        </h3>
+        <h3 className="text-lg pr-4 group-hover:text-brand-600 transition-colors">{question}</h3>
         <svg
-          className={`w-5 h-5 text-[#0f766e] transition-transform flex-shrink-0 ${
+          className={`w-5 h-5 text-brand-600 transition-transform flex-shrink-0 ${
             isOpen ? 'rotate-180' : ''
           }`}
           fill="none"
@@ -713,7 +700,7 @@ function FAQItem({ question, answer }: { question: string; answer: string }) {
       </button>
       {isOpen && (
         <div className="px-6 pb-4">
-          <p className="glass-body leading-relaxed">{answer}</p>
+          <p className="leading-relaxed">{answer}</p>
         </div>
       )}
     </div>

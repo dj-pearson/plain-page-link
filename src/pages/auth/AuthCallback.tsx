@@ -79,17 +79,17 @@ export default function AuthCallback() {
   }, [navigate, searchParams]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
+    <div className="min-h-screen flex items-center justify-center bg-brand-900">
       <div className="text-center">
         {status === 'processing' && (
           <div className="space-y-6">
             <div className="relative mx-auto w-16 h-16">
-              <div className="absolute inset-0 rounded-full border-4 border-blue-500/20" />
-              <Loader2 className="w-16 h-16 text-blue-400 animate-spin" />
+              <div className="absolute inset-0 rounded-full border-4 border-brand-500/20" />
+              <Loader2 className="w-16 h-16 text-brand-400 animate-spin" />
             </div>
             <div>
               <h2 className="text-xl font-semibold text-white mb-2">Completing sign in...</h2>
-              <p className="text-blue-200/70 text-sm">Verifying your credentials</p>
+              <p className="text-brand-100 text-sm">Verifying your credentials</p>
             </div>
           </div>
         )}
@@ -101,7 +101,7 @@ export default function AuthCallback() {
             </div>
             <div>
               <h2 className="text-xl font-semibold text-white mb-2">Welcome back!</h2>
-              <p className="text-emerald-200/70 text-sm">Redirecting to your dashboard...</p>
+              <p className="text-brand-100 text-sm">Redirecting to your dashboard...</p>
             </div>
           </div>
         )}

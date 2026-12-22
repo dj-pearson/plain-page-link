@@ -27,7 +27,7 @@ import {
 
 const SUBJECT_MAX = 150;
 const MESSAGE_MAX = 10_000;
-const LINK_CLASS = 'inline-flex min-h-[44px] items-center font-medium text-blue-700 underline';
+const LINK_CLASS = 'inline-flex min-h-[44px] items-center font-medium text-brand-700 underline';
 
 const people = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'person' : 'people'}`;
 
@@ -356,7 +356,7 @@ function Compose(props: ComposeProps) {
         <p role="alert" className="text-sm text-foreground">
           Your plan has {(left ?? 0).toLocaleString()} client {left === 1 ? 'email' : 'emails'} left
           this month. Untick {people(over)}, or{' '}
-          <Link to={UPGRADE_PATH} className="font-medium text-blue-700 underline">
+          <Link to={UPGRADE_PATH} className="font-medium text-brand-700 underline">
             see plans
           </Link>
           .

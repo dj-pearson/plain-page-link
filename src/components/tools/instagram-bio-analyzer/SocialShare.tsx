@@ -101,12 +101,12 @@ export function SocialShare({ score, toolUrl, onShare }: SocialShareProps) {
     canvas.width = 1080;
     canvas.height = 1920;
 
-    // Background gradient
-    const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    gradient.addColorStop(0, '#9333ea'); // purple-600
-    gradient.addColorStop(1, '#ec4899'); // pink-500
-    ctx.fillStyle = gradient;
+    // The sign: green, with a white line inside the edge
+    ctx.fillStyle = '#0b5a3c';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = 'white';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(45, 45, canvas.width - 90, canvas.height - 90);
 
     // Score circle
     const centerX = canvas.width / 2;
@@ -131,9 +131,9 @@ export function SocialShare({ score, toolUrl, onShare }: SocialShareProps) {
     ctx.fillText('out of 100', centerX, centerY + 80);
 
     // Grade badge
-    ctx.fillStyle = color;
-    ctx.fillRect(centerX - 150, centerY + 180, 300, 100);
     ctx.fillStyle = 'white';
+    ctx.fillRect(centerX - 150, centerY + 180, 300, 100);
+    ctx.fillStyle = color;
     ctx.font = 'bold 60px Arial';
     ctx.fillText(`Grade: ${grade}`, centerX, centerY + 230);
 
@@ -176,28 +176,28 @@ export function SocialShare({ score, toolUrl, onShare }: SocialShareProps) {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Button
           onClick={() => handleShare('instagram')}
-          className="gap-2 bg-gradient-to-r from-teal-500 to-teal-500 hover:from-teal-600 hover:to-teal-600"
+          className="gap-2 bg-brand-600 hover:bg-brand-700"
         >
           <Instagram className="w-4 h-4" />
           Instagram
         </Button>
         <Button
           onClick={() => handleShare('facebook')}
-          className="gap-2 bg-blue-600 hover:bg-blue-700"
+          className="gap-2 bg-brand-600 hover:bg-brand-700"
         >
           <Facebook className="w-4 h-4" />
           Facebook
         </Button>
         <Button
           onClick={() => handleShare('linkedin')}
-          className="gap-2 bg-blue-700 hover:bg-blue-800"
+          className="gap-2 bg-brand-700 hover:bg-brand-800"
         >
           <Linkedin className="w-4 h-4" />
           LinkedIn
         </Button>
         <Button
           onClick={() => handleShare('twitter')}
-          className="gap-2 bg-sky-500 hover:bg-sky-600"
+          className="gap-2 bg-brand-500 hover:bg-brand-600"
         >
           <Twitter className="w-4 h-4" />
           Twitter
@@ -228,7 +228,7 @@ export function SocialShare({ score, toolUrl, onShare }: SocialShareProps) {
       </div>
 
       {/* Download Score Card */}
-      <div className="bg-gradient-to-r from-teal-50 to-teal-50 border border-teal-200 rounded-lg p-6">
+      <div className="bg-brand-50 border border-brand-200 rounded-lg p-6">
         <div className="flex items-center gap-4">
           <div className="flex-1">
             <h4 className="font-bold text-gray-900 mb-1">Download Score Card</h4>
@@ -238,7 +238,7 @@ export function SocialShare({ score, toolUrl, onShare }: SocialShareProps) {
           </div>
           <Button
             onClick={downloadScoreCard}
-            className="gap-2 bg-gradient-to-r from-teal-500 to-teal-500 hover:from-teal-600 hover:to-teal-600"
+            className="gap-2 bg-brand-600 hover:bg-brand-700"
           >
             <Download className="w-4 h-4" />
             Download
@@ -299,7 +299,7 @@ export function ScoreLeaderboard({ userScore, market }: { userScore: number; mar
             className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
           >
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-r from-teal-500 to-teal-500 text-white flex items-center justify-center font-bold text-sm">
+              <div className="w-8 h-8 rounded-full bg-brand-600 text-white flex items-center justify-center font-bold text-sm">
                 {item.rank}
               </div>
               <span className="text-sm text-gray-600">{item.market}</span>
@@ -309,21 +309,21 @@ export function ScoreLeaderboard({ userScore, market }: { userScore: number; mar
         ))}
 
         {userRank > 5 && (
-          <div className="flex items-center justify-between p-3 bg-teal-100 rounded-lg border-2 border-teal-500">
+          <div className="flex items-center justify-between p-3 bg-brand-100 rounded-lg border-2 border-brand-500">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-teal-600 text-white flex items-center justify-center font-bold text-sm">
+              <div className="w-8 h-8 rounded-full bg-brand-600 text-white flex items-center justify-center font-bold text-sm">
                 {userRank}
               </div>
-              <span className="text-sm font-semibold text-teal-900">You</span>
+              <span className="text-sm font-semibold text-brand-900">You</span>
             </div>
-            <div className="font-bold text-lg text-teal-900">{userScore}</div>
+            <div className="font-bold text-lg text-brand-900">{userScore}</div>
           </div>
         )}
       </div>
 
       {userRank > 1 && (
-        <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-          <p className="text-sm text-blue-800">
+        <div className="mt-4 p-4 bg-brand-50 border border-brand-200 rounded-lg">
+          <p className="text-sm text-brand-800">
             💡 You&apos;re {leaderboard[0].score - userScore} points away from #1!
             Implement our recommendations to climb the leaderboard.
           </p>

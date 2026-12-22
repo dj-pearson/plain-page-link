@@ -97,6 +97,19 @@ Do not run any migration on production until the rehearsal is clean.
    over instead.
 5. **Repeat Part 1, steps 4 to 6.** You are done when the first four sections
    are gone from the report.
+6. **Look for agents whose username is now reserved** (US-710). Their page cannot
+   be reached. The query changes nothing:
+
+   ```sql
+   SELECT id, username, is_published
+     FROM public.profiles
+    WHERE public.is_reserved_username(username);
+   ```
+
+   Email each one, and let them choose (owner decision, 2026-12-22): "Your
+   AgentBio address, agentbio.net/NAME, is the same as a page on our site, so
+   visitors cannot open yours. Please choose a new username under Profile, then
+   update the link in your social profiles. Reply if you want help."
 
 ## Part 3: switch on the hourly job
 
@@ -134,6 +147,9 @@ deletion came due months ago**. Do these in order:
      sent while `ACTIVATION_NUDGES_ENABLED` is unset.
    - `workflow_steps`: how many follow-up steps are due and how many client
      emails that could be. Zero until agents switch a workflow on.
+   - `free_tool_emails`: how many follow-up emails people who used a free tool
+     are due. Sent only while `COMPANY_POSTAL_ADDRESS` is set, at most one a day
+     each, and never to someone whose first email was more than 3 days ago.
    - `files_to_remove` and `files_of_erased_accounts`: how many stored files would
      be deleted. The first live run also deletes the files of accounts that were
      erased before this existed. Read both before going on.
@@ -292,6 +308,11 @@ drift report (Part 1), not from here.
 20261223000736_routing_reads_price_ranges.sql
 20261223000738_merge_contacts.sql
 20261223000743_unlink_client_enquiry.sql
+20261224000124_drop_feature_flags.sql   # only after the new functions are live
+20261224000161_new_agents_start_with_street_sign.sql
+20261224000420_one_team_per_agent.sql
+20261224000745_setup_tips_consent.sql
+20261224000747_private_sale_price.sql
 ```
 
 ## What changes for users the moment it ships

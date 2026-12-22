@@ -8,6 +8,7 @@
  * same grouping as the Leads chips (new / in progress / won / lost), and each
  * tone has a dark-mode pair; LeadStatusPill.test.tsx checks both for WCAG AA.
  */
+import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CLOSED_STATUSES, WON_STATUSES, leadStatusLabel } from '@/lib/leadStatus';
 
@@ -24,7 +25,7 @@ export function leadStatusTone(status: string | null | undefined): LeadStatusTon
 }
 
 export const LEAD_STATUS_TONE_CLASSES: Record<LeadStatusTone, string> = {
-  new: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200',
+  new: 'bg-brand-600 text-white dark:bg-brand-300 dark:text-brand-950',
   in_progress: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200',
   won: 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200',
   lost: 'bg-muted text-muted-foreground',
@@ -41,11 +42,13 @@ export function LeadStatusPill({ status, className }: LeadStatusPillProps) {
     <span
       data-tone={tone}
       className={cn(
-        'px-2 py-1 text-xs rounded-full flex-shrink-0 font-medium',
+        'inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full flex-shrink-0 font-medium',
         LEAD_STATUS_TONE_CLASSES[tone],
         className
       )}
     >
+      {/* Green is new and won alike, so won has a tick as well as its word. */}
+      {tone === 'won' && <Check className="h-3 w-3" aria-hidden="true" />}
       {leadStatusLabel(status)}
     </span>
   );

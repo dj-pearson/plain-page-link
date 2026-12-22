@@ -31,48 +31,20 @@ SUPABASE_SERVICE_ROLE_KEY=eyJhbGc...
 
 ### 2. Deploy Edge Functions
 
-Deploy both edge functions to Supabase:
+Deploy the edge function:
 
 ```bash
 # Deploy the immediate email function
 supabase functions deploy send-bio-analyzer-email
-
-# Deploy the scheduled email cron function
-supabase functions deploy send-scheduled-bio-emails
 ```
 
-### 3. Set Up Cron Job
+### 3. Switch the Follow-ups On
 
-Configure a cron job to run the scheduled email function daily:
-
-#### Option A: Supabase Cron (Recommended)
-
-Create a cron job in your Supabase project:
-
-```sql
--- Run daily at 9 AM UTC
-SELECT cron.schedule(
-  'send-bio-analyzer-emails',
-  '0 9 * * *',
-  $$
-  SELECT
-    net.http_post(
-      url:='https://functions.agentbio.net/send-scheduled-bio-emails',
-      headers:='{"Content-Type": "application/json", "Authorization": "Bearer YOUR_ANON_KEY"}'::jsonb,
-      body:='{}'::jsonb
-    ) AS request_id;
-  $$
-);
-```
-
-#### Option B: External Cron (GitHub Actions, Vercel Cron, etc.)
-
-Set up a daily trigger to call:
-```bash
-curl -X POST https://functions.agentbio.net/send-scheduled-bio-emails \
-  -H "Authorization: Bearer YOUR_ANON_KEY" \
-  -H "Content-Type: application/json"
-```
+The follow-ups are sent by the hourly `scheduled-maintenance` job
+(`scheduled-maintenance/drips.ts`, US-126). There is nothing else to schedule. It
+sends nothing until `COMPANY_POSTAL_ADDRESS` is set on the functions deployment;
+then a series starts within 3 days of someone using the tool or never, one email
+a day, between 17:00 and 23:00 UTC. A dry run of the job says how many are due.
 
 ### 4. Verify Resend Domain
 
@@ -103,14 +75,6 @@ curl -X POST https://functions.agentbio.net/send-bio-analyzer-email \
       "Bio option 3"
     ]
   }'
-```
-
-Test the scheduled emails function:
-
-```bash
-curl -X POST https://functions.agentbio.net/send-scheduled-bio-emails \
-  -H "Authorization: Bearer YOUR_ANON_KEY" \
-  -H "Content-Type: application/json"
 ```
 
 ## Email Sequence Timeline
@@ -184,22 +148,17 @@ ORDER BY sequence_number;
 3. Check edge function logs: `supabase functions logs send-bio-analyzer-email`
 4. Check FROM_EMAIL is set correctly
 
-### Scheduled Emails Not Working
+### Follow-ups Not Sending
 
-1. Verify cron job is running
-2. Check function logs: `supabase functions logs send-scheduled-bio-emails`
-3. Verify captures have `email_sequence_started = true`
-4. Check the date calculation logic is working
+1. Run the Scheduled maintenance workflow on GitHub with the dry run box ticked
+   and read its `free_tool_emails` line: it says how many are due and what is
+   missing
+2. A capture older than 3 days that never got a follow-up will not get one
 
 ### Email Bounces
 
-Monitor bounces in Resend dashboard and update the database:
-
-```sql
-UPDATE instagram_bio_email_captures
-SET email_sequence_completed = true
-WHERE email = 'bounced-email@example.com';
-```
+`resend-webhook` records a hard bounce or a spam complaint, and the next follow-up
+is not sent.
 
 ## Customization
 
@@ -207,32 +166,27 @@ WHERE email = 'bounced-email@example.com';
 
 Edit the email templates in:
 - `/supabase/functions/send-bio-analyzer-email/index.ts` (Email 1)
-- `/supabase/functions/send-scheduled-bio-emails/index.ts` (Emails 2-7)
+- `/supabase/functions/_shared/bio-drip-emails.ts` (Emails 2-7)
 
 After changes, redeploy:
 ```bash
 supabase functions deploy send-bio-analyzer-email
-supabase functions deploy send-scheduled-bio-emails
 ```
 
 ### Change Email Timing
 
 Change `BIO_DRIP_DAY` in `_shared/bio-drip-emails.ts` (days after capture at
 which each email becomes due). The sender picks the earliest due email not yet
-sent (`_shared/drip-schedule.ts`) and looks back `dripLookbackDays()` — the last
-due day plus a grace period — so a missed run or failed send is retried and the
-last email is never cut off by the window. `drip-schedule.test.ts` pins this.
+sent (`_shared/drip-schedule.ts`) and looks back `dripLookbackDays()`, the last
+due day plus a grace period, so a missed run is made up and the last email is never
+cut off by the window. A failed send is not retried. `drip-schedule.test.ts` pins this.
 
 ## Performance Optimization
 
 ### Batch Processing
 
-For high volume, modify the cron function to process in batches:
-
-```typescript
-const BATCH_SIZE = 100;
-// Process captures in batches of 100
-```
+A run sends at most `MAX_PER_RUN` follow-ups (`scheduled-maintenance/drips.ts`);
+the rest go an hour later.
 
 ### Rate Limiting
 

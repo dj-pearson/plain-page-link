@@ -37,6 +37,7 @@ vi.mock('@/hooks/useOpenHouses', () => ({
 
 const holdMock = vi.fn();
 let waiting = 0;
+vi.mock('@/hooks/useAgentLook', () => ({ useAgentLook: vi.fn() }));
 vi.mock('@/hooks/useHeldSignIns', () => ({
   useHeldSignIns: () => ({ waiting, lost: 0, hold: holdMock, clearLost: vi.fn() }),
 }));

@@ -53,7 +53,7 @@ export function InstagramMockup({
                 className="w-20 h-20 rounded-full object-cover border-2 border-gray-200"
               />
             ) : (
-              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-purple-400 to-pink-400 flex items-center justify-center">
+              <div className="w-20 h-20 rounded-full bg-brand-600 flex items-center justify-center">
                 <User className="w-10 h-10 text-white" />
               </div>
             )}
@@ -65,7 +65,7 @@ export function InstagramMockup({
                 detector cannot tell those two cases apart; that is what makes
                 it a checker rather than a decision. */}
             {/* Story Ring */}
-            <div className="absolute inset-0 rounded-full border-2 border-purple-500 -m-1" />
+            <div className="absolute inset-0 rounded-full border-2 border-brand-500 -m-1" />
           </div>
 
           {/* Stats */}
@@ -92,14 +92,14 @@ export function InstagramMockup({
           <div className="text-sm whitespace-pre-wrap leading-relaxed">
             {bio}
           </div>
-          <a href="#" className="text-blue-600 text-sm font-semibold">
+          <a href="#" className="text-brand-600 text-sm font-semibold">
             agentbio.net/{username}
           </a>
         </div>
 
         {/* Action Buttons */}
         <div className="flex gap-2">
-          <button className="flex-1 bg-blue-500 text-white font-semibold py-1.5 rounded-lg text-sm">
+          <button className="flex-1 bg-brand-500 text-white font-semibold py-1.5 rounded-lg text-sm">
             Follow
           </button>
           <button className="flex-1 bg-gray-200 font-semibold py-1.5 rounded-lg text-sm">

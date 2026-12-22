@@ -152,7 +152,7 @@ serve(async (req) => {
         sent_at: new Date().toISOString()
       })
 
-    // Schedule remaining emails (will be picked up by cron job)
+    // Schedule remaining emails (will be picked up by scheduled-maintenance)
     await scheduleEmailSequence(supabase, captureId, capture.email, plainData.firstName, plainData.market, score)
 
     return json(200, { success: true, message: 'Initial email sent and sequence scheduled' })
@@ -173,7 +173,7 @@ async function scheduleEmailSequence(
 ) {
   const now = new Date()
 
-  // Schedule emails 2-7 (sent by send-scheduled-bio-emails). The subjects come
+  // Schedule emails 2-7 (sent by scheduled-maintenance). The subjects come
   // from the module that writes the emails, so what is recorded here is what
   // is sent (US-415).
   const schedules = BIO_DRIP_SEQUENCE_NUMBERS.map((sequence) => ({
@@ -188,7 +188,7 @@ async function scheduleEmailSequence(
         email_capture_id: captureId,
         sequence_number: schedule.sequence,
         email_subject: schedule.subject,
-        sent_at: null // Will be set when sent by cron
+        sent_at: null // Will be set when sent
       })
   }
 }
@@ -250,31 +250,31 @@ function getEmail1HTML(data: BioAnalyzerEmailData, unsubscribe: UnsubscribeLinks
 <html>
 <head>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #1f2937; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #141e19; margin: 0; padding: 0; }
     .container { max-width: 600px; margin: 0 auto; background: #ffffff; }
-    .header { padding: 32px 30px 20px; border-bottom: 1px solid #e5e7eb; }
-    .header .brand { margin: 0 0 6px 0; font-size: 14px; font-weight: 600; color: #6d28d9; }
-    .header h1 { margin: 0; font-size: 28px; font-weight: 600; color: #1f2937; line-height: 1.25; }
-    .header p { margin: 10px 0 0 0; font-size: 16px; color: #52606d; }
+    .header { padding: 32px 30px 20px; border-bottom: 1px solid #d3dcd7; }
+    .header .brand { margin: 0 0 6px 0; font-size: 14px; font-weight: 600; color: #0b5a3c; }
+    .header h1 { margin: 0; font-size: 28px; font-weight: 600; color: #141e19; line-height: 1.25; }
+    .header p { margin: 10px 0 0 0; font-size: 16px; color: #495850; }
     .content { padding: 32px 30px; }
-    .score-badge { background: #f5f3ff; border: 1px solid #ddd6fe; padding: 20px; margin: 25px 0; border-radius: 12px; text-align: center; }
-    .score-label { margin: 0 0 10px 0; font-size: 14px; font-weight: 600; color: #4c1d95; }
-    .score-number { font-size: 48px; font-weight: bold; color: #4c1d95; margin: 0; }
-    .bio-box { background: #f9fafb; border: 1px solid #e5e7eb; padding: 20px; margin: 20px 0; border-radius: 12px; }
-    .bio-label { font-weight: 600; color: #52606d; font-size: 14px; margin-bottom: 10px; }
-    .bio-text { font-size: 15px; line-height: 1.7; color: #1f2937; white-space: pre-wrap; }
-    .checklist { margin: 25px 0; padding: 4px 20px; background: #f0fdf4; border-radius: 12px; }
-    .checklist-item { padding: 10px 0; color: #14532d; border-bottom: 1px solid #dcfce7; }
+    .score-badge { background: #edf5f0; border: 1px solid #d3dcd7; padding: 20px; margin: 25px 0; border-radius: 12px; text-align: center; }
+    .score-label { margin: 0 0 10px 0; font-size: 14px; font-weight: 600; color: #36433d; }
+    .score-number { font-size: 48px; font-weight: bold; color: #36433d; margin: 0; }
+    .bio-box { background: #f3f6f4; border: 1px solid #d3dcd7; padding: 20px; margin: 20px 0; border-radius: 12px; }
+    .bio-label { font-weight: 600; color: #495850; font-size: 14px; margin-bottom: 10px; }
+    .bio-text { font-size: 15px; line-height: 1.7; color: #141e19; white-space: pre-wrap; }
+    .checklist { margin: 25px 0; padding: 4px 20px; background: #edf5f0; border-radius: 12px; }
+    .checklist-item { padding: 10px 0; color: #141e19; border-bottom: 1px solid #d3dcd7; }
     .checklist-item:last-child { border-bottom: 0; }
     .quick-win { background: #fef3c7; border: 1px solid #fde68a; padding: 20px; margin: 25px 0; border-radius: 12px; }
-    .cta-box { background: #f5f3ff; color: #1f2937; padding: 30px; text-align: center; border-radius: 12px; margin: 30px 0; }
+    .cta-box { background: #edf5f0; color: #141e19; padding: 30px; text-align: center; border-radius: 12px; margin: 30px 0; }
     .cta-box h3 { margin: 0 0 15px 0; font-size: 22px; }
-    .cta-box p, .cta-box li { color: #4c1d95; }
+    .cta-box p, .cta-box li { color: #36433d; }
     .cta-box ul { text-align: left; max-width: 400px; margin: 20px auto; }
     .cta-box li { margin-bottom: 8px; }
-    .button { display: inline-block; background: #6d28d9; color: #ffffff !important; padding: 14px 32px; text-decoration: none; border-radius: 12px; margin: 15px 0; font-weight: 600; }
-    .footer { padding: 24px 30px 30px; font-size: 14px; color: #52606d; border-top: 1px solid #e5e7eb; }
-    .footer a { color: #6d28d9; text-decoration: none; }
+    .button { display: inline-block; background: #0b5a3c; color: #ffffff !important; padding: 14px 32px; text-decoration: none; border-radius: 12px; margin: 15px 0; font-weight: 600; }
+    .footer { padding: 24px 30px 30px; font-size: 14px; color: #495850; border-top: 1px solid #d3dcd7; }
+    .footer a { color: #0b5a3c; text-decoration: none; }
   </style>
 </head>
 <body>
@@ -297,7 +297,7 @@ function getEmail1HTML(data: BioAnalyzerEmailData, unsubscribe: UnsubscribeLinks
 
       <p>I've got your <strong>3 professionally optimized bio versions</strong> ready. Each is tailored to your market (${data.market}) and optimized for maximum lead conversion.</p>
 
-      <h2 style="color: #1f2937; margin-top: 30px;">Your optimized bios</h2>
+      <h2 style="color: #141e19; margin-top: 30px;">Your optimized bios</h2>
 
       <div class="bio-box">
         <div class="bio-label">Option 1 - Professional Authority</div>
@@ -314,7 +314,7 @@ function getEmail1HTML(data: BioAnalyzerEmailData, unsubscribe: UnsubscribeLinks
         <div class="bio-text">${data.bioRewrites[2] || 'Your third optimized bio'}</div>
       </div>
 
-      <h3 style="color: #1f2937; margin-top: 35px;">Quick Implementation Checklist:</h3>
+      <h3 style="color: #141e19; margin-top: 35px;">Quick Implementation Checklist:</h3>
 
       <div class="checklist">
         <div class="checklist-item">✓ Choose your favorite bio (or mix elements from each)</div>
@@ -343,7 +343,7 @@ function getEmail1HTML(data: BioAnalyzerEmailData, unsubscribe: UnsubscribeLinks
         </a>
       </div>
 
-      <p style="color: #6b7280; font-size: 14px; margin-top: 30px;">
+      <p style="color: #495850; font-size: 14px; margin-top: 30px;">
         <strong>P.S.</strong> Reply to this email if you have questions about implementing your new bio!
       </p>
 

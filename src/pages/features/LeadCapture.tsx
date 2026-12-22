@@ -1,10 +1,10 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import { Users, Home, TrendingUp, Check, Star } from 'lucide-react';
+import { Home, TrendingUp, Check, Star } from 'lucide-react';
 import { SEOHead } from '@/components/SEOHead';
 import { PublicHeader } from '@/components/layout/PublicHeader';
 import { PublicFooter } from '@/components/layout/PublicFooter';
-import { HeroSectionLazy } from '@/components/hero';
+import { HeroSection } from '@/components/hero/HeroSection';
 import { Breadcrumb } from '@/components/seo/Breadcrumb';
 import { getBaseUrl, getCanonicalUrl } from '@/config/seo.config';
 import { websiteId } from '@/config/site-entities';
@@ -49,7 +49,7 @@ export default function LeadCapture() {
 
   return (
     <>
-      {/* No citationDate: it was new Date() — "written today", asserted on
+      {/* No citationDate: it was new Date() —"written today", asserted on
                 every render (US-167). Nothing here knows when the page last
                 changed, so it says nothing. */}
       <SEOHead
@@ -65,7 +65,7 @@ export default function LeadCapture() {
         canonicalUrl={canonicalUrl}
         schema={schema}
         aiSearchOptimized={true}
-        speakableSelectors={['h1', 'h2', '.glass-body']}
+        speakableSelectors={['h1', 'h2', '.']}
         citationTitle="Lead Capture Forms for Real Estate Agents"
         citationAuthor="AgentBio"
       />
@@ -73,10 +73,10 @@ export default function LeadCapture() {
         <PublicHeader />
 
         {/* Breadcrumb Navigation */}
-        <section className="py-4 bg-background/50 border-b border-glass-border">
+        <section className="py-4 bg-background/50 border-b border-gray-200">
           <div className="container mx-auto px-4">
             <Breadcrumb
-              /* The "Features" rung used to point at
+              /* The"Features" rung used to point at
                                /features/property-listings — a sibling feature
                                page, not a parent — and both URLs were relative,
                                which Google rejects outright. There is no
@@ -94,10 +94,10 @@ export default function LeadCapture() {
         </section>
 
         {/* Direct Answer */}
-        <section className="py-8 bg-background/95 border-b border-glass-border">
+        <section className="py-8 bg-background/95 border-b border-gray-200">
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto">
-              <p className="text-base md:text-lg glass-body leading-relaxed">
+              <p className="text-base md:text-lg leading-relaxed">
                 <strong>
                   AgentBio&apos;s lead capture forms help real estate agents qualify buyer and
                   seller leads
@@ -112,7 +112,7 @@ export default function LeadCapture() {
         </section>
 
         {/* Hero */}
-        <HeroSectionLazy
+        <HeroSection
           title="Lead Capture Forms Built for Real Estate"
           subtitle="Stop Getting Generic 'Contact Me' Submissions—Get Qualified Leads"
           description="Capture buyer budgets, seller timelines, and pre-qualification details automatically. Know which leads to call first."
@@ -124,19 +124,14 @@ export default function LeadCapture() {
             text: 'See How It Works',
             href: '#how-it-works',
           }}
-          badge={{
-            icon: <Users className="h-4 w-4" aria-hidden="true" />,
-            text: '3 Form Types Included',
-          }}
-          showStats={false}
         />
 
         {/* The 3 Essential Forms */}
         <section className="py-20 bg-background/50">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">3 Essential Forms Every Agent Needs</span>
+            <header className="mx-auto max-w-5xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                3 Essential Forms Every Agent Needs
               </h2>
             </header>
 
@@ -188,19 +183,17 @@ export default function LeadCapture() {
         {/* Pre-Qualification Questions */}
         <section className="py-20 bg-background">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">Why Pre-Qualification Questions Matter</span>
+            <header className="mx-auto max-w-4xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                Why Pre-Qualification Questions Matter
               </h2>
             </header>
 
             <div className="max-w-4xl mx-auto">
               <div className="grid md:grid-cols-2 gap-8 mb-12">
                 <div className="p-6 rounded-xl bg-red-500/5 border border-red-500/20">
-                  <h3 className="text-xl font-light text-red-700 mb-4">
-                    ❌ Generic Contact Forms Give You:
-                  </h3>
-                  <ul className="space-y-2 text-sm glass-body text-muted-foreground">
+                  <h3 className="text-xl text-red-700 mb-4">❌ Generic Contact Forms Give You:</h3>
+                  <ul className="space-y-2 text-sm text-muted-foreground">
                     <li>• Just a name and email</li>
                     <li>• No budget information</li>
                     <li>• No timeline context</li>
@@ -210,10 +203,8 @@ export default function LeadCapture() {
                 </div>
 
                 <div className="p-6 rounded-xl bg-green-500/5 border border-green-500/20">
-                  <h3 className="text-xl font-light text-green-700 mb-4">
-                    ✓ AgentBio Lead Forms Give You:
-                  </h3>
-                  <ul className="space-y-2 text-sm glass-body">
+                  <h3 className="text-xl text-green-700 mb-4">✓ AgentBio Lead Forms Give You:</h3>
+                  <ul className="space-y-2 text-sm">
                     <li>• Budget and pre-approval status</li>
                     <li>• Timeline (ASAP, 1-3, 3-6 or 6+ months)</li>
                     <li>• Why a seller is moving</li>
@@ -223,11 +214,11 @@ export default function LeadCapture() {
                 </div>
               </div>
 
-              <div className="p-8 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border text-center">
-                <p className="text-2xl font-light text-foreground mb-2">
+              <div className="p-8 rounded-xl bg-gray-50 text-center">
+                <p className="text-2xl font-bold text-foreground mb-2">
                   Result: Call the right leads first
                 </p>
-                <p className="glass-body text-muted-foreground">
+                <p className="text-muted-foreground">
                   Pre-approved buyer looking in 30 days? Call immediately. Browsing with no
                   timeline? Check in later.
                 </p>
@@ -239,9 +230,9 @@ export default function LeadCapture() {
         {/* Instant Notifications */}
         <section className="py-20 bg-background/50" id="how-it-works">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">Get Notified Instantly When Leads Submit</span>
+            <header className="mx-auto max-w-3xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                Get Notified Instantly When Leads Submit
               </h2>
             </header>
 
@@ -276,11 +267,11 @@ export default function LeadCapture() {
         {/* Lead Scoring */}
         <section className="py-20 bg-background">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">Automatic Lead Scoring: Hot, Warm, or Cold</span>
+            <header className="mx-auto max-w-4xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                Automatic Lead Scoring: Hot, Warm, or Cold
               </h2>
-              <p className="text-xl glass-body max-w-3xl mx-auto">
+              <p className="text-xl max-w-3xl">
                 Each lead gets a score from what it tells you: pre-approval, how soon they want to
                 move, the kind of enquiry, how many of your homes they looked at, whether a phone
                 number was left, how much they wrote and where they came from. It is a fixed set of
@@ -289,50 +280,50 @@ export default function LeadCapture() {
             </header>
 
             <div className="max-w-4xl mx-auto grid md:grid-cols-3 gap-6">
-              <div className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-red-500/30">
+              <div className="p-6 rounded-xl bg-gray-50 border border-red-500/30">
                 <div className="mb-4">
-                  <span className="inline-flex items-center gap-2 px-3 py-1 bg-red-500/20 border border-red-500/30 rounded-full text-sm font-light text-red-700">
+                  <span className="inline-flex items-center gap-2 px-3 py-1 bg-red-500/20 border border-red-500/30 rounded-full text-sm text-red-700">
                     🔥 Hot Lead
                   </span>
                 </div>
-                <h3 className="text-xl font-light text-foreground mb-3">Ready to Transact</h3>
-                <ul className="space-y-2 text-sm glass-body">
+                <h3 className="text-xl text-foreground mb-3">Ready to Transact</h3>
+                <ul className="space-y-2 text-sm">
                   <li>• Pre-approved or cash</li>
                   <li>• Wants to move soon</li>
                   <li>• Left a phone number</li>
                   <li>• Wrote about what they need</li>
                 </ul>
-                <p className="text-sm text-red-700 mt-4 font-light">→ Call within 5 minutes</p>
+                <p className="text-sm text-red-700 mt-4">→ Call within 5 minutes</p>
               </div>
 
-              <div className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-yellow-500/30">
+              <div className="p-6 rounded-xl bg-gray-50 border border-yellow-500/30">
                 <div className="mb-4">
-                  <span className="inline-flex items-center gap-2 px-3 py-1 bg-yellow-500/20 border border-yellow-500/30 rounded-full text-sm font-light text-yellow-800">
+                  <span className="inline-flex items-center gap-2 px-3 py-1 bg-yellow-500/20 border border-yellow-500/30 rounded-full text-sm text-yellow-800">
                     ⚡ Warm Lead
                   </span>
                 </div>
-                <h3 className="text-xl font-light text-foreground mb-3">Actively Looking</h3>
-                <ul className="space-y-2 text-sm glass-body">
+                <h3 className="text-xl text-foreground mb-3">Actively Looking</h3>
+                <ul className="space-y-2 text-sm">
                   <li>• Answered some questions</li>
                   <li>• Reachable, not yet pre-approved</li>
                   <li>• A short message</li>
                 </ul>
-                <p className="text-sm text-yellow-700 mt-4 font-light">→ Call within 24 hours</p>
+                <p className="text-sm text-yellow-700 mt-4">→ Call within 24 hours</p>
               </div>
 
-              <div className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-blue-500/30">
+              <div className="p-6 rounded-xl bg-gray-50 border border-brand-500/30">
                 <div className="mb-4">
-                  <span className="inline-flex items-center gap-2 px-3 py-1 bg-blue-500/20 border border-blue-500/30 rounded-full text-sm font-light text-blue-700">
+                  <span className="inline-flex items-center gap-2 px-3 py-1 bg-brand-500/20 border border-brand-500/30 rounded-full text-sm text-brand-700">
                     ❄️ Cold Lead
                   </span>
                 </div>
-                <h3 className="text-xl font-light text-foreground mb-3">Early Research</h3>
-                <ul className="space-y-2 text-sm glass-body">
+                <h3 className="text-xl text-foreground mb-3">Early Research</h3>
+                <ul className="space-y-2 text-sm">
                   <li>• Skipped the optional questions</li>
                   <li>• No timeline, or just looking</li>
                   <li>• Little or no message</li>
                 </ul>
-                <p className="text-sm text-blue-700 mt-4 font-light">→ Check in later</p>
+                <p className="text-sm text-brand-700 mt-4">→ Check in later</p>
               </div>
             </div>
           </div>
@@ -341,11 +332,9 @@ export default function LeadCapture() {
         {/* FAQ Section - Optimized for AI Search */}
         <section className="py-20 bg-background" id="faq">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">Frequently Asked Questions</span>
-              </h2>
-              <p className="text-xl glass-body max-w-3xl mx-auto">
+            <header className="mx-auto max-w-3xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">Frequently Asked Questions</h2>
+              <p className="text-xl max-w-3xl">
                 Common questions about AgentBio&apos;s lead capture forms
               </p>
             </header>
@@ -361,19 +350,19 @@ export default function LeadCapture() {
         {/* CTA */}
         <section className="py-20 bg-background/50">
           <div className="container mx-auto px-4 text-center">
-            <h2 className="text-4xl md:text-5xl font-light tracking-tight mb-4">
-              <span className="glass-heading">Start Capturing Qualified Leads Today</span>
+            <h2 className="text-4xl md:text-5xl font-black mb-4">
+              Start Capturing Qualified Leads Today
             </h2>
-            <p className="text-xl mb-8 glass-body max-w-2xl mx-auto">
+            <p className="text-xl mb-8 max-w-2xl mx-auto">
               Get buyer budgets, seller timelines, and pre-qualification details automatically
             </p>
             <Link
               to="/auth/register"
-              className="inline-flex items-center gap-2 px-8 py-4 bg-glass-background backdrop-blur-md border border-glass-border rounded-xl font-light tracking-tight transition-all hover:border-[#80d0c7] hover:shadow-lg hover:shadow-[#80d0c7]/20"
+              className="inline-flex items-center gap-2 px-8 py-4 bg-brand-600 text-white font-bold rounded-lg hover:bg-brand-700 transition-colors"
             >
-              <span className="glass-accent">Start Free</span>
+              Start Free
             </Link>
-            <p className="text-sm text-muted-foreground font-light mt-4">
+            <p className="text-sm text-muted-foreground mt-4">
               No credit card required • All 3 form types included • An email for every lead
             </p>
           </div>
@@ -399,34 +388,32 @@ function FormTypeCard({
   useCase: string;
 }) {
   return (
-    <div className="p-8 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
+    <div className="p-8 rounded-xl bg-gray-50">
       <div className="flex items-start gap-6 mb-6">
-        <div className="flex-shrink-0 p-4 rounded-lg bg-gradient-to-br from-[#80d0c7]/10 to-[#a1c4fd]/10 text-[#0f766e]">
+        <div className="flex-shrink-0 p-4 rounded-lg bg-brand-50 text-brand-600">
           {React.cloneElement(icon as React.ReactElement, { className: 'h-8 w-8' })}
         </div>
         <div>
-          <h3 className="text-2xl font-light tracking-tight text-foreground mb-2">{title}</h3>
-          <p className="glass-body text-muted-foreground">{description}</p>
+          <h3 className="text-2xl font-bold mb-2">{title}</h3>
+          <p className="text-muted-foreground">{description}</p>
         </div>
       </div>
 
       <div className="mb-6">
-        <h4 className="text-sm font-light text-foreground mb-3 uppercase tracking-wide">
-          Fields Captured:
-        </h4>
+        <h4 className="text-sm text-foreground mb-3">Fields Captured:</h4>
         <ul className="space-y-2">
           {fields.map((field, i) => (
             <li key={i} className="flex items-start gap-2">
-              <Check className="h-4 w-4 text-[#0f766e] flex-shrink-0 mt-0.5" />
-              <span className="text-sm glass-body">{field}</span>
+              <Check className="h-4 w-4 text-brand-600 flex-shrink-0 mt-0.5" />
+              <span className="text-sm">{field}</span>
             </li>
           ))}
         </ul>
       </div>
 
-      <div className="p-4 bg-background/50 rounded-lg border border-glass-border/50">
-        <p className="text-sm font-light text-foreground mb-1">Use Case:</p>
-        <p className="text-sm glass-body text-muted-foreground">{useCase}</p>
+      <div className="p-4 bg-background/50 rounded-lg">
+        <p className="text-sm text-foreground mb-1">Use Case:</p>
+        <p className="text-sm text-muted-foreground">{useCase}</p>
       </div>
     </div>
   );
@@ -442,13 +429,13 @@ function StepCard({
   description: string;
 }) {
   return (
-    <div className="flex items-start gap-6 p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
-      <div className="flex-shrink-0 w-12 h-12 rounded-full bg-gradient-to-br from-[#80d0c7] to-[#a1c4fd] flex items-center justify-center text-white text-xl font-light">
+    <div className="flex items-start gap-6 p-6 rounded-xl bg-gray-50">
+      <div className="flex-shrink-0 w-12 h-12 rounded-full bg-brand-600 flex items-center justify-center text-white text-xl">
         {number}
       </div>
       <div>
-        <h3 className="text-xl font-light tracking-tight text-foreground mb-2">{title}</h3>
-        <p className="glass-body leading-relaxed">{description}</p>
+        <h3 className="text-xl mb-2">{title}</h3>
+        <p className="leading-relaxed">{description}</p>
       </div>
     </div>
   );
@@ -459,16 +446,16 @@ function FAQCard({ question, answer }: { question: string; answer: string }) {
 
   return (
     <div
-      className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border cursor-pointer transition-all hover:border-[#80d0c7]/50"
+      className="p-6 rounded-xl bg-gray-50 cursor-pointer transition-all hover:border-brand-300"
       onClick={() => setIsOpen(!isOpen)}
       itemScope
       itemType="https://schema.org/Question"
     >
       <div className="flex items-center justify-between">
-        <h3 className="text-lg font-light tracking-tight text-foreground pr-4" itemProp="name">
+        <h3 className="text-lg pr-4" itemProp="name">
           {question}
         </h3>
-        <span className={`text-[#0f766e] transition-transform ${isOpen ? 'rotate-180' : ''}`}>
+        <span className={`text-brand-600 transition-transform ${isOpen ? 'rotate-180' : ''}`}>
           <svg
             xmlns="http://www.w3.org/2000/svg"
             width="20"
@@ -490,13 +477,13 @@ function FAQCard({ question, answer }: { question: string; answer: string }) {
           asserted answers that were on no page — and the itemProp="text"
           microdata below described an element that did not exist (US-185). */}
       <div
-        className="mt-4 pt-4 border-t border-glass-border/50"
+        className="mt-4 pt-4 border-t border-gray-200"
         hidden={!isOpen}
         itemScope
         itemType="https://schema.org/Answer"
         itemProp="acceptedAnswer"
       >
-        <p className="glass-body leading-relaxed" itemProp="text">
+        <p className="leading-relaxed" itemProp="text">
           {answer}
         </p>
       </div>

@@ -816,11 +816,11 @@ export default function PrivacyPolicy() {
               </p>
             </section>
 
-            <div className="mt-12 p-6 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
-              <h3 className="text-xl font-semibold mb-3 text-blue-900 dark:text-blue-100">
+            <div className="mt-12 p-6 bg-brand-50 dark:bg-brand-900/20 border border-brand-200 dark:border-brand-800 rounded-lg">
+              <h3 className="text-xl font-semibold mb-3 text-brand-900 dark:text-brand-100">
                 📋 Summary of Key Privacy Practices
               </h3>
-              <ul className="list-disc pl-6 space-y-1 text-blue-900 dark:text-blue-100">
+              <ul className="list-disc pl-6 space-y-1 text-brand-900 dark:text-brand-100">
                 <li>We do NOT sell your personal information</li>
                 <li>Your profile is publicly displayed to showcase your professional services</li>
                 <li>We use trusted service providers (Stripe, Resend) bound by confidentiality</li>

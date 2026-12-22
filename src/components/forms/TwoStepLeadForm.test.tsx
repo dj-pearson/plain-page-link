@@ -103,4 +103,29 @@ describe('two-step lead forms', () => {
       wording: formConsentWording('Jane'),
     });
   });
+
+  it('asks how they heard of the agent on step two only, and who referred them (US-731)', async () => {
+    const user = userEvent.setup();
+    render(<HomeValuationForm agentId="agent-1" agentName="Jane" />);
+    const heard = () => screen.queryByLabelText('How did you hear about me?');
+    const who = () => screen.queryByLabelText('Who referred you?');
+    expect(heard()).toBeNull();
+    await user.type(screen.getByLabelText(/your name/i), 'Dana Rivers');
+    await user.type(screen.getByLabelText(/^phone/i), '555-123-4567');
+    await user.type(screen.getByLabelText(/property address/i), '1 Main St');
+    await user.click(screen.getByRole('button', { name: /send to jane/i }));
+
+    await screen.findByLabelText('How did you hear about me?');
+    expect(heard()).not.toBeRequired();
+    expect(who()).toBeNull();
+    await user.selectOptions(heard()!, 'referral');
+    await user.type(who()!, 'Pat Lee');
+    // A name typed before changing the answer is not sent.
+    await user.selectOptions(heard()!, 'zillow');
+    expect(who()).toBeNull();
+    await user.click(screen.getByRole('button', { name: /add these details/i }));
+    await waitFor(() =>
+      expect(enrichLead).toHaveBeenCalledWith('lead-1', 'tok', { heardFrom: 'zillow' })
+    );
+  });
 });

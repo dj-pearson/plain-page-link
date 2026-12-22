@@ -67,7 +67,7 @@ export function ArticlesManager() {
       case 'published':
         return 'bg-green-500';
       case 'scheduled':
-        return 'bg-blue-500';
+        return 'bg-brand-500';
       case 'draft':
         return 'bg-gray-500';
       case 'archived':
@@ -258,7 +258,7 @@ export function ArticlesManager() {
                 </div>
                 <div className="border rounded-lg p-4">
                   <p className="text-sm text-muted-foreground">Most Used</p>
-                  <p className="text-2xl font-bold text-blue-600">
+                  <p className="text-2xl font-bold text-brand-600">
                     {Math.max(...(keywords?.map((k) => k.usage_count) || [0]))}
                   </p>
                 </div>

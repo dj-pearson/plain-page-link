@@ -74,10 +74,7 @@ export function LeadViewedListings({ lead }: LeadViewedListingsProps) {
 
   return (
     <section className="space-y-2" aria-labelledby="lead-viewed-listings-heading">
-      <h3
-        id="lead-viewed-listings-heading"
-        className="font-semibold text-sm text-muted-foreground uppercase tracking-wide"
-      >
+      <h3 id="lead-viewed-listings-heading" className="font-semibold text-sm text-muted-foreground">
         Homes they looked at
       </h3>
       {beforeHeadline && (

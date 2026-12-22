@@ -3,6 +3,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { useTimeSeriesData } from '@/hooks/useSearchAnalytics';
 import type { SearchPlatform } from '@/types/searchAnalytics';
+import { CHART_COLORS } from '@/lib/chartColors';
 
 interface AnalyticsChartsProps {
   startDate: string;
@@ -61,24 +62,24 @@ export function AnalyticsCharts({ startDate, endDate, platforms }: AnalyticsChar
                   type="monotone"
                   dataKey="sessions"
                   stackId="1"
-                  stroke="#8884d8"
-                  fill="#8884d8"
+                  stroke={CHART_COLORS.first}
+                  fill={CHART_COLORS.first}
                   name="Sessions"
                 />
                 <Area
                   type="monotone"
                   dataKey="users"
                   stackId="2"
-                  stroke="#82ca9d"
-                  fill="#82ca9d"
+                  stroke={CHART_COLORS.second}
+                  fill={CHART_COLORS.second}
                   name="Users"
                 />
                 <Area
                   type="monotone"
                   dataKey="pageviews"
                   stackId="3"
-                  stroke="#ffc658"
-                  fill="#ffc658"
+                  stroke={CHART_COLORS.third}
+                  fill={CHART_COLORS.third}
                   name="Pageviews"
                 />
               </AreaChart>
@@ -108,7 +109,7 @@ export function AnalyticsCharts({ startDate, endDate, platforms }: AnalyticsChar
                   yAxisId="left"
                   type="monotone"
                   dataKey="clicks"
-                  stroke="#8884d8"
+                  stroke={CHART_COLORS.first}
                   name="Clicks"
                   strokeWidth={2}
                 />
@@ -116,7 +117,7 @@ export function AnalyticsCharts({ startDate, endDate, platforms }: AnalyticsChar
                   yAxisId="left"
                   type="monotone"
                   dataKey="impressions"
-                  stroke="#82ca9d"
+                  stroke={CHART_COLORS.second}
                   name="Impressions"
                   strokeWidth={2}
                 />
@@ -124,7 +125,7 @@ export function AnalyticsCharts({ startDate, endDate, platforms }: AnalyticsChar
                   yAxisId="right"
                   type="monotone"
                   dataKey="ctr"
-                  stroke="#ffc658"
+                  stroke={CHART_COLORS.third}
                   name="CTR"
                   strokeWidth={2}
                 />
@@ -152,7 +153,7 @@ export function AnalyticsCharts({ startDate, endDate, platforms }: AnalyticsChar
                 <Line
                   type="monotone"
                   dataKey="position"
-                  stroke="#8884d8"
+                  stroke={CHART_COLORS.first}
                   name="Avg Position"
                   strokeWidth={2}
                 />

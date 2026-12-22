@@ -86,9 +86,7 @@ export function AuditLogViewer() {
           <div className="space-y-4">
             {Object.entries(groupedLogs).map(([date, dateLogs]) => (
               <div key={date} className="space-y-2">
-                <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                  {date}
-                </div>
+                <div className="text-xs font-medium text-muted-foreground">{date}</div>
                 <div className="space-y-1">
                   {dateLogs.map((log) => (
                     <div

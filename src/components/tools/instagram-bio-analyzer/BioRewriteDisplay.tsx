@@ -16,9 +16,9 @@ interface BioRewriteDisplayProps {
 }
 
 const STYLE_COLORS = {
-  professional: 'from-blue-500 to-blue-600',
+  professional: 'from-brand-500 to-brand-600',
   friendly: 'from-green-500 to-green-600',
-  'problem-solver': 'from-teal-500 to-teal-600',
+  'problem-solver': 'from-brand-500 to-brand-600',
 };
 
 const STYLE_DESCRIPTIONS = {
@@ -69,7 +69,7 @@ export function BioRewriteDisplay({ rewrites, isLocked = false, onUnlock }: BioR
               `}
             >
               {/* Header */}
-              <div className={`bg-gradient-to-r ${gradientColor} p-4 text-white`}>
+              <div className={`${gradientColor} p-4 text-white`}>
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="font-bold text-lg">{rewrite.title}</h3>
@@ -96,7 +96,7 @@ export function BioRewriteDisplay({ rewrites, isLocked = false, onUnlock }: BioR
                     <div className="absolute inset-0 flex items-center justify-center">
                       <Button
                         onClick={onUnlock}
-                        className="gap-2 bg-gradient-to-r from-teal-500 to-teal-500 hover:from-teal-600 hover:to-teal-600"
+                        className="gap-2 bg-brand-600 hover:bg-brand-700"
                       >
                         <Lock className="w-4 h-4" />
                         Unlock All 3 Bios
@@ -166,23 +166,23 @@ export function BioRewriteDisplay({ rewrites, isLocked = false, onUnlock }: BioR
 
       {/* Implementation Tips */}
       {!isLocked && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
-          <h3 className="font-bold text-blue-900 mb-3">Implementation Tips</h3>
-          <ul className="space-y-2 text-sm text-blue-800">
+        <div className="bg-brand-50 border border-brand-200 rounded-lg p-6">
+          <h3 className="font-bold text-brand-900 mb-3">Implementation Tips</h3>
+          <ul className="space-y-2 text-sm text-brand-800">
             <li className="flex gap-2">
-              <Check className="w-4 h-4 mt-0.5 text-blue-600 flex-shrink-0" />
+              <Check className="w-4 h-4 mt-0.5 text-brand-600 flex-shrink-0" />
               <span>Test each bio for 1-2 weeks and track your analytics</span>
             </li>
             <li className="flex gap-2">
-              <Check className="w-4 h-4 mt-0.5 text-blue-600 flex-shrink-0" />
+              <Check className="w-4 h-4 mt-0.5 text-brand-600 flex-shrink-0" />
               <span>Feel free to mix elements from different versions</span>
             </li>
             <li className="flex gap-2">
-              <Check className="w-4 h-4 mt-0.5 text-blue-600 flex-shrink-0" />
+              <Check className="w-4 h-4 mt-0.5 text-brand-600 flex-shrink-0" />
               <span>Update your bio to match seasonal changes or new specialties</span>
             </li>
             <li className="flex gap-2">
-              <Check className="w-4 h-4 mt-0.5 text-blue-600 flex-shrink-0" />
+              <Check className="w-4 h-4 mt-0.5 text-brand-600 flex-shrink-0" />
               <span>Make sure your link-in-bio matches the promise in your bio</span>
             </li>
           </ul>

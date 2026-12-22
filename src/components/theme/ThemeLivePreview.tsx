@@ -21,9 +21,18 @@
  * The sample is a picture, not a page: it is hidden from assistive technology
  * and its buttons are out of the tab order.
  */
-import { Suspense, lazy, useRef, type CSSProperties, type SyntheticEvent } from 'react';
+import {
+  Suspense,
+  lazy,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type SyntheticEvent,
+} from 'react';
 import type { ThemeConfig } from '@/lib/themes';
 import { ProfileCustomCssScope } from '@/components/profile/ProfileCustomCssScope';
+import type { ProfileLook } from '@/lib/profileLook';
 import { cn } from '@/lib/utils';
 
 const ThemePreviewSections = lazy(() => import('./ThemePreviewSections'));
@@ -32,6 +41,8 @@ interface ThemeLivePreviewProps {
   colors: ThemeConfig['colors'];
   fonts: ThemeConfig['fonts'];
   mode: 'desktop' | 'mobile';
+  /** The look the public page would have, so the sample has it too (US-161). */
+  look?: ProfileLook;
   /** Output of sanitizeCustomCss — never what the agent typed. */
   customCss: string;
 }
@@ -45,9 +56,22 @@ const ignore = (event: SyntheticEvent) => {
 const HEADING = 'font-[family-name:var(--preview-heading-font)]';
 const BODY = 'font-[family-name:var(--preview-body-font)]';
 
-export function ThemeLivePreview({ colors, fonts, mode, customCss }: ThemeLivePreviewProps) {
+export function ThemeLivePreview({
+  colors,
+  fonts,
+  mode,
+  look = 'classic',
+  customCss,
+}: ThemeLivePreviewProps) {
   const mobile = mode === 'mobile';
   const sample = useRef<HTMLDivElement>(null);
+  // Only the sample needs the older look here, so the page does not wait for it.
+  const [lookLoaded, setLookLoaded] = useState(look !== 'classic');
+  useEffect(() => {
+    if (look !== 'classic') return;
+    const show = () => setLookLoaded(true);
+    void import('@/styles/classic-look.css').then(show, show);
+  }, [look]);
   const vars = {
     '--preview-primary': colors.primary,
     '--preview-secondary': colors.secondary,
@@ -75,8 +99,10 @@ export function ThemeLivePreview({ colors, fonts, mode, customCss }: ThemeLivePr
           'w-full transition-[max-width] duration-300',
           // Those components choose columns by the width of the window, not
           // of this box. Set out here, so the agent's own rules still win.
-          mobile && 'max-w-[375px] [&_.grid]:grid-cols-1'
+          mobile && 'max-w-[375px] [&_.grid]:grid-cols-1',
+          look === 'classic' && !lookLoaded && 'invisible'
         )}
+        data-look={look}
         aria-hidden="true"
         ref={sample}
         onClickCapture={ignore}

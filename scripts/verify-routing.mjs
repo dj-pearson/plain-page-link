@@ -98,7 +98,7 @@ function table() {
     '/dashboard/leads',
     '/dashboard/workflows/1',
     '/admin',
-    '/admin/seo',
+    '/admin/health',
   ]) {
     all(path, { status: 200, ...APP, robots: /noindex/ });
   }

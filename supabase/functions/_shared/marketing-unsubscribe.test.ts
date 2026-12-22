@@ -11,6 +11,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  hasBouncedOrComplained,
   isSuppressed,
   parseUnsubscribeRequest,
   postalAddress,
@@ -134,9 +135,8 @@ describe('postal address in the drip footer (US-447, CAN-SPAM)', () => {
 describe('free-tool drip senders (US-447)', () => {
   const SENDERS = [
     'send-listing-generator-email/index.ts',
-    'send-scheduled-listing-emails/index.ts',
     'send-bio-analyzer-email/index.ts',
-    'send-scheduled-bio-emails/index.ts',
+    '_shared/free-tool-drip.ts',
   ];
   const read = (rel: string) => readFileSync(join(process.cwd(), 'supabase/functions', rel), 'utf-8');
 
@@ -232,12 +232,47 @@ describe('isSuppressed', () => {
   });
 });
 
+describe("an agent's own address that bounced or reported us (US-468)", () => {
+  const answering = (data: unknown, error: { message: string; code?: string } | null = null) =>
+    ({
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data, error }) }) }) }),
+    }) as unknown as SuppressionClient;
+  const refused = (data: unknown, error?: { message: string; code?: string }) =>
+    hasBouncedOrComplained(answering(data, error), 'a@example.com', SECRET);
+
+  it('is a bounce or a complaint, never an unsubscribe', async () => {
+    expect(await refused({ method: 'bounce' })).toBe(true);
+    expect(await refused({ method: 'complaint' })).toBe(true);
+    expect(await refused({ method: 'link' })).toBe(false);
+    expect(await refused({ method: 'one_click' })).toBe(false);
+    expect(await refused(null)).toBe(false);
+  });
+
+  it('changes nothing without the table or the key, and does not guess on another error', async () => {
+    expect(await refused(null, { message: 'missing', code: '42P01' })).toBe(false);
+    expect(await refused(null, { message: 'missing', code: 'PGRST205' })).toBe(false);
+    expect(await hasBouncedOrComplained(answering({ method: 'bounce' }), 'a@example.com', undefined)).toBe(false);
+    await expect(refused(null, { message: 'timeout', code: '57014' })).rejects.toThrow(/timeout/);
+  });
+
+  it('stops the welcome and morning emails; lead alerts never depend on it', () => {
+    const read = (path: string) => readFileSync(join(process.cwd(), 'supabase/functions', path), 'utf-8');
+    expect(read('send-welcome-email/index.ts')).toContain('hasBouncedOrComplained(');
+    expect(read('scheduled-maintenance/digest-store.ts')).toContain('hasBouncedOrComplained(');
+    for (const file of ['overdue.ts', 'overdue-store.ts']) {
+      expect(read(`scheduled-maintenance/${file}`)).not.toMatch(/hasBouncedOrComplained|isSuppressed/);
+    }
+    // notify-lead asks one thing only: whether the morning email will carry the lead.
+    const notify = read('notify-lead/index.ts');
+    expect(notify.match(/hasBouncedOrComplained\(/g)).toHaveLength(1);
+    expect(notify).toContain("digestPref === 'daily' && !(await digestStopped())");
+  });
+});
+
 describe('every free-tool drip sender checks for an opt-out and links one', () => {
   const senders = [
     'send-listing-generator-email',
-    'send-scheduled-listing-emails',
     'send-bio-analyzer-email',
-    'send-scheduled-bio-emails',
   ];
   for (const name of senders) {
     it(name, () => {

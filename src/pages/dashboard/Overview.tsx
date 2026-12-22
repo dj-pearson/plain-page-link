@@ -1,13 +1,4 @@
-import {
-  Eye,
-  Users,
-  MousePointerClick,
-  TrendingUp,
-  Copy,
-  ExternalLink,
-  AlertCircle,
-  RefreshCw,
-} from 'lucide-react';
+import { Users, MousePointerClick, Copy, ExternalLink, AlertCircle, RefreshCw } from 'lucide-react';
 import { lazy, Suspense, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { useAnalytics } from '@/hooks/useAnalytics';
@@ -112,7 +103,7 @@ export default function Overview() {
       <ProfileCompletionWidget />
 
       {/* Quick Actions Widget */}
-      <QuickActionsWidget />
+      <QuickActionsWidget username={profile?.username} />
 
       {/* US-246: a failed analytics query used to fall through to its
           defaults, so the agent read "0 views, 0 leads" as fact. */}
@@ -139,13 +130,11 @@ export default function Overview() {
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
           <StatCard
-            icon={<Eye className="h-5 w-5 sm:h-6 sm:w-6 text-blue-600" />}
             label="Profile Views"
             to="/dashboard/analytics"
             value={stats.totalViews.toLocaleString()}
           />
           <StatCard
-            icon={<Users className="h-5 w-5 sm:h-6 sm:w-6 text-green-600" />}
             // Not "New Leads": this is every lead in the window, whatever its
             // status, so the label contradicted the Leads page's New count
             // (US-104).
@@ -154,14 +143,12 @@ export default function Overview() {
             value={stats.totalLeads.toString()}
           />
           <StatCard
-            icon={<MousePointerClick className="h-5 w-5 sm:h-6 sm:w-6 text-purple-600" />}
             label="Link Clicks"
             to="/dashboard/links"
             // US-590: a failed links query is not zero clicks.
             value={linksFailed ? '—' : totalLinkClicks.toLocaleString()}
           />
           <StatCard
-            icon={<TrendingUp className="h-5 w-5 sm:h-6 sm:w-6 text-orange-600" />}
             label="Conversion Rate"
             to="/dashboard/analytics"
             value={`${stats.conversionRate.toFixed(2)}%`}
@@ -343,31 +330,16 @@ export default function Overview() {
 
 // US-602: the card looked tappable (pointer cursor, press animation) but did
 // nothing. Each one now opens the page behind its number.
-function StatCard({
-  icon,
-  label,
-  value,
-  to,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  to: string;
-}) {
+function StatCard({ label, value, to }: { label: string; value: string; to: string }) {
   return (
     <Link
       to={to}
       className="block bg-card rounded-lg border border-border p-3 sm:p-4 md:p-6 hover:shadow-md transition-shadow motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
-      <div className="flex items-center mb-2 sm:mb-3 md:mb-4">
-        <div className="p-1.5 sm:p-2 bg-muted rounded-lg" aria-hidden="true">
-          {icon}
-        </div>
-      </div>
-      <div>
-        <p className="text-xs sm:text-sm text-muted-foreground mb-1">{label}</p>
-        <p className="text-xl sm:text-2xl font-bold text-foreground break-all">{value}</p>
-      </div>
+      <p className="mb-1 text-xs text-muted-foreground sm:text-sm">{label}</p>
+      <p className="break-all text-2xl font-bold tabular-nums text-foreground sm:text-[2.125rem] sm:leading-tight">
+        {value}
+      </p>
     </Link>
   );
 }

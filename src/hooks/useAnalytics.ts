@@ -60,6 +60,7 @@ export type RecentLead = Pick<
   | 'lead_type'
   | 'status'
   | 'first_responded_at'
+  | 'source'
   // Attribution (US-189). Named here rather than left off, so the type says
   // what the select above asks for and groupLeadsByChannel has something to
   // group by.
@@ -255,7 +256,7 @@ export function useAnalytics(timeRange: TimeRange = '30d') {
         // running — the breakdown is one aggregate over this page, not a
         // query per lead (US-189).
         .select(
-          'id, name, created_at, lead_type, status, first_responded_at, utm_source, utm_medium, utm_campaign, referrer_url, device'
+          'id, name, created_at, lead_type, status, first_responded_at, source, utm_source, utm_medium, utm_campaign, referrer_url, device'
         )
         .eq('user_id', user.id)
         .gte('created_at', cutoffDate) // Filter by time range

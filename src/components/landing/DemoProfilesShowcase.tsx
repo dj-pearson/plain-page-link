@@ -13,7 +13,6 @@ interface FeaturedProfile {
   bio: string | null;
   avatar_url: string | null;
   service_cities: string[] | null;
-  theme: string | null;
 }
 
 /**
@@ -28,7 +27,7 @@ export function DemoProfilesShowcase() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('profiles')
-        .select('id, username, full_name, title, bio, avatar_url, service_cities, theme')
+        .select('id, username, full_name, title, bio, avatar_url, service_cities')
         .not('username', 'is', null)
         .not('full_name', 'is', null)
         .limit(6);
@@ -42,10 +41,7 @@ export function DemoProfilesShowcase() {
   // Show loading state
   if (isLoading) {
     return (
-      <section
-        className="py-20 bg-gradient-to-br from-background via-background to-primary/5"
-        id="demo-profiles"
-      >
+      <section className="py-20 bg-background" id="demo-profiles">
         <div className="container mx-auto px-4 flex items-center justify-center min-h-[300px]">
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
         </div>
@@ -56,18 +52,13 @@ export function DemoProfilesShowcase() {
   // If no profiles available, show signup CTA instead
   if (profiles.length === 0) {
     return (
-      <section
-        className="py-20 bg-gradient-to-br from-background via-background to-primary/5"
-        id="demo-profiles"
-      >
+      <section className="py-20 bg-background" id="demo-profiles">
         <div className="container mx-auto px-4">
           <div className="max-w-3xl mx-auto text-center">
-            <div className="bg-glass-background backdrop-blur-md border border-glass-border rounded-xl p-12">
+            <div className="bg-gray-50 rounded-xl p-12">
               <Users className="w-16 h-16 mx-auto text-primary mb-6" />
-              <h2 className="text-3xl md:text-4xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">Be Among the First</span>
-              </h2>
-              <p className="text-xl glass-body mb-8">
+              <h2 className="text-3xl md:text-4xl font-black mb-4">Be Among the First</h2>
+              <p className="text-xl mb-8">
                 Join our growing community of real estate professionals and create your professional
                 AgentBio profile today.
               </p>
@@ -87,16 +78,11 @@ export function DemoProfilesShowcase() {
 
   // Display real profiles
   return (
-    <section
-      className="py-20 bg-gradient-to-br from-background via-background to-primary/5"
-      id="demo-profiles"
-    >
+    <section className="py-20 bg-background" id="demo-profiles">
       <div className="container mx-auto px-4">
-        <header className="text-center mb-16">
-          <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-            <span className="glass-heading">Meet Our Agents</span>
-          </h2>
-          <p className="text-xl glass-body max-w-2xl mx-auto">
+        <header className="mx-auto max-w-6xl mb-10">
+          <h2 className="text-4xl md:text-5xl font-black mb-4">Meet Our Agents</h2>
+          <p className="text-xl max-w-2xl">
             Real estate professionals using AgentBio to grow their business.
           </p>
         </header>
@@ -109,7 +95,7 @@ export function DemoProfilesShowcase() {
             // page-builder slug — it 404'd for every agent whose page slug was
             // not exactly their username, which was most of them (US-116).
             <Link key={profile.id} to={`/${profile.username}`} className="group block">
-              <div className="bg-glass-background backdrop-blur-md border border-glass-border rounded-xl p-6 hover:border-primary hover:shadow-lg hover:shadow-primary/10 transition-all">
+              <div className="bg-gray-50 rounded-xl p-6 hover:border-primary hover:shadow-lg hover:shadow-primary/10 transition-all">
                 {/* Avatar */}
                 <div className="relative mb-4">
                   {profile.avatar_url ? (
@@ -127,11 +113,6 @@ export function DemoProfilesShowcase() {
                       <span className="text-2xl font-semibold text-primary">
                         {(profile.full_name || 'A').charAt(0).toUpperCase()}
                       </span>
-                    </div>
-                  )}
-                  {profile.theme && (
-                    <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-primary text-primary-foreground px-3 py-1 rounded-full text-xs font-semibold">
-                      {profile.theme}
                     </div>
                   )}
                 </div>
@@ -172,7 +153,7 @@ export function DemoProfilesShowcase() {
         <div className="text-center mt-12">
           <Link
             to="/auth/register"
-            className="inline-flex items-center gap-2 px-8 py-4 bg-glass-background backdrop-blur-md border border-glass-border rounded-xl font-light tracking-tight transition-all hover:border-primary hover:shadow-lg hover:shadow-primary/20"
+            className="inline-flex items-center gap-2 px-8 py-4 bg-gray-50 rounded-xl tracking-tight transition-all hover:border-primary hover:shadow-lg hover:shadow-primary/20"
           >
             <span className="text-foreground">Create Your Own Profile</span>
           </Link>

@@ -108,3 +108,12 @@ describe('AuditLogPage source (US-675)', () => {
     await waitFor(() => expect(calls).toContainEqual(['eq', 'details->>client_reported', 'true']));
   });
 });
+
+describe('AuditLogPage note on older entries (US-668)', () => {
+  it('says which entries are less reliable, and that a later database update moves the date', async () => {
+    renderPage();
+    const note = await screen.findByRole('note');
+    expect(note).toHaveTextContent('Entries from before November 9, 2026 are less reliable');
+    expect(note).toHaveTextContent('up to the day it was applied');
+  });
+});

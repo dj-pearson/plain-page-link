@@ -45,7 +45,7 @@ import {
 } from '@/lib/contactCsvImport';
 
 const SELECT_CLASS =
-  'h-11 w-full min-w-0 rounded-md border border-gray-300 bg-white px-3 text-base text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:text-sm';
+  'h-11 w-full min-w-0 rounded-md border border-gray-300 bg-white px-3 text-base text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 sm:text-sm';
 const PREVIEW_ROWS = 5;
 const PROBLEM_ROWS = 5;
 

@@ -6566,3 +6566,9 @@ Learned:
   on a second run.
 
 Owner actions: docs/improvement-loops/DEPLOY.md has the migrations and settings.
+
+## Round 23 (2026-12-22): the owner's decisions
+- Built: Street Sign look and social images (US-161, US-175), hidden sale prices (US-747), HUD logo (US-746), setup-email consent (US-745), heard-about-me and update email (US-731, US-418), bounced agent addresses (US-468), one team each and closing a team (US-420, US-748), admin SEO and flag cleanup (US-124, US-444), free-tool emails (US-126), audit note (US-668), API Keys page hidden (US-749).
+- Still open and why: US-154 waits for the owner to read the drafts; the rest need production access.
+- An existing agent's page keeps the old look through styles/classic-look.css. Check any change to a public-page component against both looks (npm run check:look).
+---

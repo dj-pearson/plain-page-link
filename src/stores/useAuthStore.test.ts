@@ -14,6 +14,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { QueryClient } from '@tanstack/react-query';
 import { bindQueryCacheToAuth } from '@/lib/authQueryCache';
+import {
+  SETUP_TIPS_METADATA_KEY,
+  SETUP_TIPS_WORDING,
+} from '../../supabase/functions/_shared/setup-tips-consent';
 
 type ProfileResult = {
   data: Record<string, unknown> | null;
@@ -25,6 +29,7 @@ const h = vi.hoisted(() => ({
   fetchOwnProfile: vi.fn(),
   roles: vi.fn(),
   getSession: vi.fn(),
+  signUp: vi.fn(),
   listener: null as null | ((event: string, session: unknown) => void),
 }));
 
@@ -34,6 +39,7 @@ vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
     auth: {
       getSession: () => h.getSession(),
+      signUp: (args: unknown) => h.signUp(args),
       signOut: () => Promise.resolve({ error: null }),
       onAuthStateChange: (cb: (event: string, session: unknown) => void) => {
         h.listener = cb;
@@ -333,5 +339,19 @@ describe('query cache across a change of agent (US-256)', () => {
     fire('SIGNED_IN', sessionFor({ ...USER_A }));
     await flush();
     expect(queryClient.getQueryData(['leads'])).toEqual([{ id: 'lead-of-agent-a' }]);
+  });
+});
+
+describe('signUp and the setup-emails box (US-745)', () => {
+  it('sends the words only when the box was ticked', async () => {
+    h.signUp.mockResolvedValue({ data: { user: null, session: null }, error: null });
+    const store = await loadStore();
+    const metadata = () => h.signUp.mock.lastCall![0].options.data;
+    await store.getState().signUp('a@example.test', 'pw', 'jane', 'Jane', true);
+    expect(metadata()[SETUP_TIPS_METADATA_KEY]).toBe(SETUP_TIPS_WORDING);
+    await store.getState().signUp('a@example.test', 'pw', 'jane', 'Jane', false);
+    expect(metadata()).not.toHaveProperty(SETUP_TIPS_METADATA_KEY);
+    await store.getState().signUp('a@example.test', 'pw', 'jane');
+    expect(metadata()).not.toHaveProperty(SETUP_TIPS_METADATA_KEY);
   });
 });

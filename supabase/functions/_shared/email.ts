@@ -176,7 +176,7 @@ export function createLeadNotificationEmail(data: {
   const replyTo = data.email && REPLY_TO_RE.test(data.email) ? data.email : undefined
   const scoreBadge =
     typeof data.leadScore === 'number'
-      ? `<span style="display:inline-block;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:600;">Lead score: ${data.leadScore}</span>`
+      ? `<span style="display:inline-block;background:#edf5f0;color:#0b5a3c;border:1px solid #d3dcd7;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:600;">Lead score: ${data.leadScore}</span>`
       : ''
 
   const upgradeUrl = data.upgradeUrl || `${getSiteUrl()}/dashboard/subscription`
@@ -203,7 +203,7 @@ export function createLeadNotificationEmail(data: {
   const rowsHtml = filled
     .map(
       ([label, value]) =>
-        `<tr><td style="padding:6px 12px 6px 0;color:#52606d;font-size:14px;width:140px;vertical-align:top;">${escapeHtml(label)}</td><td style="padding:6px 0;color:#1f2933;font-size:14px;font-weight:600;">${escapeHtml(value)}</td></tr>`
+        `<tr><td style="padding:6px 12px 6px 0;color:#495850;font-size:14px;width:140px;vertical-align:top;">${escapeHtml(label)}</td><td style="padding:6px 0;color:#141e19;font-size:14px;font-weight:600;">${escapeHtml(value)}</td></tr>`
     )
     .join('')
 
@@ -239,28 +239,94 @@ export function createLeadNotificationEmail(data: {
     html: `<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-<body style="margin:0;padding:24px;background:#f6f5f2;font-family:Arial,Helvetica,sans-serif;color:#1f2933;">
+<body style="margin:0;padding:24px;background:#f3f6f4;font-family:Arial,Helvetica,sans-serif;color:#141e19;">
   <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;">
-    <p style="margin:0 0 4px;color:#52606d;font-size:14px;">New lead</p>
+    <p style="margin:0 0 4px;color:#495850;font-size:14px;">New lead</p>
     <h1 style="margin:0 0 20px;font-size:22px;line-height:1.3;font-weight:700;">${escapeHtml(headline)}</h1>
     ${scoreBadge ? `<p style="margin:0 0 16px;">${scoreBadge}</p>` : ''}
     ${
       lockedNotice
-        ? `<div style="margin:0 0 20px;padding:16px;background:#fffbeb;border-radius:8px;"><p style="margin:0 0 12px;color:#78350f;font-size:14px;">${escapeHtml(lockedNotice)}</p><a href="${escapeHtml(upgradeUrl)}" style="display:inline-block;background:#1f2933;color:#ffffff;padding:10px 20px;text-decoration:none;border-radius:8px;font-weight:600;font-size:14px;">See plans</a></div>`
+        ? `<div style="margin:0 0 20px;padding:16px;background:#fffbeb;border-radius:8px;"><p style="margin:0 0 12px;color:#78350f;font-size:14px;">${escapeHtml(lockedNotice)}</p><a href="${escapeHtml(upgradeUrl)}" style="display:inline-block;background:#0b5a3c;color:#ffffff;padding:10px 20px;text-decoration:none;border-radius:8px;font-weight:600;font-size:14px;">See plans</a></div>`
         : ''
     }
-    ${withheldNotice ? `<p style="margin:0 0 20px;color:#1f2933;font-size:14px;line-height:1.6;">${escapeHtml(withheldNotice)}</p>` : ''}
+    ${withheldNotice ? `<p style="margin:0 0 20px;color:#141e19;font-size:14px;line-height:1.6;">${escapeHtml(withheldNotice)}</p>` : ''}
     <table role="presentation" style="width:100%;border-collapse:collapse;">${rowsHtml}</table>
     ${
       data.message
-        ? `<div style="margin:20px 0;padding:16px;background:#f6f5f2;border-radius:8px;"><p style="margin:0 0 6px;color:#52606d;font-size:13px;font-weight:600;">Their message</p><p style="margin:0;color:#1f2933;font-size:15px;line-height:1.6;white-space:pre-wrap;">${escapeHtml(data.message)}</p></div>`
+        ? `<div style="margin:20px 0;padding:16px;background:#f3f6f4;border-radius:8px;"><p style="margin:0 0 6px;color:#495850;font-size:13px;font-weight:600;">Their message</p><p style="margin:0;color:#141e19;font-size:15px;line-height:1.6;white-space:pre-wrap;">${escapeHtml(data.message)}</p></div>`
         : ''
     }
     <p style="margin:24px 0 0;">
-      <a href="${escapeHtml(dashboardUrl)}" style="display:inline-block;background:#1f2933;color:#ffffff;padding:12px 24px;text-decoration:none;border-radius:8px;font-weight:600;font-size:15px;">Open this lead</a>
+      <a href="${escapeHtml(dashboardUrl)}" style="display:inline-block;background:#0b5a3c;color:#ffffff;padding:12px 24px;text-decoration:none;border-radius:8px;font-weight:600;font-size:15px;">Open this lead</a>
     </p>
-    ${replyNote ? `<p style="margin:16px 0 0;color:#52606d;font-size:14px;">${escapeHtml(replyNote)}</p>` : ''}
-    <p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e5e7eb;color:#52606d;font-size:13px;">AgentBio. The first agent to answer usually wins the client.</p>
+    ${replyNote ? `<p style="margin:16px 0 0;color:#495850;font-size:14px;">${escapeHtml(replyNote)}</p>` : ''}
+    <p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #d3dcd7;color:#495850;font-size:13px;">AgentBio. The first agent to answer usually wins the client.</p>
+  </div>
+</body>
+</html>`,
+  }
+}
+
+/**
+ * The short second email about a lead, when the visitor filled in step two of
+ * the form after the first one had gone (US-418). Same rules as the first: a
+ * locked lead's contact details and message stay out, and so does Reply.
+ */
+export function createLeadUpdateEmail(data: {
+  agentEmail: string
+  name: string
+  email?: string
+  answers: Array<{ label: string; value: string }>
+  message?: string
+  dashboardUrl: string
+  locked?: boolean
+  contactWithheld?: boolean
+}): EmailOptions {
+  const withheld = data.locked || data.contactWithheld
+  const message = withheld ? undefined : data.message
+  const replyTo = !withheld && data.email && REPLY_TO_RE.test(data.email) ? data.email : undefined
+  const headline = `${data.name} added details to their enquiry`
+  const notes = [
+    withheld && data.message ? 'They also wrote a message. Open the lead to see it.' : '',
+    replyTo ? `Reply to this email to answer ${data.name} directly.` : '',
+  ].filter(Boolean)
+
+  return {
+    to: data.agentEmail,
+    subject: headline,
+    body: [
+      `${headline}:`,
+      '',
+      ...data.answers.map(({ label, value }) => `${label}: ${value}`),
+      ...(message ? [`\nTheir message:\n${message}`] : []),
+      '',
+      ...notes,
+      `View this lead: ${data.dashboardUrl}`,
+      '',
+      '— AgentBio',
+    ].join('\n'),
+    replyTo,
+    html: `<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin:0;padding:24px;background:#f3f6f4;font-family:Arial,Helvetica,sans-serif;color:#141e19;">
+  <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;">
+    <h1 style="margin:0 0 20px;font-size:20px;line-height:1.3;font-weight:700;">${escapeHtml(headline)}</h1>
+    <table role="presentation" style="width:100%;border-collapse:collapse;">${data.answers
+      .map(
+        ({ label, value }) =>
+          `<tr><td style="padding:6px 12px 6px 0;color:#495850;font-size:14px;width:140px;vertical-align:top;">${escapeHtml(label)}</td><td style="padding:6px 0;color:#141e19;font-size:14px;font-weight:600;">${escapeHtml(value)}</td></tr>`
+      )
+      .join('')}</table>
+    ${
+      message
+        ? `<div style="margin:20px 0;padding:16px;background:#f3f6f4;border-radius:8px;"><p style="margin:0 0 6px;color:#495850;font-size:13px;font-weight:600;">Their message</p><p style="margin:0;color:#141e19;font-size:15px;line-height:1.6;white-space:pre-wrap;">${escapeHtml(message)}</p></div>`
+        : ''
+    }
+    <p style="margin:24px 0 0;">
+      <a href="${escapeHtml(data.dashboardUrl)}" style="display:inline-block;background:#0b5a3c;color:#ffffff;padding:12px 24px;text-decoration:none;border-radius:8px;font-weight:600;font-size:15px;">Open this lead</a>
+    </p>
+    ${notes.map((note) => `<p style="margin:16px 0 0;color:#495850;font-size:14px;">${escapeHtml(note)}</p>`).join('')}
   </div>
 </body>
 </html>`,
@@ -407,7 +473,7 @@ export function createTestimonialNotificationEmail(data: {
     .filter(([, v]) => v)
     .map(
       ([label, value]) =>
-        `<tr><td style="padding:6px 0;color:#6b7280;font-size:14px;width:120px;">${escapeHtml(label)}</td><td style="padding:6px 0;color:#1f2937;font-size:14px;font-weight:600;">${escapeHtml(value)}</td></tr>`
+        `<tr><td style="padding:6px 0;color:#495850;font-size:14px;width:120px;">${escapeHtml(label)}</td><td style="padding:6px 0;color:#141e19;font-size:14px;font-weight:600;">${escapeHtml(value)}</td></tr>`
     )
     .join('')
 
@@ -426,19 +492,19 @@ ${dashboardUrl}
     html: `<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-<body style="margin:0;padding:0;background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;">
+<body style="margin:0;padding:0;background:#f3f6f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;">
   <div style="max-width:600px;margin:0 auto;">
-    <div style="background:#1f2937;color:#fff;padding:32px 30px;">
+    <div style="background:#0b5a3c;color:#fff;padding:32px 30px;">
       <h1 style="margin:0;font-size:22px;font-weight:600;">New review from ${escapeHtml(data.clientName)}</h1>
       <p style="margin:8px 0 0;color:#fbbf24;font-size:18px;letter-spacing:2px;">${stars}</p>
     </div>
     <div style="background:#fff;padding:30px;">
       <table style="width:100%;border-collapse:collapse;">${rowsHtml}</table>
-      <blockquote style="margin:20px 0;padding:16px;background:#f9fafb;border-radius:12px;color:#1f2937;font-size:15px;line-height:1.6;white-space:pre-wrap;">${escapeHtml(data.review)}</blockquote>
-      <p style="margin:0 0 20px;color:#4b5563;font-size:14px;">This review is waiting for you. It stays hidden from your public profile until you approve it.</p>
-      <a href="${dashboardUrl}" style="display:inline-block;background:#1f2937;color:#fff;padding:14px 32px;text-decoration:none;border-radius:10px;font-weight:600;">Review and publish →</a>
+      <blockquote style="margin:20px 0;padding:16px;background:#f3f6f4;border-radius:12px;color:#141e19;font-size:15px;line-height:1.6;white-space:pre-wrap;">${escapeHtml(data.review)}</blockquote>
+      <p style="margin:0 0 20px;color:#495850;font-size:14px;">This review is waiting for you. It stays hidden from your public profile until you approve it.</p>
+      <a href="${dashboardUrl}" style="display:inline-block;background:#0b5a3c;color:#fff;padding:14px 32px;text-decoration:none;border-radius:10px;font-weight:600;">Review and publish →</a>
     </div>
-    <div style="background:#f9fafb;padding:24px;text-align:center;color:#6b7280;font-size:13px;">
+    <div style="background:#f3f6f4;padding:24px;text-align:center;color:#495850;font-size:13px;">
       <p style="margin:0;"><strong>AgentBio</strong></p>
     </div>
   </div>

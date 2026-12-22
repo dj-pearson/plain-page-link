@@ -203,7 +203,7 @@ export function unsubscribeFooterHtml(
 ): string {
   const href = links.pageUrl.replace(/&/g, '&amp;');
   const addressLine = address ? `<br>AgentBio, ${escapeHtml(address)}` : '';
-  return `<p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e5e7eb;color:#52606d;font-size:12px;line-height:1.5;">${reason} <a href="${href}" style="color:#52606d;">Unsubscribe</a> ${promise}${addressLine}</p>`;
+  return `<p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #d3dcd7;color:#495850;font-size:12px;line-height:1.5;">${reason} <a href="${href}" style="color:#495850;">Unsubscribe</a> ${promise}${addressLine}</p>`;
 }
 
 export function unsubscribeFooterText(
@@ -220,7 +220,7 @@ export interface SuppressionClient {
   from(table: 'email_suppressions'): {
     select(columns: string): {
       eq(column: string, value: string): {
-        maybeSingle(): PromiseLike<{ data: unknown; error: { message: string } | null }>;
+        maybeSingle(): PromiseLike<{ data: unknown; error: { message: string; code?: string | null } | null }>;
       };
     };
   };
@@ -235,6 +235,36 @@ export async function isSuppressed(client: SuppressionClient, email: string, sec
   const { data, error } = await client.from('email_suppressions').select('email_hash').eq('email_hash', hash).maybeSingle();
   if (error) throw new Error(`email_suppressions lookup failed: ${error.message}`);
   return data !== null && data !== undefined;
+}
+
+/**
+ * Whether an agent's own address bounced or reported our email as spam
+ * (US-468). That stops their welcome email and the morning email, and nothing
+ * else (owner decision, 2026-12):
+ *
+ *  - Lead alerts keep going to it: the new-lead email and its update
+ *    (notify-lead) and the overdue chaser (scheduled-maintenance/overdue.ts)
+ *    deliberately do not ask. An enquiry the agent never hears about costs more
+ *    than one more refused email.
+ *  - Unsubscribing does not count. It is recorded in the same table, but it is
+ *    from tips or a free tool's emails, and the morning email has its own
+ *    switch in Settings.
+ *
+ * False when it cannot apply here: no key to match on, or a database without
+ * the table. Throws on any other error, so the caller does not guess.
+ */
+export async function hasBouncedOrComplained(
+  client: SuppressionClient,
+  email: string,
+  secret: string | undefined
+): Promise<boolean> {
+  if (!secret) return false;
+  const hash = await emailLookupHash(email, secret);
+  const { data, error } = await client.from('email_suppressions').select('method').eq('email_hash', hash).maybeSingle();
+  if (error?.code === '42P01' || error?.code === 'PGRST205') return false;
+  if (error) throw new Error(`email_suppressions lookup failed: ${error.message}`);
+  const method = (data as { method?: unknown } | null)?.method;
+  return method === 'bounce' || method === 'complaint';
 }
 
 /** The slice of the service-role client unsubscribeAgent needs. */

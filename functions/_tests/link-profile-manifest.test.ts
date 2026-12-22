@@ -3,7 +3,7 @@
  * agent's manifest, exactly once, whatever shape the source link had.
  */
 import { describe, it, expect } from 'vitest';
-import { dropAppleWebAppTitle, linkProfileManifest } from '../_lib/profile-route';
+import { dropAppleWebAppTitle, dropFontPreload, linkProfileManifest } from '../_lib/profile-route';
 
 const EXPECTED = '<link rel="manifest" href="/jane/manifest.json" />';
 
@@ -76,5 +76,17 @@ describe('dropAppleWebAppTitle (US-569)', () => {
       'jane'
     );
     expect(out).toBe(`<head>${EXPECTED}</head>`);
+  });
+});
+
+describe('dropFontPreload (US-161)', () => {
+  it("takes the site's font preload out of an agent's page and leaves other preloads", () => {
+    const html =
+      '<head>\n    <link rel="preload" href="/assets/overpass-latin-x.woff2" as="font" type="font/woff2" crossorigin>\n' +
+      '    <link rel="preload" href="/a.js" as="script">\n</head>';
+    expect(dropFontPreload(html)).toBe(
+      '<head>\n    <link rel="preload" href="/a.js" as="script">\n</head>'
+    );
+    expect(linkProfileManifest(html, 'jane')).not.toContain('woff2');
   });
 });

@@ -111,7 +111,7 @@ Built in this story, at a stable URL a pitch can point at:
   funding, awards, press mentions or ratings, because none of those are things
   we can substantiate.
 - Logos already existed and are now linked from one place: `/logo.png`,
-  `/logo.webp`, `/Icon.png`, `/Icon.webp`, `/Cover.png`, `/Cover.webp`.
+  `/logo.webp`, `/Icon.png`, `/Icon.webp`, `/Cover.png`.
 - **Product screenshots are deliberately absent.** Real ones need a populated
   account and a person to choose what to show; generating something
   representative would mean inventing an agent's listings. The page says to ask

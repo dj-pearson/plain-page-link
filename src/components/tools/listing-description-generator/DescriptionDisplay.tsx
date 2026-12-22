@@ -33,7 +33,7 @@ const STYLE_INFO = {
   },
   investment: {
     title: 'Investment-Focused',
-    color: 'from-blue-500 to-blue-600',
+    color: 'from-brand-500 to-brand-600',
     description: 'ROI and numbers for investors',
     icon: '📈'
   }
@@ -93,7 +93,7 @@ export function DescriptionDisplay({
               className={`
                 relative p-6 rounded-lg border-2 transition-all text-left
                 ${isActive
-                  ? 'border-blue-500 bg-blue-50'
+                  ? 'border-brand-500 bg-brand-50'
                   : 'border-gray-200 hover:border-gray-300'
                 }
                 ${isPreview ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
@@ -221,7 +221,7 @@ export function DescriptionDisplay({
                 </Button>
               </div>
 
-              <div className="bg-gradient-to-br from-teal-50 to-teal-50 rounded-lg p-4 border border-teal-200">
+              <div className="bg-brand-50 rounded-lg p-4 border border-brand-200">
                 <div className="whitespace-pre-wrap leading-relaxed">
                   {descriptions[activeStyle].instagramCaption}
                 </div>
@@ -258,7 +258,7 @@ export function DescriptionDisplay({
                 </Button>
               </div>
 
-              <div className="bg-blue-50 rounded-lg p-4 border border-blue-200">
+              <div className="bg-brand-50 rounded-lg p-4 border border-brand-200">
                 <div className="whitespace-pre-wrap leading-relaxed">
                   {descriptions[activeStyle].facebookPost}
                 </div>
@@ -347,23 +347,23 @@ export function DescriptionDisplay({
 
       {/* Implementation Tips */}
       {!isLocked && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 mt-6">
-          <h3 className="font-bold text-blue-900 mb-3">💡 Pro Tips</h3>
-          <ul className="space-y-2 text-sm text-blue-800">
+        <div className="bg-brand-50 border border-brand-200 rounded-lg p-6 mt-6">
+          <h3 className="font-bold text-brand-900 mb-3">💡 Pro Tips</h3>
+          <ul className="space-y-2 text-sm text-brand-800">
             <li className="flex gap-2">
-              <Check className="w-4 h-4 mt-0.5 text-blue-600 flex-shrink-0" />
+              <Check className="w-4 h-4 mt-0.5 text-brand-600 flex-shrink-0" />
               <span>Customize these descriptions to match your personal style</span>
             </li>
             <li className="flex gap-2">
-              <Check className="w-4 h-4 mt-0.5 text-blue-600 flex-shrink-0" />
+              <Check className="w-4 h-4 mt-0.5 text-brand-600 flex-shrink-0" />
               <span>Mix and match sections from different styles</span>
             </li>
             <li className="flex gap-2">
-              <Check className="w-4 h-4 mt-0.5 text-blue-600 flex-shrink-0" />
+              <Check className="w-4 h-4 mt-0.5 text-brand-600 flex-shrink-0" />
               <span>Add specific room dimensions for more detail</span>
             </li>
             <li className="flex gap-2">
-              <Check className="w-4 h-4 mt-0.5 text-blue-600 flex-shrink-0" />
+              <Check className="w-4 h-4 mt-0.5 text-brand-600 flex-shrink-0" />
               <span>Update seasonal details (fall colors, spring blooms, etc.)</span>
             </li>
           </ul>
@@ -376,7 +376,7 @@ export function DescriptionDisplay({
           <Button
             onClick={onUnlock}
             size="lg"
-            className="gap-2 bg-gradient-to-r from-blue-500 to-teal-500 hover:from-blue-600 hover:to-teal-600"
+            className="gap-2 bg-brand-600 hover:bg-brand-700"
           >
             <Lock className="w-5 h-5" />
             Unlock All 3 Styles + Multiple Formats

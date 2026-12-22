@@ -24,6 +24,11 @@ export interface CloseDealInput {
   listingId?: string;
   /** False leaves the listing as it is, when the plan has no room for a sold one. */
   markListingSold: boolean;
+  /**
+   * Whether visitors may see the final price (US-747). Left out when the agent
+   * was not asked: a database that cannot hide one refuses the argument.
+   */
+  showPrice?: boolean;
 }
 
 /** What close_deal says it did. */
@@ -78,6 +83,7 @@ export function useCloseDeal() {
         p_mark_listing_sold: input.markListingSold,
         // The review task falls due where the agent is, like every task (US-740).
         p_time_zone: timeZone ?? detectBrowserTimeZone() ?? undefined,
+        ...(input.showPrice !== undefined && { p_show_price: input.showPrice }),
       });
       if (error) throw error;
       return data as unknown as CloseDealResult;

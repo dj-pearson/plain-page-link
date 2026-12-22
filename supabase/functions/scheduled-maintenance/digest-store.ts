@@ -7,6 +7,7 @@
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import { sendEmail } from '../_shared/email.ts';
 import { getAgentContacts } from '../_shared/agent-contact.ts';
+import { hasBouncedOrComplained, unsubscribeSecret, type SuppressionClient } from '../_shared/marketing-unsubscribe.ts';
 import type { DigestKeyDateRow, DigestStore } from './digests.ts';
 
 /** Postgres 42P01 (undefined_table) or PostgREST's PGRST205 (not in the schema cache). */
@@ -179,6 +180,9 @@ export function supabaseDigestStore(
       }
       return agents;
     },
+
+    isRefused: (email) =>
+      hasBouncedOrComplained(supabase as unknown as SuppressionClient, email, unsubscribeSecret()),
 
     async claim(userId, day, kind) {
       const { error } = await supabase.from('digest_log').insert({ user_id: userId, digest_date: day, kind });

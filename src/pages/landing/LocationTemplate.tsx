@@ -1,10 +1,10 @@
 import { ArrowRight, Home, TrendingUp, Users, Star, CheckCircle, MapPin } from 'lucide-react';
-import { DEFAULT_SOCIAL_IMAGE } from '@/config/og-image';
+import { socialImageMeta } from '@/lib/socialImageMeta';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { Breadcrumb } from '@/components/seo/Breadcrumb';
-import { SEO_CONFIG, getBaseUrl, getOgImageUrl, offerPriceValidUntil } from '@/config/seo.config';
+import { SEO_CONFIG, getBaseUrl, offerPriceValidUntil } from '@/config/seo.config';
 import { organizationId, websiteId } from '@/config/site-entities';
 import { getFeaturedLocations, type LocationData } from '@/data/locations';
 import { buildLocationFaqs } from './locationFaq';
@@ -61,7 +61,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
         // render — so every city page claimed it had just been updated, on
         // every render, forever. That is the same false-freshness signal
         // US-149 refused to put in the sitemap: a lastmod that always reads
-        // "now" is one Google learns to ignore. It also made the page
+        //"now" is one Google learns to ignore. It also made the page
         // nondeterministic: React renders twice, the two timestamps differed
         // by milliseconds, react-helmet-async keys its dedupe on the
         // serialised content, and the page shipped TWO copies of the whole
@@ -165,12 +165,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
         <meta property="og:url" content={canonicalUrl} />
         <meta property="og:title" content={pageTitle} />
         <meta property="og:description" content={pageDescription} />
-        <meta property="og:image" content={getOgImageUrl()} />
-        {/* getOgImageUrl() with no argument is always the site default, so its
-            real size is known — 1536x1024, not the 1200x630 asserted here for
-            a year (US-174). */}
-        <meta property="og:image:width" content={String(DEFAULT_SOCIAL_IMAGE.width)} />
-        <meta property="og:image:height" content={String(DEFAULT_SOCIAL_IMAGE.height)} />
+        {socialImageMeta(canonicalUrl, pageTitle)}
         <meta property="og:locale" content={SEO_CONFIG.locale} />
 
         {/* Twitter Card */}
@@ -178,7 +173,6 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
         <meta name="twitter:site" content={SEO_CONFIG.twitterHandle} />
         <meta name="twitter:title" content={pageTitle} />
         <meta name="twitter:description" content={pageDescription} />
-        <meta name="twitter:image" content={getOgImageUrl()} />
 
         {/* Geo Tags for Local SEO */}
         <meta name="geo.region" content={`US-${stateAbbr}`} />
@@ -186,7 +180,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
 
         {/* Robots. Off unless the location has earned it — see
             docs/seo/CITY_PAGES.md and the `indexable` flag in
-            src/data/locations.ts (US-153). "follow" either way: the page links
+            src/data/locations.ts (US-153)."follow" either way: the page links
             to real pages and there is no reason to strand them. */}
         <meta
           name="robots"
@@ -202,7 +196,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
         <script type="application/ld+json">{JSON.stringify(schema)}</script>
       </Helmet>
 
-      <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5">
+      <div className="min-h-screen bg-primary/5">
         {/* Breadcrumb Navigation */}
         <section className="container mx-auto px-4 pt-6">
           {/* The page's own @graph above already declares this BreadcrumbList.
@@ -220,11 +214,6 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
         {/* Hero Section */}
         <section className="container mx-auto px-4 pt-12 pb-16">
           <div className="max-w-4xl mx-auto text-center">
-            <div className="inline-flex items-center gap-2 bg-primary/10 text-primary px-4 py-2 rounded-full text-sm font-medium mb-6">
-              <TrendingUp className="h-4 w-4" />
-              Trusted by {city} Real Estate Professionals
-            </div>
-
             <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold mb-6 text-foreground">
               The Link in Bio Platform for {city} Real Estate Agents
             </h1>
@@ -247,7 +236,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
             </div>
 
             <p className="text-sm text-muted-foreground">
-              No credit card required • Set up in 10 minutes • Cancel anytime
+              No credit card required • Cancel anytime
             </p>
           </div>
         </section>
@@ -283,7 +272,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
 
               <div className="grid md:grid-cols-3 lg:grid-cols-4 gap-6">
                 {medianPrice && (
-                  <div className="glass-panel p-6 text-center">
+                  <div className="rounded-xl bg-gray-50 p-6 text-center">
                     <Home className="h-10 w-10 text-primary mx-auto mb-3" />
                     <div className="text-2xl font-bold mb-1">{medianPrice}</div>
                     <div className="text-sm text-muted-foreground">Median Home Price</div>
@@ -291,7 +280,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
                 )}
 
                 {marketTrend && (
-                  <div className="glass-panel p-6 text-center">
+                  <div className="rounded-xl bg-gray-50 p-6 text-center">
                     <TrendingUp className="h-10 w-10 text-green-500 mx-auto mb-3" />
                     <div className="text-2xl font-bold mb-1">{marketTrend}</div>
                     <div className="text-sm text-muted-foreground">Market Trend</div>
@@ -299,7 +288,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
                 )}
 
                 {agentCount && (
-                  <div className="glass-panel p-6 text-center">
+                  <div className="rounded-xl bg-gray-50 p-6 text-center">
                     <Users className="h-10 w-10 text-primary mx-auto mb-3" />
                     <div className="text-2xl font-bold mb-1">{agentCount}</div>
                     <div className="text-sm text-muted-foreground">Active Agents</div>
@@ -307,7 +296,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
                 )}
 
                 {avgDaysOnMarket && (
-                  <div className="glass-panel p-6 text-center">
+                  <div className="rounded-xl bg-gray-50 p-6 text-center">
                     <CheckCircle className="h-10 w-10 text-primary mx-auto mb-3" />
                     <div className="text-2xl font-bold mb-1">{avgDaysOnMarket} days</div>
                     <div className="text-sm text-muted-foreground">Avg. Days on Market</div>
@@ -316,7 +305,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
               </div>
 
               {marketDescription && (
-                <div className="mt-8 glass-panel p-6">
+                <div className="mt-8 rounded-xl bg-gray-50 p-6">
                   <p className="text-muted-foreground text-center">{marketDescription}</p>
                 </div>
               )}
@@ -335,7 +324,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
             </p>
 
             <div className="grid md:grid-cols-2 gap-8">
-              <div className="glass-panel p-6">
+              <div className="rounded-xl bg-gray-50 p-6">
                 <div className="flex items-start gap-4">
                   <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
                     <Home className="h-6 w-6 text-primary" />
@@ -350,7 +339,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
                 </div>
               </div>
 
-              <div className="glass-panel p-6">
+              <div className="rounded-xl bg-gray-50 p-6">
                 <div className="flex items-start gap-4">
                   <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
                     <Users className="h-6 w-6 text-primary" />
@@ -365,7 +354,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
                 </div>
               </div>
 
-              <div className="glass-panel p-6">
+              <div className="rounded-xl bg-gray-50 p-6">
                 <div className="flex items-start gap-4">
                   <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
                     <CheckCircle className="h-6 w-6 text-primary" />
@@ -380,7 +369,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
                 </div>
               </div>
 
-              <div className="glass-panel p-6">
+              <div className="rounded-xl bg-gray-50 p-6">
                 <div className="flex items-start gap-4">
                   <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
                     <TrendingUp className="h-6 w-6 text-primary" />
@@ -410,7 +399,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
                 {neighborhoods.map((neighborhood, index) => (
                   <div
                     key={index}
-                    className="glass-panel p-4 text-center hover:border-primary/50 transition-colors"
+                    className="rounded-xl bg-gray-50 p-4 text-center hover:border-primary/50 transition-colors"
                   >
                     <MapPin className="h-4 w-4 text-primary mx-auto mb-2" />
                     <p className="font-medium text-sm">{neighborhood}</p>
@@ -431,7 +420,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
             <div className="grid md:grid-cols-3 gap-8">
               <Link
                 to="/features/property-listings"
-                className="glass-panel p-6 hover:border-primary/50 transition-colors group"
+                className="rounded-xl bg-gray-50 p-6 hover:border-primary/50 transition-colors group"
               >
                 <Home className="h-10 w-10 text-primary mb-4 group-hover:scale-110 transition-transform" />
                 <h3 className="text-xl font-bold mb-2">Property Listings</h3>
@@ -442,7 +431,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
 
               <Link
                 to="/features/lead-capture"
-                className="glass-panel p-6 hover:border-primary/50 transition-colors group"
+                className="rounded-xl bg-gray-50 p-6 hover:border-primary/50 transition-colors group"
               >
                 <Users className="h-10 w-10 text-primary mb-4 group-hover:scale-110 transition-transform" />
                 <h3 className="text-xl font-bold mb-2">Lead Capture</h3>
@@ -453,7 +442,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
 
               <Link
                 to="/features/calendar-booking"
-                className="glass-panel p-6 hover:border-primary/50 transition-colors group"
+                className="rounded-xl bg-gray-50 p-6 hover:border-primary/50 transition-colors group"
               >
                 <CheckCircle className="h-10 w-10 text-primary mb-4 group-hover:scale-110 transition-transform" />
                 <h3 className="text-xl font-bold mb-2">Calendar Booking</h3>
@@ -464,7 +453,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
 
               <Link
                 to="/features/testimonials"
-                className="glass-panel p-6 hover:border-primary/50 transition-colors group"
+                className="rounded-xl bg-gray-50 p-6 hover:border-primary/50 transition-colors group"
               >
                 <Star className="h-10 w-10 text-primary mb-4 group-hover:scale-110 transition-transform" />
                 <h3 className="text-xl font-bold mb-2">Testimonials</h3>
@@ -475,7 +464,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
 
               <Link
                 to="/features/analytics"
-                className="glass-panel p-6 hover:border-primary/50 transition-colors group"
+                className="rounded-xl bg-gray-50 p-6 hover:border-primary/50 transition-colors group"
               >
                 <TrendingUp className="h-10 w-10 text-primary mb-4 group-hover:scale-110 transition-transform" />
                 <h3 className="text-xl font-bold mb-2">Analytics</h3>
@@ -484,7 +473,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
                 </p>
               </Link>
 
-              <div className="glass-panel p-6">
+              <div className="rounded-xl bg-gray-50 p-6">
                 <CheckCircle className="h-10 w-10 text-primary mb-4" />
                 <h3 className="text-xl font-bold mb-2">Zapier Hand-off</h3>
                 <p className="text-muted-foreground text-sm">
@@ -496,10 +485,10 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
         </section>
 
         {/*
-          A "Success Stories from {city} Agents" section stood here: two invented
-          agents ("{city} Agent, Residential Specialist" and "{city} Team Lead,
-          Luxury Properties") quoting closed deals, with the metrics "3 closings",
-          "15 leads/month", "$2M+ in sales" and "10x engagement".
+          A"Success Stories from {city} Agents" section stood here: two invented
+          agents ("{city} Agent, Residential Specialist" and"{city} Team Lead,
+          Luxury Properties") quoting closed deals, with the metrics"3 closings",
+"15 leads/month","$2M+ in sales" and"10x engagement".
 
           It was templated on the city name, so the same two fictional agents and
           the same fabricated numbers rendered on all 26 city pages, each one
@@ -518,7 +507,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
                 answer Google is shown is the answer on the page (US-311). */}
             <div className="space-y-6">
               {faqs.map(({ question, answer }) => (
-                <div key={question} className="glass-panel p-6">
+                <div key={question} className="rounded-xl bg-gray-50 p-6">
                   <h3 className="font-bold text-lg mb-2">{question}</h3>
                   <p className="text-muted-foreground">{answer}</p>
                 </div>
@@ -529,7 +518,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
 
         {/* Final CTA */}
         <section className="container mx-auto px-4 py-16">
-          <div className="max-w-4xl mx-auto text-center glass-panel p-12 bg-gradient-to-br from-primary/10 to-accent/10">
+          <div className="max-w-4xl mx-auto text-center rounded-xl p-12 bg-brand-50">
             <h2 className="text-3xl md:text-4xl font-bold mb-6">
               Join {city} Real Estate Agents Growing Their Business with AgentBio
             </h2>
@@ -547,9 +536,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
                 <Link to="/pricing">View Pricing</Link>
               </Button>
             </div>
-            <p className="text-sm text-muted-foreground mt-6">
-              No credit card required • Set up in 10 minutes • Used by {city} professionals
-            </p>
+            <p className="text-sm text-muted-foreground mt-6">No credit card required</p>
           </div>
         </section>
 
@@ -564,7 +551,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
                 <Link
                   key={loc.slug}
                   to={`/for/${loc.slug}`}
-                  className="glass-panel p-4 text-center hover:border-primary/50 transition-colors group"
+                  className="rounded-xl bg-gray-50 p-4 text-center hover:border-primary/50 transition-colors group"
                 >
                   <MapPin className="h-4 w-4 text-primary mx-auto mb-2 group-hover:scale-110 transition-transform" />
                   <p className="font-medium text-sm">
@@ -578,7 +565,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
         </section>
 
         {/* Internal Links */}
-        <section className="container mx-auto px-4 py-8 border-t border-glass-border/30">
+        <section className="container mx-auto px-4 py-8 border-t border-gray-200">
           <div className="max-w-4xl mx-auto">
             <p className="text-sm text-muted-foreground text-center mb-4">
               Explore more resources for real estate agents:

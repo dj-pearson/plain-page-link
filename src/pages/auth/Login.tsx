@@ -186,46 +186,21 @@ export default function Login() {
   return (
     <main id="main-content" tabIndex={-1} className="min-h-screen flex">
       {/* Left Panel - Branding & Social Proof */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
-        {/* Animated gradient orbs */}
-        <div className="absolute top-1/4 -left-20 w-80 h-80 bg-blue-500/20 rounded-full blur-3xl animate-pulse" />
-        <div
-          className="absolute bottom-1/4 right-0 w-96 h-96 bg-indigo-500/15 rounded-full blur-3xl animate-pulse"
-          style={{ animationDelay: '1s' }}
-        />
-        <div
-          className="absolute top-1/2 left-1/3 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl animate-pulse"
-          style={{ animationDelay: '2s' }}
-        />
-
-        {/* Grid pattern overlay */}
-        <div
-          className="absolute inset-0 opacity-[0.03]"
-          style={{
-            backgroundImage:
-              'linear-gradient(rgba(255,255,255,.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.1) 1px, transparent 1px)',
-            backgroundSize: '60px 60px',
-          }}
-        />
-
-        <div className="relative z-10 flex flex-col justify-between p-12 w-full">
+      <div className="hidden bg-brand-600 p-5 lg:flex lg:w-1/2">
+        <div className="flex w-full flex-col justify-between rounded-2xl border-4 border-white p-12">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/25">
-              <Home className="h-5 w-5 text-white" />
-            </div>
-            <span className="text-xl font-bold text-white group-hover:text-blue-300 transition-colors">
-              AgentBio
-            </span>
+          <Link to="/" className="flex items-center gap-3">
+            <Home className="h-7 w-7 text-white" aria-hidden="true" />
+            <span className="text-xl font-bold text-white">AgentBio</span>
           </Link>
 
           {/* Main hero content */}
           <div className="space-y-8">
             <div>
-              <h1 className="text-4xl xl:text-5xl font-bold text-white leading-tight">
-                Turn every click into a <span className="text-cyan-300">closed deal</span>
+              <h1 className="text-4xl xl:text-5xl font-black text-white leading-tight">
+                Turn every click into a closed deal
               </h1>
-              <p className="mt-4 text-lg text-blue-100/60 max-w-md leading-relaxed">
+              <p className="mt-4 text-lg text-brand-100 max-w-md leading-relaxed">
                 Your listings, lead capture and client follow-up in one link — with every lead
                 scored and waiting in your dashboard.
               </p>
@@ -243,9 +218,7 @@ export default function Login() {
               ].map((stat) => (
                 <li key={stat.label} className="space-y-1">
                   <div className="text-2xl font-bold text-white">{stat.value}</div>
-                  <div className="text-xs text-blue-200/50 uppercase tracking-wider">
-                    {stat.label}
-                  </div>
+                  <div className="text-sm text-brand-100">{stat.label}</div>
                 </li>
               ))}
             </ul>
@@ -260,11 +233,11 @@ export default function Login() {
           </div>
 
           {/* Footer */}
-          <div className="flex items-center gap-6 text-xs text-blue-200/30">
-            <Link to="/privacy" className="hover:text-blue-200/60 transition-colors">
+          <div className="flex items-center gap-6 text-sm text-brand-100">
+            <Link to="/privacy" className="hover:text-white transition-colors">
               Privacy
             </Link>
-            <Link to="/terms" className="hover:text-blue-200/60 transition-colors">
+            <Link to="/terms" className="hover:text-white transition-colors">
               Terms
             </Link>
             <span>AgentBio Intelligence</span>
@@ -278,14 +251,14 @@ export default function Login() {
         <header className="lg:hidden bg-white border-b border-gray-100 sticky top-0 z-50">
           <div className="px-4 py-3 flex items-center justify-between">
             <Link to="/" className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-brand-600 flex items-center justify-center">
                 <Home className="h-4 w-4 text-white" />
               </div>
               <span className="text-lg font-bold text-gray-900">AgentBio</span>
             </Link>
             <Link
               to="/auth/register"
-              className="text-sm font-semibold text-blue-600 hover:text-blue-700"
+              className="text-sm font-semibold text-brand-600 hover:text-brand-700"
             >
               Sign Up
             </Link>
@@ -348,7 +321,7 @@ export default function Login() {
                 <div className="w-full border-t border-gray-200" />
               </div>
               <div className="relative flex justify-center text-xs">
-                <span className="px-3 bg-white text-gray-500 uppercase tracking-wider">or</span>
+                <span className="px-3 bg-white text-gray-500">or</span>
               </div>
             </div>
 
@@ -398,7 +371,7 @@ export default function Login() {
                     type="email"
                     placeholder="you@example.com"
                     autoComplete="email"
-                    className={`w-full pl-10 pr-4 py-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all ${
+                    className={`w-full pl-10 pr-4 py-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all ${
                       errors.email ? 'border-red-300' : 'border-gray-200'
                     }`}
                   />
@@ -420,7 +393,7 @@ export default function Login() {
                   </label>
                   <Link
                     to="/auth/forgot-password"
-                    className="text-xs text-blue-600 hover:text-blue-700 font-medium"
+                    className="text-xs text-brand-600 hover:text-brand-700 font-medium"
                   >
                     Forgot password?
                   </Link>
@@ -435,7 +408,7 @@ export default function Login() {
                     type={showPassword ? 'text' : 'password'}
                     placeholder="Enter your password"
                     autoComplete="current-password"
-                    className={`w-full pl-10 pr-12 py-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all ${
+                    className={`w-full pl-10 pr-12 py-3 border-2 rounded-xl text-sm focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all ${
                       errors.password ? 'border-red-300' : 'border-gray-200'
                     }`}
                   />
@@ -458,7 +431,7 @@ export default function Login() {
               <button
                 type="submit"
                 disabled={isSubmitting || isThrottled}
-                className="w-full bg-gradient-to-r from-blue-600 to-blue-700 text-white py-3 rounded-xl text-sm font-semibold hover:from-blue-700 hover:to-blue-800 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25"
+                className="w-full bg-brand-600 text-white py-3 rounded-xl text-sm font-semibold hover:bg-brand-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg"
               >
                 {isSubmitting ? (
                   <>
@@ -476,7 +449,10 @@ export default function Login() {
             {/* Sign up link */}
             <p className="mt-8 text-center text-sm text-gray-500">
               Don&apos;t have an account?{' '}
-              <Link to="/auth/register" className="text-blue-600 hover:text-blue-700 font-semibold">
+              <Link
+                to="/auth/register"
+                className="text-brand-600 hover:text-brand-700 font-semibold"
+              >
                 Create account
               </Link>
             </p>

@@ -95,13 +95,13 @@ async function sendSlack(alert: any, webhookUrl: string, customMessage?: string)
     critical: '#dc2626',
     high: '#ea580c',
     medium: '#f59e0b',
-    low: '#3b82f6',
+    low: '#0b5a3c',
   };
 
   const payload = {
     text: customMessage || `SEO Alert: ${alert.alert_type}`,
     attachments: [{
-      color: severityColors[alert.severity] || '#6b7280',
+      color: severityColors[alert.severity] || '#495850',
       fields: [
         {
           title: 'Alert Type',

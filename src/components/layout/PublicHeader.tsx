@@ -44,7 +44,7 @@ export function PublicHeader() {
     <header className="border-b bg-white/80 backdrop-blur-sm sticky top-0 z-50" role="banner">
       <div className="container mx-auto px-4 py-4 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2" aria-label="AgentBio.net - Go to homepage">
-          <Home className="h-8 w-8 text-blue-600" aria-hidden="true" />
+          <Home className="h-8 w-8 text-brand-600" aria-hidden="true" />
           <span className="text-2xl font-bold text-gray-900">AgentBio.net</span>
         </Link>
 
@@ -64,7 +64,7 @@ export function PublicHeader() {
           </Link>
           <Link
             to="/auth/register"
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+            className="bg-brand-600 text-white px-4 py-2 rounded-lg hover:bg-brand-700 transition-colors"
           >
             Get Started
           </Link>
@@ -130,7 +130,7 @@ export function PublicHeader() {
             </Link>
             <Link
               to="/auth/register"
-              className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors text-center min-h-[44px] flex items-center justify-center"
+              className="bg-brand-600 text-white px-4 py-2 rounded-lg hover:bg-brand-700 transition-colors text-center min-h-[44px] flex items-center justify-center"
               onClick={closeMenu}
               role="listitem"
             >

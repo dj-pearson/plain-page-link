@@ -143,7 +143,7 @@
 #### Admin Routes
 ```
 /admin                      - Admin operations hub
-/admin/seo                  - SEO management dashboard
+/admin?tab=seo              - SEO tools (/admin/seo redirects here)
 ```
 
 ### Component Organization
@@ -370,10 +370,9 @@ All data fetching uses React Query for caching and optimistic updates:
 
 ## Edge Functions (Backend Services)
 
-### AI Content Generation (8 functions)
+### AI Content Generation (7 functions)
 - `generate-listing-description` - AI listing descriptions
 - `generate-article` - AI blog articles
-- `generate-blog-content` - Blog content
 - `generate-content-suggestions` - Content ideas
 - `generate-marketing-post` - Marketing posts
 - `generate-social-post` - Social media posts
@@ -384,22 +383,12 @@ All data fetching uses React Query for caching and optimistic updates:
 - `submit-lead` - Lead form submission
 - `submit-contact` - Contact form submission
 
-### SEO & Analytics (15 functions)
+### SEO & Analytics (5 functions)
 - `seo-audit` - Comprehensive SEO audit
 - `check-broken-links` - Link checker
 - `check-keyword-positions` - Keyword rank tracking
-- `check-mobile-first` - Mobile-friendliness check
 - `check-security-headers` - Security validation
 - `check-core-web-vitals` - Performance metrics
-- `crawl-site` - Site crawler
-- `apply-seo-autofix` - Automated SEO fixes
-- `apply-seo-fixes` - Apply recommendations
-- `generate-sitemap` - Dynamic sitemap
-- `track-serp-positions` - SERP tracking
-- `validate-structured-data` - Schema.org validation
-- `detect-duplicate-content` - Duplicate detection
-- `detect-redirect-chains` - Redirect chain detection
-- `sync-backlinks` - Backlink tracking
 
 ### Search Console Integration (7 functions)
 - `google-analytics-oauth-callback` - Google Analytics OAuth
@@ -410,17 +399,13 @@ All data fetching uses React Query for caching and optimistic updates:
 - `yandex-webmaster-sync` - Sync Yandex data
 - `aggregate-search-analytics` - Aggregate analytics
 
-### Content Management (4 functions)
+### Content Management (2 functions)
 - `publish-article-to-social` - Auto-publish articles
-- `manage-blog-titles` - Blog title optimization
 - `import-keywords` - Keyword import
-- `analyze-blog-posts-seo` - Blog SEO analysis
 
-### Monitoring & Automation (4 functions)
+### Monitoring & Automation (2 functions)
 - `run-scheduled-audit` - Scheduled SEO audits
-- `schedule-seo-audit` - Audit scheduling
 - `send-seo-notification` - SEO alerts
-- `monitor-performance-budget` - Performance monitoring
 
 ### Webhooks & Integrations (3 functions)
 - `stripe-webhook` - Stripe payment webhooks

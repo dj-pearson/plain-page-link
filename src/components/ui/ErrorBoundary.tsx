@@ -77,7 +77,7 @@ export default class ErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <div className="min-h-screen bg-gradient-to-br from-red-50 to-orange-50 flex items-center justify-center px-4">
+        <div className="min-h-screen bg-red-50 flex items-center justify-center px-4">
           <div className="max-w-lg w-full bg-white rounded-lg shadow-lg p-8">
             <div className="flex items-center gap-3 mb-6">
               <div className="p-3 bg-red-100 rounded-full">
@@ -120,7 +120,7 @@ export default class ErrorBoundary extends Component<Props, State> {
             <div className="flex flex-col sm:flex-row gap-3">
               <button
                 onClick={this.handleReset}
-                className="flex-1 flex items-center justify-center gap-2 bg-blue-600 text-white px-4 py-3 rounded-lg font-semibold hover:bg-blue-700 transition-colors"
+                className="flex-1 flex items-center justify-center gap-2 bg-brand-600 text-white px-4 py-3 rounded-lg font-semibold hover:bg-brand-700 transition-colors"
               >
                 <RefreshCcw className="h-5 w-5" />
                 Try Again

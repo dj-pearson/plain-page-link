@@ -5,11 +5,11 @@
  * description generator) used to work out "what to send now" in ways that lost
  * emails:
  *
- *   - send-scheduled-bio-emails only read captures created in the last 7 days,
+ *   - the bio sender only read captures created in the last 7 days,
  *     but email 7 is due on day 7. A capture is 7 whole days old for exactly
  *     the instant it leaves that window, so email 7 never went out and the
  *     sequence was never marked complete (US-449).
- *   - send-scheduled-listing-emails looked the email up by the exact day count
+ *   - the listing sender looked the email up by the exact day count
  *     (EMAIL_SCHEDULE[days_since_capture]), keyed one day later than the
  *     database's own schedule. A day on which the job did not run, or a send
  *     that failed, lost that email for good, and it never checked what had
@@ -17,8 +17,8 @@
  *     again.
  *
  * Both now ask the same question: of the emails that are due and have not been
- * sent, which comes first? A missed run or a failed send is picked up by the
- * next run, and an email already sent is never chosen again.
+ * sent, which comes first? A missed run is picked up by the next run, and an
+ * email already sent, or tried, is never chosen again.
  *
  * Pure, no Deno globals, so vitest covers it.
  */
@@ -28,8 +28,7 @@ export type DripSchedule = Readonly<Record<number, number>>;
 
 /**
  * How many days past the last due day a capture is still worked. A run that
- * was missed, or a send that failed, is retried within this window; after it
- * the capture is left alone rather than retried forever.
+ * was missed is made up within this window; after it the capture is left alone.
  */
 export const DRIP_GRACE_DAYS = 7;
 

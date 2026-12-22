@@ -66,12 +66,11 @@ describe('dashboard navigation', () => {
     expect(orphans, 'these routes exist but nothing links to them').toEqual([]);
   });
 
-  it('billing, team, API keys, workflows and theme are reachable from Settings', () => {
+  it('billing, team, workflows and theme are reachable from Settings', () => {
     const fromSettings = new Set(SETTINGS_TOOLS.map((item) => item.href));
     for (const href of [
       '/dashboard/subscription',
       '/dashboard/team',
-      '/dashboard/api-keys',
       '/dashboard/workflows',
       '/dashboard/theme',
     ]) {

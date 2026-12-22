@@ -309,6 +309,23 @@ describe('buildListingTags', () => {
     expect(home.address).toMatchObject({ streetAddress: '412 Maple Avenue', addressRegion: 'UT' });
   });
 
+  it('names no price anywhere for a sold home whose agent hid it (US-747)', () => {
+    // How the database hands a hidden price to every visitor: '' on the row.
+    const sold = { ...listing, status: 'sold', price: '', description: null };
+    const [page, home] = [
+      buildProfileTags(profile, ORIGIN, [sold]),
+      buildListingTags(profile, sold, ORIGIN),
+    ];
+    const rendered = JSON.stringify([
+      page,
+      home,
+      buildListingBody(profile, sold, home, ORIGIN),
+      buildProfileBody(profile, page, ORIGIN, { listings: [sold], showContact: true }),
+    ]);
+    expect(rendered).toContain('SoldOut');
+    expect(rendered).not.toMatch(/\$|"price|priceCurrency/);
+  });
+
   it('falls back to the agent card when the listing has no photo', () => {
     const tags = buildListingTags(profile, { ...listing, photos: [], image: null }, ORIGIN);
     expect(tags.image).toBe('https://cdn.example.com/jane.jpg');

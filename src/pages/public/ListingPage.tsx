@@ -34,7 +34,7 @@ import {
 import { SEOHead } from '@/components/SEOHead';
 import { usePublicProfile } from '@/hooks/usePublicProfile';
 import { useProfileShowsBranding } from '@/hooks/useProfileShowsBranding';
-import { PROFILE_MAIN_STYLE, useProfileTheme } from '@/hooks/useProfileTheme';
+import { PROFILE_MAIN_STYLE, profileThemeColor, useProfileTheme } from '@/hooks/useProfileTheme';
 import { trackListingView } from '@/lib/analyticsEvents';
 import { exactListingPrice, listingPriceText } from '@/lib/listingPrice';
 import { listingPagePath } from '@/lib/listingShare';
@@ -82,7 +82,7 @@ export default function ListingPage() {
   const { data, isLoading, error, refetch } = usePublicProfile(username);
   const showBranding = useProfileShowsBranding(data?.profile?.id);
   const openHouseBadges = useOpenHouseBadges(data?.profile?.id);
-  useProfileTheme(data?.profile?.theme);
+  useProfileTheme(data?.profile?.theme, isLoading || !!data);
 
   const listing = data ? selectListingForPage(data.listings ?? [], listingId, data.settings) : null;
 
@@ -142,6 +142,7 @@ export default function ListingPage() {
           title={`Listing not available | ${agentName}`}
           description={`See ${agentName}'s current listings.`}
           canonicalUrl={profileUrl}
+          themeColor={profileThemeColor(profile.theme)}
           noindex
         />
         <main
@@ -227,6 +228,7 @@ export default function ListingPage() {
       <SEOHead
         title={title}
         description={description}
+        themeColor={profileThemeColor(profile.theme)}
         ogImage={photos[0] || profile.og_image || profile.avatar_url || undefined}
         ogType="product"
         canonicalUrl={pageUrl}

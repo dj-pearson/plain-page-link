@@ -4,6 +4,7 @@
  * The raw token travels only in the emailed link; team_members stores its
  * SHA-256, because the roster is readable by every member of the team.
  */
+import { SUPPORT_EMAIL } from '../_shared/email.ts';
 
 export function generateInviteToken(): string {
   const bytes = new Uint8Array(32);
@@ -116,4 +117,58 @@ export function leaveTeamRefusal(outcome: {
     return { message: 'You’re not a member of this team', code: 'NOT_FOUND', status: 404 };
   }
   return null;
+}
+
+/**
+ * Why an owner cannot close their team, or null when they can (US-748). Only a
+ * team with nobody else on it: closing one takes its members, lead rules and
+ * roster with it. A pending invitation is nobody yet and does not count.
+ */
+export function closeTeamRefusal(team: {
+  isOwner: boolean;
+  otherMembers: number;
+  isBilled: boolean;
+}): LeaveRefusal | null {
+  // The same answer whether the team is someone else's or does not exist.
+  if (!team.isOwner) return { message: 'You don’t have a team to close', code: 'NOT_FOUND', status: 404 };
+  if (team.otherMembers > 0) {
+    return {
+      message: 'Other people are on this team. Remove them first, then close it.',
+      code: 'TEAM_NOT_EMPTY',
+      status: 409,
+    };
+  }
+  if (team.isBilled) {
+    return {
+      message: `This team has its own subscription. Email ${SUPPORT_EMAIL} to close it.`,
+      code: 'TEAM_IS_BILLED',
+      status: 409,
+    };
+  }
+  return null;
+}
+
+/** How an agent is already on a team. An owner is on the team they own. */
+export type TeamStanding = 'owner' | 'member';
+
+/**
+ * Why an agent cannot join, or create, another team (US-420): one team each.
+ * `standing` is null when only the database's own check caught it, which is
+ * two requests at the same moment.
+ */
+export function secondTeamRefusal(standing: TeamStanding | null, doing: 'join' | 'create'): LeaveRefusal {
+  const message =
+    standing === 'owner'
+      ? doing === 'create'
+        ? 'You already have a team.'
+        : 'You have your own team, so you can’t join another one. Close yours on the Team page first, then open this invitation again.'
+      : doing === 'create'
+        ? 'You’re already on a team. Leave it before you create your own.'
+        : 'You’re already on a team. Leave it on the Team page first, then open this invitation again.';
+  return { message, code: 'ALREADY_ON_A_TEAM', status: 409 };
+}
+
+/** The refusal of assert_no_other_team() (migration 20261224000420). */
+export function isSecondTeamError(error: { code?: string | null; details?: string | null } | null): boolean {
+  return error?.code === '23514' && error.details === 'already_on_a_team';
 }

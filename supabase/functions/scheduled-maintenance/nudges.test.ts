@@ -59,7 +59,7 @@ function world(agents: Record<string, Agent>) {
       ids.map((id) => ({
         id, full_name: id, notification_preferences: null, timezone: null, avatar_url: null, bio: null, phone: null,
         email_display: null, theme: 'default', brokerage_logo: null, service_cities: null, service_zip_codes: null,
-        is_published: true, ...agents[id].profile,
+        is_published: true, setup_tips_agreed_at: at(agents[id].days), ...agents[id].profile,
       })),
     listPendingDeletions: async (ids) => new Set(ids.filter((id) => agents[id].leaving)),
     countContent: async (id) => agents[id].counts ?? { listings: 0, testimonials: 0, links: 0, clients: 0, linkCopied: false },
@@ -122,6 +122,18 @@ describe('who is nudged, and when', () => {
     });
     expect(await w.run()).toMatchObject({ first: 0, finished: 1, optedOut: 3, errors: [] });
     expect(w.nudges).toEqual([]);
+  });
+
+  it('emails nobody who did not agree, or whose agreement cannot be read (US-745)', async () => {
+    const w = world({
+      ticked: { days: 4 },
+      unticked: { days: 4, profile: { setup_tips_agreed_at: null } },
+      // As before US-745: "on" in Settings was the default, not an answer.
+      onByDefault: { days: 4, profile: { setup_tips_agreed_at: null, notification_preferences: { setup_tips: 'on' } } },
+      noColumn: { days: 4, profile: { setup_tips_agreed_at: undefined } },
+    });
+    expect(await w.run()).toMatchObject({ first: 1, notAgreed: 3, optedOut: 0, errors: [] });
+    expect(w.sent.map((m) => m.userId)).toEqual(['ticked']);
   });
 
   it("holds an email through the agent's night and sends it in the morning", async () => {
@@ -289,6 +301,24 @@ describe('the store', () => {
     );
     expect(done).toEqual([false, true]);
     for (const url of urls) expect(url.searchParams.get('select')).not.toMatch(/phone|email/);
+  });
+
+  it('reads the agreement, and does without it on a database that has no such column (US-745)', async () => {
+    const selects: string[] = [];
+    const db = createClient('http://db.test', 'k', {
+      global: {
+        fetch: async (input) => {
+          const select = new URL(String(input)).searchParams.get('select')!;
+          selects.push(select);
+          return select.includes('setup_tips_agreed_at')
+            ? new Response(JSON.stringify({ code: '42703', message: 'column profiles.setup_tips_agreed_at does not exist' }), { status: 400 })
+            : new Response(JSON.stringify([{ id: 'a' }]), { headers: { 'content-type': 'application/json' } });
+        },
+      },
+    });
+    const [profile] = await supabaseNudgeStore(db as unknown as Db, CONFIG).listProfiles(['a']);
+    expect(selects[0]).toContain('setup_tips_agreed_at');
+    expect(profile.setup_tips_agreed_at).toBeUndefined();
   });
 
   it('reads a unique violation as another run having it, and nothing else as that', async () => {

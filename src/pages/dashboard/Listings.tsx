@@ -53,6 +53,8 @@ import {
   useListingMatchCounts,
 } from '@/hooks/useListingMatches';
 import { ListingMatchCount } from '@/components/listings/ListingMatchCount';
+import { SalePricePrivacy } from '@/components/listings/SalePricePrivacy';
+import { useSalePricePrivacy } from '@/hooks/useSalePricePrivacy';
 import { describeListingViews, formatListingViews } from '@/lib/listingViews';
 import type { ImportedListingData } from '@/components/listings/URLImportDialog';
 import type { SharedListing } from '@/components/listings/SocialShareDialog';
@@ -161,6 +163,7 @@ export default function Listings() {
   const { stats: viewStats, isReady: viewStatsReady } = useListingViewStats();
   // How many of the agent's open buyers each active listing suits (US-708).
   const { counts: matchCounts, refetch: refetchMatchCounts } = useListingMatchCounts();
+  const pricePrivacy = useSalePricePrivacy();
   const [buyersFor, setBuyersFor] = useState<Listing | null>(null);
   const [openHouseFor, setOpenHouseFor] = useState<string | null>(null);
   const { uploadListingImages } = useListingImageUpload();
@@ -599,7 +602,7 @@ export default function Listings() {
                   }}
                   className="w-full flex items-center gap-3 px-4 py-3 hover:bg-accent text-sm transition-colors"
                 >
-                  <Globe className="h-4 w-4 text-blue-600" />
+                  <Globe className="h-4 w-4 text-brand-600" />
                   <div className="text-left">
                     <div className="font-medium">Import from Zillow / Paste</div>
                     <div className="text-xs text-muted-foreground">
@@ -665,12 +668,12 @@ export default function Listings() {
           className={cn(
             'bg-card border rounded-lg p-3 hover:shadow-md transition-shadow cursor-pointer',
             statusFilter === 'sold'
-              ? 'border-blue-400 bg-blue-50/50 dark:bg-blue-950/20'
+              ? 'border-brand-400 bg-brand-50/50 dark:bg-brand-950/20'
               : 'border-border'
           )}
           onClick={() => setStatusFilter('sold')}
         >
-          <div className="text-xl sm:text-2xl font-bold text-blue-600">{stats.sold}</div>
+          <div className="text-xl sm:text-2xl font-bold text-brand-600">{stats.sold}</div>
           <div className="text-xs text-muted-foreground mt-0.5">Sold</div>
         </div>
         <div className="bg-card border border-border rounded-lg p-3">
@@ -831,7 +834,7 @@ export default function Listings() {
                 </div>
                 {listing.is_featured && (
                   <div className="absolute top-2 right-2">
-                    <span className="px-2 py-1 bg-purple-600 text-white rounded-full text-[10px] font-semibold flex items-center gap-1">
+                    <span className="px-2 py-1 bg-brand-600 text-white rounded-full text-[10px] font-semibold flex items-center gap-1">
                       <Star className="h-3 w-3 fill-current" /> Featured
                     </span>
                   </div>
@@ -871,6 +874,7 @@ export default function Listings() {
                     {listing.city}
                     {listing.state ? `, ${listing.state}` : ''}
                   </div>
+                  <SalePricePrivacy listing={listing} privacy={pricePrivacy} />
                 </div>
                 <div className="flex items-center gap-3 text-xs text-muted-foreground mb-3">
                   <span>{listing.beds || listing.bedrooms || 0} beds</span>
@@ -1042,6 +1046,11 @@ export default function Listings() {
                   </td>
                   <td className="px-4 py-3 text-right font-semibold text-sm">
                     {listingPriceText(listing.price)}
+                    <SalePricePrivacy
+                      listing={listing}
+                      privacy={pricePrivacy}
+                      className="justify-end font-normal"
+                    />
                   </td>
                   <td className="px-4 py-3 text-center text-sm hidden sm:table-cell">
                     {listing.beds || listing.bedrooms || '-'}
@@ -1148,7 +1157,7 @@ export default function Listings() {
               onClick={() => setIsURLDialogOpen(true)}
               className="inline-flex items-center gap-2 px-6 py-3 bg-card border border-border rounded-lg hover:bg-accent transition-all font-medium min-h-[44px]"
             >
-              <Globe className="h-5 w-5 text-blue-600" /> Import from Zillow
+              <Globe className="h-5 w-5 text-brand-600" /> Import from Zillow
             </button>
           </div>
         </div>

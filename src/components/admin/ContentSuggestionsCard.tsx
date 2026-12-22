@@ -54,7 +54,7 @@ export function ContentSuggestionsCard() {
   const getStatusColor = (status: string | null) => {
     switch (status) {
       case 'queued':
-        return 'bg-blue-500';
+        return 'bg-brand-500';
       case 'in_progress':
         return 'bg-yellow-500';
       case 'completed':
@@ -157,7 +157,7 @@ export function ContentSuggestionsCard() {
               </div>
               <div className="border rounded-lg p-3">
                 <p className="text-sm text-muted-foreground">Queued</p>
-                <p className="text-2xl font-bold text-blue-600">{queuedSuggestions.length}</p>
+                <p className="text-2xl font-bold text-brand-600">{queuedSuggestions.length}</p>
               </div>
               <div className="border rounded-lg p-3">
                 <p className="text-sm text-muted-foreground">Completed</p>

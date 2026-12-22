@@ -73,7 +73,7 @@ export default function PrivacyChoices() {
                   (CCPA/CPRA) and comparable laws in states like Virginia, Colorado, Connecticut,
                   and Texas — give you rights over your personal information. This page brings those
                   controls together in one place. For full details, see our{' '}
-                  <Link to="/privacy" className="text-blue-600 underline">
+                  <Link to="/privacy" className="text-brand-600 underline">
                     Privacy Policy
                   </Link>
                   .
@@ -99,7 +99,7 @@ export default function PrivacyChoices() {
                     href="https://globalprivacycontrol.org/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-blue-600 underline"
+                    className="text-brand-600 underline"
                   >
                     Global Privacy Control (GPC)
                   </a>{' '}
@@ -122,7 +122,7 @@ export default function PrivacyChoices() {
                 </Button>
                 <p className="mt-4">
                   See our{' '}
-                  <Link to="/cookies" className="text-blue-600 underline">
+                  <Link to="/cookies" className="text-brand-600 underline">
                     Cookie Policy
                   </Link>{' '}
                   for the full list of cookies we use.
@@ -141,7 +141,7 @@ export default function PrivacyChoices() {
                   <li>
                     <strong>Right to know / download my data</strong> — export a copy of the
                     personal information we hold about you from{' '}
-                    <Link to="/dashboard/settings" className="text-blue-600 underline">
+                    <Link to="/dashboard/settings" className="text-brand-600 underline">
                       Settings → Privacy &amp; Data
                     </Link>
                     .
@@ -149,7 +149,7 @@ export default function PrivacyChoices() {
                   <li>
                     <strong>Right to delete my account</strong> — request deletion of your account
                     and associated data from{' '}
-                    <Link to="/dashboard/settings" className="text-blue-600 underline">
+                    <Link to="/dashboard/settings" className="text-brand-600 underline">
                       Settings → Privacy &amp; Data
                     </Link>
                     .
@@ -168,7 +168,7 @@ export default function PrivacyChoices() {
                 <p className="mb-4">
                   You do not need an account to exercise your privacy rights. To submit a request —
                   including on behalf of someone else as an authorized agent — email{' '}
-                  <a href="mailto:privacy@agentbio.net" className="text-blue-600 underline">
+                  <a href="mailto:privacy@agentbio.net" className="text-brand-600 underline">
                     privacy@agentbio.net
                   </a>
                   . We will verify your identity before acting on your request and will respond

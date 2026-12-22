@@ -24,6 +24,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { logger } from '@/lib/logger';
 import { edgeFunctions } from '@/lib/edgeFunctions';
+import { saveSetupTips, shouldAskSetupTips } from '@/lib/setupTips';
 
 /**
  * OnboardingWizardPage
@@ -163,6 +164,15 @@ export default function OnboardingWizardPage() {
         }
       }
 
+      // 1c. Setup emails (US-745), on their own for the same reason.
+      if (wizardData.setupTips && !(await saveSetupTips(true))) {
+        toast({
+          title: 'Setup tips were not switched on',
+          description: 'Everything else is saved. You can switch them on later in Settings.',
+          variant: 'destructive',
+        });
+      }
+
       // 2. Create first listing if provided.
       //
       // Only a complete one: street address, city and a price (US-238). The
@@ -242,11 +252,14 @@ export default function OnboardingWizardPage() {
       // still sent the agent to their inbox (US-616).
       let welcomeEmailSent = false;
       try {
-        const { error: emailError } = await edgeFunctions.invoke('send-welcome-email', {});
+        const { data: welcome, error: emailError } = await edgeFunctions.invoke<{
+          data?: { sent?: boolean };
+        }>('send-welcome-email', {});
         if (emailError) {
           logger.error('Welcome email failed (non-critical)', emailError);
         } else {
-          welcomeEmailSent = true;
+          // false when their address refuses our email (US-468).
+          welcomeEmailSent = welcome?.data?.sent !== false;
         }
       } catch (emailError) {
         logger.error('Welcome email failed (non-critical)', emailError as Error);
@@ -290,6 +303,7 @@ export default function OnboardingWizardPage() {
         onFinish={handleFinish}
         isSaving={isSaving}
         saveError={saveError}
+        askSetupTips={shouldAskSetupTips(user, profile)}
         userProfile={profile}
       />
       {/* An overlay, not a replacement: unmounting the wizard here is what lost
@@ -301,7 +315,7 @@ export default function OnboardingWizardPage() {
           className="fixed inset-0 z-50 flex items-center justify-center bg-white/80 backdrop-blur-sm px-4"
         >
           <div className="text-center">
-            <Loader2 className="h-12 w-12 animate-spin text-blue-600 mx-auto mb-4" />
+            <Loader2 className="h-12 w-12 animate-spin text-brand-600 mx-auto mb-4" />
             <h2 className="text-2xl font-bold text-gray-900 mb-2">Setting up your profile...</h2>
             <p className="text-gray-600">This will only take a moment</p>
           </div>

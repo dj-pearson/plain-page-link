@@ -113,7 +113,7 @@ export default function CookiePolicy() {
                   <strong>Manage preferences</strong>. Your choice is stored locally with a
                   timestamp. You can change or withdraw it at any time using the{' '}
                   <strong>Cookie Preferences</strong> link in the site footer, or from our{' '}
-                  <a href="/privacy-choices" className="text-blue-600 underline">
+                  <a href="/privacy-choices" className="text-brand-600 underline">
                     Your Privacy Choices
                   </a>{' '}
                   page. Withdrawing analytics consent stops Google Analytics from loading.
@@ -126,7 +126,7 @@ export default function CookiePolicy() {
                 </h2>
                 <p className="mb-4">
                   Questions about this policy? Email{' '}
-                  <a href="mailto:privacy@agentbio.net" className="text-blue-600 underline">
+                  <a href="mailto:privacy@agentbio.net" className="text-brand-600 underline">
                     privacy@agentbio.net
                   </a>
                   .

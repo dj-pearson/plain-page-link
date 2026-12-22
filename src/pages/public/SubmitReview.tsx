@@ -10,6 +10,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import { logger } from '@/lib/logger';
+import { useProfileLook } from '@/hooks/useProfileLook';
+import { profileLook } from '@/lib/profileLook';
 import { normalizeUsername } from '@/lib/username';
 import { SEOHead } from '@/components/SEOHead';
 import { callEdgeFunction, EdgeFunctionError } from '@/lib/edgeFunctions';
@@ -33,6 +35,7 @@ interface ReviewProfile {
   full_name: string | null;
   avatar_url: string | null;
   bio: string | null;
+  theme: string | null;
 }
 
 interface SubmitReviewResult {
@@ -63,6 +66,8 @@ export default function SubmitReview() {
   const { toast } = useToast();
   const [profile, setProfile] = useState<ReviewProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  // US-161: the agent's page, so it has the look their page has.
+  useProfileLook(loading || profile ? profileLook(profile?.theme) : null);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [rating, setRating] = useState(0);
@@ -82,7 +87,7 @@ export default function SubmitReview() {
       try {
         const { data, error } = await supabase
           .from('profiles')
-          .select('id, full_name, avatar_url, bio')
+          .select('id, full_name, avatar_url, bio, theme')
           .eq('username', normalizeUsername(username))
           .single();
 
@@ -182,7 +187,7 @@ export default function SubmitReview() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-purple-50 flex items-center justify-center">
+      <div className="min-h-screen page-wash flex items-center justify-center">
         {seo}
         <LoadingSpinner size="lg" />
       </div>
@@ -191,7 +196,7 @@ export default function SubmitReview() {
 
   if (!profile) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-purple-50 flex items-center justify-center p-4">
+      <div className="min-h-screen page-wash flex items-center justify-center p-4">
         {seo}
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
@@ -213,7 +218,7 @@ export default function SubmitReview() {
 
   if (submitted) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-purple-50 flex items-center justify-center p-4">
+      <div className="min-h-screen page-wash flex items-center justify-center p-4">
         {seo}
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
@@ -239,7 +244,7 @@ export default function SubmitReview() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-purple-50 py-12 px-4">
+    <div className="min-h-screen page-wash py-12 px-4">
       {seo}
       <div className="max-w-2xl mx-auto">
         <Card>

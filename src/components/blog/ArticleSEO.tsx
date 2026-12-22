@@ -1,6 +1,6 @@
 import { Helmet } from 'react-helmet-async';
 import { X_HANDLE } from '@/config/social-profiles';
-import { DEFAULT_SOCIAL_IMAGE, isDefaultSocialImage } from '@/config/og-image';
+import { isOwnSocialImage, socialImageFor } from '@/config/og-image';
 import { publisherOrganization, siteWebSite } from '@/config/site-entities';
 import { getBaseUrl } from '@/config/seo.config';
 import type { ArticleAuthor } from '@/lib/articleAuthor';
@@ -57,8 +57,9 @@ export function ArticleSEO({
   const fullUrl = `${siteUrl}${url}`;
   const authorName = author?.name ?? siteName;
 
-  // Use Cover.png as fallback if no featured image
-  const socialImage = imageUrl || `${siteUrl}${DEFAULT_SOCIAL_IMAGE.path}`;
+  // An article without a picture shows the blog's.
+  const blogImage = socialImageFor('/blog', 'AgentBio Blog');
+  const socialImage = imageUrl || `${siteUrl}${blogImage.path}`;
 
   // Build structured data for Article with enhanced properties for AI search
   const structuredData = {
@@ -73,8 +74,8 @@ export function ArticleSEO({
       // eligibility, which wants 1200px or more. This claimed 1200x630 for
       // whatever featured_image_url an article carried — a file this code has
       // never opened. Stated only when known (US-174).
-      ...(isDefaultSocialImage(socialImage)
-        ? { width: DEFAULT_SOCIAL_IMAGE.width, height: DEFAULT_SOCIAL_IMAGE.height }
+      ...(isOwnSocialImage(socialImage)
+        ? { width: blogImage.width, height: blogImage.height }
         : {}),
     },
     datePublished: publishedTime,
@@ -165,15 +166,15 @@ export function ArticleSEO({
       {/* Width and height only for the image whose size is known. An article's
           featured_image_url is an arbitrary upload this code has never seen
           (US-174). */}
-      {isDefaultSocialImage(socialImage) && (
-        <meta property="og:image:width" content={String(DEFAULT_SOCIAL_IMAGE.width)} />
+      {isOwnSocialImage(socialImage) && (
+        <meta property="og:image:width" content={String(blogImage.width)} />
       )}
-      {isDefaultSocialImage(socialImage) && (
-        <meta property="og:image:height" content={String(DEFAULT_SOCIAL_IMAGE.height)} />
+      {isOwnSocialImage(socialImage) && (
+        <meta property="og:image:height" content={String(blogImage.height)} />
       )}
       <meta
         property="og:image:alt"
-        content={isDefaultSocialImage(socialImage) ? DEFAULT_SOCIAL_IMAGE.alt : title}
+        content={isOwnSocialImage(socialImage) ? blogImage.alt : title}
       />
       <meta property="og:site_name" content={siteName} />
       {publishedTime && <meta property="article:published_time" content={publishedTime} />}

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { EqualHousingMark } from '@/components/profile/EqualHousingMark';
 import { profileUrl } from '@/config/social-profiles';
 import { Home, Mail, Facebook, Instagram, Linkedin } from 'lucide-react';
 import { openCookiePreferences } from '@/lib/cookie-consent';
@@ -21,7 +22,7 @@ export function PublicFooter() {
               className="flex items-center gap-2 mb-4"
               aria-label="AgentBio.net - Go to homepage"
             >
-              <Home className="h-6 w-6 text-blue-500" aria-hidden="true" />
+              <Home className="h-6 w-6 text-brand-500" aria-hidden="true" />
               <span className="text-xl font-bold text-white">AgentBio.net</span>
             </Link>
             <p className="text-sm text-gray-400 mb-4">
@@ -34,7 +35,7 @@ export function PublicFooter() {
                 href={profileUrl('Facebook')}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-gray-400 hover:text-blue-500 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                className="text-gray-400 hover:text-brand-500 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
                 aria-label="Facebook (opens in a new tab)"
                 role="listitem"
               >
@@ -62,7 +63,7 @@ export function PublicFooter() {
                 href={profileUrl('Instagram')}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-gray-400 hover:text-pink-500 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                className="text-gray-400 hover:text-brand-500 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
                 aria-label="Instagram (opens in a new tab)"
                 role="listitem"
               >
@@ -72,7 +73,7 @@ export function PublicFooter() {
                 href={profileUrl('LinkedIn')}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-gray-400 hover:text-blue-600 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                className="text-gray-400 hover:text-brand-600 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
                 aria-label="LinkedIn (opens in a new tab)"
                 role="listitem"
               >
@@ -309,33 +310,7 @@ export function PublicFooter() {
         <div className="border-t border-gray-800 pt-8 pb-6">
           <div className="flex flex-col md:flex-row items-center justify-center gap-4 text-center mb-6">
             <div className="flex items-center gap-3">
-              {/* Equal Housing Opportunity Logo */}
-              <div className="bg-white rounded p-2">
-                <svg
-                  width="32"
-                  height="32"
-                  viewBox="0 0 100 100"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                  role="img"
-                  aria-label="Equal Housing Opportunity logo"
-                >
-                  <rect width="100" height="100" fill="white" />
-                  <path d="M50 10L20 40H30V90H70V40H80L50 10Z" fill="#000" />
-                  <rect x="40" y="50" width="20" height="20" fill="white" />
-                  <text
-                    x="50"
-                    y="66"
-                    fontFamily="Arial"
-                    fontSize="20"
-                    fontWeight="bold"
-                    fill="#000"
-                    textAnchor="middle"
-                  >
-                    =
-                  </text>
-                </svg>
-              </div>
+              <EqualHousingMark className="h-14 w-14" label="Equal Housing Opportunity logo" />
               <div className="text-left">
                 <p className="text-white font-semibold text-sm">Equal Housing Opportunity</p>
                 <p className="text-gray-400 text-xs">
@@ -378,15 +353,15 @@ export function PublicFooter() {
             </p>
             <p className="pt-2">
               For complete terms, please review our{' '}
-              <Link to="/terms" className="text-blue-300 underline hover:text-blue-200">
+              <Link to="/terms" className="text-brand-300 underline hover:text-brand-200">
                 Terms of Service
               </Link>
               ,{' '}
-              <Link to="/privacy" className="text-blue-300 underline hover:text-blue-200">
+              <Link to="/privacy" className="text-brand-300 underline hover:text-brand-200">
                 Privacy Policy
               </Link>
               , and{' '}
-              <Link to="/dmca" className="text-blue-300 underline hover:text-blue-200">
+              <Link to="/dmca" className="text-brand-300 underline hover:text-brand-200">
                 DMCA Policy
               </Link>
               .

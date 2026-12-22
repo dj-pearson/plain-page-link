@@ -64,6 +64,12 @@ describe('FeatureExtractor', () => {
       expect(referralVector[0]).toBeGreaterThan(directVector[0]);
     });
 
+    it('does not score a lead lower for naming a yard sign than for not answering (US-731)', () => {
+      const of = (source: string) =>
+        FeatureExtractor.extractFeatureVector(createMockFeatures({ source }))[0];
+      expect(of('yard_sign')).toBe(of('website'));
+    });
+
     it('should set hasPhone flag correctly', () => {
       const withPhone = createMockFeatures({ hasPhone: true });
       const withoutPhone = createMockFeatures({ hasPhone: false });

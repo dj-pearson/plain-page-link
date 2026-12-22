@@ -16,11 +16,11 @@
  * a dummy VITE_SENTRY_DSN so the error-monitoring path is in the bundle being
  * checked (US-255). BUNDLE_DIST=<dir> checks a build in another directory.
  */
-import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 
-const DIST_DIR = process.env.BUNDLE_DIST || join(process.cwd(), "dist");
-const ASSETS_DIR = join(DIST_DIR, "assets");
+const DIST_DIR = process.env.BUNDLE_DIST || join(process.cwd(), 'dist');
+const ASSETS_DIR = join(DIST_DIR, 'assets');
 const KB = 1024;
 const VENDOR_BUDGET = 600 * KB;
 const DEFAULT_BUDGET = 500 * KB;
@@ -30,8 +30,7 @@ const fmt = (n) => `${(n / KB).toFixed(1)} KB`;
 // chunk name prefix -> reason. The budget allowlist, and nothing else.
 // Kept tiny on purpose.
 const EXCEPTIONS = {
-  "three-vendor":
-    "Three.js/R3F — lazy-loaded only on 3D hero sections, never on first paint",
+  'three-vendor': 'Three.js/R3F — lazy-loaded only on 3D hero sections, never on first paint',
 };
 
 // chunk name prefix -> the ONLY chunks allowed to `import ... from "./<chunk>"`.
@@ -55,14 +54,9 @@ const EXCEPTIONS = {
 // the whole thing. It is invisible in the chunk listing — sizes look fine — and
 // only shows up in who imports what. So check who imports what.
 const MUST_STAY_LAZY = {
-  "three-vendor": [
-    /^FloatingGeometry-/,
-    /^GradientMesh-/,
-    /^ThreeDBackground-/,
-    /^Hero3D/,
-  ],
+  'three-vendor': [/^FloatingGeometry-/, /^GradientMesh-/, /^ThreeDBackground-/],
   // Dashboard and admin only. Never the entry, never a public page.
-  "charts-vendor": [
+  'charts-vendor': [
     /^Analytics-/,
     /^HealthDashboard-/,
     /^SEOManager-/,
@@ -70,11 +64,11 @@ const MUST_STAY_LAZY = {
   ],
   // US-255: Session Replay loads after the core SDK, from its own chunk. Only
   // src/lib/sentry-replay.ts (itself dynamically imported) may import it.
-  "sentry-replay-vendor": [/^sentry-replay-(?!vendor-)/],
+  'sentry-replay-vendor': [/^sentry-replay-(?!vendor-)/],
 };
 
 function budgetFor(name) {
-  return name.includes("-vendor") ? VENDOR_BUDGET : DEFAULT_BUDGET;
+  return name.includes('-vendor') ? VENDOR_BUDGET : DEFAULT_BUDGET;
 }
 
 function exceptionFor(name) {
@@ -87,33 +81,28 @@ function exceptionFor(name) {
 // whole TypeScript source. vite.config.ts emits them only when
 // BUILD_SOURCEMAPS=true; that flag is for a local analyze run, or for a CI job
 // that uploads to Sentry and then deletes dist/**/*.map before deploying.
-const SOURCEMAPS_ALLOWED = process.env.BUILD_SOURCEMAPS === "true";
+const SOURCEMAPS_ALLOWED = process.env.BUILD_SOURCEMAPS === 'true';
 
 let files;
 try {
-  files = readdirSync(ASSETS_DIR).filter((f) => f.endsWith(".js"));
+  files = readdirSync(ASSETS_DIR).filter((f) => f.endsWith('.js'));
 } catch {
-  console.error(
-    `[bundle-size] dist/assets not found. Run \`npm run build\` first.`
-  );
+  console.error(`[bundle-size] dist/assets not found. Run \`npm run build\` first.`);
   process.exit(1);
 }
 
 if (!SOURCEMAPS_ALLOWED) {
-  const maps = readdirSync(ASSETS_DIR).filter((f) => f.endsWith(".map"));
+  const maps = readdirSync(ASSETS_DIR).filter((f) => f.endsWith('.map'));
   if (maps.length) {
-    const bytes = maps.reduce(
-      (sum, f) => sum + statSync(join(ASSETS_DIR, f)).size,
-      0
-    );
+    const bytes = maps.reduce((sum, f) => sum + statSync(join(ASSETS_DIR, f)).size, 0);
     console.error(
       `[bundle-size] FAILED — ${maps.length} source map(s) in dist/assets ` +
         `(${(bytes / KB / KB).toFixed(1)} MB).`
     );
     console.error(
       "  Deployed .map files are publicly fetchable and publish the app's " +
-        "source. Build without BUILD_SOURCEMAPS=true, or delete " +
-        "dist/**/*.map after uploading them to your error tracker."
+        'source. Build without BUILD_SOURCEMAPS=true, or delete ' +
+        'dist/**/*.map after uploading them to your error tracker.'
     );
     process.exit(1);
   }
@@ -123,9 +112,7 @@ if (!SOURCEMAPS_ALLOWED) {
 // renders as `from"./chunk.js"` and a dynamic one as `import("./chunk.js")`, so
 // matching on `from` picks up exactly the imports that put a chunk on a
 // critical path.
-const sources = new Map(
-  files.map((f) => [f, readFileSync(join(ASSETS_DIR, f), "utf8")])
-);
+const sources = new Map(files.map((f) => [f, readFileSync(join(ASSETS_DIR, f), 'utf8')]));
 
 const leaks = [];
 for (const [prefix, allowed] of Object.entries(MUST_STAY_LAZY)) {
@@ -142,18 +129,16 @@ for (const [prefix, allowed] of Object.entries(MUST_STAY_LAZY)) {
 }
 
 if (leaks.length) {
-  console.error(
-    "[bundle-size] FAILED — a chunk that must stay lazy is statically imported:"
-  );
+  console.error('[bundle-size] FAILED — a chunk that must stay lazy is statically imported:');
   for (const l of leaks) {
     console.error(`  - ${l.file} statically imports ${l.chunk} (${fmt(l.size)})`);
   }
   console.error(
     "  That puts the whole chunk on that page's critical path. Usually the " +
-      "cause is a tiny shared module with no home — a helper, clsx, a babel " +
-      "runtime import — that Rollup filed into the big chunk; name it in " +
-      "VENDOR_CHUNKS in vite.config.ts. If the import is genuinely legitimate, " +
-      "add the importer to MUST_STAY_LAZY in this file."
+      'cause is a tiny shared module with no home — a helper, clsx, a babel ' +
+      'runtime import — that Rollup filed into the big chunk; name it in ' +
+      'VENDOR_CHUNKS in vite.config.ts. If the import is genuinely legitimate, ' +
+      'add the importer to MUST_STAY_LAZY in this file.'
   );
   process.exit(1);
 }
@@ -173,28 +158,29 @@ if (leaks.length) {
 // download of every visitor, including the visitor to agentbio.net/janedoe who
 // will never sign in. That is the product's own page paying for its login form.
 const ENTRY_MUST_NOT_INCLUDE = {
-  "form-vendor":
-    "react-hook-form + zod. No public profile has a form on first paint; " +
-    "auth pages and dashboard forms are lazy routes.",
-  "charts-vendor": "recharts. Admin screens only (the agent Analytics chart is plain SVG since US-395).",
-  "three-vendor": "Three.js. Only a 3D theme or the 3D hero needs it.",
-  "markdown-vendor": "react-markdown. Blog article rendering only.",
+  'form-vendor':
+    'react-hook-form + zod. No public profile has a form on first paint; ' +
+    'auth pages and dashboard forms are lazy routes.',
+  'charts-vendor':
+    'recharts. Admin screens only (the agent Analytics chart is plain SVG since US-395).',
+  'three-vendor': 'Three.js. Only a 3D theme or the 3D hero needs it.',
+  'markdown-vendor': 'react-markdown. Blog article rendering only.',
   // US-255: with VITE_SENTRY_DSN set, the SDK and Session Replay were 81 KB
   // gzip of the entry chunk. src/lib/sentry.ts loads them after `load`.
-  "sentry-vendor": "the Sentry SDK. Loaded at idle after the page has loaded.",
-  "sentry-replay-vendor": "Sentry Session Replay. Loaded after the SDK.",
+  'sentry-vendor': 'the Sentry SDK. Loaded at idle after the page has loaded.',
+  'sentry-replay-vendor': 'Sentry Session Replay. Loaded after the SDK.',
 };
 
 // The Sentry SDK writes its global carrier under this key. Matching the source
 // as well as the chunk names catches SDK code that Rollup filed somewhere
 // other than sentry-vendor (a shared helper adopted by the entry chunk, say).
-const SENTRY_SIGNATURE = "__SENTRY__";
+const SENTRY_SIGNATURE = '__SENTRY__';
 
-const html = readFileSync(join(DIST_DIR, "index.html"), "utf8");
+const html = readFileSync(join(DIST_DIR, 'index.html'), 'utf8');
 const entryChunks = [...html.matchAll(/assets\/([A-Za-z0-9._-]+\.js)/g)].map((m) => m[1]);
 
 if (entryChunks.length === 0) {
-  console.error("[bundle-size] FAILED — no JS chunks referenced from dist/index.html.");
+  console.error('[bundle-size] FAILED — no JS chunks referenced from dist/index.html.');
   process.exit(1);
 }
 
@@ -224,28 +210,27 @@ for (const [prefix, why] of Object.entries(ENTRY_MUST_NOT_INCLUDE)) {
 
 if (onFirstPaint.length) {
   console.error(
-    "[bundle-size] FAILED — chunk(s) on the first-paint critical path that " +
-      "should not be:"
+    '[bundle-size] FAILED — chunk(s) on the first-paint critical path that ' + 'should not be:'
   );
   for (const p of onFirstPaint) {
     console.error(`  - ${p.chunk} (${fmt(p.size)}) — ${p.why}`);
   }
   console.error(
-    "  Every visitor downloads this before the page renders, including a " +
-      "visitor to a public profile. Find the static import that pulls it in " +
-      "(usually an eagerly-imported route in App.tsx) and make it lazy."
+    '  Every visitor downloads this before the page renders, including a ' +
+      'visitor to a public profile. Find the static import that pulls it in ' +
+      '(usually an eagerly-imported route in App.tsx) and make it lazy.'
   );
   process.exit(1);
 }
 
 const sentryOnFirstPaint = [...eager].filter((f) => sources.get(f)?.includes(SENTRY_SIGNATURE));
 if (sentryOnFirstPaint.length) {
-  console.error("[bundle-size] FAILED — Sentry SDK code is on the first-paint critical path:");
+  console.error('[bundle-size] FAILED — Sentry SDK code is on the first-paint critical path:');
   for (const f of sentryOnFirstPaint) console.error(`  - ${f}`);
   console.error(
-    "  Something imports @sentry/* statically. Only src/lib/sentry-sdk.ts and " +
-      "src/lib/sentry-replay.ts may, and only src/lib/sentry.ts may reach them, " +
-      "through import()."
+    '  Something imports @sentry/* statically. Only src/lib/sentry-sdk.ts and ' +
+      'src/lib/sentry-replay.ts may, and only src/lib/sentry.ts may reach them, ' +
+      'through import().'
   );
   process.exit(1);
 }
@@ -256,8 +241,8 @@ if (process.env.VITE_SENTRY_DSN) {
   const sdkChunk = files.find((f) => sources.get(f).includes(SENTRY_SIGNATURE));
   if (!sdkChunk) {
     console.error(
-      "[bundle-size] FAILED — VITE_SENTRY_DSN is set but no chunk contains the " +
-        "Sentry SDK, so the first-paint check above was not exercised."
+      '[bundle-size] FAILED — VITE_SENTRY_DSN is set but no chunk contains the ' +
+        'Sentry SDK, so the first-paint check above was not exercised.'
     );
     process.exit(1);
   }
@@ -274,14 +259,14 @@ console.log(
 // nothing read, which inlined idb into the entry chunk itself. Both are gone
 // (US-618); the check stays so IndexedDB never returns to first paint.
 // Recognise it by the event name only an IndexedDB open uses.
-const entryWithIdb = [...eager].filter((f) => (sources.get(f) ?? "").includes('"upgradeneeded"'));
+const entryWithIdb = [...eager].filter((f) => (sources.get(f) ?? '').includes('"upgradeneeded"'));
 if (entryWithIdb.length) {
   console.error(
-    `[bundle-size] FAILED — IndexedDB (idb) code in the entry graph: ${entryWithIdb.join(", ")}.`
+    `[bundle-size] FAILED — IndexedDB (idb) code in the entry graph: ${entryWithIdb.join(', ')}.`
   );
   console.error(
-    "  Offline storage is not a first-paint concern. Import it lazily from the " +
-      "feature that needs it, not from App.tsx."
+    '  Offline storage is not a first-paint concern. Import it lazily from the ' +
+      'feature that needs it, not from App.tsx.'
   );
   process.exit(1);
 }
@@ -294,17 +279,18 @@ if (entryWithIdb.length) {
 // primitive the dashboard uses, into its static closure. Hold that closure to
 // the same kind of list as the entry.
 const PROFILE_MUST_NOT_INCLUDE = {
-  "ui-vendor":
+  'ui-vendor':
     "Radix primitives. The profile's modals are lazy; nothing on first paint " +
-    "needs them (UpcomingOpenHouses uses a plain disclosure).",
-  "three-vendor": "Three.js. 3D themes load it after load + idle (useDeferred3D).",
-  "charts-vendor": "recharts. Admin screens only (the agent Analytics chart is plain SVG since US-395).",
-  "form-vendor": "react-hook-form + zod. The lead forms are lazy modals.",
+    'needs them (UpcomingOpenHouses uses a plain disclosure).',
+  'three-vendor': 'Three.js. 3D themes load it after load + idle (useDeferred3D).',
+  'charts-vendor':
+    'recharts. Admin screens only (the agent Analytics chart is plain SVG since US-395).',
+  'form-vendor': 'react-hook-form + zod. The lead forms are lazy modals.',
 };
 
-const profileChunks = files.filter((f) => f.startsWith("FullProfilePage-"));
+const profileChunks = files.filter((f) => f.startsWith('FullProfilePage-'));
 if (profileChunks.length === 0) {
-  console.error("[bundle-size] FAILED — no FullProfilePage-*.js chunk to check.");
+  console.error('[bundle-size] FAILED — no FullProfilePage-*.js chunk to check.');
   process.exit(1);
 }
 const profileGraph = new Set();
@@ -313,25 +299,28 @@ while (profileQueue.length) {
   const file = profileQueue.pop();
   if (profileGraph.has(file)) continue;
   profileGraph.add(file);
-  for (const [, imported] of (sources.get(file) ?? "").matchAll(
+  for (const [, imported] of (sources.get(file) ?? '').matchAll(
     /from"\.\/([A-Za-z0-9._-]+\.js)"/g
   )) {
     if (!profileGraph.has(imported)) profileQueue.push(imported);
   }
 }
 const onProfile = Object.entries(PROFILE_MUST_NOT_INCLUDE)
-  .map(([prefix, why]) => ({ chunk: [...profileGraph].find((f) => f.startsWith(`${prefix}-`)), why }))
+  .map(([prefix, why]) => ({
+    chunk: [...profileGraph].find((f) => f.startsWith(`${prefix}-`)),
+    why,
+  }))
   .filter((p) => p.chunk);
 if (onProfile.length) {
   console.error(
-    "[bundle-size] FAILED — chunk(s) statically reachable from the public profile that should not be:"
+    '[bundle-size] FAILED — chunk(s) statically reachable from the public profile that should not be:'
   );
   for (const p of onProfile) {
     console.error(`  - ${p.chunk} (${fmt(statSync(join(ASSETS_DIR, p.chunk)).size)}) — ${p.why}`);
   }
   console.error(
     "  Find the static import in FullProfilePage's graph that pulls it in and " +
-      "make it lazy, or replace the component with a lighter one."
+      'make it lazy, or replace the component with a lighter one.'
   );
   process.exit(1);
 }
@@ -356,30 +345,26 @@ for (const file of files) {
   }
 }
 
-
 if (exempted.length) {
-  console.log("[bundle-size] Documented exceptions (over budget, allowed):");
+  console.log('[bundle-size] Documented exceptions (over budget, allowed):');
   for (const e of exempted) {
     console.log(`  - ${e.file} (${fmt(e.size)}) — ${e.reason}`);
   }
 }
 
-
 if (violations.length) {
-  console.error("[bundle-size] FAILED — chunks over budget:");
+  console.error('[bundle-size] FAILED — chunks over budget:');
   for (const v of violations) {
-    console.error(
-      `  - ${v.file}: ${fmt(v.size)} (budget ${fmt(v.budget)})`
-    );
+    console.error(`  - ${v.file}: ${fmt(v.size)} (budget ${fmt(v.budget)})`);
   }
   console.error(
-    "Code-split with dynamic import(), adjust manualChunks, or — if " +
-      "intentionally large and lazy — add a documented exception."
+    'Code-split with dynamic import(), adjust manualChunks, or — if ' +
+      'intentionally large and lazy — add a documented exception.'
   );
   process.exit(1);
 }
 
 console.log(
   `[bundle-size] OK — ${files.length} chunks within budget` +
-    (exempted.length ? ` (${exempted.length} documented exception(s))` : "")
+    (exempted.length ? ` (${exempted.length} documented exception(s))` : '')
 );

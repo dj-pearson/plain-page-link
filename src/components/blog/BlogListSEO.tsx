@@ -1,5 +1,5 @@
 import { Helmet } from 'react-helmet-async';
-import { DEFAULT_SOCIAL_IMAGE } from '@/config/og-image';
+import { socialImageMeta } from '@/lib/socialImageMeta';
 import { getBaseUrl } from '@/config/seo.config';
 import {
   organizationId,
@@ -101,9 +101,7 @@ export function BlogListSEO({ latestArticleDate }: BlogListSEOProps) {
       <meta property="og:url" content={blogUrl} />
       <meta property="og:title" content={title} />
       <meta property="og:description" content={description} />
-      <meta property="og:image" content={`${siteUrl}/Cover.png`} />
-      <meta property="og:image:width" content={String(DEFAULT_SOCIAL_IMAGE.width)} />
-      <meta property="og:image:height" content={String(DEFAULT_SOCIAL_IMAGE.height)} />
+      {socialImageMeta(blogUrl, title)}
       <meta property="og:site_name" content={siteName} />
 
       {/* Twitter Card */}
@@ -111,7 +109,6 @@ export function BlogListSEO({ latestArticleDate }: BlogListSEOProps) {
       <meta name="twitter:url" content={blogUrl} />
       <meta name="twitter:title" content={title} />
       <meta name="twitter:description" content={description} />
-      <meta name="twitter:image" content={`${siteUrl}/Cover.png`} />
 
       {/* AI Search Engine Optimization */}
       <meta

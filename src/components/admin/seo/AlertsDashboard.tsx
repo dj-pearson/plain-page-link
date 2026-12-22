@@ -174,7 +174,7 @@ export const AlertsDashboard = () => {
       case 'medium':
         return <AlertTriangle className="h-5 w-5 text-yellow-500" />;
       case 'low':
-        return <TrendingUp className="h-5 w-5 text-blue-500" />;
+        return <TrendingUp className="h-5 w-5 text-brand-500" />;
       default:
         return <Bell className="h-5 w-5 text-gray-500" />;
     }
@@ -254,15 +254,15 @@ export const AlertsDashboard = () => {
           </CardContent>
         </Card>
 
-        <Card className="border-blue-500">
+        <Card className="border-brand-500">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-blue-500" />
+              <TrendingUp className="h-4 w-4 text-brand-500" />
               Opportunities
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-blue-600">{opportunityCount}</div>
+            <div className="text-3xl font-bold text-brand-600">{opportunityCount}</div>
             <p className="text-xs text-muted-foreground mt-1">Potential improvements</p>
           </CardContent>
         </Card>
@@ -338,7 +338,7 @@ export const AlertsDashboard = () => {
           {opportunities.length === 0 ? (
             <Card>
               <CardContent className="pt-6 text-center text-muted-foreground">
-                <TrendingUp className="h-12 w-12 mx-auto mb-2 text-blue-500" />
+                <TrendingUp className="h-12 w-12 mx-auto mb-2 text-brand-500" />
                 <p>No new opportunities identified</p>
               </CardContent>
             </Card>
