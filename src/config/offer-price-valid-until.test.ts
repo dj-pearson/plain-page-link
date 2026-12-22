@@ -11,7 +11,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { offerPriceValidUntil } from './seo.config';
-import { generateEnhancedLocalBusinessSchema, generatePricingSchema } from '@/lib/seo';
+import { generateEnhancedLocalBusinessSchema } from '@/lib/seo';
 
 describe('offerPriceValidUntil', () => {
   it('is one year after the given day, as an ISO date', () => {
@@ -34,11 +34,7 @@ describe('the schemas that state a plan price', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2027-03-01T00:00:00Z'));
     const business = generateEnhancedLocalBusinessSchema();
-    const product = generatePricingSchema([
-      { name: 'Professional', description: 'd', price: '49', features: [] },
-    ]);
     expect(business.offers.priceValidUntil).toBe('2028-03-01');
-    expect(product.offers[0].priceValidUntil).toBe('2028-03-01');
   });
 
   it('names the site Organization as the provider, by id', () => {

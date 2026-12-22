@@ -14,11 +14,13 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { HelmetProvider, type HelmetServerState } from 'react-helmet-async';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import PrivacyPolicy from '@/pages/legal/PrivacyPolicy';
 import { ArticleSEO } from '@/components/blog/ArticleSEO';
 import { BlogListSEO } from '@/components/blog/BlogListSEO';
+import Landing from '@/pages/public/Landing';
 import VsLater from '@/pages/landing/VsLater';
 import { generateEnhancedOrganizationSchema } from '@/lib/seo';
 import { getBaseUrl } from './seo.config';
@@ -27,6 +29,7 @@ import {
   organizationId,
   organizationLogo,
   publisherOrganization,
+  siteWebSite,
   websiteId,
 } from './site-entities';
 
@@ -149,6 +152,36 @@ describe('every AgentBio Organization on /vs/later (US-491)', () => {
   });
 });
 
+/** Every WebSite node anywhere inside a JSON-LD value. */
+function webSitesIn(value: unknown): Node[] {
+  if (!value || typeof value !== 'object') return [];
+  const node = value as Node;
+  const nested = Object.values(node).flatMap(webSitesIn);
+  return node['@type'] === 'WebSite' ? [node, ...nested] : nested;
+}
+
+describe('the WebSite node (US-510)', () => {
+  const pages: [string, JSX.Element][] = [
+    [
+      'the homepage',
+      <QueryClientProvider key="home" client={new QueryClient()}>
+        <MemoryRouter>
+          <Landing />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    ],
+    ['/blog', <BlogListSEO key="blog" totalArticles={0} />],
+    ['an article', <ArticleSEO key="article" title="A" description="B" url="/blog/a" />],
+  ];
+
+  it.each(pages)('is the same site, by id and name, on %s', (_page, element) => {
+    const sites = webSitesIn(jsonLdOf(element));
+    expect(sites).toHaveLength(1);
+    expect(sites[0]).toMatchObject(siteWebSite(origin));
+    expect(sites[0].name).toBe('AgentBio');
+  });
+});
+
 describe('the source', () => {
   // A guard against the split coming back: `${origin}#organization` written
   // without the slash, in any file under src/.
@@ -177,6 +210,13 @@ describe('the source', () => {
     const offenders = files(join(process.cwd(), 'src'))
       .filter((file) => !file.endsWith(join('config', 'site-entities.ts')))
       .filter((file) => /\/#(organization|website)\b/.test(readFileSync(file, 'utf8')));
+    expect(offenders).toEqual([]);
+  });
+
+  it('declares the WebSite only through siteWebSite(), so it has one name (US-510)', () => {
+    const offenders = files(join(process.cwd(), 'src'))
+      .filter((file) => !file.endsWith(join('config', 'site-entities.ts')))
+      .filter((file) => /['"]@type['"]:\s*['"]WebSite['"]/.test(readFileSync(file, 'utf8')));
     expect(offenders).toEqual([]);
   });
 

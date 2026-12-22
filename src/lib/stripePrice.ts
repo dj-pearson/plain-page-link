@@ -38,6 +38,19 @@ export function stripePriceIdFor(plan: PlanPriceIds, interval: BillingInterval):
     : (realPrice(plan.stripe_price_id_monthly) ?? realPrice(plan.stripe_price_id));
 }
 
+/** Enterprise is arranged by email, not bought from a card (US-712). */
+export const isContactSalesPlan = (plan: { name: string }): boolean => plan.name === 'enterprise';
+
+export const SALES_EMAIL = 'support@agentbio.net';
+export const CONTACT_SALES_URL = `mailto:${SALES_EMAIL}?subject=${encodeURIComponent('AgentBio Enterprise plan')}`;
+
+/**
+ * Whether the monthly price on a plan's card can be paid today. The pricing
+ * page's structured data says InStock only for these (US-712).
+ */
+export const canBuyMonthly = (plan: PlanPriceIds & { name: string }): boolean =>
+  plan.name === 'free' || (!isContactSalesPlan(plan) && stripePriceIdFor(plan, 'month') !== null);
+
 const adverb = (interval: BillingInterval) => (interval === 'year' ? 'yearly' : 'monthly');
 const other = (interval: BillingInterval): BillingInterval =>
   interval === 'year' ? 'month' : 'year';

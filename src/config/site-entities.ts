@@ -65,8 +65,25 @@ export function publisherOrganization(origin: string) {
   return {
     '@type': 'Organization' as const,
     '@id': organizationId(origin),
-    name: 'AgentBio',
+    name: SITE_NAME,
     url: bare(origin),
     logo: organizationLogo(origin),
+  };
+}
+
+/** What the site is called, in the WebSite node and beside every publisher. */
+export const SITE_NAME = 'AgentBio';
+
+/**
+ * The WebSite node. The homepage called it "AgentBio - Real Estate Agent Bio
+ * Page Builder" and /blog called the same @id "AgentBio", which is two names for
+ * one site (US-510). Spread this and add to it; never write the type by hand.
+ */
+export function siteWebSite(origin: string) {
+  return {
+    '@type': 'WebSite' as const,
+    '@id': websiteId(origin),
+    name: SITE_NAME,
+    url: bare(origin),
   };
 }

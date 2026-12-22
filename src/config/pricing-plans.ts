@@ -267,13 +267,6 @@ export const PRICING_PLANS: PricingTier[] = [
 // ============================================
 
 /**
- * Get pricing plan by ID
- */
-export function getPlanById(planId: string): PricingTier | undefined {
-  return PRICING_PLANS.find((plan) => plan.id === planId);
-}
-
-/**
  * How many active listings each plan allows, in one sentence for marketing
  * copy (US-355). The /features/property-listings page said "unlimited
  * listings" and "Unlimited Listings on Pro Plan"; Professional allows 25 and

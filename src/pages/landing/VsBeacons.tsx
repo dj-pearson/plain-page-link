@@ -11,9 +11,9 @@ import { FaqSection, faqPageSchema, type FaqEntry } from '@/components/seo/FaqSe
 import { PRICING_PLANS, linkAllowanceSummary } from '@/config/pricing-plans';
 import {
   COMPETITORS,
-  COMPETITORS_VERIFIED_LABEL,
   COMPETITOR_CELLS_NOTE,
   competitorCell,
+  competitorVerifiedLabel,
 } from '@/config/competitors';
 
 /*
@@ -185,7 +185,7 @@ export default function VsBeacons() {
                 See why real estate agents need specialized tools, not general creator platforms
               </p>
               <p className="mt-4 text-sm text-muted-foreground max-w-3xl mx-auto">
-                Beacons&rsquo; plans checked against{' '}
+                Beacons&rsquo; {COMPETITORS.beacons.verifiedScope} checked against{' '}
                 <a
                   href={COMPETITORS.beacons.homepage}
                   className="underline underline-offset-2"
@@ -194,8 +194,9 @@ export default function VsBeacons() {
                 >
                   beacons.ai
                 </a>{' '}
-                on {COMPETITORS_VERIFIED_LABEL}. We do not quote their prices, which change; check
-                theirs against ours rather than taking a number from us. {COMPETITOR_CELLS_NOTE}
+                on {competitorVerifiedLabel('beacons')}. We do not quote their prices, which change;
+                check theirs against ours rather than taking a number from us.{' '}
+                {COMPETITOR_CELLS_NOTE}
               </p>
             </header>
 

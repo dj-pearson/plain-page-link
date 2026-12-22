@@ -79,8 +79,8 @@ No account needed, and nothing typed into them is stored.
 ### Comparisons
 
 - [AgentBio vs Linktree](https://agentbio.net/vs/linktree): AgentBio adds
-  property galleries, qualifying lead forms and booking; Linktree is a general
-  link list with none of them
+  property galleries, buyer and seller lead forms and MLS details; Linktree is a
+  general-purpose link page
 - [AgentBio vs Beacons](https://agentbio.net/vs/beacons): Beacons is built for
   creators and commerce; AgentBio is built around a property enquiry
 - [AgentBio vs Later](https://agentbio.net/vs/later): Later schedules and plans
@@ -157,10 +157,10 @@ and a way to book a showing.
 
 ### How is it different from Linktree?
 
-Linktree gives a visitor links. AgentBio gives them a listing gallery with MLS
+Linktree is a general-purpose link page. AgentBio gives a visitor a listing gallery with MLS
 details, buyer and seller forms with pre-qualification questions, sold
 properties, testimonials with structured data, and appointment booking. If what
-you need is a list of links, Linktree does that well and costs less.
+you need is a list of links, Linktree does that well.
 
 ### How much does it cost?
 

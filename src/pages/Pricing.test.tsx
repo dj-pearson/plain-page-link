@@ -6,7 +6,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import { renderWithProviders, screen, userEvent, within } from '@/test/test-utils';
 
-const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
+const { invokeMock, seoHeadMock } = vi.hoisted(() => ({
+  invokeMock: vi.fn(),
+  seoHeadMock: vi.fn((_props: { schema: unknown }) => null),
+}));
 
 vi.mock('@/hooks/useSubscription', async (orig) => {
   const actual = await orig<typeof import('@/hooks/useSubscription')>();
@@ -78,6 +81,18 @@ vi.mock('@/hooks/useSubscription', async (orig) => {
           features: {},
           limits: { listings: 10 },
         },
+        {
+          // A real price, and still not bought from a card (US-712).
+          id: 'p-enterprise',
+          name: 'enterprise',
+          price_monthly: 299,
+          price_yearly: 2990,
+          stripe_price_id: null,
+          stripe_price_id_monthly: 'price_1QenterpriseMo',
+          stripe_price_id_yearly: null,
+          features: {},
+          limits: { listings: -1 },
+        },
       ],
     }),
   };
@@ -86,7 +101,7 @@ vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock('@/components/pricing/AddOnWaitlist', () => ({ AddOnWaitlist: () => null }));
 vi.mock('@/components/layout/PublicHeader', () => ({ PublicHeader: () => null }));
 vi.mock('@/components/layout/PublicFooter', () => ({ PublicFooter: () => null }));
-vi.mock('@/components/SEOHead', () => ({ SEOHead: () => null }));
+vi.mock('@/components/SEOHead', () => ({ SEOHead: seoHeadMock }));
 vi.mock('@/lib/edgeFunctions', () => ({ edgeFunctions: { invoke: invokeMock } }));
 
 import Pricing from './Pricing';
@@ -144,5 +159,34 @@ describe('Pricing plans without a Stripe price (US-696)', () => {
     const link = card(/^free$/i).getByRole('link', { name: 'Get Started' });
     expect(link).toHaveAttribute('href', '/auth/register');
     expect(link).not.toHaveAttribute('disabled');
+  });
+});
+
+describe('Enterprise and what is in stock (US-712)', () => {
+  it('opens an email to us, and shows the address for anyone without a mail app', () => {
+    renderWithProviders(<Pricing />);
+    const link = screen.getByRole('link', { name: 'Contact Sales' });
+    expect(link).toHaveAttribute(
+      'href',
+      'mailto:support@agentbio.net?subject=AgentBio%20Enterprise%20plan'
+    );
+    expect(link).not.toHaveAttribute('disabled');
+    expect(link).toHaveAccessibleDescription(/support@agentbio\.net/);
+  });
+
+  it('marks in stock only the plans that can be bought', () => {
+    renderWithProviders(<Pricing />);
+    const graph = (
+      seoHeadMock.mock.lastCall?.[0].schema as {
+        '@graph': { '@type': string; offers?: { name: string; availability?: string }[] }[];
+      }
+    )['@graph'];
+    const offers = graph.find((node) => node['@type'] === 'Product')?.offers ?? [];
+    expect(offers).toHaveLength(5);
+    expect(offers.filter((offer) => offer.availability).map((offer) => offer.name)).toEqual([
+      'Free Plan',
+      'Professional Plan',
+      'Starter Plan',
+    ]);
   });
 });

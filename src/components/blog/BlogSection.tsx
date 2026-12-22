@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { ArticleCardByline } from '@/components/blog/ArticleCardByline';
+import { useArticleAuthors } from '@/hooks/useArticleAuthors';
 import { Search, Calendar, Eye, ArrowRight } from 'lucide-react';
 import {
   Select,
@@ -43,6 +45,9 @@ export function BlogSection({
       return data;
     },
   });
+
+  // One batched profiles lookup for every card, as on /blog (US-399, US-407).
+  const authors = useArticleAuthors(articles);
 
   const categories = [
     'all',
@@ -163,6 +168,9 @@ export function BlogSection({
                         {article.title}
                       </CardTitle>
                       <CardDescription className="line-clamp-3">{article.excerpt}</CardDescription>
+                      <ArticleCardByline
+                        author={article.author_id ? authors.get(article.author_id) : undefined}
+                      />
                     </CardHeader>
                     <CardFooter className="flex items-center justify-between text-sm text-muted-foreground">
                       <div className="flex items-center gap-1">

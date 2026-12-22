@@ -21,6 +21,7 @@ vi.mock('@/integrations/supabase/client', () => ({
 vi.mock('@/components/layout/PublicHeader', () => ({ PublicHeader: () => null }));
 vi.mock('@/components/layout/PublicFooter', () => ({ PublicFooter: () => null }));
 
+import { BlogSection } from '@/components/blog/BlogSection';
 import Blog from './Blog';
 import BlogCategory from './BlogCategory';
 
@@ -48,6 +49,7 @@ const renderAt = (path: string) =>
       >
         <MemoryRouter initialEntries={[path]}>
           <Routes>
+            <Route path="/" element={<BlogSection />} />
             <Route path="/blog" element={<Blog />} />
             <Route path="/blog/category/:category" element={<BlogCategory />} />
           </Routes>
@@ -57,6 +59,7 @@ const renderAt = (path: string) =>
   );
 
 describe.each([
+  ['the homepage section (US-407)', '/'],
   ['/blog', '/blog'],
   ['/blog/category/:category', `/blog/category/${CATEGORY.slug}`],
 ])('%s cards', (_label, path) => {

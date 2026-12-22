@@ -1272,6 +1272,73 @@ check('check_username_available sees profiles the anon client cannot', () => {
 });
 
 // ---------------------------------------------------------------------------
+// 6g-2. A username that is also a page on the site is refused (US-710), at
+//       signup, on an update and in the live check. Someone who already holds
+//       one keeps it and can still edit the rest of their profile.
+// ---------------------------------------------------------------------------
+check('reserved usernames are refused, and an existing holder is left alone', () => {
+  const out = [];
+  const uid = '00000000-dead-beef-0000-00000000af10';
+  const holder = '00000000-dead-beef-0000-00000000af11';
+  const as = (id) =>
+    `SET LOCAL ROLE authenticated; SELECT set_config('request.jwt.claim.sub', '${id}', true) IS NULL;`;
+  // Every UPDATE below returns 'saved', so one RLS silently skipped is not a pass.
+  const refused = (sql) => {
+    try {
+      if (!q(sql).includes('saved')) out.push(`touched no row: ${sql}`);
+      return false;
+    } catch (e) {
+      return String(e.stderr || e.message).includes('This username is reserved');
+    }
+  };
+  try {
+    q(`
+      INSERT INTO auth.users (id, email, raw_user_meta_data)
+        VALUES ('${uid}', 'reserved1@example.test', '{"username":"press"}'),
+               ('${holder}', 'reserved2@example.test', '{"username":"verify-holder"}');
+      INSERT INTO public.profiles (id, username) VALUES
+        ('${uid}', 'verify-newcomer'), ('${holder}', 'verify-holder')
+        ON CONFLICT (id) DO NOTHING;
+      ALTER TABLE public.profiles DISABLE TRIGGER refuse_reserved_username;
+      UPDATE public.profiles SET username = 'cookies' WHERE id = '${holder}';
+      ALTER TABLE public.profiles ENABLE TRIGGER refuse_reserved_username;
+    `);
+
+    const [signup] = q(`SELECT username FROM public.profiles WHERE id = '${uid}';`);
+    if (signup === 'press') out.push('signup hands out a reserved username');
+
+    if (!refused(`BEGIN; ${as(uid)} UPDATE public.profiles SET username = 'dmca' WHERE id = '${uid}' RETURNING 'saved'; ROLLBACK;`)) {
+      out.push('an agent can change their username to a reserved one');
+    }
+    if (refused(`BEGIN; ${as(uid)} UPDATE public.profiles SET username = 'verify-dmca' WHERE id = '${uid}' RETURNING 'saved'; ROLLBACK;`)) {
+      out.push('an ordinary username is refused as reserved');
+    }
+    if (refused(`BEGIN; ${as(holder)} UPDATE public.profiles SET username = 'cookies', bio = 'x' WHERE id = '${holder}' RETURNING 'saved'; ROLLBACK;`)) {
+      out.push('the holder of a reserved username cannot save their own profile');
+    }
+    const [free] = q(`SELECT public.check_username_available('Privacy-Choices')::text;`);
+    if (free !== 'false') out.push('check_username_available offers a reserved username');
+    const [own] = q(`SELECT public.check_username_available('cookies', '${holder}')::text;`);
+    if (own !== 'true') out.push('check_username_available refuses a holder their own username');
+  } catch (e) {
+    out.push(
+      String(e.stderr || e.message)
+        .split('\n')
+        .filter((l) => l.includes('ERROR'))
+        .join('; ') || 'reserved username check raised an error'
+    );
+  } finally {
+    try {
+      q(`DELETE FROM public.profiles WHERE id IN ('${uid}', '${holder}');
+         DELETE FROM auth.users WHERE id IN ('${uid}', '${holder}');`);
+    } catch {
+      /* cleanup is best effort */
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // 6h. Entitlement must follow what the agent has paid for.
 //
 //     stripe-webhook wrote status 'canceled' the day cancel_at_period_end was

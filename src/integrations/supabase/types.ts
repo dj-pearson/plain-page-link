@@ -10056,6 +10056,7 @@ export type Database = {
       };
       is_link_agent_url: { Args: { p_url: string }; Returns: boolean };
       is_mfa_locked: { Args: { p_user_id: string }; Returns: boolean };
+      is_reserved_username: { Args: { _username: string }; Returns: boolean };
       is_team_admin: {
         Args: { p_team_id: string; p_user_id: string };
         Returns: boolean;
