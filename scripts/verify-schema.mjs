@@ -3012,6 +3012,7 @@ const DEFINER_CALLABLE = new Map([
   ['activation_funnel', { why: 'assert_caller_is_admin; counts only (US-701)' }],
   ['add_deal_review_task', { why: 'own won deal only (auth.uid()); one task per deal, all values from the deal (US-707)' }],
   ['add_deal_task', { why: 'own deal only (auth.uid()); adds one task to it (US-718)' }],
+  ['has_copied_link', { why: 'takes no argument; answers for auth.uid() only (US-723)' }],
   ['complete_deal_task', { why: 'own deal task only (auth.uid()); sets the completion time (US-707)' }],
   ['record_first_link_copied', { why: 'no argument; one fixed step for auth.uid() (US-701)' }],
 ]);
@@ -5960,6 +5961,7 @@ check('US-696: no placeholder Stripe price, and a yearly plan never answers with
       if (!refuses(`${setup} ${claims(a)} ${sql}`)) out.push(`an agent could ${what}`);
     }
     if (!refuses('SET LOCAL ROLE anon; SELECT public.record_first_link_copied();')) out.push('anon could record a copied link');
+    if (!refuses('SET LOCAL ROLE anon; SELECT public.has_copied_link();')) out.push('anon could ask about a copied link');
     if (!refuses('SET LOCAL ROLE anon; SELECT * FROM public.activation_funnel(12);')) out.push('anon could read the admin funnel');
     try {
       const [who] = q(`
@@ -5970,6 +5972,16 @@ check('US-696: no placeholder Stripe price, and a yearly plan never answers with
          WHERE event = 'first_link_copied' AND user_id IN ('${a}', '${b}');
         ROLLBACK;`).filter((r) => r.startsWith('row:'));
       if (who !== 'row:a1') out.push(`copying recorded the step for ${who}`);
+      // US-723: the checklist's own answer, for the caller alone.
+      const told = q(`
+        BEGIN; ${setup} ${claims(a)}
+        SELECT 'row:' || public.has_copied_link();
+        SELECT public.record_first_link_copied();
+        SELECT 'row:' || public.has_copied_link();
+        ${claims(b)}
+        SELECT 'row:' || public.has_copied_link();
+        ROLLBACK;`).filter((r) => r.startsWith('row:'));
+      if (told.join() !== 'row:false,row:true,row:false') out.push(`has_copied_link before, after and for another agent: ${told.join()}`);
     } catch (e) {
       out.push(anError(e));
     }

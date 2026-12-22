@@ -32,6 +32,26 @@ export function supabaseNudgeStore(
     return (data ?? []).length;
   };
 
+  /**
+   * The two steps added in US-723. A table this database does not have yet
+   * leaves its step out; any other failure is one.
+   */
+  const orUnknown = <T>(what: string, error: { message: string; code?: string } | null, value: T): T | null => {
+    if (error && isMissingTable(error)) return null;
+    if (error) fail(`reading ${what}`, error);
+    return value;
+  };
+  const clientsOf = async (userId: string) => {
+    const { data, error } = await supabase
+      .from('contacts').select('id').eq('user_id', userId).is('lead_id', null).limit(1);
+    return orUnknown('contacts', error, (data ?? []).length);
+  };
+  const linkCopiedBy = async (userId: string) => {
+    const { data, error } = await supabase
+      .from('activation_events').select('id').eq('user_id', userId).eq('event', 'first_link_copied').limit(1);
+    return orUnknown('activation_events', error, (data ?? []).length > 0);
+  };
+
   return {
     async listSignups(from, to, afterId, limit) {
       let query = supabase
@@ -88,12 +108,14 @@ export function supabaseNudgeStore(
     },
 
     async countContent(userId) {
-      const [listings, testimonials, links] = await Promise.all([
+      const [listings, testimonials, links, clients, linkCopied] = await Promise.all([
         anyOf('listings', userId),
         anyOf('testimonials', userId),
         anyOf('links', userId),
+        clientsOf(userId),
+        linkCopiedBy(userId),
       ]);
-      return { listings, testimonials, links };
+      return { listings, testimonials, links, clients, linkCopied };
     },
 
     async reachableEmail(userId) {

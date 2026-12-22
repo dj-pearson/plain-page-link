@@ -12,12 +12,17 @@ const STEPS = buildCompletionSteps(
     avatar_url: null, bio: null, phone: null, email_display: null, theme: null, brokerage_logo: null,
     service_cities: null, service_zip_codes: null, is_published: false,
   },
-  { listings: 0, testimonials: 0, links: 0 }
+  { listings: 0, testimonials: 0, links: 0, clients: 0, linkCopied: false }
 );
 const build = (over: Partial<Parameters<typeof buildNudgeEmail>[0]> = {}) =>
   buildNudgeEmail({ userId: USER, email: 'dana@example.test', fullName: 'Dana', nudge: 1, step: STEPS[1], ...over }, CONFIG);
 
 describe('the setup email (US-702)', () => {
+  it('has words for exactly the steps the checklist has (US-723)', () => {
+    expect(Object.keys(STEP_WORDS).sort()).toEqual(STEPS.map((s) => s.id).sort());
+    expect(STEPS.map((s) => s.id)).toEqual(expect.arrayContaining(['share-link', 'clients']));
+  });
+
   it.each(STEPS)('$id: names that one step and links to it, and to nothing else in the dashboard', async (step) => {
     const mail = await build({ step });
     expect(mail.subject).toBe(STEP_WORDS[step.id].subject);

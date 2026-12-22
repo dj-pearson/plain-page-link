@@ -752,7 +752,9 @@ step is proven but its time is not. Sample listings and leads do not count.
 sends new agents (US-702): at most two, days 3 and 7 after signup, never to an
 agent older than 14 days, off unless `ACTIVATION_NUDGES_ENABLED` is `true`. The
 step named comes from `_shared/profile-completion.ts`, which the dashboard
-checklist uses too. Rules in `scheduled-maintenance/nudges.ts`.
+checklist uses too; a new step there needs words in `STEP_WORDS`, and a fact that
+may not be readable yet is `null`, which leaves its step out (US-723). Rules in
+`scheduled-maintenance/nudges.ts`.
 
 **client_email_settings / _consents / _optouts / _sends** — email to a client in
 the agent's name (US-703). Anything that sends one calls `sendClientEmail()` in
