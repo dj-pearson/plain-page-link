@@ -2022,7 +2022,7 @@
       ],
       "priority": 127,
       "passes": false,
-      "notes": "Found by the 2026-09 review (content and onboarding slices). REFINED 2026-09-03: the QR code component built here is shared with the open-house flyer and yard sign in US-137 — build it once (qrcode.react, a download-as-PNG helper, the profile URL or any URL passed in). The custom-domain removal stays here; the wider copy reconciliation is US-143, so this story removes only the Zillow import mode and the domain bullet. The setup checklist should also include “Import your past clients” once US-129 lands, because an imported list is what makes the reminders (US-133) useful in week one. New observation for the checklist: profiles.is_published has no UI at all (US-142), so “publish your page” cannot be a checklist step until that lands."
+      "notes": "Found by the 2026-09 review (content and onboarding slices). REFINED 2026-09-03: the QR code component built here is shared with the open-house flyer and yard sign in US-137 — build it once (qrcode.react, a download-as-PNG helper, the profile URL or any URL passed in). The custom-domain removal stays here; the wider copy reconciliation is US-143, so this story removes only the Zillow import mode and the domain bullet. The setup checklist should also include “Import your past clients” once US-129 lands, because an imported list is what makes the reminders (US-133) useful in week one. New observation for the checklist: profiles.is_published has no UI at all (US-142), so “publish your page” cannot be a checklist step until that lands.\n\nSlices US-721 and US-723 done; US-720 carries the last one."
     },
     {
       "id": "US-128",
@@ -2091,8 +2091,8 @@
         "Migration passes verify:schema; types regenerated; tests cover the stage-list guard and the start-a-deal derivation; tsc, lint and test:run pass"
       ],
       "priority": 131,
-      "passes": false,
-      "notes": "Found by the 2026-09-03 product deep-dive (docs/reviews/PRODUCT_REVIEW_2026-09-03.md). Depends on US-128. Keep the stage lists short and recognisable to an agent; do not make them configurable in this story. Commission is optional and private to the agent — never rendered anywhere public and excluded from exports by default."
+      "passes": true,
+      "notes": "Found by the 2026-09-03 product deep-dive (docs/reviews/PRODUCT_REVIEW_2026-09-03.md). Depends on US-128. Keep the stage lists short and recognisable to an agent; do not make them configurable in this story. Commission is optional and private to the agent — never rendered anywhere public and excluded from exports by default.\n\nDone by US-718."
     },
     {
       "id": "US-132",
@@ -4368,8 +4368,8 @@
         "Scoring uses the count; tests cover it"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "This touches the leads lane (submit-lead, the lead detail); coordinate with that lane. (follow-up slice from US-263) Slice 1 (visitor_id on leads + viewed listings on lead detail) done in round 13 as US-531."
+      "passes": true,
+      "notes": "This touches the leads lane (submit-lead, the lead detail); coordinate with that lane. (follow-up slice from US-263) Slice 1 (visitor_id on leads + viewed listings on lead detail) done in round 13 as US-531.\n\nAll slices done: US-531, US-541 to US-543."
     },
     {
       "id": "US-277",
@@ -4415,8 +4415,8 @@
         "A Playwright test at 375px shows no horizontal scroll on /dashboard/leads"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up slice from US-264)"
+      "passes": true,
+      "notes": "(follow-up slice from US-264)\n\n375px browser test added; the toolbar already wrapped."
     },
     {
       "id": "US-280",
@@ -7139,8 +7139,8 @@
         "tsc and the leads test suites pass"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "US-439 (filter and KPI chips for nurturing/closed) is still open as a separate story. (follow-up from US-452)"
+      "passes": true,
+      "notes": "US-439 (filter and KPI chips for nurturing/closed) is still open as a separate story. (follow-up from US-452)\n\nAlready done."
     },
     {
       "id": "US-453",
@@ -8327,8 +8327,8 @@
         "Tests cover 0, 1, 3, 5 views"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Find where LeadScoringEngine/ml-lead-scoring is invoked for a lead and pass listingViews; keep it zero when visitor_id is null. (follow-up from US-531)"
+      "passes": true,
+      "notes": "Find where LeadScoringEngine/ml-lead-scoring is invoked for a lead and pass listingViews; keep it zero when visitor_id is null. (follow-up from US-531)\n\nHomes opened before enquiring count in the score. OWNER ACTION: apply 20261223000541."
     },
     {
       "id": "US-542",
@@ -8341,8 +8341,8 @@
         "Views after created_at are shown separately"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-531)"
+      "passes": true,
+      "notes": "(follow-up from US-531)\n\nViewed homes link to their page, with what was opened since."
     },
     {
       "id": "US-543",
@@ -8354,8 +8354,8 @@
         "A folded repeat enquiry sets visitor_id on the earlier lead only when it was NULL"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Belongs in mergeRepeatEnquiry (supabase/functions/_shared/lead-repeat.ts). (follow-up from US-531)"
+      "passes": true,
+      "notes": "Belongs in mergeRepeatEnquiry (supabase/functions/_shared/lead-repeat.ts). (follow-up from US-531)\n\nA repeat fills in a missing visitor id and never replaces one."
     },
     {
       "id": "US-532",
@@ -8442,8 +8442,8 @@
         "Analytics totals are unchanged"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-534)"
+      "passes": true,
+      "notes": "(follow-up from US-534)\n\nChips count assigned leads. OWNER ACTION: apply 20261223000546."
     },
     {
       "id": "US-535",
@@ -8530,8 +8530,8 @@
         "The open-house form states which zone its times are in"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "The server side already uses the stored zone (digests.ts editionWindows). (follow-up from US-537)"
+      "passes": true,
+      "notes": "The server side already uses the stored zone (digests.ts editionWindows). (follow-up from US-537)\n\nDue days follow the agent's saved time zone, in the form, on Overview and in the email."
     },
     {
       "id": "US-550",
@@ -8969,8 +8969,8 @@
         "Rows that were skipped are reported"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-573)"
+      "passes": true,
+      "notes": "(follow-up from US-573)\n\nAlready done by US-588."
     },
     {
       "id": "US-574",
@@ -9230,8 +9230,8 @@
         "The e2e test fails against the old user_id-only filter and passes now"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Needs a seeded team with an assigned lead in the e2e fixtures. (follow-up from US-588)"
+      "passes": true,
+      "notes": "Needs a seeded team with an assigned lead in the e2e fixtures. (follow-up from US-588)\n\nThe new browser test found the Leads page crashing for anyone with a lead ('Too many re-renders'): scoring set state while rendering. Reproduced on a production build of main 24f7d3d and fixed."
     },
     {
       "id": "US-589",
@@ -9562,8 +9562,8 @@
         "A backfill hashes existing contacts"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Overlaps with US-128. Needs pii-crypto or a contacts edge function to compute the hash. (follow-up from US-610) Slice 1 done in round 18 as US-629."
+      "passes": true,
+      "notes": "Overlaps with US-128. Needs pii-crypto or a contacts edge function to compute the hash. (follow-up from US-610) Slice 1 done in round 18 as US-629.\n\nAlready done by US-629."
     },
     {
       "id": "US-621",
@@ -9576,8 +9576,8 @@
         "last_contacted_at starts from the lead's contacted_at when there is one"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-610)"
+      "passes": true,
+      "notes": "(follow-up from US-610)\n\nA seller's own home becomes the address; a property only asked about goes in the notes."
     },
     {
       "id": "US-611",
@@ -10583,8 +10583,8 @@
         "A grep guard or test flags light-only bg-*-100 overrides on Badge in src/pages/dashboard"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": " (follow-up from US-672)"
+      "passes": true,
+      "notes": "(follow-up from US-672)\n\nDark colours for the badge, chips and bulk bar, with a test for light-only pills."
     },
     {
       "id": "US-673",
@@ -11247,8 +11247,8 @@
         "An agent can add, complete and remove a task on a deal"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "From the round 22 audit of older stories.",
+      "passes": true,
+      "notes": "From the round 22 audit of older stories.\n\nYour deals on Overview, days in stage and next task on each card, tasks on a deal. OWNER ACTION: apply 20261223000718.",
       "wave": 2,
       "dependsOn": []
     },
@@ -11328,8 +11328,8 @@
         "The setup emails still name a step that exists"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "From the round 22 audit of older stories.",
+      "passes": true,
+      "notes": "From the round 22 audit of older stories.\n\nCopy your link, and bring in past clients. An agent who had finished sees the checklist again until both are done. OWNER ACTION: apply 20261223000723.",
       "wave": 2,
       "dependsOn": []
     },
@@ -11423,8 +11423,8 @@
         "A check fails when a new table of client details is left out"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "From the round 22 audit of older stories.",
+      "passes": true,
+      "notes": "From the round 22 audit of older stories.\n\nOne restrictive policy per table; the first version would have protected nothing, because the live policies have other names. verify:schema applies it and rolls it back. Still in migrations/pending until US-085's preconditions hold; US-738 covers the functions that bypass it.",
       "wave": 2,
       "dependsOn": []
     },
@@ -11435,8 +11435,8 @@
       "description": "tests/security/xss.security.spec.ts skips it because it needs a sign-in; the public page can be mocked instead.",
       "acceptanceCriteria": ["The test runs in CI and fails if a bio is rendered as HTML"],
       "priority": 2,
-      "passes": false,
-      "notes": "From the round 22 audit of older stories.",
+      "passes": true,
+      "notes": "From the round 22 audit of older stories.\n\nA served bio holding every payload shows as plain text; fails when rendered as HTML.",
       "wave": 2,
       "dependsOn": []
     },
@@ -11505,8 +11505,8 @@
         "One or two reviews still look deliberate"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Found in round 22."
+      "passes": true,
+      "notes": "Found in round 22.\n\nEach review once; one is centred in full. A review without a photo shows initials."
     },
     {
       "id": "US-736",
@@ -11520,8 +11520,8 @@
         "An enquiry is never lost because routing failed"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Found in round 22."
+      "passes": true,
+      "notes": "Found in round 22.\n\nparse_price_range(); a price rule matches only when the whole budget is inside it. No screen offers price rules, so only hand-written ones were affected. OWNER ACTION: apply 20261223000736."
     },
     {
       "id": "US-737",
@@ -11533,6 +11533,49 @@
         "The old file stays while the agent's own pages or share image use it"
       ],
       "priority": 2,
+      "passes": true,
+      "notes": "Found in round 22.\n\nKept while a page or the share image uses it, or when that cannot be checked. Logos too."
+    },
+    {
+      "id": "US-738",
+      "lane": "security",
+      "round": 22,
+      "title": "Functions that read clients' details ask for the second factor too",
+      "description": "gdpr-export and pii-crypto read with the service role after checking only that the caller is signed in, so once US-729 is applied a password-only session of an agent with two-step sign-in could still export the account and decrypt contacts.",
+      "acceptanceCriteria": [
+        "Every function that returns clients' details to a signed-in caller applies the rule of mfa_satisfied()",
+        "Nothing changes until the pending migration is applied, or for an agent without a second factor",
+        "A test fails when a new such function leaves it out"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "Found in round 22."
+    },
+    {
+      "id": "US-739",
+      "lane": "leads",
+      "round": 22,
+      "title": "Lead scores that mean something, honestly named",
+      "description": "The lead detail says 'AI Lead Score' though the score is a set of rules, and typical leads score about 99, so hot, warm and cold tell the agent nothing. Bulk Contacted also leaves contacted_at empty.",
+      "acceptanceCriteria": [
+        "Ordinary leads spread across cold, warm and hot, held by tests with realistic leads",
+        "No screen or marketing page calls a rules-based score AI or machine learning, or claims a result nobody measured",
+        "Marking leads contacted in bulk records when, without overwriting an earlier time"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Found in round 22."
+    },
+    {
+      "id": "US-740",
+      "lane": "deals",
+      "round": 22,
+      "title": "Deal tasks are due by the agent's own day",
+      "description": "US-549 moved lead follow-ups to the saved time zone; tasks on a deal (US-718) still use the device's.",
+      "acceptanceCriteria": [
+        "A deal task due today is due the same day on the deal, the card, Overview and in the email"
+      ],
+      "priority": 3,
       "passes": false,
       "notes": "Found in round 22."
     }
