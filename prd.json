@@ -10955,8 +10955,8 @@
         "Existing agents are backfilled from rows that already prove a step"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+      "passes": true,
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nactivation_events, one row per agent per step, written by triggers that swallow only their own insert's error, so measuring can never block a signup, listing or lead. /admin/activation reads activation_funnel() (admin only, counts only). Backfill uses the proving row's own time. VERIFIED on the integrated branch: vitest 3,859, e2e 30, a11y 45, verify:schema, types, build and every build check. OWNER ACTION: apply 20261222000701_activation_events.sql."
     },
     {
       "id": "US-702",
@@ -10972,10 +10972,10 @@
         "Each email carries List-Unsubscribe and honours email_suppressions and a settings opt-out"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "dependsOn": ["US-701"],
       "parent": "US-626",
-      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nAt most two setup emails, days 3-6 and 7-14 after signup, claimed before sending so never twice; a failed send is not retried. Off unless ACTIVATION_NUDGES_ENABLED is 'true' with COMPANY_POSTAL_ADDRESS, PII_ENCRYPTION_KEY and RESEND_API_KEY set. No real email was sent in testing. OWNER DECISION BEFORE SWITCHING ON: the privacy policy (section 3.3) promises tips by email only to people who opted in, and these are opt-out. OWNER ACTIONS: apply 20261222000702_activation_nudges.sql after 701; rebuild the functions app."
     },
     {
       "id": "US-703",
