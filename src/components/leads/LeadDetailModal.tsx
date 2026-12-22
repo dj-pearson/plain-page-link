@@ -80,7 +80,10 @@ import {
 import { getLeadNextStep } from '@/lib/leadNextStep';
 import { buildLeadStatusPatch, LEAD_STATUSES, type LeadStatus } from '@/lib/leadStatus';
 import { logger } from '@/lib/logger';
-import { calendarDateInDays, dueDateToIso, taskDueAt } from '@/lib/localDate';
+import { agentDateInDays, agentDueDateToIso, agentTaskDueAt } from '@/lib/agentDate';
+import { useAgentTimeZone } from '@/hooks/useAgentTimeZone';
+import { needsZoneLabel } from '@/lib/openHouseSchedule';
+import { timeZoneLabel } from '@/lib/timeZone';
 import { describeLeadOrigin } from '@/lib/leadAttribution';
 import { AddLeadToClientsButton } from '@/components/leads/AddLeadToClientsButton';
 import { LockedLeadDetails } from '@/components/leads/LockedLeadDetails';
@@ -188,6 +191,9 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
   } | null>(null);
   const currentUserId = useAuthStore((s) => s.user?.id ?? null);
   const leadScore = useLeadScore(lead);
+  // US-549: follow-ups are due in the saved zone, which the morning email uses.
+  const { timeZone } = useAgentTimeZone();
+  const showDueZone = !!timeZone && needsZoneLabel(timeZone, new Date());
   const recordContact = useLeadContactAction(setStatus);
 
   // The timeline. This used to read public.lead_notes while every trigger
@@ -300,7 +306,7 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
     if (nextStep.action === 'task') {
       // Prefill the follow-up form rather than inventing a due date.
       setTaskTitle(nextStep.label);
-      setTaskDue(calendarDateInDays(nextStep.urgency === 'today' ? 0 : 7));
+      setTaskDue(agentDateInDays(nextStep.urgency === 'today' ? 0 : 7, timeZone));
       return;
     }
     // call / email / sms all open the relevant app and record the response.
@@ -315,7 +321,7 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
   };
 
   const handleAddTask = () => {
-    const dueDate = dueDateToIso(taskDue);
+    const dueDate = agentDueDateToIso(taskDue, timeZone);
     if (!lead || !taskTitle.trim() || !dueDate) return;
     createTask({
       leadId: lead.id,
@@ -841,6 +847,7 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
                 <input
                   type="date"
                   aria-label="Follow-up due date"
+                  aria-describedby={showDueZone ? 'task-due-zone' : undefined}
                   value={taskDue}
                   onChange={(e) => setTaskDue(e.target.value)}
                   className="rounded-md border bg-background px-3 py-2 text-sm"
@@ -865,6 +872,12 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
                   Add
                 </Button>
               </div>
+              {timeZone && showDueZone && (
+                <p id="task-due-zone" className="text-xs text-muted-foreground">
+                  Due dates use your saved time zone, {timeZoneLabel(timeZone)}, not this
+                  device&apos;s.
+                </p>
+              )}
             </div>
 
             {/* Log a meeting: logMeeting has written meeting_type, time and
@@ -993,7 +1006,8 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
                             ? `${a.task_completed_at ? 'Completed' : 'Due'} ${formatDistanceToNowWithSuffix(
                                 (a.task_completed_at
                                   ? new Date(a.task_completed_at)
-                                  : taskDueAt(a.task_due_date)) ?? new Date(a.task_due_date)
+                                  : agentTaskDueAt(a.task_due_date, timeZone)) ??
+                                  new Date(a.task_due_date)
                               )}`
                             : formatDistanceToNowWithSuffix(
                                 new Date(a.activity_at ?? a.created_at)

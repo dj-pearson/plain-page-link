@@ -31,6 +31,7 @@ vi.mock('@/hooks/useLeadActivities', () => ({
   }),
 }));
 
+vi.mock('@/hooks/useAgentTimeZone', () => ({ useAgentTimeZone: () => ({ timeZone: null }) }));
 vi.mock('@/hooks/useProfile', () => ({ useProfile: () => ({ profile: { username: 'janedoe' } }) }));
 
 import { DueFollowUps } from './DueFollowUps';

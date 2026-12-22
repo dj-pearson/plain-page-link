@@ -14,7 +14,8 @@ import { CheckSquare, CalendarClock } from 'lucide-react';
 import { isPast } from '@/lib/dateFormat';
 import { formatDistanceToNowWithSuffix } from '@/lib/relativeTime';
 import { useDueLeadTasks, useLeadActivities, type DueLeadTask } from '@/hooks/useLeadActivities';
-import { taskDueAt } from '@/lib/localDate';
+import { useAgentTimeZone } from '@/hooks/useAgentTimeZone';
+import { agentTaskDueAt } from '@/lib/agentDate';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -35,6 +36,7 @@ function subjectOf(task: DueLeadTask): { to: string; name: string } {
 
 export function DueFollowUps() {
   const { data: tasks = [], isLoading, isError, refetch } = useDueLeadTasks();
+  const { timeZone } = useAgentTimeZone();
   const { completeTask, completeDealTask, completingTaskId } = useLeadActivities(undefined);
 
   // US-590: a failed query is not "nothing due". Rendering nothing here told
@@ -63,7 +65,7 @@ export function DueFollowUps() {
   if (isLoading || tasks.length === 0) return null;
 
   const overdue = tasks.filter((t) => {
-    const due = taskDueAt(t.task_due_date);
+    const due = agentTaskDueAt(t.task_due_date, timeZone);
     return due !== null && isPast(due);
   });
 
@@ -82,7 +84,7 @@ export function DueFollowUps() {
       </CardHeader>
       <CardContent className="space-y-2">
         {tasks.slice(0, 8).map((task) => {
-          const due = taskDueAt(task.task_due_date);
+          const due = agentTaskDueAt(task.task_due_date, timeZone);
           const late = due ? isPast(due) : false;
           const title = task.title || 'Follow up';
           const subject = subjectOf(task);

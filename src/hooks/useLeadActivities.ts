@@ -6,6 +6,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useAgentTimeZone } from '@/hooks/useAgentTimeZone';
+import { endOfAgentToday } from '@/lib/agentDate';
 import { toast } from 'sonner';
 import { logger } from '@/lib/logger';
 import type { Json } from '@/integrations/supabase/types';
@@ -456,15 +458,19 @@ export function useLeadsActivitySummaries(leadIds: string[]) {
  * is the one the agent most needs to see, and hiding it once its date passes is
  * how a follow-up gets lost (US-103).
  */
-export function useDueLeadTasks(dueBefore?: Date) {
-  const cutoff = (dueBefore ?? endOfToday()).toISOString();
+export function useDueLeadTasks() {
+  // US-549: today where the agent is, the day the morning email goes by. Asked
+  // once the saved zone is known (or could not be read, when the device's day
+  // is the best there is), so the list does not change under the reader.
+  const { timeZone, isLoading: zoneLoading } = useAgentTimeZone();
+  const cutoff = endOfAgentToday(timeZone);
   // US-256: keyed by agent, so one agent's cached tasks are never served to
   // the next one to sign in on the same device.
   const userId = useAuthStore((s) => s.user?.id ?? null);
 
   return useQuery({
-    queryKey: ['lead-tasks', 'due', userId, cutoff.slice(0, 10)],
-    enabled: !!userId,
+    queryKey: ['lead-tasks', 'due', userId, cutoff],
+    enabled: !!userId && !zoneLoading,
     queryFn: async () => {
       const read = (columns: string) =>
         supabase
@@ -509,11 +515,4 @@ export interface DueLeadTask {
   task_due_date: string | null;
   task_priority: TaskPriority | null;
   leads: { name: string } | null;
-}
-
-/** End of the current day, local time. */
-function endOfToday(): Date {
-  const d = new Date();
-  d.setHours(23, 59, 59, 999);
-  return d;
 }
