@@ -54,11 +54,16 @@
  * (digest_log is per agent per day); moving it earlier, to an edition a clean
  * pass has already settled that day, starts at tomorrow's edition.
  *
+ * US-717: the edition lists the clients whose stay-in-touch date has arrived,
+ * a few by name and the rest as a number. Only one who became due since the
+ * last edition makes an email go out (buildDigest).
+ *
  * No Deno globals here, so it runs under vitest; the database side is
  * digest-store.ts.
  */
 import {
   buildDigest,
+  type DigestDueClient,
   type DigestInput,
   type DigestKeyDate,
   type DigestLead,
@@ -178,6 +183,8 @@ export interface DigestStore {
   /** Open follow-up tasks due at or before `dueBy`. */
   listDueTasks(userIds: string[], dueBy: string, offset: number, limit: number): Promise<(DigestTask & { user_id: string })[]>;
   listKeyDates(userIds: string[], offset: number, limit: number): Promise<DigestKeyDateRow[]>;
+  /** Clients due a check-in at or before `dueBy`, newest due first per agent. */
+  listDueClients(userIds: string[], dueBy: string, offset: number, limit: number): Promise<(DigestDueClient & { user_id: string })[]>;
   weeklyStats(userId: string, from: string, to: string): Promise<WeeklyStats>;
   /**
    * Address and name for each of these agents, in one read (US-378). An agent
@@ -446,6 +453,15 @@ export async function runDigests(
   return report;
 }
 
+/**
+ * Where the agent's previous edition stopped looking for due clients: this
+ * edition's end of day, less a day, or a week for a Mondays-only agent.
+ */
+function dueClientsSince(w: EditionWindows, prefs: unknown): string {
+  const mondaysOnly = (prefs as { digest?: unknown } | null)?.digest === 'weekly';
+  return new Date(Date.parse(w.endOfDay) - (mondaysOnly ? 7 : 1) * 24 * HOUR_MS).toISOString();
+}
+
 async function sendPage(
   store: DigestStore,
   wanted: { profile: DigestProfile; kind: DigestKind }[],
@@ -466,14 +482,16 @@ async function sendPage(
   if (pending.length === 0) return;
 
   const pendingIds = pending.map((x) => x.profile.id);
-  const [leads, tasks, dates] = await Promise.all([
+  const [leads, tasks, dates, clients] = await Promise.all([
     readAll(pendingIds, (part, offset, limit) => store.listNewLeads(part, w.since24h, w.anchorIso, offset, limit)),
     readAll(pendingIds, (part, offset, limit) => store.listDueTasks(part, w.endOfDay, offset, limit)),
     readAll(pendingIds, (part, offset, limit) => store.listKeyDates(part, offset, limit)),
+    readAll(pendingIds, (part, offset, limit) => store.listDueClients(part, w.endOfDay, offset, limit)),
   ]);
   const leadsBy = groupBy(leads);
   const tasksBy = groupBy(tasks);
   const datesBy = groupBy(dates);
+  const clientsBy = groupBy(clients);
 
   // Decide on content first, so no address is read for an agent with nothing
   // to say; then read every remaining address in one go (US-378: this was two
@@ -488,6 +506,8 @@ async function sendPage(
         newLeads: leadsBy.get(profile.id) ?? [],
         dueTasks: tasksBy.get(profile.id) ?? [],
         keyDates: datesBy.get(profile.id) ?? [],
+        dueClients: clientsBy.get(profile.id) ?? [],
+        dueClientsSince: dueClientsSince(w, profile.notification_preferences),
         weekly,
         today: w.today,
       };

@@ -103,6 +103,19 @@ export function supabaseDigestStore(
       }));
     },
 
+    async listDueClients(userIds, dueBy, offset, limit) {
+      const { data, error } = await supabase
+        .from('contacts')
+        .select('user_id, first_name, last_name, next_touch_at')
+        .in('user_id', userIds)
+        .lte('next_touch_at', dueBy)
+        .order('next_touch_at', { ascending: false })
+        .order('id', { ascending: true })
+        .range(offset, offset + limit - 1);
+      if (error) throw new Error(`reading clients due a check-in: ${error.message}`);
+      return data ?? [];
+    },
+
     async weeklyStats(userId, from, to) {
       const [views, leads, clicks] = await Promise.all([
         supabase

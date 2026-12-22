@@ -5908,6 +5908,130 @@ check('US-702: a setup email is claimed at most once, and unsubscribing switches
 });
 
 // ---------------------------------------------------------------------------
+// US-717: a client with no reminder interval of their own follows the agent's
+// default for the relationship, an import is spread out, and defaults are
+// private to their agent.
+// ---------------------------------------------------------------------------
+check('US-717: imported clients come due by default, spread out, and "never" is kept', () => {
+  const out = [];
+  const a = '00000000-dead-beef-0717-0000000000a1';
+  const b = '00000000-dead-beef-0717-0000000000b1';
+  const asA = `SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub = '${a}';`;
+  const setup = `
+    INSERT INTO auth.users (id, email) VALUES
+      ('${a}', 'us717-a@example.test'), ('${b}', 'us717-b@example.test') ON CONFLICT (id) DO NOTHING;`;
+  const expectRow = (what, sql, want) => {
+    try {
+      const got = q(`BEGIN; ${setup} ${sql} ROLLBACK;`).find((r) => r.startsWith('got:'));
+      if (got !== `got:${want}`) out.push(`${what}: ${got ?? 'nothing'}, expected ${want}`);
+    } catch (e) {
+      const msg = String(e.stderr || e.message)
+        .split('\n')
+        .find((l) => l.includes('ERROR'));
+      out.push(`${what}: ${msg || 'raised'}`);
+    }
+  };
+  const add = (cols, vals) =>
+    `INSERT INTO public.contacts (user_id, first_name, ${cols}) VALUES ('${a}', 'Pat', ${vals});`;
+  const due = `SELECT 'got:' || coalesce(string_agg(coalesce((next_touch_at::date - now()::date)::text, 'never'), ',' ORDER BY relationship), '') FROM public.contacts WHERE user_id = '${a}';`;
+
+  expectRow(
+    'a new client of each kind',
+    `${asA} INSERT INTO public.contacts (user_id, first_name, relationship)
+       SELECT '${a}', 'Pat', unnest(ARRAY['active_buyer', 'active_seller', 'past_client',
+         'prospect', 'referral_partner', 'sphere', 'vendor']); ${due}`,
+    '7,7,90,30,60,60,never'
+  );
+  expectRow(
+    'their own number wins',
+    add('relationship, touch_frequency_days', `'past_client', 14`) + due,
+    '14'
+  );
+  expectRow(
+    '"never" survives a changed default',
+    `${asA} ${add('relationship, touch_never', `'past_client', true`)}
+     INSERT INTO public.contact_touch_defaults (user_id, relationship, days) VALUES ('${a}', 'past_client', 30); ${due}`,
+    'never'
+  );
+  expectRow(
+    'picking a number again ends "never"',
+    `${add('relationship, touch_never', `'past_client', true`)}
+     UPDATE public.contacts SET touch_frequency_days = 30 WHERE user_id = '${a}'; ${due}`,
+    '30'
+  );
+
+  // 800 people through the real import: all scheduled, none due in the first
+  // day, no day with a crowd.
+  const people = `
+    SELECT public.import_contacts('${a}', (
+      SELECT jsonb_agg(jsonb_build_object('id', md5('us717-' || (g * 100 + n))::uuid, 'row', n,
+        'first_name', 'P' || (g * 100 + n), 'last_name', 'Import', 'relationship', 'past_client'))
+      FROM generate_series(1, 100) n)) FROM generate_series(0, 7) g;`;
+  // The plan limit is not what is being measured, and the rest is.
+  const unlimited = `CREATE OR REPLACE FUNCTION public.plan_limit(_user_id uuid, _key text)
+    RETURNS integer LANGUAGE sql AS 'SELECT -1';`;
+  const crowd = (n) => `
+    SELECT 'got:' || count(*) || ':' || (min(next_touch_at) > now() + interval '23 hours') || ':'
+        || (max(next_touch_at) <= now() + interval '${n} days') || ':'
+        || ((SELECT max(c) FROM (SELECT count(*) c FROM public.contacts WHERE user_id = '${a}'
+              GROUP BY next_touch_at) d) < ${Math.ceil((800 / n) * 3)})
+      FROM public.contacts WHERE user_id = '${a}' AND next_touch_at IS NOT NULL;`;
+  expectRow('an import of 800', `${unlimited} ${people} ${crowd(90)}`, '800:true:true:true');
+  expectRow(
+    'a shorter default over 800 people added two years ago',
+    `${unlimited} ${people}
+     UPDATE public.contacts SET created_at = now() - interval '730 days', last_contacted_at = now() - interval '700 days'
+      WHERE user_id = '${a}';
+     ${asA} INSERT INTO public.contact_touch_defaults (user_id, relationship, days) VALUES ('${a}', 'past_client', 30); ${crowd(30)}`,
+    '800:true:true:true'
+  );
+  expectRow(
+    'after a call, an imported client follows the interval',
+    `${add('id, relationship, source', `'${b}', 'past_client', 'Spreadsheet import'`)}
+     UPDATE public.contacts SET last_contacted_at = now() + interval '1 minute' WHERE id = '${b}'; ${due}`,
+    '90'
+  );
+  expectRow(
+    'a client already due stays due when the default is shortened',
+    `${add('relationship, created_at', `'past_client', now() - interval '100 days'`)}
+     ${asA} INSERT INTO public.contact_touch_defaults (user_id, relationship, days) VALUES ('${a}', 'past_client', 60); ${due}`,
+    '-40'
+  );
+  expectRow(
+    'turning a relationship off, by update',
+    `${asA} ${add('relationship', `'sphere'`)}
+     INSERT INTO public.contact_touch_defaults (user_id, relationship, days) VALUES ('${a}', 'sphere', 30);
+     UPDATE public.contact_touch_defaults SET days = NULL WHERE relationship = 'sphere'; ${due}`,
+    'never'
+  );
+  expectRow(
+    "another agent's defaults",
+    `INSERT INTO public.contact_touch_defaults (user_id, relationship, days) VALUES ('${b}', 'sphere', 5);
+     ${asA} UPDATE public.contact_touch_defaults SET days = 9;
+     SELECT 'got:' || count(*) FROM public.contact_touch_defaults;`,
+    '0'
+  );
+  for (const [what, sql] of [
+    [
+      'an agent wrote a default for another agent',
+      `${asA} INSERT INTO public.contact_touch_defaults (user_id, relationship, days) VALUES ('${b}', 'sphere', 5);`,
+    ],
+    [
+      'a visitor read the defaults',
+      `SET LOCAL ROLE anon; SELECT 1 FROM public.contact_touch_defaults;`,
+    ],
+  ]) {
+    try {
+      q(`BEGIN; ${setup} ${sql} ROLLBACK;`);
+      out.push(what);
+    } catch {
+      // Refused, as it should be.
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // 13. Every bucket named in storage.from() must be created by a migration.
 //     There are no storage.buckets rows and no storage.objects policies in the
 //     applied schema at all — bucket creation lives only in the unapplied

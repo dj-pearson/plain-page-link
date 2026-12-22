@@ -108,6 +108,7 @@ interface MemoryLead {
 function memoryStore(opts: {
   profiles: DigestProfile[];
   leads?: MemoryLead[];
+  dueClients?: { user_id: string; first_name: string; last_name: string | null; next_touch_at: string }[];
   emails?: Record<string, string | null>;
   log?: { user_id: string; digest_date: string; kind: DigestKind }[];
   failSendFor?: Set<string>;
@@ -151,6 +152,12 @@ function memoryStore(opts: {
     },
     async listKeyDates() {
       return [];
+    },
+    async listDueClients(userIds, dueBy, offset, limit) {
+      return (opts.dueClients ?? [])
+        .filter((c) => userIds.includes(c.user_id) && c.next_touch_at <= dueBy)
+        .sort((x, y) => y.next_touch_at.localeCompare(x.next_touch_at))
+        .slice(offset, offset + limit);
     },
     async weeklyStats() {
       if (opts.failWeekly) throw new Error('weekly numbers: boom');
@@ -207,6 +214,73 @@ const leadFor = (n: number, hoursAgo = 2, i = 0): MemoryLead => ({
   name: `Buyer ${n}`,
   lead_type: 'buyer',
   created_at: hoursBefore(hoursAgo),
+});
+
+describe('clients due a check-in (US-717)', () => {
+  const client = (n: number, i: number, next_touch_at: string) => ({
+    user_id: uid(n),
+    first_name: `Client${i}`,
+    last_name: null,
+    next_touch_at,
+  });
+
+  it('are in the email, a few by name and the rest as a number', async () => {
+    const dueClients = Array.from({ length: 1_203 }, (_, i) => client(1, i, hoursBefore(1 + i / 100)));
+    const { store, sent } = memoryStore({ profiles: [profile(1), profile(2)], dueClients });
+    await runDigests(store, { schedule: SCHEDULE, siteUrl: SITE });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body).toContain('Clients to check in with (1203)');
+    expect(sent[0].body).toContain('- Client0: https://agentbio.net/dashboard/clients');
+    expect(sent[0].body.match(/- Client\d/g)).toHaveLength(5);
+    expect(sent[0].body).toContain('and 1198 more');
+  });
+
+  it('go nowhere when the email is off', async () => {
+    const { store, sent } = memoryStore({ profiles: [profile(1, 'off')], dueClients: [client(1, 1, hoursBefore(1))] });
+    await runDigests(store, { schedule: SCHEDULE, siteUrl: SITE });
+    expect(sent).toHaveLength(0);
+  });
+
+  it('cause an email the day they come due, not every day they wait', async () => {
+    const env = memoryStore({ profiles: [profile(1)], dueClients: [client(1, 1, hoursBefore(-3))] });
+    await runDigests(env.store, { schedule: SCHEDULE, siteUrl: SITE });
+    const next = { day: '2026-11-11', anchor: new Date('2026-11-11T13:00:00Z') };
+    await runDigests(env.store, { schedule: next, siteUrl: SITE });
+    expect(env.sent).toHaveLength(1);
+  });
+
+  it('are listed while they wait when there is an email anyway', async () => {
+    const { store, sent } = memoryStore({
+      profiles: [profile(1)],
+      leads: [leadFor(1)],
+      dueClients: [client(1, 1, hoursBefore(400))],
+    });
+    await runDigests(store, { schedule: SCHEDULE, siteUrl: SITE });
+    expect(sent[0].body).toContain('Client1');
+  });
+
+  it('due earlier in the week still reach an agent who gets Mondays only', async () => {
+    const monday = { day: '2026-11-09', anchor: new Date('2026-11-09T13:00:00Z') };
+    const dueClients = [1, 2].map((n) => client(n, n, '2026-11-05T12:00:00.000Z'));
+    const { store, sent } = memoryStore({ profiles: [profile(1, 'weekly'), profile(2)], dueClients });
+    await runDigests(store, { schedule: monday, siteUrl: SITE });
+    expect(sent.map((m) => m.to)).toEqual([`${uid(1).slice(-4)}@example.com`]);
+  });
+
+  it('follow the agent\'s own day', async () => {
+    // 2am on the 11th in Chicago: due on the 11th, so not in the 10th's edition.
+    const dueClients = [client(1, 1, '2026-11-11T08:00:00.000Z')];
+    const profiles = [{ ...profile(1), timezone: 'America/Chicago' }];
+    const { store, sent } = memoryStore({ profiles, dueClients });
+    for (const now of ['2026-11-10T13:30:00Z', '2026-11-11T13:30:00Z']) {
+      await runDigests(store, {
+        schedule: null,
+        scheduleFor: (timeZone) => digestSchedule(new Date(now), { timeZone }),
+        siteUrl: SITE,
+      });
+      expect(sent).toHaveLength(now.startsWith('2026-11-11') ? 1 : 0);
+    }
+  });
 });
 
 describe('runDigests (US-331)', () => {

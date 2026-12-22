@@ -38,6 +38,16 @@ export interface DigestKeyDate extends KeyDateLike {
   contact_name: string | null;
 }
 
+/** A client whose stay-in-touch date has arrived (US-717). */
+export interface DigestDueClient {
+  first_name: string;
+  last_name: string | null;
+  next_touch_at: string;
+}
+
+/** Clients named in one email; the rest are a count. */
+export const DUE_CLIENTS_SHOWN = 5;
+
 export interface WeeklyStats {
   views: number;
   leads: number;
@@ -51,6 +61,10 @@ export interface DigestInput {
   newLeads: DigestLead[];
   dueTasks: DigestTask[];
   keyDates: DigestKeyDate[];
+  /** Every client who is due, newest due first. */
+  dueClients?: DigestDueClient[];
+  /** When the previous edition looked. A client due since then is news. */
+  dueClientsSince?: string;
   /** Present on the Monday edition. */
   weekly?: WeeklyStats;
   today?: Date;
@@ -63,7 +77,13 @@ export function buildDigest(input: DigestInput): EmailOptions | null {
   const tasks = input.dueTasks.slice(0, 10);
   const weeklyHasNews = !!input.weekly && (input.weekly.views + input.weekly.leads + input.weekly.linkClicks) > 0;
 
-  if (leads.length === 0 && tasks.length === 0 && dates.length === 0 && !weeklyHasNews) return null;
+  // Clients who were already waiting are listed when there is an email, but do
+  // not cause one: an agent who lets them wait would get the same email daily.
+  const dueClients = input.dueClients ?? [];
+  const since = input.dueClientsSince ? Date.parse(input.dueClientsSince) : -Infinity;
+  const clientsAreNews = dueClients.some((c) => Date.parse(c.next_touch_at) > since);
+
+  if (leads.length === 0 && tasks.length === 0 && dates.length === 0 && !weeklyHasNews && !clientsAreNews) return null;
 
   const dash = `${input.siteUrl}/dashboard`;
   const text: string[] = [`Good morning ${input.agentName},`, ''];
@@ -96,6 +116,14 @@ export function buildDigest(input: DigestInput): EmailOptions | null {
     `Follow-ups due (${input.dueTasks.length})`,
     tasks.map((t) => ({ text: t.title || 'Follow up', href: t.lead_id ? `${dash}/leads?lead=${t.lead_id}` : dash }))
   );
+  const moreClients = dueClients.length - DUE_CLIENTS_SHOWN;
+  section(`Clients to check in with (${dueClients.length})`, [
+    ...dueClients.slice(0, DUE_CLIENTS_SHOWN).map((c) => ({
+      text: [c.first_name, c.last_name].filter(Boolean).join(' '),
+      href: `${dash}/clients`,
+    })),
+    ...(moreClients > 0 ? [{ text: `and ${moreClients} more`, href: `${dash}/clients` }] : []),
+  ]);
   section(
     'Coming up with your clients',
     dates.map(({ keyDate, daysAway, years }) => {

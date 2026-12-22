@@ -1,6 +1,7 @@
 import { LeadNotificationPreferences } from '@/components/settings/LeadNotificationPreferences';
 import { ClientEmailAddressSetting } from '@/components/settings/ClientEmailAddressSetting';
 import { TimeZoneSetting } from '@/components/settings/TimeZoneSetting';
+import { TouchDefaultsSetting } from '@/components/settings/TouchDefaultsSetting';
 import { NativeMFASettings } from '@/components/auth/mfa/NativeMFASettings';
 import { SessionManagement } from '@/components/settings/SessionManagement';
 import { AuditLogViewer } from '@/components/settings/AuditLogViewer';
@@ -24,6 +25,9 @@ export default function SecurityPrivacySections() {
 
       {/* Time zone (US-433): when the morning email arrives */}
       <TimeZoneSetting />
+
+      {/* How often each kind of client comes due (US-717) */}
+      <TouchDefaultsSetting />
 
       {/* Postal address for client email (US-703) */}
       <ClientEmailAddressSetting />
