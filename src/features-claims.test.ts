@@ -256,6 +256,14 @@ describe('/features/* pages claim only what ships', () => {
     expect(text).not.toMatch(/market reports?|virtual staging|video tours?|\bCMA\b|\d+ emails/i);
   });
 
+  // US-743: appointments shipped in US-725 and the page still knew only Calendly.
+  it('CalendarBooking.tsx describes Calendly and appointments, and does not merge them', () => {
+    const text = visibleText(readFileSync(join(FEATURES_DIR, 'CalendarBooking.tsx'), 'utf8'));
+    expect(text).toContain('Appointments You Arrange Yourself');
+    expect(text).toMatch(/Nothing is sent unless you tick it/);
+    expect(text).toMatch(/Calendly bookings are kept in Calendly .* not added to this list/);
+  });
+
   it('strips comments but keeps copy JSX wrapped across lines', () => {
     const src = `{/* SMS was here */}\n// SMS too\n<p>Buyer gets email and\n  SMS reminder</p> https://x.test`;
     const text = visibleText(src);
