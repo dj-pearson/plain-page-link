@@ -8,6 +8,7 @@
  */
 
 import { supabase, supabaseConfig } from '@/integrations/supabase/client';
+import { SECOND_FACTOR_CODE, useSecondFactorNeeded } from '@/lib/secondFactor';
 
 // Use the centralized config for edge functions URL
 const EDGE_FUNCTIONS_URL = supabaseConfig.functionsUrl;
@@ -214,7 +215,10 @@ export async function callEdgeFunction<T = any>(
   // Handle errors
   if (!response.ok) {
     const errorText = await response.text();
-    throw toEdgeFunctionError(functionName, response, errorText);
+    const error = toEdgeFunctionError(functionName, response, errorText);
+    // Many callers show a refused detail as a missing one; the dashboard says why.
+    if (error.code === SECOND_FACTOR_CODE) useSecondFactorNeeded.getState().setNeeded(true);
+    throw error;
   }
 
   // Parse and return response

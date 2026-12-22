@@ -9,6 +9,7 @@
  * one, because the server's keys are the listing and the client.
  */
 import { EdgeFunctionError } from '@/lib/edgeFunctions';
+import { SECOND_FACTOR_CODE } from '@/lib/secondFactor';
 
 /** Mirrors PreviewBuyer in supabase/functions/send-listing/sendListing.ts. */
 export interface SendPreviewBuyer {
@@ -120,8 +121,10 @@ export async function runSend(
         continue;
       }
       if (saidNo(error)) {
-        // Only these two carry a sentence written for the agent.
-        stopped = ['LISTING_NOT_SENDABLE', 'LISTING_SEND_UNAVAILABLE'].includes(error.code ?? '')
+        // Only these carry a sentence written for the agent.
+        stopped = ['LISTING_NOT_SENDABLE', 'LISTING_SEND_UNAVAILABLE', SECOND_FACTOR_CODE].includes(
+          error.code ?? ''
+        )
           ? error.message
           : error.status === 401
             ? 'You have been signed out. Sign in and try again.'

@@ -13,6 +13,7 @@
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import { requireAuth } from '../_shared/auth.ts';
+import { requireSecondFactor } from '../_shared/second-factor.ts';
 import { getCorsHeaders } from '../_shared/cors.ts';
 import { checkRateLimitDb, type RateLimitConfig } from '../_shared/rate-limiter.ts';
 import {
@@ -55,6 +56,7 @@ export default async (req: Request) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') as string
     );
     const user = await requireAuth(req, supabase);
+    await requireSecondFactor(req);
 
     const rateLimit = await checkRateLimitDb(
       supabase,
