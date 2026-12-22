@@ -82,6 +82,12 @@ stories depend on each other (`wave` and `dependsOn` in `prd.json`):
 
 Production is behind the repo: see US-695 before applying any migration.
 
+Round 22 opened by the owner on 2026-12-22: work through every story still
+open. Anything that needs the owner's decision or production waits and is asked
+as a question at the end. Merging to `main` deploys the site and the functions
+by itself, and the database does not follow, so code in this round must keep
+working on the older database.
+
 ## Running another round
 
 Ask Claude in this repo: "run another improvement loop round". Each round
