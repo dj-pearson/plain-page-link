@@ -1,4 +1,4 @@
-/* AgentBio Service Worker (US-027, US-272, US-312, US-321, US-400)
+/* AgentBio Service Worker (US-027, US-272, US-312, US-321, US-400, US-711)
  *
  * Implemented with the native Cache Storage API rather than the bundled
  * Workbox runtime: the index.html CSP `script-src` does not allow the
@@ -22,7 +22,7 @@ const CACHE_PREFIX = 'agentbio-sw-';
 // Replaced with a per-build id by the `sw-build-version` plugin in
 // vite.config.ts (US-272). public/ is copied verbatim, so before that this
 // file was byte-identical on every deploy: the browser never saw a new
-// service worker, the precached '/' and '/index.html' stayed the copies from
+// service worker, the precached '/' stayed the copy from
 // the day a visitor first installed it, and the offline fallback served a
 // homepage naming chunks several deploys gone. A new VERSION on each deploy
 // makes the browser install a new worker, which re-precaches the shell and
@@ -56,10 +56,32 @@ const PAGES = `${CACHE_PREFIX}pages-v1`;
 /** Entry caps. The entry and route chunks of one build an agent touches is ~60. */
 const MAX_ENTRIES = { [RUNTIME]: 150, [IMAGES]: 80, [PAGES]: 30 };
 
-const APP_SHELL = ['/', '/index.html', '/offline.html', '/manifest.json'];
+// '/' is the app's document. Not '/index.html': Cloudflare Pages answers that
+// with a 308 to '/' (US-711, see plainResponse).
+const SHELL_PAGE = '/';
+const APP_SHELL = [SHELL_PAGE, '/offline.html', '/manifest.json'];
 
 /** Upper bound on entry files taken from the shell HTML; Vite emits ~10. */
 const MAX_SHELL_ASSETS = 40;
+
+/**
+ * The same response without the mark that it was reached through a redirect
+ * (US-711).
+ *
+ * A browser refuses a redirected response as the answer to a navigation, and
+ * Pages redirects every *.html path ('/index.html' to '/', '/offline.html' to
+ * '/offline'). Both offline fallbacks were stored that way, so opening a page
+ * never visited before showed the browser's own error (net::ERR_FAILED) in
+ * place of the app. Reproduced in Chromium against `wrangler pages dev`.
+ */
+async function plainResponse(response) {
+  if (!response.redirected) return response;
+  return new Response(await response.blob(), {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
 
 /**
  * The /assets files the shell HTML loads before React can render: its module
@@ -104,22 +126,17 @@ function shellAssetsFromHtml(html, origin) {
 }
 
 /**
- * Precache the entry files named by the precached shell pages. Each file is
+ * Precache the entry files named by the precached shell page. Each file is
  * fetched on its own and a failure is skipped: one missing chunk must not
  * cost the visitor the rest of the shell, nor stop the worker installing.
  */
 async function precacheShellAssets(cache) {
   const origin = self.location.origin;
-  const urls = [];
-  for (const page of ['/index.html', '/']) {
-    const response = await cache.match(page);
-    if (!response) continue;
-    for (const u of shellAssetsFromHtml(await response.text(), origin)) {
-      if (!urls.includes(u)) urls.push(u);
-    }
-  }
+  const response = await cache.match(SHELL_PAGE);
+  if (!response) return;
+  const urls = shellAssetsFromHtml(await response.text(), origin);
   await Promise.all(
-    urls.slice(0, MAX_SHELL_ASSETS).map(async (u) => {
+    urls.map(async (u) => {
       try {
         const response = await fetch(u);
         if (response && response.ok) await cache.put(u, response);
@@ -146,7 +163,7 @@ async function precacheAppShell(cache) {
     APP_SHELL.map(async (path) => {
       try {
         const response = await fetch(path);
-        if (response && response.ok) await cache.put(path, response);
+        if (response && response.ok) await cache.put(path, await plainResponse(response));
       } catch {
         // Offline or failed: carryShellForward keeps the previous copy.
       }
@@ -156,17 +173,22 @@ async function precacheAppShell(cache) {
 
 /**
  * Before an old precache is deleted, copy into the new precache any app-shell
- * file the new install could not fetch. An older index.html is still a working
+ * file the new install could not fetch. An older shell page is still a working
  * offline fallback: adoptPrecachedAssets moves the entry chunks it names into
  * RUNTIME in the same step. A file the new install did fetch is never replaced.
+ *
+ * Workers from before US-711 also kept '/index.html', and their copies of it
+ * and of '/offline.html' carry the redirect mark, so what is carried is made
+ * plain, and that '/index.html' stands in for a '/' neither build has.
  */
 async function carryShellForward(oldCacheName) {
   const old = await caches.open(oldCacheName);
   const current = await caches.open(PRECACHE);
   for (const path of APP_SHELL) {
     if (await current.match(path)) continue;
-    const response = await old.match(path);
-    if (response) await current.put(path, response);
+    const response =
+      (await old.match(path)) || (path === SHELL_PAGE ? await old.match('/index.html') : undefined);
+    if (response) await current.put(path, await plainResponse(response));
   }
 }
 
@@ -404,10 +426,11 @@ async function networkFirstNavigation(event, request, url) {
     return response;
   } catch {
     const pages = await caches.open(PAGES);
+    const precache = await caches.open(PRECACHE);
     const cached =
       (await pages.match(pageKey(url))) ||
-      (await caches.match('/index.html')) ||
-      (await caches.match('/offline.html'));
+      (await precache.match(SHELL_PAGE)) ||
+      (await precache.match('/offline.html'));
     return (
       cached ||
       new Response('Offline', {

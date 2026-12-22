@@ -293,13 +293,13 @@ describe('offline pages for visited routes (US-312)', () => {
     expect(await (await navigate(sw, '/jane-agent'))!.text()).toBe('page /jane-agent');
   });
 
-  it('falls back to /index.html, then /offline.html, for a route never visited', async () => {
+  it('falls back to the app at /, then /offline.html, for a route never visited', async () => {
     const { sw, state } = pagesWorker();
     await sw.lifecycle('install');
     state.online = false;
-    expect(await (await navigate(sw, '/dashboard/clients'))!.text()).toBe('page /index.html');
+    expect(await (await navigate(sw, '/dashboard/clients'))!.text()).toBe('page /');
 
-    sw.stores.get('agentbio-sw-precache-dev')!.entries.delete(`${ORIGIN}/index.html`);
+    sw.stores.get('agentbio-sw-precache-dev')!.entries.delete(`${ORIGIN}/`);
     expect(await (await navigate(sw, '/dashboard/clients'))!.text()).toBe('page /offline.html');
   });
 
@@ -424,7 +424,7 @@ describe('precaching the shell entry files (US-321)', () => {
         if (!state.online) throw new TypeError('Failed to fetch');
         return respond(req);
       },
-      { '/': SHELL_HTML, '/index.html': SHELL_HTML }
+      { '/': SHELL_HTML }
     );
     return { sw, state };
   }
@@ -438,7 +438,6 @@ describe('precaching the shell entry files (US-321)', () => {
     expect(keys.some((k) => k.includes('/scripts/analytics.js'))).toBe(false);
     expect(keys.some((k) => k.includes('/icons/'))).toBe(false);
     expect(keys.some((k) => k.includes('fonts.googleapis.com'))).toBe(false);
-    // '/' and '/index.html' name the same files; each is fetched once.
     expect(sw.fetched.filter((u) => u.endsWith('/assets/index-a1b2.js'))).toHaveLength(1);
   });
 
@@ -463,7 +462,7 @@ describe('precaching the shell entry files (US-321)', () => {
     });
     await sw.lifecycle('install');
     const precache = sw.stores.get('agentbio-sw-precache-dev')!;
-    expect(precache.entries.has(`${ORIGIN}/index.html`)).toBe(true);
+    expect(precache.entries.has(`${ORIGIN}/`)).toBe(true);
     expect(precache.entries.has(`${ORIGIN}/assets/index-a1b2.js`)).toBe(true);
     expect(precache.entries.has(`${ORIGIN}/assets/index-0f9e.css`)).toBe(true);
     expect(precache.entries.has(`${ORIGIN}/assets/supabase-e5f6.js`)).toBe(false);
@@ -484,12 +483,12 @@ describe('precaching the shell entry files (US-321)', () => {
     const runtime = second.stores.get('agentbio-sw-runtime-v1')!;
     for (const path of ENTRY) expect(runtime.entries.has(`${ORIGIN}${path}`)).toBe(true);
     // Only hashed assets move; the old shell HTML does not.
-    expect(runtime.entries.has(`${ORIGIN}/index.html`)).toBe(false);
+    expect(runtime.entries.has(`${ORIGIN}/`)).toBe(false);
   });
 });
 
 describe('installing the app shell file by file (US-400)', () => {
-  const SHELL = ['/', '/index.html', '/offline.html', '/manifest.json'];
+  const SHELL = ['/', '/offline.html', '/manifest.json'];
 
   /** A worker whose network fails the paths in `failing` and serves the rest as `<build> <path>`. */
   function installWorker(build: string, failing: string[] = [], online = true) {
@@ -508,7 +507,6 @@ describe('installing the app shell file by file (US-400)', () => {
   it('keeps the rest of the shell when one file fails to download', async () => {
     const sw = installWorker('build1', ['/manifest.json']);
     await sw.lifecycle('install');
-    expect(await precacheText(sw, 'build1', '/index.html')).toBe('build1 /index.html');
     expect(await precacheText(sw, 'build1', '/offline.html')).toBe('build1 /offline.html');
     expect(await precacheText(sw, 'build1', '/')).toBe('build1 /');
     expect(await precacheText(sw, 'build1', '/manifest.json')).toBeUndefined();
@@ -522,7 +520,7 @@ describe('installing the app shell file by file (US-400)', () => {
     );
     await sw.lifecycle('install');
     expect(await sw.stores.get('agentbio-sw-precache-dev')!.match('/offline.html')).toBeUndefined();
-    expect(await sw.stores.get('agentbio-sw-precache-dev')!.match('/index.html')).toBeDefined();
+    expect(await sw.stores.get('agentbio-sw-precache-dev')!.match('/')).toBeDefined();
   });
 
   /** Install build1 fully, then install build2 against the same Cache Storage and activate it. */
@@ -536,13 +534,12 @@ describe('installing the app shell file by file (US-400)', () => {
     return second;
   }
 
-  it('keeps the previous index.html and offline.html when the new install could not fetch them', async () => {
-    const sw = await upgrade(['/index.html', '/offline.html']);
+  it('keeps the previous app page and offline.html when the new install could not fetch them', async () => {
+    const sw = await upgrade(['/', '/offline.html']);
     expect(sw.stores.has('agentbio-sw-precache-build1')).toBe(false);
-    expect(await precacheText(sw, 'build2', '/index.html')).toBe('build1 /index.html');
+    expect(await precacheText(sw, 'build2', '/')).toBe('build1 /');
     expect(await precacheText(sw, 'build2', '/offline.html')).toBe('build1 /offline.html');
     // Files the new install did fetch are the new build's, never the old copy.
-    expect(await precacheText(sw, 'build2', '/')).toBe('build2 /');
     expect(await precacheText(sw, 'build2', '/manifest.json')).toBe('build2 /manifest.json');
   });
 
@@ -553,23 +550,80 @@ describe('installing the app shell file by file (US-400)', () => {
     }
     const page = await sw.request('/dashboard/clients', { mode: 'navigate' });
     expect(page!.status).toBe(200);
-    expect(await page!.text()).toBe('build1 /index.html');
+    expect(await page!.text()).toBe('build1 /');
   });
 
   it('takes a missing file from the most recent of several old precaches', async () => {
-    const sw = installWorker('build3', ['/index.html']);
+    const sw = installWorker('build3', ['/']);
     const older = new FakeCache();
-    await older.put('/index.html', new Response('build1 /index.html'));
+    await older.put('/', new Response('build1 /'));
     const newer = new FakeCache();
-    await newer.put('/index.html', new Response('build2 /index.html'));
+    await newer.put('/', new Response('build2 /'));
     // caches.keys() lists caches in creation order.
     sw.stores.set('agentbio-sw-precache-build1', older);
     sw.stores.set('agentbio-sw-precache-build2', newer);
     await sw.lifecycle('install');
     await sw.lifecycle('activate');
-    expect(await precacheText(sw, 'build3', '/index.html')).toBe('build2 /index.html');
+    expect(await precacheText(sw, 'build3', '/')).toBe('build2 /');
     expect(sw.stores.has('agentbio-sw-precache-build1')).toBe(false);
     expect(sw.stores.has('agentbio-sw-precache-build2')).toBe(false);
+  });
+});
+
+describe('shell pages Cloudflare Pages redirects (US-711)', () => {
+  /** What fetch() resolves to once it has followed a redirect. */
+  const redirected = (body: string) => {
+    const response = new Response(body, { headers: { 'Content-Type': 'text/html' } });
+    Object.defineProperty(response, 'redirected', { value: true });
+    // Response.clone() would lose the mark; a real browser keeps it.
+    response.clone = () => redirected(body);
+    return response;
+  };
+
+  /** Pages: /x.html answers 308 to /x, and /index.html to /. */
+  const pages = async (req: Request) => {
+    const { pathname } = new URL(req.url);
+    return pathname.endsWith('.html')
+      ? redirected(`page ${pathname}`)
+      : new Response(`page ${pathname}`, { headers: { 'Content-Type': 'text/html' } });
+  };
+
+  it('answers a page never visited with one a browser accepts for a navigation', async () => {
+    const state = { online: true };
+    const sw = loadWorker(SOURCE, async (req) => {
+      if (!state.online) throw new TypeError('Failed to fetch');
+      return pages(req);
+    });
+    await sw.lifecycle('install');
+    state.online = false;
+
+    const app = await sw.request('/dashboard/clients', { mode: 'navigate' });
+    expect(app!.redirected).toBe(false);
+    expect(await app!.text()).toBe('page /');
+
+    sw.stores.get('agentbio-sw-precache-dev')!.entries.delete(`${ORIGIN}/`);
+    const offline = await sw.request('/dashboard/clients', { mode: 'navigate' });
+    expect(offline!.redirected).toBe(false);
+    expect(await offline!.text()).toBe('page /offline.html');
+    expect(offline!.headers.get('Content-Type')).toContain('text/html');
+  });
+
+  it('repairs what a worker from before this left behind, even with no network', async () => {
+    const old = new FakeCache();
+    await old.put('/index.html', redirected('old app'));
+    await old.put('/offline.html', redirected('old offline'));
+    const sw = loadWorker(stampServiceWorkerVersion(SOURCE, 'build2'), async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    sw.stores.set('agentbio-sw-precache-build1', old);
+    await sw.lifecycle('install');
+    await sw.lifecycle('activate');
+
+    const app = await sw.request('/dashboard/clients', { mode: 'navigate' });
+    expect(app!.redirected).toBe(false);
+    expect(await app!.text()).toBe('old app');
+    const offline = await sw.stores.get('agentbio-sw-precache-build2')!.match('/offline.html');
+    expect(offline!.redirected).toBe(false);
   });
 });
 
