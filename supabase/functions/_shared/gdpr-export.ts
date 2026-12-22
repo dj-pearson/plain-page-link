@@ -242,6 +242,18 @@ export function maskLoginAttempt(attempt: Row): Row {
   return { ...attempt, device_fingerprint: attempt.device_fingerprint ? '[PRESENT]' : null };
 }
 
+/**
+ * Says who reported an audit entry (US-688): 'browser' for one that came
+ * through the audit-log function, which tags it `details.client_reported`,
+ * 'server' for the rest. The same test as isClientReported in
+ * src/lib/auditSource.ts, which the dashboard labels entries with.
+ */
+export function withAuditSource(entry: Row): Row {
+  const details = entry.details as Row | null | undefined;
+  const fromBrowser = typeof details === 'object' && !Array.isArray(details) && details?.client_reported === true;
+  return { ...entry, source: fromBrowser ? 'browser' : 'server' };
+}
+
 /** PostgREST PGRST205 (not in the schema cache) or Postgres 42P01 (undefined_table). */
 function tableIsMissing(error: ReadError | null): boolean {
   return error?.code === 'PGRST205' || error?.code === '42P01';
@@ -365,7 +377,7 @@ export async function buildExportDocument(
       loginAttempts: (rows.loginAttempts ?? []).map(maskLoginAttempt),
       mfaSettings: singles.mfaSettings ?? null,
       apiKeys: rows.apiKeys ?? [],
-      auditLogs: rows.auditLogs ?? [],
+      auditLogs: (rows.auditLogs ?? []).map(withAuditSource),
     },
     gdprRequests: rows.gdprRequests ?? [],
     activationEvents: rows.activationEvents ?? [],
@@ -475,6 +487,7 @@ const ROW_TRANSFORMS: Record<string, (rows: Row[], decrypt: Decrypt) => Row[] | 
   leads: decryptPiiRows,
   contacts: decryptPiiRows,
   loginAttempts: (rows) => rows.map(maskLoginAttempt),
+  auditLogs: (rows) => rows.map(withAuditSource),
 };
 
 /** JSON.stringify(value, null, 2) for a value nested at `indent`. */

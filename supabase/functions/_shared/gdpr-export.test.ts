@@ -14,6 +14,7 @@ import {
   SECTIONS,
   supabaseExportReader,
   startExportDownload,
+  withAuditSource,
   writeExportDocument,
   type CollectedSections,
   type ExportReader,
@@ -21,6 +22,7 @@ import {
   type Row,
   type SectionSpec,
 } from './gdpr-export.ts';
+import { isClientReported } from '../../../src/lib/auditSource.ts';
 
 /** Row columns per relation, from the generated types (as schema-references.test.ts does). */
 function parseSchema(): Map<string, Set<string>> {
@@ -257,6 +259,49 @@ describe('maskLoginAttempt', () => {
   it('reports a fingerprint as present without returning it', () => {
     expect(maskLoginAttempt({ id: '1', device_fingerprint: 'abc' }).device_fingerprint).toBe('[PRESENT]');
     expect(maskLoginAttempt({ id: '2', device_fingerprint: null }).device_fingerprint).toBeNull();
+  });
+});
+
+describe('the source of an audit entry (US-688)', () => {
+  const DETAILS = [
+    { client_reported: true, page: '/x' },
+    { client_reported: false },
+    { client_reported: 'true' },
+    { records: 3 },
+    null,
+    undefined,
+    'text',
+    [{ client_reported: true }],
+  ];
+
+  it('says browser exactly where the dashboard says the browser reported it', () => {
+    for (const details of DETAILS) {
+      const row = { id: '1', action: 'login', details };
+      const expected = isClientReported(details as Parameters<typeof isClientReported>[0]) ? 'browser' : 'server';
+      expect(withAuditSource(row), JSON.stringify(details)).toEqual({ ...row, source: expected });
+    }
+    expect(withAuditSource({ details: DETAILS[0] }).source).toBe('browser');
+  });
+
+  it('is the only change to the exported file', async () => {
+    const audit = [
+      { id: 'a', action: 'login', details: { client_reported: true } },
+      { id: 'b', action: 'gdpr_data_export', details: null },
+    ];
+    const now = new Date('2026-12-22T00:00:00Z');
+    const { reader } = fakeReader({ audit_logs: audit, links: rowsOf(2) });
+    const written = await writeExportDocument(reader, { id: 'u' }, async (v) => v, now);
+    const text = written.chunks.join('');
+    expect(JSON.parse(text).security.auditLogs.map((r: Row) => [r.id, r.source])).toEqual([
+      ['a', 'browser'],
+      ['b', 'server'],
+    ]);
+    const { reader: bare } = fakeReader({ links: rowsOf(2) });
+    const without = JSON.parse((await writeExportDocument(bare, { id: 'u' }, async (v) => v, now)).chunks.join(''));
+    const parsed = JSON.parse(text);
+    parsed.security.auditLogs = [];
+    parsed.meta.counts.auditLogs = 0;
+    expect(parsed).toEqual(without);
   });
 });
 
