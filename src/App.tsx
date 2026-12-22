@@ -1,5 +1,5 @@
 import { useEffect, lazy, Suspense } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Navigate, Routes, Route } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { useAuthStore } from './stores/useAuthStore';
 import { errorHandler } from './lib/errorHandler';
@@ -128,7 +128,6 @@ import { AuthRouteSEO } from './components/auth/AuthRouteSEO';
 const AdminDashboard = lazy(() =>
   import('./pages/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
 );
-const SEODashboard = lazy(() => import('./pages/SEODashboard'));
 const AuditLogPage = lazy(() => import('./pages/admin/AuditLogPage'));
 const HealthDashboard = lazy(() => import('./pages/admin/HealthDashboard'));
 const ActivationPage = lazy(() => import('./pages/admin/ActivationPage'));
@@ -432,18 +431,9 @@ function App() {
                   </RouteErrorBoundary>
                 }
               />
-              <Route
-                path="/admin/seo"
-                element={
-                  <RouteErrorBoundary
-                    section="SEO Dashboard"
-                    backPath="/admin"
-                    backLabel="Back to Admin"
-                  >
-                    <SEODashboard />
-                  </RouteErrorBoundary>
-                }
-              />
+              {/* The SEO tools are a tab of /admin. Alert emails and bookmarks still
+                  hold the page that repeated it (US-126). */}
+              <Route path="/admin/seo" element={<Navigate to="/admin?tab=seo" replace />} />
               <Route
                 path="/admin/audit-log"
                 element={

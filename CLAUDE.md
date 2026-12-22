@@ -830,6 +830,14 @@ checklist uses too; a new step there needs words in `STEP_WORDS`, and a fact tha
 may not be readable yet is `null`, which leaves its step out (US-723). Rules in
 `scheduled-maintenance/nudges.ts`.
 
+**instagram_bio_email_\* / listing_email_\*** — people who gave a free tool their
+address, and the emails they were sent. Follow-ups go out only from
+scheduled-maintenance (`drips.ts`, US-126), on once `COMPANY_POSTAL_ADDRESS` is
+set: a series starts within 3 days of using the tool or never, one a day, one
+series per address, claimed on the `_sequences` row before the send. A visitor
+can insert a capture with any values, so only a `_sequences` row (service role)
+proves a first email went.
+
 **client_email_settings / _consents / _optouts / _sends** — email to a client in
 the agent's name (US-703). Anything that sends one calls `sendClientEmail()` in
 `supabase/functions/_shared/client-email.ts` (`checkClientEmail()` to ask first);

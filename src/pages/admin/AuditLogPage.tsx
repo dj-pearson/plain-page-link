@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
+  AUDIT_RELIABILITY_NOTE,
   AUDIT_SOURCE_OPTIONS,
   CLIENT_REPORTED_HINT,
   CLIENT_REPORTED_LABEL,
@@ -136,6 +137,11 @@ export default function AuditLogPage() {
           <RefreshCw className={`mr-2 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
           Refresh
         </Button>
+      </div>
+
+      <div role="note" className="mb-6 rounded-lg bg-muted p-4 text-sm">
+        <p className="font-medium text-foreground">{AUDIT_RELIABILITY_NOTE.title}</p>
+        <p className="mt-1 max-w-[75ch] text-foreground/80">{AUDIT_RELIABILITY_NOTE.body}</p>
       </div>
 
       {/* Filters */}

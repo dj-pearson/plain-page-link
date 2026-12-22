@@ -39,6 +39,8 @@ import { chaseOverdueLeads, type OverdueStore } from './overdue.ts';
 import { supabaseOverdueStore } from './overdue-store.ts';
 import { sendNudges, type NudgeReadiness, type NudgeStore } from './nudges.ts';
 import { supabaseNudgeStore } from './nudge-store.ts';
+import { previewDrips, type DripReadiness, type DripReads } from './drips.ts';
+import { supabaseDripReads } from './drip-store.ts';
 import { supabaseDueStepReads } from './workflow-store.ts';
 import { previewDueSteps, type DueStepReads } from './workflow-preview.ts';
 import { CLEANUP_FUNCTIONS, type TaskResult } from './request.ts';
@@ -71,6 +73,7 @@ export interface DryRunReads {
   exports: Pick<ExportQueueStore, 'listQueued' | 'listExpired'>;
   nudges: Pick<NudgeStore, (typeof NUDGE_READS)[number]>;
   workflows: DueStepReads;
+  drips: DripReads;
   /** Notification settings and zone, without the address. */
   agentSettings(userIds: string[]): Promise<Map<string, AgentSettings>>;
   countUnhashedContacts(): Promise<number>;
@@ -83,6 +86,7 @@ export interface DryRunOptions {
   stripeConfigured: boolean;
   hashKeyConfigured: boolean;
   nudges: NudgeReadiness;
+  drips: DripReadiness;
   /** RESEND_API_KEY and PII_ENCRYPTION_KEY are both set. */
   clientEmailConfigured: boolean;
 }
@@ -149,6 +153,7 @@ export function dryRunReads(db: SupabaseClient): DryRunReads {
       NUDGE_READS
     ),
     workflows: supabaseDueStepReads(db),
+    drips: supabaseDripReads(db, { addresses: false }),
     async agentSettings(userIds) {
       const read = (columns: string) => db.from('profiles').select(columns).in('id', userIds);
       let result = hasTimezone ? await read('id, notification_preferences, timezone') : null;
@@ -416,6 +421,7 @@ export async function runDryRun(reads: DryRunReads, opts: DryRunOptions): Promis
     await dryTask('digests', () => digests(reads, opts)),
     await dryTask('activation_nudges', () => activationNudges(reads, opts)),
     await dryTask('workflow_steps', () => workflowSteps(reads, opts)),
+    await dryTask('free_tool_emails', () => previewDrips(reads.drips, { now: opts.now, readiness: opts.drips })),
   ];
   return { dry_run: true, results, failed: results.filter((r) => !r.ok).length };
 }

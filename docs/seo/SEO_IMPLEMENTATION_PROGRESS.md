@@ -1,5 +1,8 @@
 # SEO Management System - Complete Implementation Progress
 
+> A record of 2025. Many of the functions named here were deleted in US-126; what
+> exists now is in [`docs/architecture/SEO_TOOLING.md`](../architecture/SEO_TOOLING.md).
+
 **Implementation Date:** 2025-11-06
 **Status:** ✅ PRODUCTION READY
 **Completion:** ~85% (Database 100%, Functions 25%, UI 50%)

@@ -27,6 +27,7 @@ const OPTIONS: DryRunOptions = {
   hashKeyConfigured: true,
   nudges: { ready: true, switchedOff: false, reason: '' },
   clientEmailConfigured: true,
+  drips: { ready: true, switchedOff: false, reason: '' },
 };
 
 type Row = Record<string, unknown>;
@@ -86,6 +87,14 @@ const TABLES: Record<string, Row[]> = {
   links: [],
   // One run about to email, one whose email is four days late (US-705).
   workflow_execution_queue: [workflowStep(1), workflowStep(96)],
+  // Two people used a free tool: one yesterday, one before the cut-off (US-126).
+  instagram_bio_email_captures: [
+    { id: uuid(80), email: 'jane@x.test', created_at: ago(30), email_sequence_completed: false },
+    { id: uuid(81), email: 'sam@x.test', created_at: ago(24 * 6), email_sequence_completed: false },
+  ],
+  instagram_bio_email_sequences: [80, 81].map((n) => ({ email_capture_id: uuid(n), sequence_number: 1, sent_at: ago(30) })),
+  listing_email_captures: [],
+  listing_email_sequences: [],
 };
 
 /** Files per account folder and bucket; agent 1 is not being erased. */
@@ -172,6 +181,7 @@ describe('a dry run over the real stores', () => {
     });
     expect(tasks.workflow_steps.counts).toEqual({ workflow_steps_due: 2, client_emails: 1, tasks_and_lead_changes: 0, too_late: 1 });
     expect(tasks.workflow_steps.detail).toMatch(/would send up to 1 client email.*stop 1 whose step is more than 3 days late/);
+    expect(tasks.free_tool_emails.counts).toEqual({ drips_due: 1, drips_now: 0, recent_captures: 2 });
     for (const fn of CLEANUP_FUNCTIONS) expect(tasks[fn]).toMatchObject({ ok: true, detail: expect.stringMatching(/^would run/) });
 
     expect(db.requests.length).toBeGreaterThan(10);
@@ -195,7 +205,10 @@ describe('a dry run over the real stores', () => {
   it('does not ask for an email address', async () => {
     const db = fakePostgrest();
     await runDryRun(readsOver(db.fetchImpl), OPTIONS);
-    expect(db.requests.filter((r) => /email/i.test(r.url.searchParams.get('select') ?? ''))).toEqual([]);
+    // Two columns of the free tools' tables have the word in their name and hold no address.
+    const columns = (r: { url: URL }) =>
+      (r.url.searchParams.get('select') ?? '').replace(/email_capture_id|email_sequence_completed/g, '');
+    expect(db.requests.filter((r) => /email/i.test(columns(r)))).toEqual([]);
   });
 
   it('reports a missing table against its task and still counts the rest', async () => {
@@ -315,6 +328,7 @@ describe('a dry run handed stores that can write', () => {
         exports: armed(real.exports, touched),
         nudges: armed(real.nudges, touched),
         workflows: armed(real.workflows, touched),
+        drips: armed(real.drips, touched),
       },
       { ...OPTIONS, digestTimes: { ...OPTIONS.digestTimes, force: true } }
     );
@@ -326,8 +340,8 @@ describe('a dry run handed stores that can write', () => {
 
   it('exposes no writing method on the real reads', () => {
     const reads = readsOver(fakePostgrest().fetchImpl);
-    const methods = [reads, reads.overdue, reads.digests, reads.deletions, reads.files, reads.exports, reads.nudges, reads.workflows].flatMap((o) => Object.keys(o));
-    expect(methods.filter((m) => !/^(list|has|count|weeklyStats|due|live|agentSettings|overdue|digests|deletions|files$|exports|nudges$|workflows$)/.test(m))).toEqual([]);
+    const methods = [reads, reads.overdue, reads.digests, reads.deletions, reads.files, reads.exports, reads.nudges, reads.workflows, reads.drips].flatMap((o) => Object.keys(o));
+    expect(methods.filter((m) => !/^(list|has|count|weeklyStats|due|live|agentSettings|overdue|digests|deletions|files$|exports|nudges$|workflows$|drips$)/.test(m))).toEqual([]);
   });
 });
 

@@ -2291,39 +2291,6 @@ export type Database = {
         };
         Relationships: [];
       };
-      feature_flags: {
-        Row: {
-          created_at: string;
-          description: string | null;
-          enabled: boolean;
-          id: string;
-          name: string;
-          rollout_percentage: number;
-          updated_at: string;
-          user_ids: string[];
-        };
-        Insert: {
-          created_at?: string;
-          description?: string | null;
-          enabled?: boolean;
-          id?: string;
-          name: string;
-          rollout_percentage?: number;
-          updated_at?: string;
-          user_ids?: string[];
-        };
-        Update: {
-          created_at?: string;
-          description?: string | null;
-          enabled?: boolean;
-          id?: string;
-          name?: string;
-          rollout_percentage?: number;
-          updated_at?: string;
-          user_ids?: string[];
-        };
-        Relationships: [];
-      };
       feature_usage: {
         Row: {
           billed_count: number | null;

@@ -35,7 +35,6 @@ const ROUTE_TITLES: Record<string, string> = {
   '/dashboard/api-keys': 'API Keys',
   '/dashboard/settings/delete-account': 'Delete Account',
   '/admin': 'Admin Dashboard',
-  '/admin/seo': 'SEO Dashboard',
   '/for-real-estate-agents': 'For Real Estate Agents',
   '/instagram-bio-for-realtors': 'Instagram Bio for Realtors',
   '/features/property-listings': 'Property Listings Feature',

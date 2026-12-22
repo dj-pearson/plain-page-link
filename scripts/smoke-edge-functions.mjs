@@ -3,7 +3,7 @@
  * Boot the production edge-functions router and give every function one
  * unauthenticated POST.
  *
- * US-204. CI type-checks the 84 functions; until iteration 6 of this loop
+ * US-204. CI type-checks every function; until iteration 6 of this loop
  * nothing had ever run one. Running them immediately found what `deno check`
  * cannot see:
  *
@@ -23,7 +23,8 @@
  */
 
 import { spawn } from 'node:child_process';
-import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { cp, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -62,10 +63,6 @@ const MISSING_SERVER_CONFIG = new Set([
 const ADMIN_ONLY = new Set([
   'seo-audit',
   'analyze-content',
-  'analyze-internal-links',
-  'analyze-semantic-keywords',
-  'optimize-page-content',
-  'apply-seo-fixes',
   'trigger-rebuild',
   // US-248: was under MISSING_SERVER_CONFIG, which hid that it never checked.
   'generate-marketing-post',
@@ -113,8 +110,11 @@ async function main() {
 
     const health = await waitForHealth();
     log(`router up, ${health.functions} functions discovered`);
-    if (health.functions < 80) {
-      throw new Error(`Only ${health.functions} functions discovered; expected the full set.`);
+    const onDisk = (await readdir('supabase/functions', { withFileTypes: true })).filter(
+      (d) => d.isDirectory() && !d.name.startsWith('_') && existsSync(join('supabase/functions', d.name, 'index.ts'))
+    ).length;
+    if (health.functions !== onDisk) {
+      throw new Error(`${health.functions} functions discovered; the repository has ${onDisk}.`);
     }
 
     const failures = [];
