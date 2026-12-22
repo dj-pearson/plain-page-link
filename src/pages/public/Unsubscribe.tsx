@@ -24,6 +24,9 @@ const LIST_NAMES: Record<string, string> = {
   bio: 'the Instagram bio analyzer emails',
 };
 
+/** US-702: the setup emails to agents. The id in the link is their account. */
+const SETUP_TIPS = 'activation';
+
 type State = 'ready' | 'working' | 'done' | 'invalid' | 'failed';
 
 export default function Unsubscribe() {
@@ -31,7 +34,7 @@ export default function Unsubscribe() {
   const list = params.get('l') ?? '';
   const captureId = params.get('c') ?? '';
   const token = params.get('t') ?? '';
-  const complete = Boolean(LIST_NAMES[list] && captureId && token);
+  const complete = Boolean((LIST_NAMES[list] || list === SETUP_TIPS) && captureId && token);
   const [state, setState] = useState<State>(complete ? 'ready' : 'invalid');
 
   const unsubscribe = async () => {
@@ -68,8 +71,9 @@ export default function Unsubscribe() {
               Unsubscribe from AgentBio emails
             </h1>
             <p className="text-muted-foreground">
-              You signed up for {LIST_NAMES[list]}. Unsubscribe and we will not send marketing email
-              to this address again, from this tool or any other.
+              {list === SETUP_TIPS
+                ? 'These are tips for setting up your AgentBio page. Unsubscribe and we will not send them, or other marketing email, to this address again. Emails about your leads and your account continue.'
+                : `You signed up for ${LIST_NAMES[list]}. Unsubscribe and we will not send marketing email to this address again, from this tool or any other.`}
             </p>
             <Button
               onClick={unsubscribe}

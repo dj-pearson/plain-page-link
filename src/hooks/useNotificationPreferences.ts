@@ -38,6 +38,8 @@ export interface NotificationPreferences {
   digest: DigestMode;
   /** The morning email's local hour (US-518); absent = DEFAULT_DIGEST_HOUR. */
   digest_hour?: number;
+  /** Setup emails in the first two weeks (US-702); only 'off' stops them. */
+  setup_tips?: 'on' | 'off';
   [key: string]: Json | undefined;
 }
 
@@ -125,6 +127,7 @@ export function useNotificationPreferences() {
     leadMode: preferences.leads,
     digestMode: preferences.digest,
     digestHour: digestHourOf(preferences),
+    setupTips: preferences.setup_tips !== 'off',
     isLoading: query.isLoading,
     isError: query.isError,
     refetch: query.refetch,

@@ -4740,6 +4740,49 @@ check('US-696: no placeholder Stripe price, and a yearly plan never answers with
 }
 
 // ---------------------------------------------------------------------------
+// US-702: a setup email is claimed once, only by the job, and unsubscribing
+// from one works.
+// ---------------------------------------------------------------------------
+check('US-702: a setup email is claimed at most once, and unsubscribing switches the setting off', () => {
+  const id = '00000000-dead-beef-0000-0000000702a1';
+  const out = [];
+  const setup = `INSERT INTO auth.users (id, email) VALUES ('${id}', 'nudge@example.test');`;
+  const claim = (n) => `INSERT INTO public.activation_nudges (user_id, nudge, step) VALUES ('${id}', ${n}, 'bio');`;
+  const agent = `SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub = '${id}';`;
+  for (const [what, sql] of [
+    ['the same nudge could be claimed twice', `${claim(1)} ${claim(1)}`],
+    ['a third nudge could be claimed', claim(3)],
+    ['an agent could read activation_nudges', `${agent} SELECT count(*) FROM public.activation_nudges;`],
+    ['an agent could write activation_nudges', `${agent} ${claim(1)}`],
+    ['an agent could call turn_off_setup_tips', `${agent} SELECT public.turn_off_setup_tips('${id}');`],
+  ]) {
+    try {
+      q(`BEGIN; ${setup} ${sql} ROLLBACK;`);
+      out.push(what);
+    } catch {
+      // Refused, as it should be.
+    }
+  }
+  try {
+    const [row] = q(`
+      BEGIN; ${setup}
+      UPDATE public.profiles SET notification_preferences = '{"leads": "off"}' WHERE id = '${id}';
+      SET LOCAL ROLE service_role;
+      ${claim(1)} ${claim(2)}
+      INSERT INTO public.email_suppressions (email_hash, source, method)
+        SELECT 'us702-' || s, s, 'link' FROM unnest(ARRAY['listing', 'bio', 'activation']) AS s;
+      SELECT public.turn_off_setup_tips('${id}');
+      SELECT 'row:' || (notification_preferences ->> 'leads') || ':' || (notification_preferences ->> 'setup_tips')
+        FROM public.profiles WHERE id = '${id}';
+      ROLLBACK;`).filter((r) => r.startsWith('row:'));
+    if (row !== 'row:off:off') out.push(`after unsubscribing the settings were ${row}`);
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // 13. Every bucket named in storage.from() must be created by a migration.
 //     There are no storage.buckets rows and no storage.objects policies in the
 //     applied schema at all — bucket creation lives only in the unapplied

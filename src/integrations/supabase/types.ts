@@ -210,6 +210,41 @@ export type Database = {
           },
         ];
       };
+      activation_nudges: {
+        Row: {
+          claimed_at: string;
+          id: string;
+          nudge: number;
+          sent_at: string | null;
+          step: string;
+          user_id: string;
+        };
+        Insert: {
+          claimed_at?: string;
+          id?: string;
+          nudge: number;
+          sent_at?: string | null;
+          step: string;
+          user_id: string;
+        };
+        Update: {
+          claimed_at?: string;
+          id?: string;
+          nudge?: number;
+          sent_at?: string | null;
+          step?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'activation_nudges_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       admin_audit_log: {
         Row: {
           action: string;
@@ -9736,6 +9771,7 @@ export type Database = {
         Args: { p_limit?: number };
         Returns: Record<string, unknown>[];
       };
+      turn_off_setup_tips: { Args: { p_user_id: string }; Returns: undefined };
       update_autofix_rule_stats: {
         Args: { p_rule_id: string; p_success: boolean };
         Returns: undefined;

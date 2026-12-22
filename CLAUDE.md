@@ -688,6 +688,12 @@ submitted through `submit-lead`. `listings.open_house_date` /
 through `activation_funnel()` (admins). `occurred_at` is NULL when a backfilled
 step is proven but its time is not. Sample listings and leads do not count.
 
+**activation_nudges** — the claim for the setup emails scheduled-maintenance
+sends new agents (US-702): at most two, days 3 and 7 after signup, never to an
+agent older than 14 days, off unless `ACTIVATION_NUDGES_ENABLED` is `true`. The
+step named comes from `_shared/profile-completion.ts`, which the dashboard
+checklist uses too. Rules in `scheduled-maintenance/nudges.ts`.
+
 **articles** — the blog. This is the table; `blog_posts` does not exist.
 ```
 id, title (NOT NULL), slug (NOT NULL), content (NOT NULL), excerpt

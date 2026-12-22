@@ -35,6 +35,8 @@ import { isMissingColumn, supabaseDigestStore } from './digest-store.ts';
 import { digestSchedule, runDigests, type DigestStore } from './digests.ts';
 import { chaseOverdueLeads, type OverdueStore } from './overdue.ts';
 import { supabaseOverdueStore } from './overdue-store.ts';
+import { sendNudges, type NudgeReadiness, type NudgeStore } from './nudges.ts';
+import { supabaseNudgeStore } from './nudge-store.ts';
 import { CLEANUP_FUNCTIONS, type TaskResult } from './request.ts';
 
 const OVERDUE_READS = ['listCandidates', 'listChasedLeadIds', 'listHeldChases', 'listStillWaiting'] as const;
@@ -47,6 +49,7 @@ const DIGEST_READS = [
   'weeklyStats',
   'hasCompletedRun',
 ] as const;
+const NUDGE_READS = ['listSignups', 'listNudges', 'listProfiles', 'listPendingDeletions', 'countContent'] as const;
 
 export interface AgentSettings {
   preferences: Record<string, unknown> | null;
@@ -59,6 +62,7 @@ export interface DryRunReads {
   digests: Pick<DigestStore, (typeof DIGEST_READS)[number]>;
   deletions: Pick<DeletionStore, 'dueDeletions' | 'liveSubscriptionIds'>;
   exports: Pick<ExportQueueStore, 'listQueued' | 'listExpired'>;
+  nudges: Pick<NudgeStore, (typeof NUDGE_READS)[number]>;
   /** Notification settings and zone, without the address. */
   agentSettings(userIds: string[]): Promise<Map<string, AgentSettings>>;
   countUnhashedContacts(): Promise<number>;
@@ -70,6 +74,7 @@ export interface DryRunOptions {
   digestTimes: { hourUtc: number; localHour: number; catchUpHours: number; force: boolean };
   stripeConfigured: boolean;
   hashKeyConfigured: boolean;
+  nudges: NudgeReadiness;
 }
 
 export interface DryRunTask extends TaskResult {
@@ -124,6 +129,11 @@ export function dryRunReads(db: SupabaseClient): DryRunReads {
       'listQueued',
       'listExpired',
     ]),
+    nudges: pick(
+      // The settings are only used to compose an email, which this never does.
+      supabaseNudgeStore(db, { siteUrl: '', functionsUrl: '', secret: '', address: '' }, refuseToSend),
+      NUDGE_READS
+    ),
     async agentSettings(userIds) {
       const read = (columns: string) => db.from('profiles').select(columns).in('id', userIds);
       let result = hasTimezone ? await read('id, notification_preferences, timezone') : null;
@@ -275,6 +285,40 @@ async function digests(reads: DryRunReads, opts: DryRunOptions): Promise<Outcome
   };
 }
 
+async function activationNudges(reads: DryRunReads, opts: DryRunOptions): Promise<Outcome> {
+  const r = await sendNudges(
+    {
+      ...pick(reads.nudges, NUDGE_READS),
+      // Reading the opt-outs needs the addresses, so those are not checked.
+      reachableEmail: () => Promise.resolve(PLACEHOLDER),
+      claim: () => Promise.resolve('claimed'),
+      send: () => Promise.resolve({ ok: true }),
+      markSent: () => Promise.resolve(),
+    },
+    { now: opts.now }
+  );
+  const due = r.first + r.second;
+  const start = opts.nudges.ready
+    ? 'would send'
+    : `would send nothing, because ${opts.nudges.reason}. Otherwise it would send`;
+  return {
+    detail:
+      `${start} up to ${plural(due, 'setup email')} if run now (${r.first} first, ${r.second} second), ` +
+      `with ${r.waitingForDaytime} waiting for the agent's daytime and ${r.leftForNextRun} for the next run. ` +
+      'A real run also leaves out unsubscribed, bounced and unconfirmed addresses',
+    counts: {
+      nudges_due_now: due,
+      first_nudges: r.first,
+      second_nudges: r.second,
+      waiting_for_daytime: r.waitingForDaytime,
+      left_for_next_run: r.leftForNextRun,
+      recent_signups: r.recentSignups,
+    },
+    errors:
+      opts.nudges.ready || opts.nudges.switchedOff ? r.errors : [...r.errors, `switched on, but ${opts.nudges.reason}`],
+  };
+}
+
 async function dryTask(task: string, fn: () => Promise<Outcome>): Promise<DryRunTask> {
   try {
     const { detail, counts, errors = [] } = await fn();
@@ -301,6 +345,7 @@ export async function runDryRun(reads: DryRunReads, opts: DryRunOptions): Promis
       counts: {},
     })),
     await dryTask('digests', () => digests(reads, opts)),
+    await dryTask('activation_nudges', () => activationNudges(reads, opts)),
   ];
   return { dry_run: true, results, failed: results.filter((r) => !r.ok).length };
 }

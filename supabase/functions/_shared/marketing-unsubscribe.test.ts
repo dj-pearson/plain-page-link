@@ -7,7 +7,7 @@
  * the RFC 8058 endpoint, and a suppression check that blocks a send (and
  * refuses to guess when the database cannot answer).
  */
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -15,6 +15,7 @@ import {
   parseUnsubscribeRequest,
   postalAddress,
   signUnsubscribe,
+  unsubscribeAgent,
   unsubscribeFooterHtml,
   unsubscribeFooterText,
   unsubscribeHeaders,
@@ -248,4 +249,39 @@ describe('every free-tool drip sender checks for an opt-out and links one', () =
       expect(src).not.toMatch(/\/unsubscribe["'`]/);
     });
   }
+});
+
+describe('unsubscribeAgent (US-702)', () => {
+  const ID = '3f2b6c1e-9a4d-4e8b-8c2f-1a2b3c4d5e6f';
+  type Client = Parameters<typeof unsubscribeAgent>[0];
+  function client(user: { email: string } | null, authError: { message: string; status?: number } | null = null) {
+    const upsert = vi.fn(async () => ({ error: null as { message: string } | null }));
+    const rpc = vi.fn(async () => ({ error: null }));
+    const fake = {
+      auth: { admin: { getUserById: async () => ({ data: { user }, error: authError }) } },
+      from: () => ({ upsert }),
+      rpc,
+    };
+    return { fake: fake as unknown as Client, upsert, rpc };
+  }
+
+  it('suppresses the address by hash and turns the setting off', async () => {
+    const { fake, upsert, rpc } = client({ email: 'Dana@Example.test' });
+    await unsubscribeAgent(fake, ID, 'k', 'one_click');
+    const [row] = upsert.mock.calls[0] as unknown as [Record<string, string>];
+    expect(row).toEqual({
+      email_hash: await emailLookupHash('dana@example.test', 'k'), source: 'activation', method: 'one_click',
+    });
+    expect(rpc).toHaveBeenCalledWith('turn_off_setup_tips', { p_user_id: ID });
+  });
+
+  it('counts a deleted account as done, and fails on anything else', async () => {
+    const gone = client(null, { message: 'User not found', status: 404 });
+    await expect(unsubscribeAgent(gone.fake, ID, 'k', 'link')).resolves.toBeUndefined();
+    expect(gone.upsert).not.toHaveBeenCalled();
+    await expect(unsubscribeAgent(client(null, { message: 'down', status: 500 }).fake, ID, 'k', 'link')).rejects.toThrow(/down/);
+    const refused = client({ email: 'a@b.test' });
+    refused.upsert.mockResolvedValue({ error: { message: 'violates check' } });
+    await expect(unsubscribeAgent(refused.fake, ID, 'k', 'link')).rejects.toThrow(/violates check/);
+  });
 });

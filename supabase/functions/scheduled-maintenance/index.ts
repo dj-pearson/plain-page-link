@@ -4,11 +4,14 @@ import { isServiceRoleRequest } from '../_shared/service-auth.ts';
 import { getCorsHeaders } from '../_shared/cors.ts';
 import { sendEmail } from '../_shared/email.ts';
 import { successResponse, errorResponse, handleUnexpectedError } from '../_shared/response.ts';
-import { getSiteUrl } from '../_shared/env.ts';
+import { getFunctionsUrl, getSiteUrl } from '../_shared/env.ts';
+import { postalAddress, unsubscribeSecret } from '../_shared/marketing-unsubscribe.ts';
 import { digestSchedule, runDigests, summarizeDigestReport } from './digests.ts';
 import { supabaseDigestStore } from './digest-store.ts';
 import { chaseOverdueLeads, summarizeOverdueReport } from './overdue.ts';
 import { supabaseOverdueStore } from './overdue-store.ts';
+import { nudgeReadiness, sendNudges, summarizeNudgeReport } from './nudges.ts';
+import { supabaseNudgeStore } from './nudge-store.ts';
 import { CLEANUP_FUNCTIONS, parseMaintenanceRequest, type TaskResult } from './request.ts';
 import { dryRunReads, readOnlyFetch, runDryRun } from './dry-run.ts';
 import { processDueDeletions, supabaseDeletionStore } from '../_shared/account-deletion.ts';
@@ -83,6 +86,15 @@ serve(async (req) => {
     };
     const hashSecret = Deno.env.get('PII_ENCRYPTION_KEY') ?? Deno.env.get('ENCRYPTION_KEY');
 
+    const nudgeSecret = unsubscribeSecret();
+    const nudgeAddress = postalAddress();
+    const nudges = nudgeReadiness({
+      enabled: Deno.env.get('ACTIVATION_NUDGES_ENABLED'),
+      address: nudgeAddress,
+      secret: nudgeSecret,
+      resendKey: Deno.env.get('RESEND_API_KEY'),
+    });
+
     if (asked.dryRun) {
       const readOnly = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
         auth: { persistSession: false, autoRefreshToken: false },
@@ -94,6 +106,7 @@ serve(async (req) => {
         digestTimes,
         stripeConfigured: !!Deno.env.get('STRIPE_SECRET_KEY'),
         hashKeyConfigured: !!hashSecret,
+        nudges,
       });
       return successResponse(report, req, report.failed ? 207 : 200);
     }
@@ -256,6 +269,32 @@ serve(async (req) => {
         const summary = summarizeDigestReport(report);
         // Agents still owed today's edition are retried by the next run in
         // the window, but the task is reported failed so the 207 says so.
+        if (report.errors.length > 0) {
+          throw new Error(`${summary}: ${report.errors.slice(0, 10).join('; ').slice(0, 500)}`);
+        }
+        return summary;
+      })
+    );
+
+    // ---------------------------------------------------------------------
+    // 5. Setup emails (US-702): at most two to an agent who signed up in the
+    //    last 14 days and stopped, naming their next step. Off unless
+    //    ACTIVATION_NUDGES_ENABLED is 'true'. See nudges.ts.
+    // ---------------------------------------------------------------------
+    results.push(
+      await run('activation_nudges', async () => {
+        if (!nudges.ready) {
+          if (nudges.switchedOff) return `skipped: ${nudges.reason}`;
+          throw new Error(`switched on, but nothing can be sent: ${nudges.reason}`);
+        }
+        const store = supabaseNudgeStore(supabase, {
+          siteUrl: getSiteUrl(),
+          functionsUrl: getFunctionsUrl(),
+          secret: nudgeSecret!,
+          address: nudgeAddress!,
+        });
+        const report = await sendNudges(store, { now: new Date() });
+        const summary = summarizeNudgeReport(report);
         if (report.errors.length > 0) {
           throw new Error(`${summary}: ${report.errors.slice(0, 10).join('; ').slice(0, 500)}`);
         }

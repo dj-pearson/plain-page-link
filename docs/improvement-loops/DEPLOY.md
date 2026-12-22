@@ -130,6 +130,8 @@ deletion came due months ago**. Do these in order:
      last seven days.
    - `data_exports`: how many people asked for their data and are waiting. The
      job sends three an hour.
+   - `activation_nudges`: how many setup emails new agents would get. Nothing is
+     sent while `ACTIVATION_NUDGES_ENABLED` is unset.
    - Anything marked CHECK could not be worked out, usually because a table or
      column is still missing. Go back to Part 1.
    - The dry run reads; it does not prove the writes will work. That is what
