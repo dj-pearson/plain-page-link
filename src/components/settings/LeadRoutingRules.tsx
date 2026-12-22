@@ -40,9 +40,7 @@ export function LeadRoutingRules({ teamId, members }: LeadRoutingRulesProps) {
   const [leadType, setLeadType] = useState('any');
   // The trigger evaluates lead_type, source and zip. The form only ever wrote
   // lead_type, so the other two were unreachable from the UI while RoutingCriteria
-  // advertised five fields (US-105). price_min/price_max are gone from the type:
-  // they matched against price_range, a free-text column an agent types by
-  // hand, so a rule on them fired according to how the visitor phrased a budget.
+  // advertised five fields (US-105). Why there is no price: RoutingCriteria.
   const [source, setSource] = useState('');
   const [zip, setZip] = useState('');
   const [assignedTo, setAssignedTo] = useState<string>('round_robin');

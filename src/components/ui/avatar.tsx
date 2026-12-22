@@ -23,10 +23,13 @@ interface AvatarImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {}
 
 const AvatarImage = React.forwardRef<HTMLImageElement, AvatarImageProps>(
   ({ className, ...props }, ref) => {
+    // No photo: the fallback behind shows, not a broken picture (US-735).
+    if (!props.src) return null;
     return (
       <img
         ref={ref}
-        className={cn("aspect-square h-full w-full object-cover", className)}
+        // Over the fallback. Beside it, the two would share the circle.
+        className={cn("absolute inset-0 h-full w-full object-cover", className)}
         {...props}
       />
     );

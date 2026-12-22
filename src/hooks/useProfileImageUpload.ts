@@ -8,6 +8,7 @@ import { validateUpload } from '@/lib/fileValidation';
 import { storeAvatarAppIcons } from '@/lib/storeAvatarAppIcons';
 import { storeAvatarVariant, storeLogoVariant } from '@/lib/storeAvatarVariant';
 import { avatarObjectName } from '@/lib/avatarVariant';
+import { loadImageUse, unusedImages } from '@/lib/profileImageUse';
 import {
   PROFILE_IMAGE_CACHE_CONTROL,
   shrinkProfileImage,
@@ -56,6 +57,10 @@ export interface ProfileImageUploadConfig {
  * useAvatarUpload used to delete first, so a failed upload left the profile
  * pointing at an object that no longer existed — a broken image on the public
  * page until the agent noticed.
+ *
+ * A replaced object stays while a page-builder page or the share image still
+ * uses it, or when that could not be checked (US-737). The next upload looks
+ * at it again.
  */
 export function useProfileImageUpload(config: ProfileImageUploadConfig) {
   const {
@@ -131,11 +136,17 @@ export function useProfileImageUpload(config: ProfileImageUploadConfig) {
       // Best effort: a leftover object costs storage, not correctness.
       try {
         const { data: existing } = await supabase.storage.from(bucket).list(user.id);
-        const stale = (existing ?? [])
+        const replaced = (existing ?? [])
+          .map((f) => f.name)
           .filter(
-            (f) => f.name !== objectName && f.name !== variantName && !iconNames.includes(f.name)
-          )
-          .map((f) => `${user.id}/${f.name}`);
+            (name) => name !== objectName && name !== variantName && !iconNames.includes(name)
+          );
+        const stale =
+          replaced.length > 0
+            ? unusedImages(bucket, user.id, replaced, await loadImageUse(user.id)).map(
+                (name) => `${user.id}/${name}`
+              )
+            : [];
         if (stale.length > 0) await supabase.storage.from(bucket).remove(stale);
       } catch (cleanupError) {
         logger.warn(`Could not remove the previous ${label}`, { error: cleanupError });

@@ -4,14 +4,14 @@
  * validation (US-076). The shared path also stops deleting the previous image
  * before the new one is safely in place.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { renderHook, act } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createTestQueryClient } from '@/test/test-utils';
 
-const { storageMock, fromBucket, profilesMock, validateMock, toastMock, renderIconsMock } =
+const { storageMock, fromBucket, profilesMock, useMock, validateMock, toastMock, renderIconsMock } =
   vi.hoisted(() => {
     const storageMock = {
       upload: vi.fn(),
@@ -26,6 +26,11 @@ const { storageMock, fromBucket, profilesMock, validateMock, toastMock, renderIc
       single: vi.fn(),
     };
     return {
+      // What the agent's own pages and share image hold (US-737).
+      useMock: {
+        pages: { data: [] as unknown[], error: null as unknown },
+        ogImage: null as string | null,
+      },
       storageMock,
       fromBucket: vi.fn(() => storageMock),
       profilesMock,
@@ -38,7 +43,17 @@ const { storageMock, fromBucket, profilesMock, validateMock, toastMock, renderIc
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
     storage: { from: fromBucket },
-    from: () => profilesMock,
+    from: (table: string) =>
+      table === 'custom_pages'
+        ? { select: () => ({ eq: async () => useMock.pages }) }
+        : {
+            ...profilesMock,
+            select: () => ({
+              eq: () => ({
+                single: async () => ({ data: { og_image: useMock.ogImage }, error: null }),
+              }),
+            }),
+          },
   },
 }));
 vi.mock('@/stores/useAuthStore', () => ({
@@ -409,5 +424,77 @@ describe('useAvatarUpload 256px companion (US-604)', () => {
       await result.current.uploadLogo(new File(['x'], 'logo.png', { type: 'image/png' }));
     });
     expect(variantMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('a replaced image that is still used elsewhere (US-737)', () => {
+  const PUBLIC = 'https://example.supabase.co/storage/v1/object/public';
+
+  beforeEach(() => {
+    vi.spyOn(Date, 'now').mockReturnValue(1700000000000);
+    useMock.pages = { data: [], error: null };
+    useMock.ogImage = null;
+    storageMock.upload.mockReset().mockResolvedValue({ error: null });
+    storageMock.getPublicUrl.mockReset().mockReturnValue({ data: { publicUrl: LOGO_URL } });
+    storageMock.remove.mockReset().mockResolvedValue({ error: null });
+    storageMock.list.mockReset().mockResolvedValue({
+      data: [
+        { name: 'avatar-1-full.jpg' },
+        { name: 'avatar-1-256.webp' },
+        { name: 'avatar-1-full-app-icon-192.png' },
+        { name: 'avatar-12.jpg' },
+        { name: 'avatar-1700000000000.jpg' },
+      ],
+    });
+    profilesMock.single.mockReset().mockResolvedValue({ data: { id: 'u1' }, error: null });
+    validateMock.mockReset().mockResolvedValue(null);
+    renderIconsMock.mockReset().mockResolvedValue(new Map());
+    variantMock.mockReset().mockResolvedValue(null);
+    toastMock.mockReset();
+  });
+  afterEach(() => {
+    useMock.pages = { data: [], error: null };
+    useMock.ogImage = null;
+  });
+
+  const uploadPhoto = async () => {
+    const { result } = renderHook(() => useAvatarUpload(), { wrapper });
+    await act(async () => {
+      await result.current.uploadAvatar(new File(['x'], 'me.jpg', { type: 'image/jpeg' }));
+    });
+    expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({ title: 'Success' }));
+  };
+
+  it('keeps the headshot a page-builder block shows, with its companion and icons', async () => {
+    const avatarUrl = `${PUBLIC}/avatars/u1/avatar-1-full.jpg`;
+    useMock.pages = { data: [{ blocks: [{ config: { avatarUrl } }], seo: null }], error: null };
+    await uploadPhoto();
+    expect(storageMock.remove).toHaveBeenCalledWith(['u1/avatar-12.jpg']);
+  });
+
+  it('keeps the headshot used as the share image', async () => {
+    useMock.ogImage = `${PUBLIC}/avatars/u1/avatar-12.jpg`;
+    await uploadPhoto();
+    expect(storageMock.remove).toHaveBeenCalledWith([
+      'u1/avatar-1-full.jpg',
+      'u1/avatar-1-256.webp',
+      'u1/avatar-1-full-app-icon-192.png',
+    ]);
+  });
+
+  it('keeps everything when the pages could not be read', async () => {
+    useMock.pages = { data: [], error: new Error('down') };
+    await uploadPhoto();
+    expect(storageMock.remove).not.toHaveBeenCalled();
+  });
+
+  it('keeps a logo that is still used too', async () => {
+    storageMock.list.mockResolvedValue({ data: [{ name: 'logo-1.png' }, { name: 'logo-2.png' }] });
+    useMock.ogImage = `${PUBLIC}/brokerage-logos/u1/logo-1.png`;
+    const { result } = renderHook(() => useBrokerageLogoUpload(), { wrapper });
+    await act(async () => {
+      await result.current.uploadLogo(logoFile());
+    });
+    expect(storageMock.remove).toHaveBeenCalledWith(['u1/logo-2.png']);
   });
 });
