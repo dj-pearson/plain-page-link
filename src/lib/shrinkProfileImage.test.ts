@@ -10,6 +10,7 @@ import {
   candidateTypes,
   renameForType,
   renderAvatarVariant,
+  renderLogoVariant,
   scaledSize,
   variantSize,
   shouldReplace,
@@ -202,6 +203,22 @@ describe('shrinkProfileImage', () => {
     it('gives null where the browser cannot draw images', async () => {
       vi.stubGlobal('createImageBitmap', undefined);
       expect(await renderAvatarVariant(bigPhoto(), 256)).toBeNull();
+    });
+  });
+  describe('renderLogoVariant (US-686)', () => {
+    const logo = () => new File([new Uint8Array(5_000)], 'logo.webp', { type: 'image/webp' });
+
+    it('renders it 64px tall, whatever its shape', async () => {
+      stubBitmap(400, 80);
+      const { canvas } = stubCanvas((type) => new Blob([new Uint8Array(900)], { type }));
+      expect((await renderLogoVariant(logo(), 64))?.type).toBe('image/webp');
+      expect([canvas.width, canvas.height]).toEqual([320, 64]);
+    });
+
+    it('gives null when the companion would save nothing', async () => {
+      stubBitmap(100, 40);
+      stubCanvas((type) => new Blob([new Uint8Array(6_000)], { type }));
+      expect(await renderLogoVariant(logo(), 64)).toBeNull();
     });
   });
 });

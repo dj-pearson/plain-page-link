@@ -6,7 +6,7 @@ import { useToast } from '@/hooks/use-toast';
 import { logger } from '@/lib/logger';
 import { validateUpload } from '@/lib/fileValidation';
 import { storeAvatarAppIcons } from '@/lib/storeAvatarAppIcons';
-import { storeAvatarVariant } from '@/lib/storeAvatarVariant';
+import { storeAvatarVariant, storeLogoVariant } from '@/lib/storeAvatarVariant';
 import { avatarObjectName } from '@/lib/avatarVariant';
 import {
   PROFILE_IMAGE_CACHE_CONTROL,
@@ -41,9 +41,8 @@ export interface ProfileImageUploadConfig {
    */
   shrink?: ShrinkOptions;
   /**
-   * Also store a 256px WebP companion that the public page draws in place of
-   * the photo (US-604). The avatar only: the name scheme lives in
-   * src/lib/avatarVariant.ts and only knows the avatars bucket.
+   * Also store a small WebP companion that the public page draws in place of
+   * the image: src/lib/avatarVariant.ts (US-604) and logoVariant.ts (US-686).
    */
   smallVariant?: boolean;
 }
@@ -99,10 +98,8 @@ export function useProfileImageUpload(config: ProfileImageUploadConfig) {
       const fileExt = stored.name.split('.').pop() ?? 'jpg';
       const stem = `${filePrefix}-${Date.now()}`;
       // Stored first: the photo's name records whether it exists (US-604).
-      const variantName =
-        smallVariant && bucket === 'avatars'
-          ? await storeAvatarVariant(user.id, stem, stored)
-          : null;
+      const storeVariant = bucket === 'avatars' ? storeAvatarVariant : storeLogoVariant;
+      const variantName = smallVariant ? await storeVariant(user.id, stem, stored) : null;
       const objectName = avatarObjectName(stem, fileExt, variantName !== null);
       const path = `${user.id}/${objectName}`;
 

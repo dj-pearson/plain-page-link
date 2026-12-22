@@ -2,7 +2,7 @@ import { MapPin, Award, ShieldCheck, Zap, Star, Building2, CheckCircle2 } from '
 import type { PublicProfile } from '@/types/profile';
 import { cn } from '@/lib/utils';
 import { formatServiceCities } from '@/lib/serviceAreas';
-import { AvatarImage } from './AvatarImage';
+import { AvatarImage, LogoImage } from './AvatarImage';
 
 interface ProfileHeaderProps {
   profile: PublicProfile;
@@ -130,8 +130,8 @@ export default function ProfileHeader({ profile, stats }: ProfileHeaderProps) {
                 <div className="flex items-center justify-center md:justify-start gap-2 text-gray-600 mt-2">
                   <Building2 className="h-4 w-4" aria-hidden="true" />
                   {profile.brokerage_logo ? (
-                    <img
-                      src={profile.brokerage_logo}
+                    <LogoImage
+                      url={profile.brokerage_logo}
                       alt={profile.brokerage_name || 'Brokerage logo'}
                       className="h-5 object-contain"
                     />

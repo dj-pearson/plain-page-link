@@ -47,15 +47,17 @@ vi.mock('@/stores/useAuthStore', () => ({
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: toastMock }) }));
 vi.mock('@/lib/fileValidation', () => ({ validateUpload: validateMock }));
 vi.mock('@/lib/renderAppIcons', () => ({ renderAppIcons: renderIconsMock }));
-const { shrinkMock, variantMock } = vi.hoisted(() => ({
+const { shrinkMock, variantMock, logoVariantMock } = vi.hoisted(() => ({
   shrinkMock: vi.fn(async (file: File) => file),
   // No companion unless a test says so: jsdom cannot encode WebP either.
   variantMock: vi.fn(async (_file: Blob, _side: number): Promise<Blob | null> => null),
+  logoVariantMock: vi.fn(async (_file: Blob, _height: number): Promise<Blob | null> => null),
 }));
 vi.mock('@/lib/shrinkProfileImage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/shrinkProfileImage')>()),
   shrinkProfileImage: shrinkMock,
   renderAvatarVariant: variantMock,
+  renderLogoVariant: logoVariantMock,
 }));
 
 import { useBrokerageLogoUpload } from './useBrokerageLogoUpload';
@@ -146,6 +148,30 @@ describe('useBrokerageLogoUpload', () => {
     const updateOrder = profilesMock.single.mock.invocationCallOrder[0];
     const removeOrder = storageMock.remove.mock.invocationCallOrder[0];
     expect(removeOrder).toBeGreaterThan(updateOrder);
+  });
+
+  it('stores a small companion first, names the logo after it and keeps both (US-686)', async () => {
+    const small = new Blob(['s'], { type: 'image/webp' });
+    logoVariantMock.mockResolvedValueOnce(small);
+    storageMock.list.mockResolvedValue({
+      data: [
+        { name: 'logo-1-full.webp' },
+        { name: 'logo-1-64.webp' },
+        { name: 'logo-1700000000000-full.png' },
+        { name: 'logo-1700000000000-64.webp' },
+      ],
+    });
+    const { result } = renderHook(() => useBrokerageLogoUpload(), { wrapper });
+    await act(async () => {
+      await result.current.uploadLogo(logoFile());
+    });
+
+    expect(fromBucket).not.toHaveBeenCalledWith('avatars');
+    expect(storageMock.upload.mock.calls.map((c) => c[0])).toEqual([
+      'u1/logo-1700000000000-64.webp',
+      'u1/logo-1700000000000-full.png',
+    ]);
+    expect(storageMock.remove).toHaveBeenCalledWith(['u1/logo-1-full.webp', 'u1/logo-1-64.webp']);
   });
 
   it('keeps the current logo when the upload fails', async () => {
