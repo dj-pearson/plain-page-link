@@ -48,13 +48,13 @@ export default function Testimonials() {
             <div className="max-w-4xl mx-auto">
               <p className="text-base md:text-lg glass-body leading-relaxed">
                 <strong>
-                  AgentBio's testimonial showcase feature lets real estate agents display client
-                  reviews and star ratings
+                  AgentBio&apos;s testimonial showcase feature lets real estate agents display
+                  client reviews and star ratings
                 </strong>{' '}
-                on their bio page. Clients can submit a review from the agent's own review link; it
-                stays hidden until the agent approves it. The page shows the average star rating and
-                review count, client names, photos and transaction details, laid out for visitors
-                arriving on a phone from Instagram and other social apps.
+                on their bio page. Clients can submit a review from the agent&apos;s own review
+                link; it stays hidden until the agent approves it. The page shows the average star
+                rating and review count, client names, photos and transaction details, laid out for
+                visitors arriving on a phone from Instagram and other social apps.
               </p>
             </div>
           </div>
@@ -192,11 +192,11 @@ export default function Testimonials() {
                     <div className="space-y-3 mb-4">
                       <div className="p-3 bg-green-500/5 border border-green-500/20 rounded-lg">
                         <p className="text-xs text-green-700 mb-1">✓ Good:</p>
-                        <p className="text-sm glass-body">"{item.good}"</p>
+                        <p className="text-sm glass-body">&quot;{item.good}&quot;</p>
                       </div>
                       <div className="p-3 bg-red-500/5 border border-red-500/20 rounded-lg">
                         <p className="text-xs text-red-700 mb-1">✗ Bad:</p>
-                        <p className="text-sm glass-body">"{item.bad}"</p>
+                        <p className="text-sm glass-body">&quot;{item.bad}&quot;</p>
                       </div>
                     </div>
                     <p className="text-xs text-muted-foreground italic">{item.why}</p>

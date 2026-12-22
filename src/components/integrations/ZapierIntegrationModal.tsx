@@ -240,8 +240,8 @@ export function ZapierIntegrationModal({ open, onOpenChange }: ZapierIntegration
                     </a>{' '}
                     and create a new Zap
                   </li>
-                  <li>Choose "Webhooks by Zapier" as the trigger</li>
-                  <li>Select "Catch Hook" as the event</li>
+                  <li>Choose &quot;Webhooks by Zapier&quot; as the trigger</li>
+                  <li>Select &quot;Catch Hook&quot; as the event</li>
                   <li>Copy the webhook URL Zapier provides</li>
                   <li>Paste it in the field above and save</li>
                   <li>Connect your CRM (Salesforce, HubSpot, etc.) as the action</li>

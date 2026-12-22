@@ -66,7 +66,7 @@ export default function ForgotPassword() {
             </div>
             <h2 className="text-2xl font-bold text-gray-900 mb-2">Check Your Email</h2>
             <p className="text-gray-600 mb-6">
-              We've sent password reset instructions to <strong>{email}</strong>
+              We&apos;ve sent password reset instructions to <strong>{email}</strong>
             </p>
             <p className="text-sm text-gray-500 mb-6">
               Click the link in the email to reset your password. The link will expire in 1 hour.
@@ -108,7 +108,7 @@ export default function ForgotPassword() {
           <div className="text-center mb-8">
             <h1 className="text-3xl font-bold text-gray-900 mb-2">Reset Your Password</h1>
             <p className="text-gray-600">
-              Enter your email and we'll send you instructions to reset your password
+              Enter your email and we&apos;ll send you instructions to reset your password
             </p>
           </div>
 

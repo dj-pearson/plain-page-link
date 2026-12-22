@@ -142,13 +142,13 @@ export default function VsBeacons() {
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto">
               <p className="text-base md:text-lg glass-body leading-relaxed">
-                <strong>AgentBio is better than Beacons for real estate agents</strong> because it's
-                purpose-built for real estate workflows with property listing galleries, the MLS
-                number on each listing, real estate-specific lead capture forms, and showing
+                <strong>AgentBio is better than Beacons for real estate agents</strong> because
+                it&apos;s purpose-built for real estate workflows with property listing galleries,
+                the MLS number on each listing, real estate-specific lead capture forms, and showing
                 appointment booking. While Beacons offers advanced features like email marketing and
-                online stores, these creator-focused tools aren't relevant for real estate agents
-                who need to showcase properties and capture buyer/seller leads, not sell digital
-                products or courses.
+                online stores, these creator-focused tools aren&apos;t relevant for real estate
+                agents who need to showcase properties and capture buyer/seller leads, not sell
+                digital products or courses.
               </p>
             </div>
           </div>

@@ -33,7 +33,6 @@ These variables are used in the client-side React application. They must be pref
 | Variable | Required | Type | Description | Default | Used In |
 |----------|----------|------|-------------|---------|---------|
 | `VITE_APP_URL` | No | URL | Main application URL | `https://agentbio.net` | `src/lib/utils.ts`, `src/lib/constants.ts`, `src/lib/url-validation.ts` |
-| `VITE_API_URL` | No | URL | Backend API URL | `http://localhost:8000/api` | `src/lib/constants.ts` |
 | `VITE_ANALYTICS_ENABLED` | No | Boolean String | Enable/disable analytics | - | `src/vite-env.d.ts` |
 
 ### Stripe Configuration

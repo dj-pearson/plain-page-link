@@ -60,7 +60,9 @@ export const EnterpriseLogin = ({ onBack, redirectUri }: EnterpriseLoginProps) =
           <Building2 className="w-8 h-8 text-indigo-600" />
         </div>
         <h2 className="text-2xl font-bold text-gray-900">Enterprise Sign In</h2>
-        <p className="mt-2 text-gray-600">Sign in with your organization's identity provider</p>
+        <p className="mt-2 text-gray-600">
+          Sign in with your organization&apos;s identity provider
+        </p>
       </div>
 
       {error && (
@@ -103,7 +105,7 @@ export const EnterpriseLogin = ({ onBack, redirectUri }: EnterpriseLoginProps) =
             />
           </div>
           <p className="text-xs text-gray-500">
-            Enter your work email to sign in with your organization's SSO
+            Enter your work email to sign in with your organization&apos;s SSO
           </p>
         </div>
 
@@ -134,7 +136,7 @@ export const EnterpriseLogin = ({ onBack, redirectUri }: EnterpriseLoginProps) =
         <p>
           Your organization must have SSO configured with AgentBio.
           <br />
-          Contact your IT administrator if you're having trouble.
+          Contact your IT administrator if you&apos;re having trouble.
         </p>
       </div>
     </div>

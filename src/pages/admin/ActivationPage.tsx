@@ -11,7 +11,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { buildFunnel, type FunnelRow, type FunnelStep } from '@/lib/activation';
 import { SectionLoadError } from '@/components/dashboard/SectionLoadError';
-import LoadingSpinner from '@/components/ui/LoadingSpinner';
+import LoadingSpinner from '@/components/LoadingSpinner';
 
 const WEEKS = 12;
 

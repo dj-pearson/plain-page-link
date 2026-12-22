@@ -120,31 +120,3 @@ export function ScoreDisplay({ score, maxScore = 100, showGrade = true, size = '
     </div>
   );
 }
-
-/**
- * Mini Score Badge for category scores
- */
-export function ScoreBadge({ score, maxScore, label }: { score: number; maxScore: number; label: string }) {
-  const percentage = (score / maxScore) * 100;
-  const color = percentage >= 80 ? '#10b981' : percentage >= 60 ? '#eab308' : '#ef4444';
-
-  return (
-    <div className="flex items-center justify-between p-4 bg-white rounded-lg border border-gray-200">
-      <span className="font-medium text-gray-700">{label}</span>
-      <div className="flex items-center gap-3">
-        <div className="w-32 h-2 bg-gray-200 rounded-full overflow-hidden">
-          <div
-            className="h-full transition-all duration-500"
-            style={{
-              width: `${percentage}%`,
-              backgroundColor: color,
-            }}
-          />
-        </div>
-        <span className="font-bold min-w-[60px] text-right" style={{ color }}>
-          {score}/{maxScore}
-        </span>
-      </div>
-    </div>
-  );
-}

@@ -479,7 +479,7 @@ check('plpgsql function bodies reference only real columns', () => {
     const sep = row.indexOf('\x01');
     if (sep === -1) continue;
     const fn = row.slice(0, sep);
-    const src = row.slice(sep + 1).replace(/\x02/g, '\n');
+    const src = row.slice(sep + 1).replaceAll('\x02', '\n');
     // Comments in a function body are prose, not statements.
     const body = src.replace(/--[^\n]*/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ');
 

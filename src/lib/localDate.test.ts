@@ -9,13 +9,7 @@ process.env.TZ = 'America/Los_Angeles';
 
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { isPast } from 'date-fns';
-import {
-  calendarDateInDays,
-  dueDateToIso,
-  endOfCalendarDay,
-  taskDueAt,
-  todayCalendarDate,
-} from './localDate';
+import { calendarDateInDays, endOfCalendarDay, taskDueAt, todayCalendarDate } from './localDate';
 
 // 6pm on Wednesday 28 October 2026 in Los Angeles (PDT, UTC-7) — already the
 // 29th in UTC.
@@ -53,26 +47,26 @@ describe('todayCalendarDate / calendarDateInDays', () => {
   });
 });
 
-describe('dueDateToIso', () => {
-  it('stores the end of the local due day', () => {
-    expect(dueDateToIso('2026-10-29')).toBe('2026-10-30T06:59:59.999Z');
+describe('endOfCalendarDay', () => {
+  it('is the last instant of the local day', () => {
+    expect(endOfCalendarDay('2026-10-29')?.toISOString()).toBe('2026-10-30T06:59:59.999Z');
     expect(endOfCalendarDay('2026-10-29')?.getDate()).toBe(29);
   });
 
   it('a task due tomorrow is not overdue this evening, nor tomorrow evening', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(SIX_PM_LA);
-    expect(isPast(new Date(dueDateToIso('2026-10-29')!))).toBe(false);
+    expect(isPast(endOfCalendarDay('2026-10-29')!)).toBe(false);
     vi.setSystemTime(new Date('2026-10-30T01:00:00.000Z')); // 6pm on the 29th
-    expect(isPast(new Date(dueDateToIso('2026-10-29')!))).toBe(false);
+    expect(isPast(endOfCalendarDay('2026-10-29')!)).toBe(false);
     vi.setSystemTime(new Date('2026-10-30T08:00:00.000Z')); // 1am on the 30th
-    expect(isPast(new Date(dueDateToIso('2026-10-29')!))).toBe(true);
+    expect(isPast(endOfCalendarDay('2026-10-29')!)).toBe(true);
   });
 
   it('rejects anything that is not a calendar date', () => {
-    expect(dueDateToIso('')).toBeNull();
-    expect(dueDateToIso('2026-02-31')).toBeNull();
-    expect(dueDateToIso('tomorrow')).toBeNull();
+    expect(endOfCalendarDay('')).toBeNull();
+    expect(endOfCalendarDay('2026-02-31')).toBeNull();
+    expect(endOfCalendarDay('tomorrow')).toBeNull();
   });
 });
 

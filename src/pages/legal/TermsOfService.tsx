@@ -59,11 +59,12 @@ export default function TermsOfService() {
             <section>
               <h2 className="text-2xl font-semibold mb-4">1. Acceptance of Terms</h2>
               <p className="mb-4">
-                By accessing and using AgentBio.net ("Platform", "Service", "we", "us", or "our"),
-                you ("User", "Agent", "you", or "your") accept and agree to be bound by these Terms
-                of Service, including our Privacy Policy, DMCA Policy, and Acceptable Use Policy,
-                which are incorporated by reference. If you do not agree to these terms, you must
-                not access or use this Service.
+                By accessing and using AgentBio.net (&quot;Platform&quot;, &quot;Service&quot;,
+                &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;), you (&quot;User&quot;,
+                &quot;Agent&quot;, &quot;you&quot;, or &quot;your&quot;) accept and agree to be
+                bound by these Terms of Service, including our Privacy Policy, DMCA Policy, and
+                Acceptable Use Policy, which are incorporated by reference. If you do not agree to
+                these terms, you must not access or use this Service.
               </p>
               <p className="mb-4">
                 By creating an account, uploading content, or using our services, you represent that
@@ -96,8 +97,8 @@ export default function TermsOfService() {
 
               <h3 className="text-xl font-semibold mt-6 mb-3">3.1 General Warranties</h3>
               <p className="mb-4">
-                By using this Platform and uploading any content ("User Content"), you represent,
-                warrant, and covenant that:
+                By using this Platform and uploading any content (&quot;User Content&quot;), you
+                represent, warrant, and covenant that:
               </p>
               <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li>
@@ -240,8 +241,8 @@ export default function TermsOfService() {
               </ul>
               <p className="mb-4">
                 <strong>
-                  You are solely responsible for knowing and complying with your state's specific
-                  requirements.
+                  You are solely responsible for knowing and complying with your state&apos;s
+                  specific requirements.
                 </strong>{' '}
                 Violations may result in fines, license suspension, or disciplinary action by your
                 state real estate commission. We recommend consulting your state real estate
@@ -273,10 +274,10 @@ export default function TermsOfService() {
               <p className="mb-4">
                 <strong>
                   You agree to indemnify, defend, and hold harmless AgentBio.net, its owners,
-                  officers, directors, employees, agents, successors, and assigns ("Indemnified
-                  Parties") from and against any and all claims, damages, losses, liabilities,
-                  costs, and expenses (including reasonable attorneys' fees and legal costs) arising
-                  from or related to:
+                  officers, directors, employees, agents, successors, and assigns (&quot;Indemnified
+                  Parties&quot;) from and against any and all claims, damages, losses, liabilities,
+                  costs, and expenses (including reasonable attorneys&apos; fees and legal costs)
+                  arising from or related to:
                 </strong>
               </p>
               <ul className="list-disc pl-6 mb-4 space-y-2">
@@ -367,12 +368,12 @@ export default function TermsOfService() {
                   Post false, misleading, or deceptive information about properties or your
                   credentials
                 </li>
-                <li>Use another agent's photos, content, or credentials</li>
+                <li>Use another agent&apos;s photos, content, or credentials</li>
                 <li>Continue using brokerage logos or trademarks after leaving that brokerage</li>
                 <li>Harass, threaten, defame, or abuse any person</li>
                 <li>Post discriminatory content or engage in discriminatory practices</li>
                 <li>Violate any local, state, or federal law or regulation</li>
-                <li>Interfere with the Platform's operation or security</li>
+                <li>Interfere with the Platform&apos;s operation or security</li>
                 <li>Scrape, copy, or harvest data from the Platform</li>
                 <li>Upload malicious code, viruses, or harmful software</li>
               </ul>
@@ -443,12 +444,14 @@ export default function TermsOfService() {
             </section>
 
             <section>
-              <h2 className="text-2xl font-semibold mb-4">11. Disclaimers and "AS IS" Provision</h2>
+              <h2 className="text-2xl font-semibold mb-4">
+                11. Disclaimers and &quot;AS IS&quot; Provision
+              </h2>
               <p className="mb-4">
                 <strong>
                   THE PLATFORM AND ALL CONTENT, MATERIALS, INFORMATION, AND SERVICES ARE PROVIDED ON
-                  AN "AS IS" AND "AS AVAILABLE" BASIS WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS
-                  OR IMPLIED.
+                  AN &quot;AS IS&quot; AND &quot;AS AVAILABLE&quot; BASIS WITHOUT WARRANTIES OF ANY
+                  KIND, EITHER EXPRESS OR IMPLIED.
                 </strong>
               </p>
               <p className="mb-4">
@@ -525,14 +528,14 @@ export default function TermsOfService() {
                 Arbitration shall be conducted by a single neutral arbitrator. The arbitration shall
                 take place remotely via videoconference or telephone, or if in-person arbitration is
                 required, in the federal judicial district where you reside or in Polk County, Iowa,
-                at your option. The arbitrator's decision shall be final and binding and may be
+                at your option. The arbitrator&apos;s decision shall be final and binding and may be
                 entered as a judgment in any court of competent jurisdiction.
               </p>
 
               <h3 className="text-xl font-semibold mt-6 mb-3">13.2 Small Claims Court Exception</h3>
               <p className="mb-4">
                 Either party may bring an individual action in small claims court as an alternative
-                to arbitration for claims within that court's jurisdiction.
+                to arbitration for claims within that court&apos;s jurisdiction.
               </p>
 
               <h3 className="text-xl font-semibold mt-6 mb-3">13.3 Class Action Waiver</h3>
@@ -546,8 +549,8 @@ export default function TermsOfService() {
               <p className="mb-4">
                 You may opt out of this arbitration agreement within{' '}
                 <strong>thirty (30) days</strong> of account creation by sending written notice to
-                legal@agentbio.net with the subject line "Arbitration Opt-Out" and including your
-                name and account email.
+                legal@agentbio.net with the subject line &quot;Arbitration Opt-Out&quot; and
+                including your name and account email.
               </p>
 
               <h3 className="text-xl font-semibold mt-6 mb-3">13.5 Injunctive Relief Exception</h3>

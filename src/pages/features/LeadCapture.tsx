@@ -99,8 +99,8 @@ export default function LeadCapture() {
             <div className="max-w-4xl mx-auto">
               <p className="text-base md:text-lg glass-body leading-relaxed">
                 <strong>
-                  AgentBio's lead capture forms help real estate agents qualify buyer and seller
-                  leads
+                  AgentBio&apos;s lead capture forms help real estate agents qualify buyer and
+                  seller leads
                 </strong>{' '}
                 with pre-built forms for buyer inquiries, seller leads, and home valuation requests.
                 Unlike generic contact forms, each form includes pre-qualification questions like
@@ -204,7 +204,7 @@ export default function LeadCapture() {
                     <li>• Just a name and email</li>
                     <li>• No budget information</li>
                     <li>• No timeline context</li>
-                    <li>• Can't prioritize leads</li>
+                    <li>• Can&apos;t prioritize leads</li>
                     <li>• Waste time on unqualified inquiries</li>
                   </ul>
                 </div>
@@ -346,7 +346,7 @@ export default function LeadCapture() {
                 <span className="glass-heading">Frequently Asked Questions</span>
               </h2>
               <p className="text-xl glass-body max-w-3xl mx-auto">
-                Common questions about AgentBio's lead capture forms
+                Common questions about AgentBio&apos;s lead capture forms
               </p>
             </header>
 

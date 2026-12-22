@@ -139,7 +139,6 @@ plain-page-link/
 │   │   ├── useSubscription.ts  # Subscription management
 │   │   ├── useArticles.ts      # Blog article management
 │   │   ├── useTestimonials.ts  # Testimonials management
-│   │   ├── useAutoSave.ts      # Auto-save functionality
 │   │   └── use*.ts             # Other domain-specific hooks
 │   │
 │   ├── stores/             # Zustand global state stores
@@ -156,7 +155,6 @@ plain-page-link/
 │   │   ├── analytics.ts            # Analytics utilities
 │   │   ├── lead-scoring.ts         # Lead scoring algorithms
 │   │   ├── seo.ts                  # SEO utilities
-│   │   ├── image-seo.ts            # Image SEO optimization
 │   │   ├── pageBuilder.ts          # Page builder utilities
 │   │   ├── themes.ts               # Theme definitions
 │   │   ├── instagram-bio-analyzer/ # Instagram bio tool
@@ -1141,7 +1139,6 @@ const cleanHTML = DOMPurify.sanitize(userInput);
 
 - **Use WebP format** when possible
 - **Implement lazy loading** with `loading="lazy"`
-- **Use ProgressiveImage component** for large images
 - **Compress images** before upload
 
 ### Caching Strategy
@@ -1184,6 +1181,9 @@ useQuery({
   (`supabase/functions/**/*.test.ts`) and Pages Functions (`functions/**`)
 - **verify:schema** against a real Postgres, **Playwright** e2e, security and
   a11y suites, a route-weight budget — all run in CI
+- **knip** (`npm run knip`) fails CI on a file nothing reaches or an unused
+  package. Wire it up or delete it; `knip.jsonc` lists what is kept unused on
+  purpose, and why
 
 ### Recommended Testing Approach
 
@@ -1237,12 +1237,10 @@ logger.authEvent('login_success', user.id);
 ### Mobile Optimization
 
 **PWA Features:**
-- `usePullToRefresh` hook for mobile refresh patterns
 - 44px minimum touch targets for iOS compliance
 
 **Mobile Components (`src/components/mobile/`):**
 - `MobileNav` with responsive navigation
-- `PullToRefresh` component
 - Mobile-optimized form inputs with proper `inputMode`
 
 ### Error Handling Patterns
@@ -1305,7 +1303,6 @@ try {
 
 ### Mobile & PWA
 
-- `src/hooks/usePullToRefresh.ts` - Pull-to-refresh functionality
 - `src/components/mobile/MobileNav.tsx` - Mobile navigation
 
 ---

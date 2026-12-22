@@ -451,79 +451,9 @@ export const colorPalettes = {
   ],
 };
 
-// Generate CSS variables from theme
-export const generateThemeCSS = (theme: PageTheme): string => {
-  const borderRadiusMap = {
-    none: '0',
-    small: '0.25rem',
-    medium: '0.5rem',
-    large: '1rem',
-    full: '9999px',
-  };
-
-  const spacingMap = {
-    compact: '0.5rem',
-    normal: '1rem',
-    spacious: '2rem',
-  };
-
-  return `
-        :root {
-            --theme-primary: ${theme.colors.primary};
-            --theme-secondary: ${theme.colors.secondary};
-            --theme-background: ${theme.colors.background};
-            --theme-text: ${theme.colors.text};
-            --theme-accent: ${theme.colors.accent};
-            --theme-border-radius: ${borderRadiusMap[theme.borderRadius]};
-            --theme-spacing: ${spacingMap[theme.spacing]};
-            --theme-font-heading: ${theme.fonts.heading}, sans-serif;
-            --theme-font-body: ${theme.fonts.body}, sans-serif;
-        }
-    `;
-};
-
-// Get theme by preset name
-export const getThemePreset = (presetName: string): PageTheme | null => {
-  return themePresets[presetName] || null;
-};
-
-// Get all theme preset names
-export const getThemePresetNames = (): string[] => {
-  return Object.keys(themePresets);
-};
-
 // Validate color hex code
 export const isValidHexColor = (color: string): boolean => {
   return /^#([0-9A-F]{3}){1,2}$/i.test(color);
-};
-
-// Generate contrasting text color for a background
-export const getContrastingColor = (hexColor: string): '#000000' | '#ffffff' => {
-  // Remove # if present
-  const color = hexColor.replace('#', '');
-
-  // Convert to RGB
-  const r = parseInt(color.substring(0, 2), 16);
-  const g = parseInt(color.substring(2, 4), 16);
-  const b = parseInt(color.substring(4, 6), 16);
-
-  // Calculate luminance
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-
-  // Return black for light backgrounds, white for dark backgrounds
-  return luminance > 0.5 ? '#000000' : '#ffffff';
-};
-
-// Lighten or darken a color
-export const adjustColorBrightness = (hexColor: string, percent: number): string => {
-  const color = hexColor.replace('#', '');
-  const num = parseInt(color, 16);
-
-  const r = Math.max(0, Math.min(255, (num >> 16) + Math.round(2.55 * percent)));
-  const g = Math.max(0, Math.min(255, ((num >> 8) & 0x00ff) + Math.round(2.55 * percent)));
-  const b = Math.max(0, Math.min(255, (num & 0x0000ff) + Math.round(2.55 * percent)));
-
-  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
 };
 
 // Convert hex to HSL for CSS variables

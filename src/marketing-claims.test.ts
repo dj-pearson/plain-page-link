@@ -371,22 +371,7 @@ describe('feature claims', () => {
     });
   }
   const ROOTS = [SRC, join(process.cwd(), 'supabase', 'functions')];
-  const EXEMPT = [
-    'pages/legal/',
-    'pages/BlogCategory.tsx',
-    'marketing-claims.test.ts',
-    // An admin screen no route renders; "no route" is held below.
-    'components/admin/MLLeadScoringDashboard.tsx',
-  ];
-
-  it('the exempt scoring dashboard is on no page', () => {
-    const importers = walk(SRC).filter(
-      (file) =>
-        !file.includes('marketing-claims') &&
-        /MLLeadScoringDashboard['"]/.test(readFileSync(file, 'utf8'))
-    );
-    expect(importers).toEqual([]);
-  });
+  const EXEMPT = ['pages/legal/', 'pages/BlogCategory.tsx', 'marketing-claims.test.ts'];
 
   it('advertises nothing the product cannot do', () => {
     const findings: string[] = [];

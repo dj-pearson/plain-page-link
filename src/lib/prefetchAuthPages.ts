@@ -34,8 +34,3 @@ export function prefetchAuthPages(): void {
   if (idle) idle(warm);
   else window.setTimeout(warm, 2000);
 }
-
-/** Test seam. */
-export function resetAuthPrefetch(): void {
-  warmed = false;
-}

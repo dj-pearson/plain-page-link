@@ -159,13 +159,13 @@ export default function VsLater() {
               </strong>{' '}
               The key difference: AgentBio includes property listing showcases, built-in lead
               capture forms, open house sign-in and Calendly booking, laid out to turn Instagram
-              followers into enquiries. Later's Linkin.bio is one feature of a much larger
-              publishing tool, built to send followers on from your posts. AgentBio's lead capture
-              is built around what a real estate enquiry needs: buyer and seller qualification
-              questions, and each new lead can be passed on to your CRM through a Zapier webhook. If
-              your priority is scheduling Instagram content, Later excels. If your priority is
-              converting followers into qualified real estate leads, AgentBio is purpose-built for
-              that goal.
+              followers into enquiries. Later&apos;s Linkin.bio is one feature of a much larger
+              publishing tool, built to send followers on from your posts. AgentBio&apos;s lead
+              capture is built around what a real estate enquiry needs: buyer and seller
+              qualification questions, and each new lead can be passed on to your CRM through a
+              Zapier webhook. If your priority is scheduling Instagram content, Later excels. If
+              your priority is converting followers into qualified real estate leads, AgentBio is
+              purpose-built for that goal.
             </p>
           </div>
         </section>
@@ -588,8 +588,8 @@ export default function VsLater() {
               <p className="text-sm text-muted-foreground">
                 Plenty of agents use Later for scheduling Instagram content and AgentBio for the
                 link in their bio. They are not really competitors: one plans what you post, the
-                other decides what happens when somebody taps through. Check both vendors' current
-                pricing for your region before budgeting for either.
+                other decides what happens when somebody taps through. Check both vendors&apos;
+                current pricing for your region before budgeting for either.
               </p>
             </div>
           </div>

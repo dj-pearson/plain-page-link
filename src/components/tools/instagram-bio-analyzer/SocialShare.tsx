@@ -256,7 +256,7 @@ export function SocialShare({ score, toolUrl, onShare }: SocialShareProps) {
           Earn Rewards
         </h4>
         <p className="text-sm text-amber-800 mb-3">
-          Share this tool with 3 agents and get our "Real Estate Instagram Mastery" video course
+          Share this tool with 3 agents and get our &quot;Real Estate Instagram Mastery&quot; video course
           (worth $97) absolutely free!
         </p>
         <div className="flex items-center gap-2 text-sm text-amber-700">
@@ -324,7 +324,7 @@ export function ScoreLeaderboard({ userScore, market }: { userScore: number; mar
       {userRank > 1 && (
         <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
           <p className="text-sm text-blue-800">
-            💡 You're {leaderboard[0].score - userScore} points away from #1!
+            💡 You&apos;re {leaderboard[0].score - userScore} points away from #1!
             Implement our recommendations to climb the leaderboard.
           </p>
         </div>

@@ -28,15 +28,6 @@ export function endOfCalendarDay(value: string): Date | null {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), 23, 59, 59, 999);
 }
 
-/**
- * A due date picked as a calendar day, as the instant to store: the end of
- * that day where the agent is. A task due tomorrow is not overdue until
- * tomorrow is over.
- */
-export function dueDateToIso(value: string): string | null {
-  return endOfCalendarDay(value)?.toISOString() ?? null;
-}
-
 const UTC_MIDNIGHT = /^(\d{4}-\d{2}-\d{2})T00:00:00(?:\.0+)?(?:Z|\+00(?::?00)?)$/;
 
 /**

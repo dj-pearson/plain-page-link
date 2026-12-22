@@ -13,7 +13,7 @@ export function BeforeAfterComparison() {
             <span className="glass-heading">Why Agents Choose AgentBio</span>
           </h2>
           <p className="text-xl glass-body max-w-2xl mx-auto">
-            Generic link-in-bio tools weren't built for real estate. AgentBio was.
+            Generic link-in-bio tools weren&apos;t built for real estate. AgentBio was.
           </p>
         </header>
 
@@ -53,13 +53,13 @@ export function BeforeAfterComparison() {
                 <div className="flex items-start gap-3 text-sm">
                   <X className="h-5 w-5 text-red-500 flex-shrink-0 mt-0.5" />
                   <span className="text-muted-foreground">
-                    Generic contact forms don't qualify leads
+                    Generic contact forms don&apos;t qualify leads
                   </span>
                 </div>
                 <div className="flex items-start gap-3 text-sm">
                   <X className="h-5 w-5 text-red-500 flex-shrink-0 mt-0.5" />
                   <span className="text-muted-foreground">
-                    Can't display active listings with photos and prices
+                    Can&apos;t display active listings with photos and prices
                   </span>
                 </div>
                 <div className="flex items-start gap-3 text-sm">
@@ -71,13 +71,13 @@ export function BeforeAfterComparison() {
                 <div className="flex items-start gap-3 text-sm">
                   <X className="h-5 w-5 text-red-500 flex-shrink-0 mt-0.5" />
                   <span className="text-muted-foreground">
-                    Limited analytics - can't track lead sources
+                    Limited analytics - can&apos;t track lead sources
                   </span>
                 </div>
                 <div className="flex items-start gap-3 text-sm">
                   <X className="h-5 w-5 text-red-500 flex-shrink-0 mt-0.5" />
                   <span className="text-muted-foreground">
-                    Looks like every other agent's profile
+                    Looks like every other agent&apos;s profile
                   </span>
                 </div>
               </div>

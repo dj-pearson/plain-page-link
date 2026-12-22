@@ -47,7 +47,7 @@ export function TestimonialCard({ testimonial, variant = 'default' }: Testimonia
             <div className="flex-1 min-w-0">
               {renderStars()}
               <p className="text-sm text-muted-foreground mt-3 line-clamp-4">
-                "{testimonial.review}"
+                &quot;{testimonial.review}&quot;
               </p>
               <div className="mt-4 flex items-center gap-2">
                 <Avatar className="w-8 h-8">
@@ -82,7 +82,9 @@ export function TestimonialCard({ testimonial, variant = 'default' }: Testimonia
         <div className="mb-3">{renderStars()}</div>
 
         {/* Review Text */}
-        <p className="text-muted-foreground mb-6 leading-relaxed">"{testimonial.review}"</p>
+        <p className="text-muted-foreground mb-6 leading-relaxed">
+          &quot;{testimonial.review}&quot;
+        </p>
 
         {/* Client Info */}
         <div className="flex items-start gap-4">

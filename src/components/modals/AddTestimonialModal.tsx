@@ -103,7 +103,7 @@ export function AddTestimonialModal({ open, onOpenChange, onSave }: AddTestimoni
                 <p className="text-sm text-red-600 mt-1">{errors.clientName.message}</p>
               )}
               <p className="text-xs text-muted-foreground mt-1">
-                You can use initials for privacy (e.g., "John S.")
+                You can use initials for privacy (e.g., &quot;John S.&quot;)
               </p>
             </div>
 

@@ -94,7 +94,7 @@ export function TestimonialBlock({ config, isEditing = false, userId }: Testimon
       {testimonial.rating ? <div className="mb-3">{renderStars(testimonial.rating)}</div> : null}
 
       {/* Content */}
-      <p className="text-gray-700 leading-relaxed italic mb-4">"{testimonial.content}"</p>
+      <p className="text-gray-700 leading-relaxed italic mb-4">&quot;{testimonial.content}&quot;</p>
 
       {/* Author */}
       <div className="flex items-center gap-3 pt-3 border-t">

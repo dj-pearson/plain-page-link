@@ -5,14 +5,6 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-export function generateId() {
-  return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-}
-
 export function debounce<T extends (...args: any[]) => any>(
   func: T,
   wait: number
@@ -30,27 +22,12 @@ export function debounce<T extends (...args: any[]) => any>(
   };
 }
 
-export function throttle<T extends (...args: any[]) => any>(
-  func: T,
-  limit: number
-): (...args: Parameters<T>) => void {
-  let inThrottle: boolean;
-
-  return function executedFunction(...args: Parameters<T>) {
-    if (!inThrottle) {
-      func(...args);
-      inThrottle = true;
-      setTimeout(() => (inThrottle = false), limit);
-    }
-  };
-}
-
 /**
  * The last-resort app URL, used only when VITE_APP_URL is unset.
  *
  * This module is the ONLY place either of these two values is written. There
  * used to be four independent copies of `VITE_APP_URL || 'https://agentbio.net'`
- * — here, lib/constants.ts, lib/structured-data.ts and lib/url-validation.ts —
+ * — here, in two deleted modules and lib/url-validation.ts —
  * plus a fifth hard-coded literal in config/seo.config.ts and nine
  * `process.env.NEXT_PUBLIC_APP_URL` references (a Next.js name, always
  * undefined in a Vite build). Setting VITE_APP_URL for a staging deploy fixed

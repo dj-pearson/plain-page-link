@@ -265,8 +265,8 @@ export default function Landing() {
                 </span>
               </h2>
               <p className="text-xl glass-body max-w-2xl mx-auto">
-                Linktree is made for everyone. AgentBio is made for real estate agents. Here's what
-                that changes.
+                Linktree is made for everyone. AgentBio is made for real estate agents. Here&apos;s
+                what that changes.
               </p>
             </header>
             <BeforeAfterComparison />
@@ -351,7 +351,7 @@ export default function Landing() {
                     </div>
                     <div className="flex items-start gap-3">
                       <span className="text-red-400 flex-shrink-0">❌</span>
-                      <p className="glass-body">They can't find your contact info</p>
+                      <p className="glass-body">They can&apos;t find your contact info</p>
                     </div>
                     <div className="flex items-start gap-3">
                       <span className="text-red-400 flex-shrink-0">❌</span>

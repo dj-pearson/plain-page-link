@@ -141,7 +141,7 @@ export function StaleContentAlert({
           <p className="text-xs text-orange-800 mb-2 font-medium">💡 Quick Tips:</p>
           <ul className="text-xs text-orange-700 space-y-1 ml-4 list-disc">
             <li>Update listing descriptions with recent improvements or price changes</li>
-            <li>Add new photos to refresh your listing's appeal</li>
+            <li>Add new photos to refresh your listing&apos;s appeal</li>
             <li>Verify pricing is still competitive in current market</li>
             <li>Check if property status has changed</li>
           </ul>

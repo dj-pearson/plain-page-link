@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* global process, console */
 /**
  * What each agent dashboard route downloads on top of what is already loaded.
  *

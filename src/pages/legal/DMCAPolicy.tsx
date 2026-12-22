@@ -93,7 +93,7 @@ export default function DMCAPolicy() {
               </div>
               <p className="mb-4">
                 Our designated agent is registered with the U.S. Copyright Office. This information
-                is publicly available in the Copyright Office's online directory at{' '}
+                is publicly available in the Copyright Office&apos;s online directory at{' '}
                 <a
                   href="https://dmca.copyright.gov/"
                   target="_blank"
@@ -161,8 +161,8 @@ export default function DMCAPolicy() {
                   work:
                 </p>
                 <p className="mb-2">
-                  [Describe the copyrighted work, e.g., "Professional real estate photographs of 123
-                  Main Street, Des Moines, IA"]
+                  [Describe the copyrighted work, e.g., &quot;Professional real estate photographs
+                  of 123 Main Street, Des Moines, IA&quot;]
                 </p>
                 <p className="mb-4 mt-4">
                   The following material on AgentBio.net infringes my copyright:
@@ -214,7 +214,7 @@ export default function DMCAPolicy() {
                   actions taken, and communications with all parties
                 </li>
                 <li>
-                  <strong>Track Repeat Infringers:</strong> We add the incident to the user's
+                  <strong>Track Repeat Infringers:</strong> We add the incident to the user&apos;s
                   account record for repeat infringer tracking (see Section 7)
                 </li>
               </ul>
@@ -257,7 +257,7 @@ export default function DMCAPolicy() {
                 <li>
                   <strong>Consent to Jurisdiction:</strong> A statement that you consent to the
                   jurisdiction of the Federal District Court for the judicial district in which your
-                  address is located (or the federal judicial district in which AgentBio.net's
+                  address is located (or the federal judicial district in which AgentBio.net&apos;s
                   principal place of business is located if your address is outside the United
                   States), and that you will accept service of process from the person who filed the
                   original DMCA notice or their agent
@@ -315,8 +315,8 @@ export default function DMCAPolicy() {
                 </li>
               </ul>
               <p className="mb-4">
-                ...shall be liable for any damages, including costs and attorneys' fees, incurred by
-                the alleged infringer or by the copyright owner who is injured by such
+                ...shall be liable for any damages, including costs and attorneys&apos; fees,
+                incurred by the alleged infringer or by the copyright owner who is injured by such
                 misrepresentation.
               </p>
               <p className="mb-4">
@@ -340,11 +340,11 @@ export default function DMCAPolicy() {
                 7.1 Definition of Repeat Infringer
               </h3>
               <p className="mb-4">
-                A "repeat infringer" is a user who has received{' '}
+                A &quot;repeat infringer&quot; is a user who has received{' '}
                 <strong>three (3) valid DMCA takedown notices</strong> within a{' '}
                 <strong>twelve (12) month period</strong>.
               </p>
-              <p className="mb-4">A "valid" DMCA notice is one that:</p>
+              <p className="mb-4">A &quot;valid&quot; DMCA notice is one that:</p>
               <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li>Includes all required elements under 17 U.S.C. § 512(c)(3)</li>
                 <li>Results in content removal or disabling</li>
@@ -553,7 +553,7 @@ export default function DMCAPolicy() {
                 <li>You are personally liable for photos you upload without authorization</li>
               </ul>
               <p className="text-red-900 dark:text-red-100">
-                <strong>When in doubt, don't upload.</strong> Use only photos you own or have
+                <strong>When in doubt, don&apos;t upload.</strong> Use only photos you own or have
                 explicit written permission to use on third-party platforms.
               </p>
             </div>

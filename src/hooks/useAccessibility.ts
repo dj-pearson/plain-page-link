@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
  * Hook to manage focus trapping within a container
@@ -17,10 +17,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
  *   ) : null;
  * }
  */
-export function useFocusTrap(
-  containerRef: React.RefObject<HTMLElement>,
-  isActive: boolean = true
-) {
+export function useFocusTrap(containerRef: React.RefObject<HTMLElement>, isActive: boolean = true) {
   const previousActiveElement = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -43,13 +40,13 @@ export function useFocusTrap(
         '[contenteditable="true"]',
       ].join(', ');
 
-      return Array.from(
-        container.querySelectorAll<HTMLElement>(focusableSelectors)
-      ).filter((el) => {
-        // Filter out elements that are not visible
-        const style = window.getComputedStyle(el);
-        return style.display !== 'none' && style.visibility !== 'hidden';
-      });
+      return Array.from(container.querySelectorAll<HTMLElement>(focusableSelectors)).filter(
+        (el) => {
+          // Filter out elements that are not visible
+          const style = window.getComputedStyle(el);
+          return style.display !== 'none' && style.visibility !== 'hidden';
+        }
+      );
     };
 
     // Focus the first focusable element
@@ -103,10 +100,7 @@ export function useFocusTrap(
  *   return isOpen ? <div>...</div> : null;
  * }
  */
-export function useEscapeKey(
-  onEscape: () => void,
-  isActive: boolean = true
-) {
+export function useEscapeKey(onEscape: () => void, isActive: boolean = true) {
   useEffect(() => {
     if (!isActive) return;
 
@@ -205,33 +199,6 @@ export function useHighContrast(): boolean {
 }
 
 /**
- * Hook to generate unique IDs for accessibility attributes
- * Ensures proper association between labels and inputs
- *
- * @example
- * function FormField({ label }) {
- *   const id = useId('input');
- *   const errorId = useId('error');
- *
- *   return (
- *     <div>
- *       <label htmlFor={id}>{label}</label>
- *       <input id={id} aria-describedby={errorId} />
- *       <span id={errorId}>Error message</span>
- *     </div>
- *   );
- * }
- */
-let idCounter = 0;
-export function useAccessibilityId(prefix: string = 'a11y'): string {
-  const [id] = useState(() => {
-    idCounter += 1;
-    return `${prefix}-${idCounter}`;
-  });
-  return id;
-}
-
-/**
  * Hook to manage roving tabindex for keyboard navigation
  * Essential for toolbar, menu, and listbox patterns (WCAG 2.1.1)
  *
@@ -255,51 +222,63 @@ export function useRovingTabIndex(itemCount: number, initialIndex: number = 0) {
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const itemRefs = useRef<(HTMLElement | null)[]>([]);
 
-  const setItemRef = useCallback((index: number) => (el: HTMLElement | null) => {
-    itemRefs.current[index] = el;
-  }, []);
+  const setItemRef = useCallback(
+    (index: number) => (el: HTMLElement | null) => {
+      itemRefs.current[index] = el;
+    },
+    []
+  );
 
-  const focusItem = useCallback((index: number) => {
-    const normalizedIndex = Math.max(0, Math.min(index, itemCount - 1));
-    setCurrentIndex(normalizedIndex);
-    itemRefs.current[normalizedIndex]?.focus();
-  }, [itemCount]);
+  const focusItem = useCallback(
+    (index: number) => {
+      const normalizedIndex = Math.max(0, Math.min(index, itemCount - 1));
+      setCurrentIndex(normalizedIndex);
+      itemRefs.current[normalizedIndex]?.focus();
+    },
+    [itemCount]
+  );
 
-  const handleKeyDown = useCallback((event: React.KeyboardEvent) => {
-    let nextIndex = currentIndex;
+  const handleKeyDown = useCallback(
+    (event: React.KeyboardEvent) => {
+      let nextIndex = currentIndex;
 
-    switch (event.key) {
-      case 'ArrowRight':
-      case 'ArrowDown':
-        event.preventDefault();
-        nextIndex = currentIndex < itemCount - 1 ? currentIndex + 1 : 0;
-        break;
-      case 'ArrowLeft':
-      case 'ArrowUp':
-        event.preventDefault();
-        nextIndex = currentIndex > 0 ? currentIndex - 1 : itemCount - 1;
-        break;
-      case 'Home':
-        event.preventDefault();
-        nextIndex = 0;
-        break;
-      case 'End':
-        event.preventDefault();
-        nextIndex = itemCount - 1;
-        break;
-      default:
-        return;
-    }
+      switch (event.key) {
+        case 'ArrowRight':
+        case 'ArrowDown':
+          event.preventDefault();
+          nextIndex = currentIndex < itemCount - 1 ? currentIndex + 1 : 0;
+          break;
+        case 'ArrowLeft':
+        case 'ArrowUp':
+          event.preventDefault();
+          nextIndex = currentIndex > 0 ? currentIndex - 1 : itemCount - 1;
+          break;
+        case 'Home':
+          event.preventDefault();
+          nextIndex = 0;
+          break;
+        case 'End':
+          event.preventDefault();
+          nextIndex = itemCount - 1;
+          break;
+        default:
+          return;
+      }
 
-    focusItem(nextIndex);
-  }, [currentIndex, itemCount, focusItem]);
+      focusItem(nextIndex);
+    },
+    [currentIndex, itemCount, focusItem]
+  );
 
-  const getItemProps = useCallback((index: number) => ({
-    ref: setItemRef(index),
-    tabIndex: index === currentIndex ? 0 : -1,
-    onKeyDown: handleKeyDown,
-    onClick: () => setCurrentIndex(index),
-  }), [currentIndex, handleKeyDown, setItemRef]);
+  const getItemProps = useCallback(
+    (index: number) => ({
+      ref: setItemRef(index),
+      tabIndex: index === currentIndex ? 0 : -1,
+      onKeyDown: handleKeyDown,
+      onClick: () => setCurrentIndex(index),
+    }),
+    [currentIndex, handleKeyDown, setItemRef]
+  );
 
   return {
     currentIndex,
@@ -385,36 +364,6 @@ export function useAriaLive() {
 }
 
 /**
- * Hook to detect screen reader usage (heuristic-based)
- * Note: This is not 100% reliable but can help optimize UX
- */
-export function useScreenReaderHint(): boolean {
-  const [maybeScreenReader, setMaybeScreenReader] = useState(false);
-
-  useEffect(() => {
-    // Check for common screen reader indicators
-    const checkScreenReader = () => {
-      // Check if reduced motion is preferred (common among SR users)
-      const prefersReducedMotion = window.matchMedia(
-        '(prefers-reduced-motion: reduce)'
-      ).matches;
-
-      // Check for high contrast mode
-      const prefersHighContrast = window.matchMedia(
-        '(prefers-contrast: more)'
-      ).matches;
-
-      // If either is true, user might be using assistive technology
-      setMaybeScreenReader(prefersReducedMotion || prefersHighContrast);
-    };
-
-    checkScreenReader();
-  }, []);
-
-  return maybeScreenReader;
-}
-
-/**
  * Hook to manage skip link functionality
  *
  * @example
@@ -433,14 +382,17 @@ export function useScreenReaderHint(): boolean {
 export function useSkipLink(targetId: string = 'main-content') {
   const targetRef = useRef<HTMLElement>(null);
 
-  const handleSkip = useCallback((event: React.MouseEvent | React.KeyboardEvent) => {
-    event.preventDefault();
-    const target = document.getElementById(targetId) ?? targetRef.current;
-    if (target) {
-      target.focus();
-      target.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [targetId]);
+  const handleSkip = useCallback(
+    (event: React.MouseEvent | React.KeyboardEvent) => {
+      event.preventDefault();
+      const target = document.getElementById(targetId) ?? targetRef.current;
+      if (target) {
+        target.focus();
+        target.scrollIntoView({ behavior: 'smooth' });
+      }
+    },
+    [targetId]
+  );
 
   const skipLinkProps = {
     href: `#${targetId}`,

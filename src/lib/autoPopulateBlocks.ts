@@ -199,23 +199,3 @@ export async function autoPopulateBlockConfig(
     return defaultConfig;
   }
 }
-
-/**
- * Checks if user has any data to auto-populate
- * Returns helpful hints for what's missing
- */
-export async function getUserDataStatus(userId: string) {
-  const [profile, links] = await Promise.all([fetchUserProfile(userId), fetchUserLinks(userId)]);
-
-  const socialLinks = convertToSocialLinks(links);
-
-  return {
-    hasProfile: !!profile,
-    hasFullName: !!profile?.full_name,
-    hasBio: !!profile?.bio,
-    hasAvatar: !!profile?.avatar_url,
-    hasSocialLinks: socialLinks.length > 0,
-    socialLinkCount: socialLinks.length,
-    suggestions: [] as string[],
-  };
-}
