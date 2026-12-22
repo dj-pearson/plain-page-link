@@ -1,9 +1,9 @@
 /**
- * The site's default social preview image, and the size it actually is
- * (US-174).
+ * The pictures shown when one of our pages is posted, and the size each
+ * actually is (US-174, US-175).
  *
  * Four components each hardcoded `og:image:width 1200` and
- * `og:image:height 630` next to the URL. Cover.png is 1536x1024 — a 1.5 aspect
+ * `og:image:height 630` next to the URL. Cover.png was then 1536x1024 — a 1.5 aspect
  * ratio where the tags claim 1.905. Facebook, LinkedIn, Slack and X read those
  * numbers to reserve layout before the bytes arrive, so every unfurl of every
  * page on the site reserved a shape the image does not have.
@@ -38,27 +38,87 @@ export interface SocialImage {
   alt: string;
 }
 
+/**
+ * What a page without a picture of its own shows, and the homepage's (US-175).
+ *
+ * Still called Cover.png because links already posted, and index.html, name it.
+ */
 export const DEFAULT_SOCIAL_IMAGE: SocialImage = {
   path: '/Cover.png',
-  width: 1536,
-  height: 1024,
-  alt: 'AgentBio: a real estate agent profile page showing listings, contact links and a booking button',
+  width: 1200,
+  height: 630,
+  alt: 'A green sign that says: Link in Bio for Real Estate Agents. AgentBio, agentbio.net',
 };
 
 /**
- * Whether a social image URL is the site default, and therefore one whose
- * dimensions are known.
- *
- * Compared on the path rather than the whole URL because the same file is
- * referenced against whichever origin getBaseUrl() resolves to.
+ * The marketing pages that have their own picture: their title on the sign,
+ * drawn by scripts/generate-social-images.mjs. City pages (/for/...) all do.
+ * To add one, put it here and in social-images.json, build, and run
+ * `npm run social-images`. The tests and verify:seo say when one is missing or
+ * its title has moved on. They live under /icons/ because a new folder in public/
+ * would be a web address an agent could already have as a username.
  */
-export function isDefaultSocialImage(url: string | null | undefined): boolean {
-  if (!url) return false;
+export const SOCIAL_IMAGE_PAGES: readonly string[] = [
+  '/pricing',
+  '/press',
+  '/for-real-estate-agents',
+  '/instagram-bio-for-realtors',
+  '/features/property-listings',
+  '/features/lead-capture',
+  '/features/calendar-booking',
+  '/features/testimonials',
+  '/features/analytics',
+  '/vs/linktree',
+  '/vs/beacons',
+  '/vs/later',
+  '/tools',
+  '/tools/instagram-bio-analyzer',
+  '/tools/listing-description-generator',
+  '/tools/real-estate-agent-bio-generator',
+  '/privacy',
+  '/terms',
+  '/dmca',
+  '/acceptable-use',
+  '/cookies',
+  '/privacy-choices',
+  '/accessibility',
+  '/blog',
+];
+
+function pathOf(url: string): string {
   try {
-    return new URL(url, 'https://agentbio.net').pathname === DEFAULT_SOCIAL_IMAGE.path;
+    return new URL(url, 'https://agentbio.net').pathname.replace(/(.)\/$/, '$1');
   } catch {
-    return url === DEFAULT_SOCIAL_IMAGE.path;
+    return url;
   }
+}
+
+/** The picture for one of our own pages, by its address or its path. */
+export function socialImageFor(page: string | null | undefined, title?: string): SocialImage {
+  const path = page ? pathOf(page) : '/';
+  if (!SOCIAL_IMAGE_PAGES.includes(path) && !/^\/for\/[a-z-]+$/.test(path)) {
+    return DEFAULT_SOCIAL_IMAGE;
+  }
+  const { width, height } = DEFAULT_SOCIAL_IMAGE;
+  const says = (title ?? '').split(' | ')[0].replace(/\s*[–—-]\s*AgentBio.*$/, '');
+  return {
+    path: `/icons/share/${path.slice(1).replace(/\//g, '-')}.png`,
+    width,
+    height,
+    alt: says
+      ? `A green sign that says: ${says}. AgentBio, agentbio.net`
+      : DEFAULT_SOCIAL_IMAGE.alt,
+  };
+}
+
+/**
+ * Whether a social image is one of ours, and so one whose size is known. By
+ * path, because the same file is served from whichever origin getBaseUrl() says.
+ */
+export function isOwnSocialImage(url: string | null | undefined): boolean {
+  if (!url) return false;
+  const path = pathOf(url);
+  return path === DEFAULT_SOCIAL_IMAGE.path || /^\/icons\/share\/[a-z-]+\.png$/.test(path);
 }
 
 /**

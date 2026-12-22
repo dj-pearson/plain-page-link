@@ -120,7 +120,7 @@ export function buildDigest(input: DigestInput): EmailOptions | null {
     text.push(title, ...rows.map((r) => `  - ${r.text}: ${r.href}`), '');
     html.push(
       `<h2 style="margin:20px 0 8px;font-size:16px;">${e(title)}</h2><ul style="margin:0;padding-left:20px;font-size:15px;line-height:1.7;">${rows
-        .map((r) => `<li><a href="${e(r.href)}" style="color:#1d4ed8;">${e(r.text)}</a></li>`)
+        .map((r) => `<li><a href="${e(r.href)}" style="color:#0b5a3c;">${e(r.text)}</a></li>`)
         .join('')}</ul>`
     );
   };
@@ -172,11 +172,11 @@ export function buildDigest(input: DigestInput): EmailOptions | null {
     to: input.to,
     subject: input.weekly ? 'Your week on AgentBio, and today' : 'Today on AgentBio',
     body: text.join('\n'),
-    html: `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f6f5f2;font-family:Arial,sans-serif;color:#1f2933;">
+    html: `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f3f6f4;font-family:Arial,sans-serif;color:#141e19;">
 <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;padding:28px;">
 <p style="margin:0 0 16px;font-size:16px;">Good morning ${e(input.agentName)},</p>
 ${html.join('\n')}
-<p style="margin:28px 0 0;font-size:12px;color:#6b7280;">You get this because it is on in <a href="${e(settings)}" style="color:#6b7280;">Settings</a>. Change or turn it off there.</p>
+<p style="margin:28px 0 0;font-size:12px;color:#495850;">You get this because it is on in <a href="${e(settings)}" style="color:#495850;">Settings</a>. Change or turn it off there.</p>
 </div></body></html>`,
   };
 }

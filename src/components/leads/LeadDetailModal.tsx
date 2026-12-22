@@ -191,12 +191,12 @@ function activityHeadline(a: LeadActivity): string {
 
 /** The dot beside each status in the picker. Keyed by LeadStatus so a new status cannot ship without one. */
 const STATUS_DOT: Record<LeadStatus, string> = {
-  new: 'bg-green-500',
-  contacted: 'bg-blue-500',
-  qualified: 'bg-purple-500',
-  nurturing: 'bg-amber-500',
-  converted: 'bg-emerald-600',
-  closed: 'bg-emerald-800',
+  new: 'bg-brand-600',
+  contacted: 'bg-amber-400',
+  qualified: 'bg-amber-600',
+  nurturing: 'bg-amber-800',
+  converted: 'bg-brand-300',
+  closed: 'bg-brand-300',
   lost: 'bg-gray-400',
 };
 
@@ -487,9 +487,7 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
           {nextStep && !lead.contact_locked && (
             <div className="mt-3 flex items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium uppercase tracking-wide text-primary">
-                  Next step
-                </p>
+                <p className="text-xs font-medium text-primary">Next step</p>
                 <p className="text-sm font-medium text-foreground">{nextStep.label}</p>
                 <p className="text-xs text-muted-foreground">{nextStep.rationale}</p>
               </div>
@@ -535,9 +533,7 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
 
           {/* Contact Information */}
           <div className="space-y-3">
-            <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">
-              Contact Information
-            </h3>
+            <h3 className="font-semibold text-sm text-muted-foreground">Contact Information</h3>
             {lead.contact_locked ? (
               <LockedLeadDetails />
             ) : (
@@ -584,9 +580,7 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
           {/* Message */}
           {lead.message && !lead.contact_locked && (
             <div className="space-y-2">
-              <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">
-                Message
-              </h3>
+              <h3 className="font-semibold text-sm text-muted-foreground">Message</h3>
               <div className="p-4 bg-muted/50 rounded-lg">
                 <p className="text-sm whitespace-pre-wrap">{lead.message}</p>
               </div>
@@ -597,9 +591,7 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
               written since US-096 and was never shown. */}
           {lead.listing_id && (
             <div className="space-y-2">
-              <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">
-                Asked about
-              </h3>
+              <h3 className="font-semibold text-sm text-muted-foreground">Asked about</h3>
               <Suspense fallback={<div className="h-20 rounded-lg border bg-muted/40" />}>
                 <LeadListingCard
                   listingId={lead.listing_id}
@@ -636,9 +628,7 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
               and a budget key no form writes. */}
           {answers.length > 0 && (
             <div className="space-y-2">
-              <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">
-                What they told you
-              </h3>
+              <h3 className="font-semibold text-sm text-muted-foreground">What they told you</h3>
               <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
                 {answers.map((answer) => (
                   <div key={answer.key} className="min-w-0">
@@ -653,9 +643,7 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
           {/* Lead Source & Details */}
           {(lead.source || (lead.property_address && !lead.listing_id)) && (
             <div className="space-y-2">
-              <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">
-                Additional Details
-              </h3>
+              <h3 className="font-semibold text-sm text-muted-foreground">Additional Details</h3>
               <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                 {lead.source && (
                   <div className="flex items-center gap-2 min-w-0">
@@ -682,7 +670,7 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
               US-188 recorded nothing, and this says so rather than calling
               them Direct. */}
           <div className="space-y-2">
-            <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">
+            <h3 className="font-semibold text-sm text-muted-foreground">
               Where this lead came from
             </h3>
             {origin.confidence === 'unrecorded' ? (
@@ -822,13 +810,11 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
 
           {/* Notes Section */}
           <div className="space-y-3">
-            <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">
-              Notes & Activity
-            </h3>
+            <h3 className="font-semibold text-sm text-muted-foreground">Notes & Activity</h3>
 
             {/* Follow-up task */}
             <div className="space-y-2 rounded-lg border p-3">
-              <Label htmlFor="task-title" className="text-xs uppercase tracking-wide">
+              <Label htmlFor="task-title" className="text-xs">
                 Add a follow-up
               </Label>
               <div className="flex flex-col gap-2 sm:flex-row">
@@ -879,7 +865,7 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
                 place since the hook was written, with no way to reach it. */}
             {meetingOpen ? (
               <div className="space-y-2 rounded-lg border p-3">
-                <Label className="text-xs uppercase tracking-wide">Log a meeting</Label>
+                <Label className="text-xs">Log a meeting</Label>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <select
                     aria-label="Meeting type"

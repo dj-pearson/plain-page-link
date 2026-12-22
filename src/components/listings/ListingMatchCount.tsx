@@ -19,7 +19,7 @@ export function ListingMatchCount({ address, count, onOpen }: ListingMatchCountP
       type="button"
       onClick={onOpen}
       aria-label={`${text}: ${address}`}
-      className="flex min-h-[44px] items-center rounded-md text-left text-sm font-medium text-blue-700 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-blue-400"
+      className="flex min-h-[44px] items-center rounded-md text-left text-sm font-medium text-brand-700 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-brand-400"
     >
       {text}
     </button>

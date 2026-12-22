@@ -445,8 +445,8 @@ export default function Links() {
 
       {/* Help Text */}
       {!isError && visibleLinks.length > 0 && (
-        <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900 rounded-lg p-3 sm:p-4">
-          <p className="text-xs sm:text-sm text-blue-800 dark:text-blue-200 leading-relaxed">
+        <div className="bg-brand-50 dark:bg-brand-950/20 border border-brand-200 dark:border-brand-900 rounded-lg p-3 sm:p-4">
+          <p className="text-xs sm:text-sm text-brand-800 dark:text-brand-200 leading-relaxed">
             <strong>Tips:</strong> Use the arrow buttons to reorder links. Toggle the switch to
             show/hide links on your profile. The order here matches what visitors see.
           </p>

@@ -68,9 +68,9 @@ export function listingWelcomeEmail(data: ListingWelcomeInput): { subject: strin
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
 
   <!-- Header -->
-  <div style="padding: 8px 0 20px; border-bottom: 1px solid #e5e7eb; margin-bottom: 30px;">
-    <p style="margin: 0 0 6px; font-size: 14px; font-weight: 600; color: #6d28d9;">AgentBio</p>
-    <h1 style="color: #1f2937; margin: 0; font-size: 28px; line-height: 1.25;">Your listing descriptions are ready</h1>
+  <div style="padding: 8px 0 20px; border-bottom: 1px solid #d3dcd7; margin-bottom: 30px;">
+    <p style="margin: 0 0 6px; font-size: 14px; font-weight: 600; color: #0b5a3c;">AgentBio</p>
+    <h1 style="color: #141e19; margin: 0; font-size: 28px; line-height: 1.25;">Your listing descriptions are ready</h1>
   </div>
 
   <!-- Greeting -->
@@ -81,8 +81,8 @@ export function listingWelcomeEmail(data: ListingWelcomeInput): { subject: strin
   </p>
 
   <!-- Property Summary -->
-  <div style="background: #f5f3ff; border: 1px solid #ddd6fe; padding: 20px; margin: 30px 0; border-radius: 12px;">
-    <h3 style="margin-top: 0; color: #4c1d95;">Property Summary</h3>
+  <div style="background: #edf5f0; border: 1px solid #d3dcd7; padding: 20px; margin: 30px 0; border-radius: 12px;">
+    <h3 style="margin-top: 0; color: #36433d;">Property Summary</h3>
     <p style="margin: 5px 0;"><strong>Location:</strong> ${propertyDetails.city}, ${propertyDetails.state}</p>
     <p style="margin: 5px 0;"><strong>Price:</strong> $${propertyDetails.price.toLocaleString()}</p>
     <p style="margin: 5px 0;"><strong>Bedrooms:</strong> ${propertyDetails.bedrooms} | <strong>Bathrooms:</strong> ${propertyDetails.bathrooms}</p>
@@ -92,20 +92,20 @@ export function listingWelcomeEmail(data: ListingWelcomeInput): { subject: strin
   <!-- Style 1: Luxury -->
   ${luxuryDesc ? `
   <div style="margin: 40px 0;">
-    <h2 style="color: #9333ea; border-bottom: 2px solid #9333ea; padding-bottom: 10px;">
+    <h2 style="color: #0b5a3c; border-bottom: 2px solid #0b5a3c; padding-bottom: 10px;">
       ✨ Style 1: Luxury & Prestige
     </h2>
 
     <h3 style="margin-top: 25px; font-size: 18px;">MLS Description (${luxuryDesc.wordCount} words)</h3>
-    <div style="background: #faf5ff; padding: 20px; border-radius: 8px; margin: 15px 0;">
+    <div style="background: #edf5f0; padding: 20px; border-radius: 8px; margin: 15px 0;">
       <p style="margin: 0; white-space: pre-line;">${luxuryDesc.mlsDescription}</p>
     </div>
 
     <h3 style="margin-top: 25px; font-size: 18px;">Social Media Posts</h3>
-    <div style="background: #fef3f9; padding: 15px; border-radius: 8px; margin: 10px 0;">
+    <div style="background: #f3f6f4; padding: 15px; border-radius: 8px; margin: 10px 0;">
       <strong>Instagram:</strong> ${luxuryDesc.instagramCaption}
     </div>
-    <div style="background: #fef3f9; padding: 15px; border-radius: 8px; margin: 10px 0;">
+    <div style="background: #f3f6f4; padding: 15px; border-radius: 8px; margin: 10px 0;">
       <strong>Facebook:</strong> ${luxuryDesc.facebookPost}
     </div>
   </div>
@@ -114,20 +114,20 @@ export function listingWelcomeEmail(data: ListingWelcomeInput): { subject: strin
   <!-- Style 2: Family-Friendly -->
   ${familyDesc ? `
   <div style="margin: 40px 0;">
-    <h2 style="color: #ec4899; border-bottom: 2px solid #ec4899; padding-bottom: 10px;">
+    <h2 style="color: #0b5a3c; border-bottom: 2px solid #0b5a3c; padding-bottom: 10px;">
       🏡 Style 2: Warm & Welcoming
     </h2>
 
     <h3 style="margin-top: 25px; font-size: 18px;">MLS Description (${familyDesc.wordCount} words)</h3>
-    <div style="background: #fef3f9; padding: 20px; border-radius: 8px; margin: 15px 0;">
+    <div style="background: #f3f6f4; padding: 20px; border-radius: 8px; margin: 15px 0;">
       <p style="margin: 0; white-space: pre-line;">${familyDesc.mlsDescription}</p>
     </div>
 
     <h3 style="margin-top: 25px; font-size: 18px;">Social Media Posts</h3>
-    <div style="background: #faf5ff; padding: 15px; border-radius: 8px; margin: 10px 0;">
+    <div style="background: #edf5f0; padding: 15px; border-radius: 8px; margin: 10px 0;">
       <strong>Instagram:</strong> ${familyDesc.instagramCaption}
     </div>
-    <div style="background: #faf5ff; padding: 15px; border-radius: 8px; margin: 10px 0;">
+    <div style="background: #edf5f0; padding: 15px; border-radius: 8px; margin: 10px 0;">
       <strong>Facebook:</strong> ${familyDesc.facebookPost}
     </div>
   </div>
@@ -136,28 +136,28 @@ export function listingWelcomeEmail(data: ListingWelcomeInput): { subject: strin
   <!-- Style 3: Investment -->
   ${investmentDesc ? `
   <div style="margin: 40px 0;">
-    <h2 style="color: #7c3aed; border-bottom: 2px solid #7c3aed; padding-bottom: 10px;">
+    <h2 style="color: #0b5a3c; border-bottom: 2px solid #0b5a3c; padding-bottom: 10px;">
       📈 Style 3: Smart Investment
     </h2>
 
     <h3 style="margin-top: 25px; font-size: 18px;">MLS Description (${investmentDesc.wordCount} words)</h3>
-    <div style="background: #f5f3ff; padding: 20px; border-radius: 8px; margin: 15px 0;">
+    <div style="background: #edf5f0; padding: 20px; border-radius: 8px; margin: 15px 0;">
       <p style="margin: 0; white-space: pre-line;">${investmentDesc.mlsDescription}</p>
     </div>
 
     <h3 style="margin-top: 25px; font-size: 18px;">Social Media Posts</h3>
-    <div style="background: #ede9fe; padding: 15px; border-radius: 8px; margin: 10px 0;">
+    <div style="background: #f3f6f4; padding: 15px; border-radius: 8px; margin: 10px 0;">
       <strong>Instagram:</strong> ${investmentDesc.instagramCaption}
     </div>
-    <div style="background: #ede9fe; padding: 15px; border-radius: 8px; margin: 10px 0;">
+    <div style="background: #f3f6f4; padding: 15px; border-radius: 8px; margin: 10px 0;">
       <strong>Facebook:</strong> ${investmentDesc.facebookPost}
     </div>
   </div>
   ` : ''}
 
   <!-- Implementation Tips -->
-  <div style="background: #ecfdf5; border: 2px solid #10b981; border-radius: 8px; padding: 20px; margin: 30px 0;">
-    <h3 style="margin-top: 0; color: #059669;">📝 Quick Implementation Checklist</h3>
+  <div style="background: #edf5f0; border: 2px solid #0b5a3c; border-radius: 8px; padding: 20px; margin: 30px 0;">
+    <h3 style="margin-top: 0; color: #0b5a3c;">📝 Quick Implementation Checklist</h3>
     <ul style="margin: 10px 0; padding-left: 20px;">
       <li>Copy your preferred style to your MLS listing</li>
       <li>Post Instagram caption to your feed</li>
@@ -168,23 +168,23 @@ export function listingWelcomeEmail(data: ListingWelcomeInput): { subject: strin
   </div>
 
   <!-- CTA -->
-  <div style="text-align: center; padding: 32px 20px; background: #f5f3ff; border-radius: 12px; margin: 30px 0;">
-    <h2 style="color: #1f2937; margin-top: 0;">Put every listing where buyers can act on it</h2>
-    <p style="color: #4c1d95; margin-bottom: 25px;">
+  <div style="text-align: center; padding: 32px 20px; background: #edf5f0; border-radius: 12px; margin: 30px 0;">
+    <h2 style="color: #141e19; margin-top: 0;">Put every listing where buyers can act on it</h2>
+    <p style="color: #36433d; margin-bottom: 25px;">
       AgentBio gives you a link-in-bio page with your listings, a lead form beside each one, and analytics on what visitors click.
     </p>
     <a href="${data.siteUrl}/auth/register?utm_source=listing-generator&amp;utm_medium=email&amp;utm_campaign=welcome"
-       style="display: inline-block; background: #6d28d9; color: #ffffff; padding: 14px 32px; text-decoration: none; border-radius: 12px; font-weight: 600; font-size: 16px;">
+       style="display: inline-block; background: #0b5a3c; color: #ffffff; padding: 14px 32px; text-decoration: none; border-radius: 12px; font-weight: 600; font-size: 16px;">
       Create Your Free Page
     </a>
-    <p style="color: #4c1d95; font-size: 12px; margin-top: 15px; margin-bottom: 0;">
+    <p style="color: #36433d; font-size: 12px; margin-top: 15px; margin-bottom: 0;">
       Free plan, no credit card required
     </p>
   </div>
 
   <!-- Footer -->
   <div style="padding: 20px 0 0; margin-top: 40px;">
-    <p style="font-size: 14px; color: #52606d; margin: 5px 0;">
+    <p style="font-size: 14px; color: #495850; margin: 5px 0;">
       Over the next 7 days, we'll send you advanced listing marketing strategies to help you sell faster.
     </p>
     ${data.footerHtml}
@@ -210,7 +210,7 @@ export function listingDripEmail(
 
 function ctaButton(siteUrl: string, label: string): string {
   return `<p style="text-align: center; margin-top: 40px;">
-        <a href="${siteUrl}/auth/register" style="background: #6d28d9; color: #ffffff; padding: 12px 30px; text-decoration: none; border-radius: 12px; display: inline-block; font-weight: 600;">
+        <a href="${siteUrl}/auth/register" style="background: #0b5a3c; color: #ffffff; padding: 12px 30px; text-decoration: none; border-radius: 12px; display: inline-block; font-weight: 600;">
           ${label}
         </a>
       </p>`;
@@ -222,19 +222,19 @@ function dripHtml(sequenceNumber: number, firstName: string, siteUrl: string): s
   const emails: Record<number, string> = {
     1: `<!-- Email 1: Common Mistake -->
     <div style="${baseStyles}">
-      <h2 style="color: #9333ea;">Hey ${firstName},</h2>
+      <h2 style="color: #0b5a3c;">Hey ${firstName},</h2>
 
       <p>Yesterday you generated 3 listing descriptions with our AI tool. I wanted to share something important...</p>
 
       <p><strong>The most common listing description mistake:</strong></p>
 
-      <p style="background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 12px; color: #4c1d95; padding: 20px; margin: 20px 0;">
+      <p style="background: #edf5f0; border: 1px solid #d3dcd7; border-radius: 12px; color: #36433d; padding: 20px; margin: 20px 0;">
         They list <em>features</em> instead of painting <em>experiences</em>.
       </p>
 
       <p>Example:</p>
       <p style="color: #dc2626;">❌ "3 bedroom, 2 bath home with updated kitchen"</p>
-      <p style="color: #16a34a;">✅ "Imagine Sunday mornings in your chef's kitchen, sunlight streaming through new windows as your family gathers around the granite island"</p>
+      <p style="color: #0b5a3c;">✅ "Imagine Sunday mornings in your chef's kitchen, sunlight streaming through new windows as your family gathers around the granite island"</p>
 
       <p>The second version triggers emotion. And emotion drives offers.</p>
 
@@ -249,15 +249,15 @@ function dripHtml(sequenceNumber: number, firstName: string, siteUrl: string): s
 
     2: `<!-- Email 2: Power Words -->
     <div style="${baseStyles}">
-      <h2 style="color: #9333ea;">${firstName}, 7 words worth using in your next listing</h2>
+      <h2 style="color: #0b5a3c;">${firstName}, 7 words worth using in your next listing</h2>
 
       <p>Quick question: What's the difference between these two descriptions?</p>
 
-      <div style="background: #f3f4f6; padding: 15px; margin: 20px 0; border-radius: 8px;">
+      <div style="background: #f3f6f4; padding: 15px; margin: 20px 0; border-radius: 8px;">
         <p style="margin: 0;"><strong>Version A:</strong> "Nice home in good neighborhood"</p>
       </div>
 
-      <div style="background: #ecfdf5; padding: 15px; margin: 20px 0; border-radius: 8px; border: 2px solid #10b981;">
+      <div style="background: #edf5f0; padding: 15px; margin: 20px 0; border-radius: 8px; border: 2px solid #0b5a3c;">
         <p style="margin: 0;"><strong>Version B:</strong> "Stunning home in coveted neighborhood"</p>
       </div>
 
@@ -286,7 +286,7 @@ function dripHtml(sequenceNumber: number, firstName: string, siteUrl: string): s
 
     3: `<!-- Email 3: Choosing Style -->
     <div style="${baseStyles}">
-      <h2 style="color: #9333ea;">${firstName}, here's how to pick the right style</h2>
+      <h2 style="color: #0b5a3c;">${firstName}, here's how to pick the right style</h2>
 
       <p>You generated 3 description styles: Luxury, Family-Friendly, and Investment.</p>
 
@@ -294,8 +294,8 @@ function dripHtml(sequenceNumber: number, firstName: string, siteUrl: string): s
 
       <p><strong>Here's my simple decision tree:</strong></p>
 
-      <div style="background: #faf5ff; padding: 20px; margin: 20px 0; border-radius: 12px; border: 1px solid #e9d5ff;">
-        <h3 style="margin-top: 0; color: #6b21a8;">Use LUXURY style when:</h3>
+      <div style="background: #edf5f0; padding: 20px; margin: 20px 0; border-radius: 12px; border: 1px solid #d3dcd7;">
+        <h3 style="margin-top: 0; color: #0b5a3c;">Use LUXURY style when:</h3>
         <ul>
           <li>Price is above neighborhood average by 20%+</li>
           <li>High-end finishes (marble, custom cabinets, smart home)</li>
@@ -304,8 +304,8 @@ function dripHtml(sequenceNumber: number, firstName: string, siteUrl: string): s
         </ul>
       </div>
 
-      <div style="background: #fdf2f8; padding: 20px; margin: 20px 0; border-radius: 12px; border: 1px solid #fbcfe8;">
-        <h3 style="margin-top: 0; color: #9d174d;">Use FAMILY-FRIENDLY style when:</h3>
+      <div style="background: #f3f6f4; padding: 20px; margin: 20px 0; border-radius: 12px; border: 1px solid #d3dcd7;">
+        <h3 style="margin-top: 0; color: #0b5a3c;">Use FAMILY-FRIENDLY style when:</h3>
         <ul>
           <li>3+ bedrooms, yard, family-oriented neighborhood</li>
           <li>Near good schools, parks, family amenities</li>
@@ -314,8 +314,8 @@ function dripHtml(sequenceNumber: number, firstName: string, siteUrl: string): s
         </ul>
       </div>
 
-      <div style="background: #f0fdf4; padding: 20px; margin: 20px 0; border-radius: 12px; border: 1px solid #bbf7d0;">
-        <h3 style="margin-top: 0; color: #059669;">Use INVESTMENT style when:</h3>
+      <div style="background: #edf5f0; padding: 20px; margin: 20px 0; border-radius: 12px; border: 1px solid #d3dcd7;">
+        <h3 style="margin-top: 0; color: #0b5a3c;">Use INVESTMENT style when:</h3>
         <ul>
           <li>Multi-family, duplex, triplex, or rental property</li>
           <li>Fixer-upper with appreciation potential</li>
@@ -335,7 +335,7 @@ function dripHtml(sequenceNumber: number, firstName: string, siteUrl: string): s
 
     5: `<!-- Email 5: Pre-launch checks -->
     <div style="${baseStyles}">
-      <h2 style="color: #9333ea;">${firstName}, four things to check before your listing goes live</h2>
+      <h2 style="color: #0b5a3c;">${firstName}, four things to check before your listing goes live</h2>
 
       <p>Before you paste a description into the MLS, read it once more against this list:</p>
 
@@ -357,13 +357,13 @@ function dripHtml(sequenceNumber: number, firstName: string, siteUrl: string): s
 
     6: `<!-- Email 6: Complete Checklist -->
     <div style="${baseStyles}">
-      <h2 style="color: #9333ea;">${firstName}, your listing success checklist</h2>
+      <h2 style="color: #0b5a3c;">${firstName}, your listing success checklist</h2>
 
       <p>A great description is just one piece of the puzzle.</p>
 
       <p>Here's the complete checklist for getting your listing in front of the right buyers:</p>
 
-      <div style="background: #faf5ff; padding: 20px; margin: 20px 0; border-radius: 8px;">
+      <div style="background: #edf5f0; padding: 20px; margin: 20px 0; border-radius: 8px;">
         <h3 style="margin-top: 0;">✅ Before You List</h3>
         <ul>
           <li>✓ Professional photos (24-32 images minimum)</li>
@@ -374,7 +374,7 @@ function dripHtml(sequenceNumber: number, firstName: string, siteUrl: string): s
         </ul>
       </div>
 
-      <div style="background: #fef3f9; padding: 20px; margin: 20px 0; border-radius: 8px;">
+      <div style="background: #f3f6f4; padding: 20px; margin: 20px 0; border-radius: 8px;">
         <h3 style="margin-top: 0;">📱 Day 1 Marketing Blitz</h3>
         <ul>
           <li>✓ MLS listing with your AI description</li>
@@ -386,7 +386,7 @@ function dripHtml(sequenceNumber: number, firstName: string, siteUrl: string): s
         </ul>
       </div>
 
-      <div style="background: #ecfdf5; padding: 20px; margin: 20px 0; border-radius: 8px;">
+      <div style="background: #edf5f0; padding: 20px; margin: 20px 0; border-radius: 8px;">
         <h3 style="margin-top: 0;">🎯 Week 1 Follow-Up</h3>
         <ul>
           <li>✓ Schedule open house(s)</li>
@@ -431,7 +431,7 @@ function dripHtml(sequenceNumber: number, firstName: string, siteUrl: string): s
         <li>AI listing descriptions each month on paid plans</li>
       </ul>
 
-      <p>You can set it up on the free plan and upgrade only if it earns its keep. The plans, and what each includes, are at <a href="${siteUrl}/pricing" style="color: #6d28d9;">agentbio.net/pricing</a>.</p>
+      <p>You can set it up on the free plan and upgrade only if it earns its keep. The plans, and what each includes, are at <a href="${siteUrl}/pricing" style="color: #0b5a3c;">agentbio.net/pricing</a>.</p>
 
       ${ctaButton(siteUrl, 'Create My Free Page')}
 
@@ -439,7 +439,7 @@ function dripHtml(sequenceNumber: number, firstName: string, siteUrl: string): s
 
       <p>To your success,<br>The AgentBio Team</p>
 
-      <p style="font-size: 12px; color: #6b7280; margin-top: 40px;">P.S. Questions? Hit reply.</p>
+      <p style="font-size: 12px; color: #495850; margin-top: 40px;">P.S. Questions? Hit reply.</p>
     </div>`,
   };
 

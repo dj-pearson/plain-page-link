@@ -42,7 +42,7 @@ export const SEO_CONFIG = {
   // dashboard manifest and the per-agent manifest must agree, or the installed
   // PWA's title bar changes colour as React mounts (US-486). Held together by
   // src/config/theme-color.test.ts.
-  themeColor: '#2563eb',
+  themeColor: '#0b5a3c',
 
   // Organization info for schema
   organization: {

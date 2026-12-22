@@ -18,7 +18,8 @@ import { Link } from 'react-router-dom';
 import { PublicHeader } from '@/components/layout/PublicHeader';
 import { PublicFooter } from '@/components/layout/PublicFooter';
 import { Breadcrumb } from '@/components/seo/Breadcrumb';
-import { getCanonicalUrl, getOgImageUrl } from '@/config/seo.config';
+import { socialImageMeta } from '@/lib/socialImageMeta';
+import { getCanonicalUrl } from '@/config/seo.config';
 import { TOOLS } from '@/config/tools';
 
 const CANONICAL = getCanonicalUrl('/tools');
@@ -61,7 +62,7 @@ export default function ToolsIndex() {
         <meta property="og:url" content={CANONICAL} />
         <meta property="og:title" content="Free Tools for Real Estate Agents" />
         <meta property="og:description" content={DESCRIPTION} />
-        <meta property="og:image" content={getOgImageUrl()} />
+        {socialImageMeta(CANONICAL, TITLE)}
         <meta name="twitter:card" content="summary_large_image" />
         <script type="application/ld+json">{JSON.stringify(schema)}</script>
       </Helmet>

@@ -69,7 +69,7 @@ export default function RequireAuth({ requireAdmin = false }: RequireAuthProps) 
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center">
-          <Loader2 className="h-12 w-12 animate-spin text-blue-600 mx-auto mb-4" />
+          <Loader2 className="h-12 w-12 animate-spin text-brand-600 mx-auto mb-4" />
           <p className="text-gray-600 text-sm">Verifying session...</p>
         </div>
       </div>
@@ -127,7 +127,7 @@ export default function RequireAuth({ requireAdmin = false }: RequireAuthProps) 
     if (role === null || role === undefined) {
       return (
         <div className="min-h-screen flex items-center justify-center bg-gray-50">
-          <Loader2 className="h-12 w-12 animate-spin text-blue-600" />
+          <Loader2 className="h-12 w-12 animate-spin text-brand-600" />
         </div>
       );
     }
@@ -143,7 +143,7 @@ export default function RequireAuth({ requireAdmin = false }: RequireAuthProps) 
             </p>
             <a
               href="/dashboard"
-              className="inline-flex items-center px-4 py-2 rounded-lg bg-blue-600 text-white font-medium"
+              className="inline-flex items-center px-4 py-2 rounded-lg bg-brand-600 text-white font-medium"
             >
               Back to dashboard
             </a>

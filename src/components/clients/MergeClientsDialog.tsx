@@ -270,7 +270,7 @@ function Compare({
                     name={`merge-${field}`}
                     checked={take.includes(field) === option.fromRemoved}
                     onChange={() => choose(field, option.fromRemoved)}
-                    className="h-5 w-5 shrink-0 accent-blue-600"
+                    className="h-5 w-5 shrink-0 accent-brand-600"
                   />
                   <span className="min-w-0 break-words text-foreground">
                     {describe(field, option.value)}{' '}

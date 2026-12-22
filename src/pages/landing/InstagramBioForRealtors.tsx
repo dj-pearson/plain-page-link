@@ -5,7 +5,7 @@ import { Instagram, Home, Users, TrendingUp, Check } from 'lucide-react';
 import { SEOHead } from '@/components/SEOHead';
 import { PublicHeader } from '@/components/layout/PublicHeader';
 import { PublicFooter } from '@/components/layout/PublicFooter';
-import { HeroSectionLazy } from '@/components/hero';
+import { HeroSection } from '@/components/hero/HeroSection';
 import { generateEnhancedOrganizationSchema } from '@/lib/seo';
 import { FaqSection, faqPageSchema, type FaqEntry } from '@/components/seo/FaqSection';
 
@@ -43,7 +43,7 @@ export default function InstagramBioForRealtors() {
           {
             '@type': 'HowToStep',
             name: 'Create Your AgentBio Link',
-            text: 'Sign up at AgentBio and create your professional real estate bio page in under 5 minutes.',
+            text: 'Sign up at AgentBio and create your professional real estate bio page.',
           },
           {
             '@type': 'HowToStep',
@@ -90,10 +90,10 @@ export default function InstagramBioForRealtors() {
         <PublicHeader />
 
         {/* Direct Answer Section */}
-        <section className="py-8 bg-background/95 border-b border-glass-border">
+        <section className="py-8 bg-background/95 border-b border-gray-200">
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto">
-              <p className="text-base md:text-lg glass-body leading-relaxed">
+              <p className="text-base md:text-lg leading-relaxed">
                 <strong>
                   Real estate agents turn their Instagram bio into a lead generation machine
                 </strong>{' '}
@@ -107,7 +107,7 @@ export default function InstagramBioForRealtors() {
         </section>
 
         {/* Hero */}
-        <HeroSectionLazy
+        <HeroSection
           title="Instagram Bio for Realtors That Actually Converts Followers into Leads"
           subtitle="Stop Wasting Your Instagram Traffic on Basic Links"
           description="Your Instagram followers are interested in buying or selling. Give them what they need: property listings, lead capture forms, and easy appointment booking—all from one mobile-optimized bio link."
@@ -119,48 +119,37 @@ export default function InstagramBioForRealtors() {
             text: 'See Instagram-Ready Examples',
             href: '#examples',
           }}
-          badge={{
-            icon: <Instagram className="h-4 w-4" aria-hidden="true" />,
-            text: 'Optimized for Instagram Traffic',
-          }}
-          showStats={false}
         />
 
         {/* The Problem with Generic Instagram Bios for Real Estate Agents */}
         <section className="py-20 bg-background/50">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">
-                  The Problem with Generic Instagram Bios for Real Estate Agents
-                </span>
+            <header className="mx-auto max-w-4xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                The Problem with Generic Instagram Bios for Real Estate Agents
               </h2>
             </header>
 
             <div className="max-w-4xl mx-auto grid md:grid-cols-3 gap-8">
-              <div className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
-                <h3 className="text-xl font-light text-foreground mb-3">
-                  Can&apos;t Showcase Listings
-                </h3>
-                <p className="glass-body">
+              <div className="p-6 rounded-xl bg-gray-50">
+                <h3 className="text-xl text-foreground mb-3">Can&apos;t Showcase Listings</h3>
+                <p>
                   Generic links can&apos;t display property photos, pricing, or details. Your
                   followers have to leave Instagram to see what you&apos;re selling.
                 </p>
               </div>
 
-              <div className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
-                <h3 className="text-xl font-light text-foreground mb-3">No Lead Capture</h3>
-                <p className="glass-body">
+              <div className="p-6 rounded-xl bg-gray-50">
+                <h3 className="text-xl text-foreground mb-3">No Lead Capture</h3>
+                <p>
                   Basic contact forms don&apos;t differentiate buyers from sellers or qualify leads.
                   You&apos;re missing crucial information.
                 </p>
               </div>
 
-              <div className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
-                <h3 className="text-xl font-light text-foreground mb-3">
-                  No Buyer Intent Detection
-                </h3>
-                <p className="glass-body">
+              <div className="p-6 rounded-xl bg-gray-50">
+                <h3 className="text-xl text-foreground mb-3">No Buyer Intent Detection</h3>
+                <p>
                   You can&apos;t tell if someone wants to buy, sell, or just browse. All leads look
                   the same.
                 </p>
@@ -172,13 +161,11 @@ export default function InstagramBioForRealtors() {
         {/* How to Turn Your Instagram Bio into a Lead Generation Machine */}
         <section className="py-20 bg-background">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">
-                  How to Turn Your Instagram Bio into a Lead Generation Machine
-                </span>
+            <header className="mx-auto max-w-4xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                How to Turn Your Instagram Bio into a Lead Generation Machine
               </h2>
-              <p className="text-xl glass-body max-w-3xl mx-auto">
+              <p className="text-xl max-w-3xl">
                 5 simple steps to transform your Instagram profile into a lead-generating real
                 estate portfolio
               </p>
@@ -188,7 +175,7 @@ export default function InstagramBioForRealtors() {
               <StepCard
                 number={1}
                 title="Create Your AgentBio Link"
-                description="Sign up at AgentBio and create your professional real estate bio page in under 5 minutes. Choose your username (agentbio.net/yourname) and customize your profile."
+                description="Sign up at AgentBio and create your professional real estate bio page. Choose your username (agentbio.net/yourname) and customize your profile."
               />
 
               <StepCard
@@ -221,11 +208,9 @@ export default function InstagramBioForRealtors() {
         {/* Instagram Bio Examples */}
         <section className="py-20 bg-background/50" id="examples">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">
-                  Instagram Bio Examples from Top-Performing Agents
-                </span>
+            <header className="mx-auto max-w-3xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                Instagram Bio Examples from Top-Performing Agents
               </h2>
             </header>
 
@@ -254,9 +239,9 @@ export default function InstagramBioForRealtors() {
         {/* Instagram Bio Tips for Real Estate Agents */}
         <section className="py-20 bg-background">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">Instagram Bio Tips for Real Estate Agents</span>
+            <header className="mx-auto max-w-4xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                Instagram Bio Tips for Real Estate Agents
               </h2>
             </header>
 
@@ -287,12 +272,9 @@ export default function InstagramBioForRealtors() {
                   tip: 'Have a clear call-to-action directing to your link',
                 },
               ].map((item, i) => (
-                <div
-                  key={i}
-                  className="flex items-start gap-3 p-4 rounded-lg bg-glass-background backdrop-blur-md border border-glass-border"
-                >
+                <div key={i} className="flex items-start gap-3 p-4 rounded-lg bg-gray-50">
                   <div className="flex-shrink-0 text-green-700 mt-1">{item.icon}</div>
-                  <p className="glass-body">{item.tip}</p>
+                  <p>{item.tip}</p>
                 </div>
               ))}
             </div>
@@ -302,11 +284,9 @@ export default function InstagramBioForRealtors() {
         {/* Instagram to Leads: Conversion Strategies That Work */}
         <section className="py-20 bg-background/50">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">
-                  Instagram to Leads: Conversion Strategies That Work
-                </span>
+            <header className="mx-auto max-w-5xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                Instagram to Leads: Conversion Strategies That Work
               </h2>
             </header>
 
@@ -341,21 +321,19 @@ export default function InstagramBioForRealtors() {
         {/* CTA Section */}
         <section className="py-20 bg-background">
           <div className="container mx-auto px-4 text-center">
-            <h2 className="text-4xl md:text-5xl font-light tracking-tight mb-4">
-              <span className="glass-heading">
-                Transform Your Instagram Bio into a Lead Machine
-              </span>
+            <h2 className="text-4xl md:text-5xl font-black mb-4">
+              Transform Your Instagram Bio into a Lead Machine
             </h2>
-            <p className="text-xl mb-8 glass-body max-w-2xl mx-auto">
+            <p className="text-xl mb-8 max-w-2xl mx-auto">
               Convert Instagram followers into qualified buyer and seller leads
             </p>
             <Link
               to="/auth/register"
-              className="inline-flex items-center gap-2 px-8 py-4 bg-glass-background backdrop-blur-md border border-glass-border rounded-xl font-light tracking-tight transition-all hover:border-[#80d0c7] hover:shadow-lg hover:shadow-[#80d0c7]/20"
+              className="inline-flex items-center gap-2 px-8 py-4 bg-brand-600 text-white font-bold rounded-lg hover:bg-brand-700 transition-colors"
             >
-              <span className="glass-accent">Create Your Instagram Bio Page Free</span>
+              Create Your Instagram Bio Page Free
             </Link>
-            <p className="text-sm text-muted-foreground font-light mt-4">
+            <p className="text-sm text-muted-foreground mt-4">
               No credit card required • Instagram-optimized • Mobile-first design
             </p>
           </div>
@@ -378,13 +356,13 @@ function StepCard({
   description: string;
 }) {
   return (
-    <div className="flex items-start gap-6 p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
-      <div className="flex-shrink-0 w-12 h-12 rounded-full bg-gradient-to-br from-[#80d0c7] to-[#a1c4fd] flex items-center justify-center text-white text-xl font-light">
+    <div className="flex items-start gap-6 p-6 rounded-xl bg-gray-50">
+      <div className="flex-shrink-0 w-12 h-12 rounded-full bg-brand-600 flex items-center justify-center text-white text-xl">
         {number}
       </div>
       <div>
-        <h3 className="text-xl font-light tracking-tight text-foreground mb-2">{title}</h3>
-        <p className="glass-body leading-relaxed">{description}</p>
+        <h3 className="text-xl mb-2">{title}</h3>
+        <p className="leading-relaxed">{description}</p>
       </div>
     </div>
   );
@@ -392,16 +370,16 @@ function StepCard({
 
 function ExampleBio({ name, bio, why }: { name: string; bio: string; why: string }) {
   return (
-    <div className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
+    <div className="p-6 rounded-xl bg-gray-50">
       <div className="mb-4">
-        <h3 className="text-lg font-light text-foreground mb-2">{name}</h3>
-        <div className="p-4 bg-background/50 rounded-lg border border-glass-border/50">
-          <p className="glass-body italic">&quot;{bio}&quot;</p>
+        <h3 className="text-lg text-foreground mb-2">{name}</h3>
+        <div className="p-4 bg-background/50 rounded-lg">
+          <p className="italic">&quot;{bio}&quot;</p>
         </div>
       </div>
       <div className="flex items-start gap-2">
         <Check className="h-5 w-5 text-green-700 flex-shrink-0 mt-0.5" />
-        <p className="text-sm glass-body text-muted-foreground">{why}</p>
+        <p className="text-sm text-muted-foreground">{why}</p>
       </div>
     </div>
   );
@@ -417,13 +395,13 @@ function StrategyCard({
   description: string;
 }) {
   return (
-    <div className="flex items-start gap-6 p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border hover:border-[#80d0c7] transition-all">
-      <div className="flex-shrink-0 p-3 rounded-lg bg-gradient-to-br from-[#80d0c7]/10 to-[#a1c4fd]/10 text-[#0f766e]">
+    <div className="flex items-start gap-6 p-6 rounded-xl bg-gray-50 hover:border-brand-600 transition-all">
+      <div className="flex-shrink-0 p-3 rounded-lg bg-brand-50 text-brand-600">
         {React.cloneElement(icon as React.ReactElement, { className: 'h-6 w-6' })}
       </div>
       <div>
-        <h3 className="text-xl font-light tracking-tight text-foreground mb-2">{title}</h3>
-        <p className="glass-body leading-relaxed">{description}</p>
+        <h3 className="text-xl mb-2">{title}</h3>
+        <p className="leading-relaxed">{description}</p>
       </div>
     </div>
   );

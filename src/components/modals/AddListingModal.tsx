@@ -563,7 +563,7 @@ export function AddListingModal({ open, onOpenChange, onSave }: AddListingModalP
                       <div
                         className={cn(
                           'w-10 h-6 rounded-full transition-colors relative',
-                          isFeatured ? 'bg-purple-600' : 'bg-gray-300'
+                          isFeatured ? 'bg-brand-600' : 'bg-gray-300'
                         )}
                       >
                         <div

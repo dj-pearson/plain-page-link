@@ -315,7 +315,7 @@ export default function OnboardingWizardPage() {
           className="fixed inset-0 z-50 flex items-center justify-center bg-white/80 backdrop-blur-sm px-4"
         >
           <div className="text-center">
-            <Loader2 className="h-12 w-12 animate-spin text-blue-600 mx-auto mb-4" />
+            <Loader2 className="h-12 w-12 animate-spin text-brand-600 mx-auto mb-4" />
             <h2 className="text-2xl font-bold text-gray-900 mb-2">Setting up your profile...</h2>
             <p className="text-gray-600">This will only take a moment</p>
           </div>

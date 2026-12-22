@@ -476,11 +476,11 @@ export default function AccessibilityStatement() {
               </section>
 
               {/* Summary Box */}
-              <div className="mt-12 p-6 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
-                <h3 className="text-xl font-semibold mb-3 text-blue-900 dark:text-blue-100">
+              <div className="mt-12 p-6 bg-brand-50 dark:bg-brand-900/20 border border-brand-200 dark:border-brand-800 rounded-lg">
+                <h3 className="text-xl font-semibold mb-3 text-brand-900 dark:text-brand-100">
                   Accessibility Commitment Summary
                 </h3>
-                <ul className="list-disc pl-6 space-y-1 text-blue-900 dark:text-blue-100">
+                <ul className="list-disc pl-6 space-y-1 text-brand-900 dark:text-brand-100">
                   <li>We strive for WCAG 2.1 Level AA conformance</li>
                   <li>Full keyboard navigation support</li>
                   <li>Compatible with major screen readers and assistive technologies</li>

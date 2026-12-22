@@ -22,7 +22,8 @@ import { PublicHeader } from '@/components/layout/PublicHeader';
 import { PublicFooter } from '@/components/layout/PublicFooter';
 import { Breadcrumb } from '@/components/seo/Breadcrumb';
 import { FaqSection, faqPageSchema, type FaqEntry } from '@/components/seo/FaqSection';
-import { getCanonicalUrl, getOgImageUrl } from '@/config/seo.config';
+import { socialImageMeta } from '@/lib/socialImageMeta';
+import { getCanonicalUrl } from '@/config/seo.config';
 import { PRICING_PLANS, listingAllowanceSummary } from '@/config/pricing-plans';
 
 const FREE_PLAN = PRICING_PLANS.find((plan) => plan.price_monthly === 0);
@@ -122,7 +123,7 @@ export default function Press() {
           property="og:description"
           content="Product facts, logos and positioning for anyone writing about AgentBio."
         />
-        <meta property="og:image" content={getOgImageUrl()} />
+        {socialImageMeta(CANONICAL, 'Press and Product Facts')}
         <meta name="twitter:card" content="summary_large_image" />
         <script type="application/ld+json">{JSON.stringify(schema)}</script>
       </Helmet>
@@ -263,10 +264,6 @@ export default function Press() {
               <li>
                 <a href="/Cover.png" className="underline underline-offset-2">
                   Social card image, PNG
-                </a>{' '}
-                ·{' '}
-                <a href="/Cover.webp" className="underline underline-offset-2">
-                  WebP
                 </a>
               </li>
             </ul>

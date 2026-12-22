@@ -39,6 +39,7 @@ import {
 } from '@/lib/openHouseSchedule';
 import { cn } from '@/lib/utils';
 import { useSpamGuard } from '@/hooks/useSpamGuard';
+import { useAgentLook } from '@/hooks/useAgentLook';
 import { useHeldSignIns } from '@/hooks/useHeldSignIns';
 import { isNetworkFailure } from '@/lib/openHouseSignInQueue';
 import { keepKioskFiles } from '@/lib/kioskOffline';
@@ -257,6 +258,7 @@ export default function OpenHouseSignIn() {
   const { openHouseId } = useParams<{ openHouseId: string }>();
   const { data, isLoading, isError } = usePublicOpenHouse(openHouseId);
   const openHouse = data && data !== 'ended' ? toKioskOpenHouse(data) : null;
+  useAgentLook(openHouse?.agentId);
   const closesAt = openHouse ? openHouseSignInClosesAt(openHouse.endsAt) : null;
   const [closed, setClosed] = useState(false);
   const hasEnded = data === 'ended' || closed || (closesAt !== null && Date.now() >= closesAt);

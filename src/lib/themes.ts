@@ -1,3 +1,5 @@
+import { STREET_SIGN_THEME_ID } from './profileLook';
+
 /**
  * Theme Engine
  * Predefined themes and customization options
@@ -30,6 +32,24 @@ export interface ThemeConfig {
 
 // Default themes for selection
 export const DEFAULT_THEMES: ThemeConfig[] = [
+  {
+    id: STREET_SIGN_THEME_ID,
+    name: 'Street Sign',
+    description: 'Deep green and white, with each address set like a street sign',
+    isPremium: false,
+    colors: {
+      primary: '#0b5a3c',
+      secondary: '#36433d',
+      accent: '#36433d',
+      background: '#f3f6f4',
+      foreground: '#141e19',
+      muted: '#5e6e66',
+    },
+    fonts: {
+      heading: 'Overpass',
+      body: 'Overpass',
+    },
+  },
   {
     id: 'modern',
     name: 'Modern',
@@ -511,6 +531,25 @@ export const contrastForegroundHSL = (hex: string): string => {
 };
 
 // Apply theme to document
+const THEME_PROPERTIES = [
+  'primary',
+  'primary-foreground',
+  'secondary',
+  'background',
+  'text',
+  'accent',
+  'font-heading',
+  'font-body',
+  'border-radius',
+  'spacing',
+].map((name) => `--theme-${name}`);
+
+/** Undo applyTheme, so the next page is not drawn in this agent's font. */
+export const clearTheme = () => {
+  THEME_PROPERTIES.forEach((name) => document.documentElement.style.removeProperty(name));
+  document.body.style.removeProperty('font-family');
+};
+
 export const applyTheme = (themeData: string | ThemeConfig | null) => {
   if (!themeData) return;
 
@@ -583,7 +622,8 @@ export const applyTheme = (themeData: string | ThemeConfig | null) => {
   }
 };
 
-// Get current theme from preset or default
+// Get current theme from preset or default. The default is 'modern', not the newest
+// theme: profiles from before US-161 say 'default' or nothing (see STREET_SIGN_THEME_ID).
 export const getCurrentTheme = (presetName?: string): ThemeConfig => {
   const modern = DEFAULT_THEMES.find((t) => t.id === 'modern') || DEFAULT_THEMES[0];
   if (presetName) {

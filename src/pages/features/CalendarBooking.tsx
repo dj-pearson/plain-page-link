@@ -1,18 +1,18 @@
 import * as React from 'react';
 import { getCanonicalUrl } from '@/config/seo.config';
 import { Link } from 'react-router-dom';
-import { Calendar, Clock, MapPin, Check, Phone } from 'lucide-react';
+import { Clock, MapPin, Check, Phone } from 'lucide-react';
 import { SEOHead } from '@/components/SEOHead';
 import { PublicHeader } from '@/components/layout/PublicHeader';
 import { PublicFooter } from '@/components/layout/PublicFooter';
-import { HeroSectionLazy } from '@/components/hero';
+import { HeroSection } from '@/components/hero/HeroSection';
 
 export default function CalendarBooking() {
   // What ships (US-332, slice 3 of US-143): the agent pastes a Calendly link
   // into their profile; each listing on the public page then offers
-  // "Schedule a Showing", which opens that Calendly inside the page
+  //"Schedule a Showing", which opens that Calendly inside the page
   // (CalendlyModal), and a confirmed booking is recorded as a lead through
-  // submit-lead. Open houses get "Add to calendar" (an .ics file and a Google
+  // submit-lead. Open houses get"Add to calendar" (an .ics file and a Google
   // Calendar link, openHouseCalendar.ts). Appointments the agent writes down
   // themselves (US-725) are on the lead, client and deal, on Overview for today,
   // in the morning email, and emailed to the client only when the agent ticks it
@@ -47,10 +47,10 @@ export default function CalendarBooking() {
         <PublicHeader />
 
         {/* Direct Answer */}
-        <section className="py-8 bg-background/95 border-b border-glass-border">
+        <section className="py-8 bg-background/95 border-b border-gray-200">
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto">
-              <p className="text-base md:text-lg glass-body leading-relaxed">
+              <p className="text-base md:text-lg leading-relaxed">
                 <strong>
                   AgentBio puts your Calendly booking page behind a Schedule a Showing button on
                   every listing.
@@ -65,7 +65,7 @@ export default function CalendarBooking() {
         </section>
 
         {/* Hero */}
-        <HeroSectionLazy
+        <HeroSection
           title="Showing Booking with Calendly"
           subtitle="Stop Playing Phone Tag: Let Buyers Book the Showing Themselves"
           description="Paste your Calendly link once. Every listing on your page offers a showing time, and every booking becomes a lead you can follow up."
@@ -77,27 +77,20 @@ export default function CalendarBooking() {
             text: 'See How It Works',
             href: '#how-it-works',
           }}
-          badge={{
-            icon: <Calendar className="h-4 w-4" aria-hidden="true" />,
-            text: 'Works with Calendly',
-          }}
-          showStats={false}
         />
 
         {/* The Problem with Phone Tag */}
         <section className="py-20 bg-background/50">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">The Phone Tag Problem</span>
-              </h2>
+            <header className="mx-auto max-w-4xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">The Phone Tag Problem</h2>
             </header>
 
             <div className="max-w-4xl mx-auto">
               <div className="grid md:grid-cols-2 gap-8">
                 <div className="p-6 rounded-xl bg-red-500/5 border border-red-500/20">
-                  <h3 className="text-xl font-light text-red-700 mb-4">Without a booking button</h3>
-                  <ol className="space-y-3 text-sm glass-body list-decimal pl-5">
+                  <h3 className="text-xl text-red-700 mb-4">Without a booking button</h3>
+                  <ol className="space-y-3 text-sm list-decimal pl-5">
                     <li>Buyer sees a listing and calls or texts to ask for a time</li>
                     <li>You&apos;re at another showing and miss the call</li>
                     <li>You call back later and they don&apos;t answer</li>
@@ -107,10 +100,8 @@ export default function CalendarBooking() {
                 </div>
 
                 <div className="p-6 rounded-xl bg-green-500/5 border border-green-500/20">
-                  <h3 className="text-xl font-light text-green-700 mb-4">
-                    With your Calendly on AgentBio
-                  </h3>
-                  <ol className="space-y-3 text-sm glass-body list-decimal pl-5">
+                  <h3 className="text-xl text-green-700 mb-4">With your Calendly on AgentBio</h3>
+                  <ol className="space-y-3 text-sm list-decimal pl-5">
                     <li>Buyer opens a listing and taps &quot;Schedule a Showing&quot;</li>
                     <li>They enter their name and email</li>
                     <li>Your Calendly opens inside the page with those details filled in</li>
@@ -126,10 +117,8 @@ export default function CalendarBooking() {
         {/* How It Works */}
         <section className="py-20 bg-background" id="how-it-works">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">How Showing Booking Works</span>
-              </h2>
+            <header className="mx-auto max-w-3xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">How Showing Booking Works</h2>
             </header>
 
             <div className="max-w-3xl mx-auto space-y-6">
@@ -163,11 +152,11 @@ export default function CalendarBooking() {
         {/* What carries over */}
         <section className="py-20 bg-background/50">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">Your Calendly Rules Still Apply</span>
+            <header className="mx-auto max-w-5xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                Your Calendly Rules Still Apply
               </h2>
-              <p className="text-xl glass-body max-w-3xl mx-auto">
+              <p className="text-xl max-w-3xl">
                 AgentBio shows your Calendly as it is. Anything you have set there carries over.
               </p>
             </header>
@@ -199,22 +188,17 @@ export default function CalendarBooking() {
                     'Completed bookings count as conversions in your AgentBio analytics, alongside form submissions.',
                 },
               ].map((feature) => (
-                <div
-                  key={feature.title}
-                  className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border"
-                >
+                <div key={feature.title} className="p-6 rounded-xl bg-gray-50">
                   <div className="flex items-start gap-4">
-                    <div className="flex-shrink-0 p-3 rounded-lg bg-[#80d0c7]/10 text-[#0f766e]">
+                    <div className="flex-shrink-0 p-3 rounded-lg bg-brand-50 text-brand-600">
                       {React.cloneElement(feature.icon as React.ReactElement, {
                         className: 'h-5 w-5',
                         'aria-hidden': true,
                       })}
                     </div>
                     <div>
-                      <h3 className="text-lg font-light text-foreground mb-2">{feature.title}</h3>
-                      <p className="text-sm glass-body text-muted-foreground">
-                        {feature.description}
-                      </p>
+                      <h3 className="text-lg text-foreground mb-2">{feature.title}</h3>
+                      <p className="text-sm text-muted-foreground">{feature.description}</p>
                     </div>
                   </div>
                 </div>
@@ -226,14 +210,14 @@ export default function CalendarBooking() {
         {/* Open houses */}
         <section className="py-20 bg-background">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">Open Houses Go on Their Calendar Too</span>
+            <header className="mx-auto max-w-3xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                Open Houses Go on Their Calendar Too
               </h2>
             </header>
 
-            <div className="max-w-3xl mx-auto p-8 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
-              <p className="glass-body leading-relaxed">
+            <div className="max-w-3xl mx-auto p-8 rounded-xl bg-gray-50">
+              <p className="leading-relaxed">
                 Open houses you schedule in AgentBio appear on your public page with an &quot;Add to
                 calendar&quot; option: an .ics file for Apple Calendar, Outlook and most phones, or
                 a Google Calendar link. Visitors keep the date, time and address without writing
@@ -246,17 +230,17 @@ export default function CalendarBooking() {
         {/* Appointments (US-725, US-726, US-727) */}
         <section className="py-20 bg-background/50">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-12">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">Appointments You Arrange Yourself</span>
+            <header className="mx-auto max-w-3xl mb-12">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                Appointments You Arrange Yourself
               </h2>
-              <p className="text-xl glass-body max-w-3xl mx-auto">
+              <p className="text-xl max-w-3xl">
                 Plenty of showings are agreed on the phone. Add those to AgentBio and they stay with
                 the person they are for.
               </p>
             </header>
 
-            <dl className="max-w-3xl mx-auto divide-y divide-glass-border">
+            <dl className="max-w-3xl mx-auto divide-y divide-gray-200">
               {[
                 {
                   term: 'On the lead, client or deal',
@@ -285,22 +269,22 @@ export default function CalendarBooking() {
                 },
               ].map(({ term, detail }) => (
                 <div key={term} className="py-5 sm:grid sm:grid-cols-[14rem_1fr] sm:gap-8">
-                  <dt className="text-lg font-light text-foreground">{term}</dt>
-                  <dd className="glass-body leading-relaxed">{detail}</dd>
+                  <dt className="text-lg text-foreground">{term}</dt>
+                  <dd className="leading-relaxed">{detail}</dd>
                 </div>
               ))}
             </dl>
-            <p className="max-w-3xl mx-auto mt-4 glass-body leading-relaxed">
+            <p className="max-w-3xl mx-auto mt-4 leading-relaxed">
               Calendly bookings are kept in Calendly and saved here as leads. They are not added to
               this list for you.
             </p>
           </div>
         </section>
 
-        {/* An entire "What Agents Say About Automated Booking" section stood here:
-            two testimonials attributed to "Jessica T., Luxury Agent, Scottsdale AZ"
-            and "Marcus L., Team Leader, Denver CO", quoting "2-3 hours per week
-            playing phone tag" and "2-3 appointments already scheduled".
+        {/* An entire"What Agents Say About Automated Booking" section stood here:
+            two testimonials attributed to"Jessica T., Luxury Agent, Scottsdale AZ"
+            and"Marcus L., Team Leader, Denver CO", quoting"2-3 hours per week
+            playing phone tag" and"2-3 appointments already scheduled".
 
             Neither agent exists. US-159 swept the site for exactly this and
             missed it, because its guard matched an em-dash attribution
@@ -315,19 +299,19 @@ export default function CalendarBooking() {
         {/* CTA */}
         <section className="py-20 bg-background">
           <div className="container mx-auto px-4 text-center">
-            <h2 className="text-4xl md:text-5xl font-light tracking-tight mb-4">
-              <span className="glass-heading">Stop Playing Phone Tag: Start Booking Showings</span>
+            <h2 className="text-4xl md:text-5xl font-black mb-4">
+              Stop Playing Phone Tag: Start Booking Showings
             </h2>
-            <p className="text-xl mb-8 glass-body max-w-2xl mx-auto">
+            <p className="text-xl mb-8 max-w-2xl mx-auto">
               Let buyers book a showing from the listing they are looking at
             </p>
             <Link
               to="/auth/register"
-              className="inline-flex items-center gap-2 px-8 py-4 bg-glass-background backdrop-blur-md border border-glass-border rounded-xl font-light tracking-tight transition-all hover:border-[#80d0c7] hover:shadow-lg hover:shadow-[#80d0c7]/20"
+              className="inline-flex items-center gap-2 px-8 py-4 bg-brand-600 text-white font-bold rounded-lg hover:bg-brand-700 transition-colors"
             >
-              <span className="glass-accent">Add Your Calendly Free</span>
+              Add Your Calendly Free
             </Link>
-            <p className="text-sm text-muted-foreground font-light mt-4">
+            <p className="text-sm text-muted-foreground mt-4">
               No credit card required • Works with your existing Calendly account
             </p>
           </div>
@@ -349,13 +333,13 @@ function StepCard({
   description: string;
 }) {
   return (
-    <div className="flex items-start gap-6 p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
-      <div className="flex-shrink-0 w-12 h-12 rounded-full bg-[#0f766e] flex items-center justify-center text-white text-xl font-light">
+    <div className="flex items-start gap-6 p-6 rounded-xl bg-gray-50">
+      <div className="flex-shrink-0 w-12 h-12 rounded-full bg-brand-600 flex items-center justify-center text-white text-xl">
         {number}
       </div>
       <div>
-        <h3 className="text-xl font-light tracking-tight text-foreground mb-2">{title}</h3>
-        <p className="glass-body leading-relaxed">{description}</p>
+        <h3 className="text-xl mb-2">{title}</h3>
+        <p className="leading-relaxed">{description}</p>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import { Helmet } from 'react-helmet-async';
 import { X_HANDLE } from '@/config/social-profiles';
-import { DEFAULT_SOCIAL_IMAGE, isDefaultSocialImage } from '@/config/og-image';
+import { isOwnSocialImage, socialImageFor } from '@/config/og-image';
 import { getBaseUrl, SEO_CONFIG } from '@/config/seo.config';
 import { buildStructuredData } from '@/lib/structured-data-graph';
 
@@ -18,6 +18,8 @@ interface SEOHeadProps {
   siteName?: string;
   locale?: string;
   twitterHandle?: string;
+  /** The browser bar. An agent's page on an older theme keeps its blue (US-161). */
+  themeColor?: string;
   noindex?: boolean;
   nofollow?: boolean;
   // AI Search Optimization props
@@ -63,6 +65,7 @@ export const SEOHead = ({
   // twitter:site and twitter:creator named a stranger on every page that
   // did not pass one (US-178).
   twitterHandle = X_HANDLE,
+  themeColor = SEO_CONFIG.themeColor,
   noindex = false,
   nofollow = false,
   // AI Search Optimization
@@ -83,9 +86,10 @@ export const SEOHead = ({
   // (US-172).
   const origin = getBaseUrl();
 
-  // Default OG image if not provided
-  const defaultOgImage = `${origin}/Cover.png`;
-  const imageUrl = ogImage || defaultOgImage;
+  // The page's own picture unless the caller gives one (an agent's page does).
+  const ownImage = socialImageFor(canonicalUrl, title);
+  const imageUrl = ogImage || `${origin}${ownImage.path}`;
+  const imageAlt = isOwnSocialImage(imageUrl) ? ownImage.alt : fullTitle;
 
   // Generate robots meta tag
   const robotsContent = [noindex ? 'noindex' : 'index', nofollow ? 'nofollow' : 'follow'].join(
@@ -136,16 +140,13 @@ export const SEOHead = ({
       {/* Width and height only for the image whose size is known. A caller's
           own image is one this code has never seen, and a wrong number breaks
           the card the tag exists to build (US-174). */}
-      {isDefaultSocialImage(imageUrl) && (
-        <meta property="og:image:width" content={String(DEFAULT_SOCIAL_IMAGE.width)} />
+      {isOwnSocialImage(imageUrl) && (
+        <meta property="og:image:width" content={String(ownImage.width)} />
       )}
-      {isDefaultSocialImage(imageUrl) && (
-        <meta property="og:image:height" content={String(DEFAULT_SOCIAL_IMAGE.height)} />
+      {isOwnSocialImage(imageUrl) && (
+        <meta property="og:image:height" content={String(ownImage.height)} />
       )}
-      <meta
-        property="og:image:alt"
-        content={isDefaultSocialImage(imageUrl) ? DEFAULT_SOCIAL_IMAGE.alt : fullTitle}
-      />
+      <meta property="og:image:alt" content={imageAlt} />
       {canonicalUrl && <meta property="og:url" content={canonicalUrl} />}
       <meta property="og:locale" content={locale} />
 
@@ -165,10 +166,10 @@ export const SEOHead = ({
       <meta name="twitter:title" content={fullTitle} />
       <meta name="twitter:description" content={metaDescription} />
       <meta name="twitter:image" content={imageUrl} />
-      <meta name="twitter:image:alt" content={fullTitle} />
+      <meta name="twitter:image:alt" content={imageAlt} />
 
       {/* Additional SEO Tags */}
-      <meta name="theme-color" content={SEO_CONFIG.themeColor} />
+      <meta name="theme-color" content={themeColor} />
       <meta name="apple-mobile-web-app-capable" content="yes" />
       <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
@@ -178,10 +179,6 @@ export const SEOHead = ({
 
       {/* Performance and Core Web Vitals Optimization */}
       <meta httpEquiv="x-dns-prefetch-control" content="on" />
-
-      {/* Preconnect for performance */}
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
 
       {/* Structured Data (combines page schema with speakable if provided) */}
       {combinedSchema && (

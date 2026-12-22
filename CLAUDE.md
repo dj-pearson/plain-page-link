@@ -57,7 +57,7 @@ AgentBio Intelligence is an AI-powered real estate platform that transforms agen
   - CSS Variables for theming
   - Radix UI components (accessible, unstyled primitives)
 - **UI Components**: Custom component library built on Radix UI
-- **3D Graphics**: Three.js + React Three Fiber (for hero sections)
+- **3D Graphics**: Three.js + React Three Fiber (only the 3D themes an agent can choose)
 - **Forms**: React Hook Form + Zod validation
 - **Animations**: Framer Motion
 
@@ -418,6 +418,13 @@ import { cn } from '@/lib/utils';
   variant === "primary" && "primary-classes"
 )} />
 ```
+
+**The look is Street Sign (US-161):** green `brand-*`, ink, white and Overpass, no
+gradients. Read `docs/design/STREET_SIGN.md` before styling anything. Components
+an agent's public page uses must keep the ordinary names (`blue-600`, not
+`brand-600`): `styles/classic-look.css` turns those back to the old colours for
+every agent whose theme is not `street-sign`, and that file is frozen.
+`npm run check:look` fails CI on either mistake.
 
 **CSS Variables:**
 ```css

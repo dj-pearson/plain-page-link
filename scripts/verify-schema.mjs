@@ -7437,6 +7437,20 @@ check('US-743: an enquiry linked to the wrong client can be unlinked', () => {
   return out;
 });
 
+check('US-161: a new agent starts on Street Sign, and an existing theme is not rewritten', () => {
+  const out = [];
+  const [before, after] = ['161a1610-0000-4000-8000-000000000001', '161a1610-0000-4000-8000-000000000002'];
+  const rows = q(`BEGIN;
+    ALTER TABLE public.profiles ALTER COLUMN theme SET DEFAULT 'default';
+    INSERT INTO auth.users (id, email) VALUES ('${before}', 'before161@example.test');
+    ${readFileSync('supabase/migrations/20261224000161_new_agents_start_with_street_sign.sql', 'utf8')}
+    INSERT INTO auth.users (id, email) VALUES ('${after}', 'after161@example.test');
+    SELECT 'r:' || theme FROM public.profiles WHERE id IN ('${before}', '${after}') ORDER BY id;
+    ROLLBACK;`).filter((r) => r.startsWith('r:'));
+  if (rows.join() !== 'r:default,r:street-sign') out.push(`got ${rows.join()}`);
+  return out;
+});
+
 // US-124: nothing read the feature flags, so the table went with their panel.
 check('The feature flags table is gone', () =>
   q("SELECT 'public.feature_flags still exists' WHERE to_regclass('public.feature_flags') IS NOT NULL;")

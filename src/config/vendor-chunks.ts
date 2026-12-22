@@ -80,12 +80,9 @@ export const VENDOR_CHUNKS: readonly (readonly [string, readonly string[]])[] = 
   ['three-vendor', ['three', '@react-three/fiber', '@react-three/drei']],
   // Charts - dashboard only
   ['charts-vendor', ['recharts']],
-  // Animation libraries, in two chunks (US-244). They were one
-  // animation-vendor chunk, so the public profile — which uses framer-motion
-  // and nothing else — downloaded GSAP too (67 KB gzip together). GSAP is
-  // used by the landing hero alone.
+  // Its own chunk (US-244): the public profile uses it. GSAP shared the chunk
+  // once, and left with the landing page's animated opening (US-161).
   ['motion-vendor', ['framer-motion']],
-  ['gsap-vendor', ['gsap', '@gsap/react']],
   // Markdown rendering - blog only
   ['markdown-vendor', ['react-markdown']],
   // Form handling

@@ -128,7 +128,7 @@ export default function Blog() {
 
         <main id="main-content" tabIndex={-1}>
           {/* Page Title Section */}
-          <div className="bg-gradient-to-br from-blue-50 to-purple-50 border-b">
+          <div className="bg-brand-50 border-b">
             <div className="container mx-auto px-4 py-12">
               <div className="max-w-3xl">
                 {/* Breadcrumbs */}

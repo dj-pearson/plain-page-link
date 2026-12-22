@@ -236,7 +236,7 @@ export function DealForm({ defaults, isEditing, renderClient, onSubmit, onCancel
                   <input
                     type="radio"
                     value={s}
-                    className="h-5 w-5 accent-blue-600"
+                    className="h-5 w-5 accent-brand-600"
                     {...register('side', {
                       onChange: () => setValue('stage', DEAL_STAGES[getValues('side')][0].value),
                     })}

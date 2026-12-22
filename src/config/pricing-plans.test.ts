@@ -17,7 +17,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   PRICING_PLANS,
-  firstUnlimitedListingsPlan,
   listingAllowanceSummary,
   linkAllowanceSummary,
   type PricingTier,
@@ -144,14 +143,13 @@ describe('listing allowance copy (US-355)', () => {
     expect(listingAllowanceSummary([plan('free', 0, 3), plan('pro', 49, 25)])).toBe(
       '3 listings on Free and 25 on Pro'
     );
-    expect(firstUnlimitedListingsPlan([plan('free', 0, 3)])).toBeUndefined();
   });
 
   it('matches the real plans: Professional is capped, Team is the first unlimited plan', () => {
     const professional = PRICING_PLANS.find((p) => p.id === 'professional');
     expect(professional?.limits.listings).toBeGreaterThan(0);
     expect(listingAllowanceSummary()).toContain(`${professional?.limits.listings} on Professional`);
-    expect(firstUnlimitedListingsPlan()?.id).toBe('team');
+    expect(listingAllowanceSummary()).toContain('unlimited from Team');
   });
 });
 

@@ -98,8 +98,8 @@ export const SSOCallback = () => {
       <div className="w-full max-w-md text-center">
         {status === 'processing' && (
           <div className="space-y-4">
-            <div className="mx-auto w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center">
-              <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+            <div className="mx-auto w-16 h-16 bg-brand-100 rounded-full flex items-center justify-center">
+              <Loader2 className="w-8 h-8 text-brand-600 animate-spin" />
             </div>
             <h2 className="text-xl font-semibold text-gray-900">Completing Sign In</h2>
             <p className="text-gray-600">Please wait while we verify your identity...</p>

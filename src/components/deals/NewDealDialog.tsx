@@ -36,7 +36,7 @@ import { ClientPicker } from './ClientPicker';
 import { DealForm, blankValues, toDealInput, type DealFormValues } from './DealForm';
 
 const NEW_CLIENT = 'new';
-const linkClass = 'font-medium text-blue-700 underline';
+const linkClass = 'font-medium text-brand-700 underline';
 
 interface NewDealDialogProps {
   defaultSide: DealSide;
@@ -308,7 +308,7 @@ function ChoiceRow({
         name="deal-match"
         checked={checked}
         onChange={onChange}
-        className="h-5 w-5 shrink-0 accent-blue-600"
+        className="h-5 w-5 shrink-0 accent-brand-600"
       />
       <span className="min-w-0 break-words">{children}</span>
     </label>

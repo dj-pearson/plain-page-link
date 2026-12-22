@@ -2,11 +2,11 @@ import * as React from 'react';
 import { getBaseUrl, getCanonicalUrl } from '@/config/seo.config';
 import { websiteId } from '@/config/site-entities';
 import { Link } from 'react-router-dom';
-import { BarChart3, Eye, MousePointer, TrendingUp, Share2, Check } from 'lucide-react';
+import { Eye, MousePointer, TrendingUp, Share2, Check } from 'lucide-react';
 import { SEOHead } from '@/components/SEOHead';
 import { PublicHeader } from '@/components/layout/PublicHeader';
 import { PublicFooter } from '@/components/layout/PublicFooter';
-import { HeroSectionLazy } from '@/components/hero';
+import { HeroSection } from '@/components/hero/HeroSection';
 import { generateFAQSchema, generateCombinedSchema, FEATURE_FAQS } from '@/lib/faq-schema';
 
 export default function Analytics() {
@@ -59,7 +59,7 @@ export default function Analytics() {
         canonicalUrl={canonicalUrl}
         schema={schema}
         aiSearchOptimized={true}
-        speakableSelectors={['h1', 'h2', '.glass-body']}
+        speakableSelectors={['h1', 'h2', '.']}
         citationTitle="Real Estate Analytics & Insights"
         citationAuthor="AgentBio"
       />
@@ -67,10 +67,10 @@ export default function Analytics() {
         <PublicHeader />
 
         {/* Direct Answer */}
-        <section className="py-8 bg-background/95 border-b border-glass-border">
+        <section className="py-8 bg-background/95 border-b border-gray-200">
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto">
-              <p className="text-base md:text-lg glass-body leading-relaxed">
+              <p className="text-base md:text-lg leading-relaxed">
                 <strong>
                   AgentBio&apos;s real estate analytics give agents data-driven insights
                 </strong>{' '}
@@ -85,7 +85,7 @@ export default function Analytics() {
         </section>
 
         {/* Hero */}
-        <HeroSectionLazy
+        <HeroSection
           title="Real Estate Analytics & Insights"
           subtitle="Know What's Working—Double Down on What Converts"
           description="Stop guessing. Track exactly which listings generate interest, where your best leads come from, and what content drives conversions."
@@ -97,64 +97,55 @@ export default function Analytics() {
             text: 'See What You Can Track',
             href: '#metrics',
           }}
-          badge={{
-            icon: <BarChart3 className="h-4 w-4" aria-hidden="true" />,
-            text: 'Views, Taps & Lead Sources',
-          }}
-          showStats={false}
         />
 
         {/* Why Analytics Matter */}
         <section className="py-20 bg-background/50">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">Why Real Estate Agents Need Analytics</span>
+            <header className="mx-auto max-w-4xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                Why Real Estate Agents Need Analytics
               </h2>
             </header>
 
             <div className="max-w-4xl mx-auto">
               <div className="grid md:grid-cols-2 gap-8">
-                <div className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
-                  <h3 className="text-xl font-light text-foreground mb-3">
-                    Know Your Hot Listings
-                  </h3>
-                  <p className="glass-body mb-4">
+                <div className="p-6 rounded-xl bg-gray-50">
+                  <h3 className="text-xl text-foreground mb-3">Know Your Hot Listings</h3>
+                  <p className="mb-4">
                     See how many views and distinct visitors each listing had in the last 30 days.
                     Promote the ones people are looking at.
                   </p>
-                  <p className="text-sm text-[#0f766e]">
+                  <p className="text-sm text-brand-600">
                     → Optimize your Instagram content strategy
                   </p>
                 </div>
 
-                <div className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
-                  <h3 className="text-xl font-light text-foreground mb-3">Track Lead Sources</h3>
-                  <p className="glass-body mb-4">
+                <div className="p-6 rounded-xl bg-gray-50">
+                  <h3 className="text-xl text-foreground mb-3">Track Lead Sources</h3>
+                  <p className="mb-4">
                     Know whether a lead came from a tagged campaign, another website or a direct
                     visit. Spend more time on channels that actually convert.
                   </p>
-                  <p className="text-sm text-[#0f766e]">→ Focus your marketing where it works</p>
+                  <p className="text-sm text-brand-600">→ Focus your marketing where it works</p>
                 </div>
 
-                <div className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
-                  <h3 className="text-xl font-light text-foreground mb-3">
-                    See Which Sources Convert
-                  </h3>
-                  <p className="glass-body mb-4">
+                <div className="p-6 rounded-xl bg-gray-50">
+                  <h3 className="text-xl text-foreground mb-3">See Which Sources Convert</h3>
+                  <p className="mb-4">
                     For each campaign source, compare page views, lead form opens and leads. Find
                     the channel that sends visitors who get in touch.
                   </p>
-                  <p className="text-sm text-[#0f766e]">→ Optimize your bio page layout</p>
+                  <p className="text-sm text-brand-600">→ Optimize your bio page layout</p>
                 </div>
 
-                <div className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
-                  <h3 className="text-xl font-light text-foreground mb-3">Measure ROI</h3>
-                  <p className="glass-body mb-4">
+                <div className="p-6 rounded-xl bg-gray-50">
+                  <h3 className="text-xl text-foreground mb-3">Measure ROI</h3>
+                  <p className="mb-4">
                     Track the share of visitors who become leads over 7, 30 or 90 days, and export
                     the numbers to show what your marketing is producing.
                   </p>
-                  <p className="text-sm text-[#0f766e]">→ Justify your marketing spend</p>
+                  <p className="text-sm text-brand-600">→ Justify your marketing spend</p>
                 </div>
               </div>
             </div>
@@ -164,11 +155,11 @@ export default function Analytics() {
         {/* Metrics You Can Track */}
         <section className="py-20 bg-background" id="metrics">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">Real Estate Metrics That Matter</span>
+            <header className="mx-auto max-w-5xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">
+                Real Estate Metrics That Matter
               </h2>
-              <p className="text-xl glass-body max-w-3xl mx-auto">
+              <p className="text-xl max-w-3xl">
                 Track the data that actually drives your business forward
               </p>
             </header>
@@ -227,19 +218,17 @@ export default function Analytics() {
           </div>
         </section>
 
-        {/* A "Real-Time Analytics Dashboard" section stood here with a "Live
-            Activity Feed" of invented events, and a "How Agents Use Analytics"
-            section quoting "Maria Lopez, Luxury Agent, Miami FL" and "David Kim,
+        {/* A"Real-Time Analytics Dashboard" section stood here with a"Live
+            Activity Feed" of invented events, and a"How Agents Use Analytics"
+            section quoting"Maria Lopez, Luxury Agent, Miami FL" and"David Kim,
             Team Leader, Los Angeles CA". There is no live feed, and neither
             agent exists. Removed in US-332. */}
 
         {/* Export & Reporting */}
         <section className="py-20 bg-background/50">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">Export & Reporting</span>
-              </h2>
+            <header className="mx-auto max-w-4xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">Export & Reporting</h2>
             </header>
 
             <div className="max-w-4xl mx-auto">
@@ -261,12 +250,9 @@ export default function Analytics() {
                       "A daily or weekly email with your new leads, tasks that are due and clients' key dates",
                   },
                 ].map((item, i) => (
-                  <div
-                    key={i}
-                    className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border text-center"
-                  >
-                    <h3 className="text-lg font-light text-foreground mb-2">{item.title}</h3>
-                    <p className="text-sm glass-body text-muted-foreground">{item.description}</p>
+                  <div key={i} className="p-6 rounded-xl bg-gray-50 text-center">
+                    <h3 className="text-lg text-foreground mb-2">{item.title}</h3>
+                    <p className="text-sm text-muted-foreground">{item.description}</p>
                   </div>
                 ))}
               </div>
@@ -277,11 +263,9 @@ export default function Analytics() {
         {/* FAQ Section - Optimized for AI Search */}
         <section className="py-20 bg-background" id="faq">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-                <span className="glass-heading">Frequently Asked Questions</span>
-              </h2>
-              <p className="text-xl glass-body max-w-3xl mx-auto">
+            <header className="mx-auto max-w-3xl mb-10">
+              <h2 className="text-4xl md:text-5xl font-black mb-4">Frequently Asked Questions</h2>
+              <p className="text-xl max-w-3xl">
                 Common questions about AgentBio&apos;s analytics features
               </p>
             </header>
@@ -297,20 +281,20 @@ export default function Analytics() {
         {/* CTA */}
         <section className="py-20 bg-background/50">
           <div className="container mx-auto px-4 text-center">
-            <h2 className="text-4xl md:text-5xl font-light tracking-tight mb-4">
-              <span className="glass-heading">Start Making Data-Driven Decisions</span>
+            <h2 className="text-4xl md:text-5xl font-black mb-4">
+              Start Making Data-Driven Decisions
             </h2>
-            <p className="text-xl mb-8 glass-body max-w-2xl mx-auto">
+            <p className="text-xl mb-8 max-w-2xl mx-auto">
               Track what matters, optimize what works, and grow your real estate business with
               confidence
             </p>
             <Link
               to="/auth/register"
-              className="inline-flex items-center gap-2 px-8 py-4 bg-glass-background backdrop-blur-md border border-glass-border rounded-xl font-light tracking-tight transition-all hover:border-[#80d0c7] hover:shadow-lg hover:shadow-[#80d0c7]/20"
+              className="inline-flex items-center gap-2 px-8 py-4 bg-brand-600 text-white font-bold rounded-lg hover:bg-brand-700 transition-colors"
             >
-              <span className="glass-accent">Start Tracking Free</span>
+              Start Tracking Free
             </Link>
-            <p className="text-sm text-muted-foreground font-light mt-4">
+            <p className="text-sm text-muted-foreground mt-4">
               No credit card required • CSV and PDF export
             </p>
           </div>
@@ -336,34 +320,32 @@ function MetricCard({
   insight: string;
 }) {
   return (
-    <div className="p-8 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
+    <div className="p-8 rounded-xl bg-gray-50">
       <div className="flex items-start gap-6 mb-6">
-        <div className="flex-shrink-0 p-4 rounded-lg bg-gradient-to-br from-[#80d0c7]/10 to-[#a1c4fd]/10 text-[#0f766e]">
+        <div className="flex-shrink-0 p-4 rounded-lg bg-brand-50 text-brand-600">
           {React.cloneElement(icon as React.ReactElement, { className: 'h-8 w-8' })}
         </div>
         <div>
-          <h3 className="text-2xl font-light tracking-tight text-foreground mb-2">{title}</h3>
-          <p className="glass-body text-muted-foreground">{description}</p>
+          <h3 className="text-2xl font-bold mb-2">{title}</h3>
+          <p className="text-muted-foreground">{description}</p>
         </div>
       </div>
 
       <div className="mb-6">
-        <h4 className="text-sm font-light text-foreground mb-3 uppercase tracking-wide">
-          Metrics Tracked:
-        </h4>
+        <h4 className="text-sm text-foreground mb-3">Metrics Tracked:</h4>
         <ul className="space-y-2">
           {metrics.map((metric, i) => (
             <li key={i} className="flex items-start gap-2">
-              <Check className="h-4 w-4 text-[#0f766e] flex-shrink-0 mt-0.5" />
-              <span className="text-sm glass-body">{metric}</span>
+              <Check className="h-4 w-4 text-brand-600 flex-shrink-0 mt-0.5" />
+              <span className="text-sm">{metric}</span>
             </li>
           ))}
         </ul>
       </div>
 
-      <div className="p-4 bg-gradient-to-br from-[#80d0c7]/5 to-[#a1c4fd]/5 rounded-lg border border-[#80d0c7]/20">
-        <p className="text-sm font-light text-foreground mb-1">💡 Insight:</p>
-        <p className="text-sm glass-body text-muted-foreground">{insight}</p>
+      <div className="p-4 bg-brand-50 rounded-lg border border-brand-100">
+        <p className="text-sm text-foreground mb-1">💡 Insight:</p>
+        <p className="text-sm text-muted-foreground">{insight}</p>
       </div>
     </div>
   );
@@ -374,16 +356,16 @@ function FAQCard({ question, answer }: { question: string; answer: string }) {
 
   return (
     <div
-      className="p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border cursor-pointer transition-all hover:border-[#80d0c7]/50"
+      className="p-6 rounded-xl bg-gray-50 cursor-pointer transition-all hover:border-brand-300"
       onClick={() => setIsOpen(!isOpen)}
       itemScope
       itemType="https://schema.org/Question"
     >
       <div className="flex items-center justify-between">
-        <h3 className="text-lg font-light tracking-tight text-foreground pr-4" itemProp="name">
+        <h3 className="text-lg pr-4" itemProp="name">
           {question}
         </h3>
-        <span className={`text-[#0f766e] transition-transform ${isOpen ? 'rotate-180' : ''}`}>
+        <span className={`text-brand-600 transition-transform ${isOpen ? 'rotate-180' : ''}`}>
           <svg
             xmlns="http://www.w3.org/2000/svg"
             width="20"
@@ -405,13 +387,13 @@ function FAQCard({ question, answer }: { question: string; answer: string }) {
           asserted answers that were on no page — and the itemProp="text"
           microdata below described an element that did not exist (US-185). */}
       <div
-        className="mt-4 pt-4 border-t border-glass-border/50"
+        className="mt-4 pt-4 border-t border-gray-200"
         hidden={!isOpen}
         itemScope
         itemType="https://schema.org/Answer"
         itemProp="acceptedAnswer"
       >
-        <p className="glass-body leading-relaxed" itemProp="text">
+        <p className="leading-relaxed" itemProp="text">
           {answer}
         </p>
       </div>

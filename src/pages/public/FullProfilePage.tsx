@@ -23,7 +23,7 @@ import { usePublicProfile } from '@/hooks/usePublicProfile';
 import { useProfileShowsBranding } from '@/hooks/useProfileShowsBranding';
 import { useProfileCustomCss } from '@/hooks/useProfileCustomCss';
 import { SEOHead } from '@/components/SEOHead';
-import { PROFILE_MAIN_STYLE, useProfileTheme } from '@/hooks/useProfileTheme';
+import { PROFILE_MAIN_STYLE, profileThemeColor, useProfileTheme } from '@/hooks/useProfileTheme';
 import {
   selectAvailableListings,
   reachableListingHref,
@@ -134,7 +134,7 @@ export default function FullProfilePage() {
   // The agent's custom CSS, sanitised and scoped (US-514); '' for none.
   const customCss = useProfileCustomCss(data?.profile?.id);
 
-  const activeTheme = useProfileTheme(data?.profile?.theme);
+  const activeTheme = useProfileTheme(data?.profile?.theme, isLoading || !!data);
 
   // Preload the one image that is the page's LCP candidate: the carousel's
   // first slide.
@@ -440,6 +440,7 @@ export default function FullProfilePage() {
         title={seoTitle}
         description={seoDescription}
         ogImage={profile.og_image || profile.avatar_url || undefined}
+        themeColor={profileThemeColor(profile.theme)}
         canonicalUrl={currentUrl}
         noindex={isPreview}
         keywords={

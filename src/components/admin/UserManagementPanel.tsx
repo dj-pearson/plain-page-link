@@ -367,7 +367,7 @@ export const UserManagementPanel = () => {
             <CardTitle className="text-sm">Active (7d)</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-blue-600">{stats.active7d}</div>
+            <div className="text-3xl font-bold text-brand-600">{stats.active7d}</div>
           </CardContent>
         </Card>
 
@@ -376,7 +376,7 @@ export const UserManagementPanel = () => {
             <CardTitle className="text-sm">Admins</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-teal-700">{stats.admins}</div>
+            <div className="text-3xl font-bold text-brand-700">{stats.admins}</div>
           </CardContent>
         </Card>
 

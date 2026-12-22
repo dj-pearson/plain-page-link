@@ -112,7 +112,7 @@ export function SocialShare({
       {/* Quick Actions */}
       <Card className="p-6">
         <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-          <Share2 className="h-5 w-5 text-teal-700" />
+          <Share2 className="h-5 w-5 text-brand-700" />
           Share This Listing
         </h3>
 
@@ -142,7 +142,7 @@ export function SocialShare({
           <Button
             onClick={() => handleShare('facebook')}
             variant="outline"
-            className="justify-start gap-2 text-blue-600 hover:text-blue-700"
+            className="justify-start gap-2 text-brand-600 hover:text-brand-700"
           >
             <Facebook className="h-4 w-4" />
             Share on Facebook
@@ -151,7 +151,7 @@ export function SocialShare({
           <Button
             onClick={() => handleShare('linkedin')}
             variant="outline"
-            className="justify-start gap-2 text-blue-700 hover:text-blue-800"
+            className="justify-start gap-2 text-brand-700 hover:text-brand-800"
           >
             <Linkedin className="h-4 w-4" />
             Share on LinkedIn
@@ -160,7 +160,7 @@ export function SocialShare({
           <Button
             onClick={() => handleShare('twitter')}
             variant="outline"
-            className="justify-start gap-2 text-sky-500 hover:text-sky-600"
+            className="justify-start gap-2 text-brand-500 hover:text-brand-600"
           >
             <Twitter className="h-4 w-4" />
             Share on Twitter
@@ -180,7 +180,7 @@ export function SocialShare({
           <div className="border rounded-lg p-4 bg-gray-50">
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2 font-medium">
-                <Facebook className="h-4 w-4 text-blue-600" />
+                <Facebook className="h-4 w-4 text-brand-600" />
                 Facebook
               </div>
               <Button
@@ -233,7 +233,7 @@ export function SocialShare({
           <div className="border rounded-lg p-4 bg-gray-50">
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2 font-medium">
-                <Linkedin className="h-4 w-4 text-blue-700" />
+                <Linkedin className="h-4 w-4 text-brand-700" />
                 LinkedIn
               </div>
               <Button
@@ -276,14 +276,14 @@ export function SocialShare({
       </Card>
 
       {/* Viral Referral CTA */}
-      <Card className="p-6 bg-gradient-to-br from-teal-50 to-teal-50 border-teal-200">
+      <Card className="p-6 bg-brand-50 border-brand-200">
         <h3 className="text-lg font-semibold mb-2">Love this tool? Share it!</h3>
         <p className="text-sm text-gray-700 mb-4">
           Share the AI Listing Description Generator with 3 colleagues and get our <strong>Premium Real Estate Photography Checklist</strong> (worth $97) for free!
         </p>
         <Button
           onClick={() => handleCopyPost('email')}
-          className="w-full bg-gradient-to-r from-teal-600 to-teal-600 hover:from-teal-700 hover:to-teal-700"
+          className="w-full bg-brand-600 hover:bg-brand-700"
         >
           Share with Colleagues
         </Button>

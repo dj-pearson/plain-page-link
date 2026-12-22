@@ -54,7 +54,7 @@ export function NewHomeAddress({
           type="checkbox"
           checked={saves}
           onChange={(e) => onSavesChange(e.target.checked)}
-          className="h-5 w-5 shrink-0 accent-blue-600"
+          className="h-5 w-5 shrink-0 accent-brand-600"
         />
         <span>
           This is {clientName}&apos;s new home: save it as their address

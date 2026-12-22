@@ -310,9 +310,9 @@ export function SampleDataManager() {
       </CardHeader>
       <CardContent className="space-y-6">
         {/* Quick Action - Add to Self */}
-        <div className="rounded-lg border border-blue-200 bg-blue-50 p-4">
-          <h3 className="font-semibold text-blue-900 mb-2">Quick Action</h3>
-          <p className="text-sm text-blue-700 mb-4">
+        <div className="rounded-lg border border-brand-200 bg-brand-50 p-4">
+          <h3 className="font-semibold text-brand-900 mb-2">Quick Action</h3>
+          <p className="text-sm text-brand-700 mb-4">
             Add sample data to your own account for testing
           </p>
           <Button

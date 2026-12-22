@@ -74,7 +74,7 @@ function paragraphs(text: string): string {
 }
 
 function link(href: string, label: string): string {
-  return `<p><a href="${href}" style="display:inline-block;background:#6d28d9;color:#ffffff;padding:12px 24px;border-radius:12px;text-decoration:none;font-weight:600;">${label}</a></p>`;
+  return `<p><a href="${href}" style="display:inline-block;background:#0b5a3c;color:#ffffff;padding:12px 24px;border-radius:12px;text-decoration:none;font-weight:600;">${label}</a></p>`;
 }
 
 /**

@@ -45,8 +45,6 @@ function sinceISO(period: Period): string | null {
   return new Date(Date.now() - ms).toISOString();
 }
 
-const STAGE_COLORS = ['#6366f1', '#7c3aed', '#9333ea', '#a855f7', '#22c55e'];
-
 export function ConversionFunnel() {
   const { user } = useAuthStore();
   const [period, setPeriod] = useState<Period>('30d');
@@ -159,11 +157,10 @@ export function ConversionFunnel() {
                   </div>
                   <div className="flex-1">
                     <div
-                      className="flex h-9 items-center rounded-md px-3 text-sm font-semibold text-white transition-all"
+                      className="flex h-9 items-center rounded-md bg-brand-600 px-3 text-sm font-semibold text-white transition-all"
                       style={{
                         width: `${widthPct}%`,
                         minWidth: '3rem',
-                        backgroundColor: STAGE_COLORS[i],
                       }}
                     >
                       {stage.value.toLocaleString()}

@@ -196,7 +196,7 @@ export function InsightsWidget({
       case 'warning':
         return <AlertCircle className="w-5 h-5 text-orange-600" />;
       case 'tip':
-        return <Lightbulb className="w-5 h-5 text-blue-600" />;
+        return <Lightbulb className="w-5 h-5 text-brand-600" />;
     }
   };
 
@@ -207,7 +207,7 @@ export function InsightsWidget({
       case 'warning':
         return 'bg-orange-50 border-orange-200';
       case 'tip':
-        return 'bg-blue-50 border-blue-200';
+        return 'bg-brand-50 border-brand-200';
     }
   };
 
@@ -231,7 +231,7 @@ export function InsightsWidget({
                   {insight.action && (
                     <Link
                       to={insight.action.href}
-                      className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-700"
+                      className="inline-flex items-center gap-1 text-sm font-medium text-brand-600 hover:text-brand-700"
                     >
                       {insight.action.label}
                       <ArrowRight className="w-4 h-4" />

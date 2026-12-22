@@ -262,6 +262,11 @@ jobs:
       - name: Check for dead files and dependencies
         run: npm run knip
 
+      # US-161: the old blue-and-purple look, and agents' own pages keeping theirs.
+      # What it does not catch is in docs/design/STREET_SIGN.md.
+      - name: Check the look
+        run: npm run check:look
+
   security:
     name: Security Audit
     runs-on: ubuntu-24.04

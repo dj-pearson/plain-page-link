@@ -17,7 +17,7 @@ export function AgentTestimonials() {
     },
     {
       icon: <Clock className="h-8 w-8" />,
-      title: 'Set Up in Minutes',
+      title: 'Simple Setup',
       description:
         'Import your listings, add your credentials, and publish your professional profile. No technical skills required - just enter your information and go live.',
       highlight: 'Quick Start',
@@ -55,11 +55,9 @@ export function AgentTestimonials() {
   return (
     <section className="py-20 bg-background" id="benefits">
       <div className="container mx-auto px-4">
-        <header className="text-center mb-16">
-          <h2 className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4">
-            <span className="glass-heading">Why Agents Choose AgentBio</span>
-          </h2>
-          <p className="text-xl glass-body max-w-2xl mx-auto">
+        <header className="mx-auto max-w-7xl mb-10">
+          <h2 className="text-4xl md:text-5xl font-black mb-4">Why Agents Choose AgentBio</h2>
+          <p className="text-xl max-w-2xl">
             Everything you need to capture leads and showcase your expertise in one professional
             profile
           </p>
@@ -69,7 +67,7 @@ export function AgentTestimonials() {
           {benefits.map((benefit, index) => (
             <div
               key={index}
-              className="bg-glass-background backdrop-blur-md border border-glass-border rounded-xl p-6 hover:border-primary/50 transition-all group"
+              className="bg-gray-50 rounded-xl p-6 hover:border-primary/50 transition-all group"
             >
               {/* Icon */}
               <div className="text-primary mb-4 group-hover:scale-110 transition-transform">
@@ -91,15 +89,15 @@ export function AgentTestimonials() {
         </div>
 
         {/* Social Proof Stats */}
-        <div className="mt-16 bg-glass-background backdrop-blur-md border border-glass-border rounded-xl p-8 max-w-4xl mx-auto">
+        <div className="mt-16 bg-gray-50 rounded-xl p-8 max-w-4xl mx-auto">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
             <div>
               <div className="text-3xl font-bold text-primary mb-1">Real Estate</div>
               <div className="text-sm text-muted-foreground">Focused Platform</div>
             </div>
             <div>
-              <div className="text-3xl font-bold text-primary mb-1">5 min</div>
-              <div className="text-sm text-muted-foreground">Average Setup Time</div>
+              <div className="text-3xl font-bold text-primary mb-1">5 steps</div>
+              <div className="text-sm text-muted-foreground">Guided Setup</div>
             </div>
             <div>
               <div className="text-3xl font-bold text-primary mb-1">Free</div>

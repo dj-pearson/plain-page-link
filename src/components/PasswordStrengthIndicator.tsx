@@ -37,7 +37,7 @@ export const PasswordStrengthIndicator = ({ password }: PasswordStrengthIndicato
   const getStrengthColor = (str: number): string => {
     if (str <= 2) return 'bg-red-500';
     if (str === 3) return 'bg-yellow-500';
-    if (str === 4) return 'bg-blue-500';
+    if (str === 4) return 'bg-brand-500';
     return 'bg-green-500';
   };
 
@@ -61,12 +61,17 @@ export const PasswordStrengthIndicator = ({ password }: PasswordStrengthIndicato
         ))}
       </div>
       <div className="flex items-center justify-between mt-2">
-        <p className={`text-xs font-medium ${
-          strength <= 2 ? 'text-red-600' :
-          strength === 3 ? 'text-yellow-600' :
-          strength === 4 ? 'text-blue-600' :
-          'text-green-600'
-        }`}>
+        <p
+          className={`text-xs font-medium ${
+            strength <= 2
+              ? 'text-red-600'
+              : strength === 3
+                ? 'text-yellow-600'
+                : strength === 4
+                  ? 'text-brand-600'
+                  : 'text-green-600'
+          }`}
+        >
           {getStrengthLabel(strength)}
         </p>
         <p className="text-xs text-muted-foreground">

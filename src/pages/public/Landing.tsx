@@ -3,13 +3,13 @@ import { getBaseUrl } from '@/config/seo.config';
 import { organizationId, siteWebSite } from '@/config/site-entities';
 import { MARKETING_COPY } from '@/config/marketing-claims';
 import { Link } from 'react-router-dom';
-import { Home, BarChart3, Users, Brain, Target, Zap, Sparkles } from 'lucide-react';
+import { Home, BarChart3, Users, Brain, Target, Zap, Check, X } from 'lucide-react';
 import { SEOHead } from '@/components/SEOHead';
 import { HOMEPAGE_SEO } from '@/config/homepage-seo';
 import { PRICING_PLANS } from '@/config/pricing-plans';
 import { PublicHeader } from '@/components/layout/PublicHeader';
 import { PublicFooter } from '@/components/layout/PublicFooter';
-import { HeroSectionLazy } from '@/components/hero';
+import { HeroSection } from '@/components/hero/HeroSection';
 import { BeforeAfterComparison } from '@/components/landing/BeforeAfterComparison';
 import { DemoProfilesShowcase } from '@/components/landing/DemoProfilesShowcase';
 import { AgentTestimonials } from '@/components/landing/AgentTestimonials';
@@ -180,10 +180,9 @@ export default function Landing() {
         {/* Header */}
         <PublicHeader />
 
-        {/* Hero Section - Lazy loaded with lightweight fallback */}
-        <HeroSectionLazy
+        {/* Opening */}
+        <HeroSection
           title={HOMEPAGE_SEO.h1}
-          titleHighlight={HOMEPAGE_SEO.h1Highlight}
           subtitle={HOMEPAGE_SEO.subtitle}
           description="While your competitors use basic link-in-bio tools, you'll have a complete real estate portfolio with property galleries, lead capture forms, and appointment booking—all optimized to convert social media traffic into closings."
           primaryCta={{
@@ -194,55 +193,39 @@ export default function Landing() {
             text: 'See Live Agent Examples',
             href: '#demo-profiles',
           }}
-          badge={{
-            icon: <Sparkles className="h-4 w-4" aria-hidden="true" />,
-            text: 'Built for Real Estate Agents',
-          }}
-          showStats={false}
         />
 
         {/* Key Benefits Section */}
-        <section
-          className="py-12 bg-glass-background/30 border-y border-glass-border"
-          aria-label="Key benefits"
-        >
+        <section className="bg-gray-50 py-12" aria-label="Key benefits">
           <div className="container mx-auto px-4">
             <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-6xl mx-auto">
               <div className="flex items-start gap-3">
-                <div className="flex-shrink-0 w-6 h-6 rounded-full bg-gradient-to-r from-[#80d0c7] to-[#a1c4fd] flex items-center justify-center text-white text-sm font-light">
-                  ✓
-                </div>
-                <p className="text-sm glass-body leading-relaxed">
+                <Check className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" aria-hidden="true" />
+                <p className="leading-relaxed">
                   Showcase active & sold listings with full photo galleries
                 </p>
               </div>
               <div className="flex items-start gap-3">
-                <div className="flex-shrink-0 w-6 h-6 rounded-full bg-gradient-to-r from-[#80d0c7] to-[#a1c4fd] flex items-center justify-center text-white text-sm font-light">
-                  ✓
-                </div>
-                <p className="text-sm glass-body leading-relaxed">
+                <Check className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" aria-hidden="true" />
+                <p className="leading-relaxed">
                   Capture buyer inquiries & seller leads automatically
                 </p>
               </div>
               <div className="flex items-start gap-3">
-                <div className="flex-shrink-0 w-6 h-6 rounded-full bg-gradient-to-r from-[#80d0c7] to-[#a1c4fd] flex items-center justify-center text-white text-sm font-light">
-                  ✓
-                </div>
-                <p className="text-sm glass-body leading-relaxed">
+                <Check className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" aria-hidden="true" />
+                <p className="leading-relaxed">
                   Schedule showings directly from your Instagram bio
                 </p>
               </div>
               <div className="flex items-start gap-3">
-                <div className="flex-shrink-0 w-6 h-6 rounded-full bg-gradient-to-r from-[#80d0c7] to-[#a1c4fd] flex items-center justify-center text-white text-sm font-light">
-                  ✓
-                </div>
-                <p className="text-sm glass-body leading-relaxed">
+                <Check className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" aria-hidden="true" />
+                <p className="leading-relaxed">
                   Professional agent profile with reviews & credentials
                 </p>
               </div>
             </div>
             <div className="text-center mt-8">
-              <p className="text-sm text-muted-foreground font-light">
+              <p className="text-sm text-muted-foreground">
                 {MARKETING_COPY.joinLine} • No credit card required
               </p>
             </div>
@@ -255,16 +238,11 @@ export default function Landing() {
           aria-labelledby="real-estate-heading"
         >
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2
-                id="real-estate-heading"
-                className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4"
-              >
-                <span className="glass-heading text-4xl md:text-6xl">
-                  Built for Real Estate, Not Generic Links
-                </span>
+            <header className="mx-auto max-w-5xl mb-10">
+              <h2 id="real-estate-heading" className="text-4xl md:text-5xl font-black mb-4">
+                Built for Real Estate, Not Generic Links
               </h2>
-              <p className="text-xl glass-body max-w-2xl mx-auto">
+              <p className="text-xl max-w-2xl">
                 Linktree is made for everyone. AgentBio is made for real estate agents. Here&apos;s
                 what that changes.
               </p>
@@ -275,21 +253,15 @@ export default function Landing() {
 
         {/* The Agent Bio Page That Actually Converts */}
         <section
-          className="py-20 bg-background/50 relative overflow-hidden"
+          className="py-20 bg-gray-50 relative overflow-hidden"
           aria-labelledby="converts-heading"
         >
-          <div className="absolute inset-0 bg-gradient-to-br from-[#80d0c7]/5 via-[#a1c4fd]/5 to-[#c2e9fb]/5" />
           <div className="container mx-auto px-4 relative z-10">
-            <header className="text-center mb-16">
-              <h2
-                id="converts-heading"
-                className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4"
-              >
-                <span className="glass-heading text-4xl md:text-6xl">
-                  The Agent Bio Page That Actually Converts
-                </span>
+            <header className="mx-auto max-w-5xl mb-10">
+              <h2 id="converts-heading" className="text-4xl md:text-5xl font-black mb-4">
+                The Agent Bio Page That Actually Converts
               </h2>
-              <p className="text-xl glass-body max-w-3xl mx-auto">
+              <p className="text-xl max-w-3xl">
                 Stop losing leads to complicated websites. Give your Instagram followers exactly
                 what they need—in seconds.
               </p>
@@ -297,17 +269,17 @@ export default function Landing() {
 
             <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
               <FeatureCard
-                icon={<Home className="h-8 w-8" aria-hidden="true" />}
+                icon={<Home className="h-6 w-6" aria-hidden="true" />}
                 title="Showcase Your Portfolio"
                 description="Display active listings with price, photos, beds/baths. Highlight sold properties as social proof. Link a virtual tour from any listing."
               />
               <FeatureCard
-                icon={<Users className="h-8 w-8" aria-hidden="true" />}
+                icon={<Users className="h-6 w-6" aria-hidden="true" />}
                 title="Capture Qualified Leads"
                 description="Buyer inquiry forms with pre-qualification questions. Home valuation requests with address capture. Seller lead forms with timeline tracking."
               />
               <FeatureCard
-                icon={<BarChart3 className="h-8 w-8" aria-hidden="true" />}
+                icon={<BarChart3 className="h-6 w-6" aria-hidden="true" />}
                 title="Book Appointments Fast"
                 description="Connect your Calendly link and buyers book showings from your page; each booking lands in your leads. One-tap call and text buttons."
               />
@@ -319,73 +291,76 @@ export default function Landing() {
         <section className="py-20 bg-background" aria-labelledby="problem-solution-heading">
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto">
-              <header className="text-center mb-12">
-                <h2
-                  id="problem-solution-heading"
-                  className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4"
-                >
-                  <span className="glass-heading text-4xl md:text-6xl">
-                    Stop Losing Leads to Complicated Websites
-                  </span>
+              <header className="mx-auto max-w-5xl mb-12">
+                <h2 id="problem-solution-heading" className="text-4xl md:text-5xl font-black mb-4">
+                  Stop Losing Leads to Complicated Websites
                 </h2>
               </header>
 
               <div className="grid md:grid-cols-2 gap-12 items-center">
                 {/* Problem */}
                 <div className="space-y-4">
-                  <div className="inline-flex items-center gap-2 px-4 py-2 bg-red-500/10 border border-red-500/20 rounded-full text-sm font-light mb-4">
-                    <span className="text-red-700">The Problem</span>
-                  </div>
-                  <p className="glass-body leading-relaxed mb-6">
+                  <h3 className="text-2xl font-bold">The Problem</h3>
+                  <p className="leading-relaxed mb-6">
                     Referrals and followers arrive on a phone, from a text or a social post. But
                     when you send them to a traditional website:
                   </p>
                   <div className="space-y-3">
                     <div className="flex items-start gap-3">
-                      <span className="text-red-400 flex-shrink-0">❌</span>
-                      <p className="glass-body">They get lost in navigation menus</p>
+                      <X className="mt-0.5 h-5 w-5 shrink-0 text-red-600" aria-hidden="true" />
+                      <p>They get lost in navigation menus</p>
                     </div>
                     <div className="flex items-start gap-3">
-                      <span className="text-red-400 flex-shrink-0">❌</span>
-                      <p className="glass-body">Pages are slow to load on a phone</p>
+                      <X className="mt-0.5 h-5 w-5 shrink-0 text-red-600" aria-hidden="true" />
+                      <p>Pages are slow to load on a phone</p>
                     </div>
                     <div className="flex items-start gap-3">
-                      <span className="text-red-400 flex-shrink-0">❌</span>
-                      <p className="glass-body">They can&apos;t find your contact info</p>
+                      <X className="mt-0.5 h-5 w-5 shrink-0 text-red-600" aria-hidden="true" />
+                      <p>They can&apos;t find your contact info</p>
                     </div>
                     <div className="flex items-start gap-3">
-                      <span className="text-red-400 flex-shrink-0">❌</span>
-                      <p className="glass-body">No easy way to schedule a showing</p>
+                      <X className="mt-0.5 h-5 w-5 shrink-0 text-red-600" aria-hidden="true" />
+                      <p>No easy way to schedule a showing</p>
                     </div>
                   </div>
                 </div>
 
                 {/* Solution */}
                 <div className="space-y-4">
-                  <div className="inline-flex items-center gap-2 px-4 py-2 bg-green-500/10 border border-green-500/20 rounded-full text-sm font-light mb-4">
-                    <span className="text-green-700">The Solution</span>
-                  </div>
-                  <p className="glass-body leading-relaxed mb-6">
+                  <h3 className="text-2xl font-bold">The Solution</h3>
+                  <p className="leading-relaxed mb-6">
                     Your AgentBio page is built for phones first: your best listings front and
                     center, and contact buttons in thumb-reach. Everything a buyer needs to take the
                     next step.
                   </p>
                   <div className="space-y-3">
                     <div className="flex items-start gap-3">
-                      <span className="text-green-700 flex-shrink-0">✓</span>
-                      <p className="glass-body">One lightweight page, built for phones</p>
+                      <Check
+                        className="mt-0.5 h-5 w-5 shrink-0 text-brand-600"
+                        aria-hidden="true"
+                      />
+                      <p>One lightweight page, built for phones</p>
                     </div>
                     <div className="flex items-start gap-3">
-                      <span className="text-green-700 flex-shrink-0">✓</span>
-                      <p className="glass-body">Best listings highlighted at the top</p>
+                      <Check
+                        className="mt-0.5 h-5 w-5 shrink-0 text-brand-600"
+                        aria-hidden="true"
+                      />
+                      <p>Best listings highlighted at the top</p>
                     </div>
                     <div className="flex items-start gap-3">
-                      <span className="text-green-700 flex-shrink-0">✓</span>
-                      <p className="glass-body">One-tap call, text, or email buttons</p>
+                      <Check
+                        className="mt-0.5 h-5 w-5 shrink-0 text-brand-600"
+                        aria-hidden="true"
+                      />
+                      <p>One-tap call, text, or email buttons</p>
                     </div>
                     <div className="flex items-start gap-3">
-                      <span className="text-green-700 flex-shrink-0">✓</span>
-                      <p className="glass-body">Built-in showing request forms</p>
+                      <Check
+                        className="mt-0.5 h-5 w-5 shrink-0 text-brand-600"
+                        aria-hidden="true"
+                      />
+                      <p>Built-in showing request forms</p>
                     </div>
                   </div>
                 </div>
@@ -395,22 +370,13 @@ export default function Landing() {
         </section>
 
         {/* Demo Profiles Showcase */}
-        <section
-          className="py-20 bg-background/50"
-          aria-labelledby="demo-heading"
-          id="demo-profiles"
-        >
+        <section className="py-20 bg-gray-50" aria-labelledby="demo-heading" id="demo-profiles">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2
-                id="demo-heading"
-                className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4"
-              >
-                <span className="glass-heading text-4xl md:text-6xl">Agent Pages on AgentBio</span>
+            <header className="mx-auto max-w-5xl mb-10">
+              <h2 id="demo-heading" className="text-4xl md:text-5xl font-black mb-4">
+                Agent Pages on AgentBio
               </h2>
-              <p className="text-xl glass-body max-w-2xl mx-auto">
-                Published pages from agents using AgentBio today
-              </p>
+              <p className="text-xl max-w-2xl">Published pages from agents using AgentBio today</p>
             </header>
             <DemoProfilesShowcase />
           </div>
@@ -424,22 +390,13 @@ export default function Landing() {
         </section>
 
         {/* Features Built for Real Estate */}
-        <section
-          id="features"
-          className="py-20 bg-background/50"
-          aria-labelledby="features-heading"
-        >
+        <section id="features" className="py-20 bg-gray-50" aria-labelledby="features-heading">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2
-                id="features-heading"
-                className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4"
-              >
-                <span className="glass-heading text-4xl md:text-6xl">
-                  Features Built Specifically for Real Estate
-                </span>
+            <header className="mx-auto max-w-6xl mb-10">
+              <h2 id="features-heading" className="text-4xl md:text-5xl font-black mb-4">
+                Features Built Specifically for Real Estate
               </h2>
-              <p className="text-xl glass-body max-w-3xl mx-auto">
+              <p className="text-xl max-w-3xl">
                 Not just another link tool—AgentBio includes everything real estate agents need to
                 convert social media traffic into closed deals
               </p>
@@ -447,32 +404,32 @@ export default function Landing() {
 
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
               <FeatureCard
-                icon={<Home className="h-8 w-8" aria-hidden="true" />}
+                icon={<Home className="h-6 w-6" aria-hidden="true" />}
                 title="Property Listings Gallery"
                 description="Display active & sold listings with photos, prices, beds/baths, and square footage. Full property details, virtual tours, and open house dates."
               />
               <FeatureCard
-                icon={<Users className="h-8 w-8" aria-hidden="true" />}
+                icon={<Users className="h-6 w-6" aria-hidden="true" />}
                 title="Lead Intelligence"
                 description="See which listings visitors view most. See where each lead came from: campaign, referring site and device. Every lead rated hot, warm or cold from its answers: timeline, pre-approval, contact details."
               />
               <FeatureCard
-                icon={<Target className="h-8 w-8" aria-hidden="true" />}
+                icon={<Target className="h-6 w-6" aria-hidden="true" />}
                 title="Listing Disclosures"
                 description="Equal Housing Opportunity logo and statement on your page. License number and state displayed. MLS number shown on each listing."
               />
               <FeatureCard
-                icon={<BarChart3 className="h-8 w-8" aria-hidden="true" />}
+                icon={<BarChart3 className="h-6 w-6" aria-hidden="true" />}
                 title="Appointment Booking"
                 description="Connect Calendly and visitors book showings without leaving your page. Bookings are saved as leads. One-tap call, text, and email buttons."
               />
               <FeatureCard
-                icon={<Brain className="h-8 w-8" aria-hidden="true" />}
+                icon={<Brain className="h-6 w-6" aria-hidden="true" />}
                 title="Client Testimonials"
                 description="Send clients your review link, approve each review before it shows, and display star ratings with every one."
               />
               <FeatureCard
-                icon={<Zap className="h-8 w-8" aria-hidden="true" />}
+                icon={<Zap className="h-6 w-6" aria-hidden="true" />}
                 title="Mobile-First Design"
                 description="Designed for the phone first. Thumb-friendly buttons and navigation. A sticky contact bar so buyers can reach you from anywhere on the page."
               />
@@ -485,59 +442,53 @@ export default function Landing() {
           className="py-20 bg-background relative overflow-hidden"
           aria-labelledby="multi-platform-heading"
         >
-          <div className="absolute inset-0 bg-gradient-to-br from-[#80d0c7]/5 via-[#a1c4fd]/5 to-[#c2e9fb]/5" />
           <div className="container mx-auto px-4 relative z-10">
-            <header className="text-center mb-12">
-              <h2
-                id="multi-platform-heading"
-                className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4"
-              >
-                <span className="glass-heading text-4xl md:text-6xl">
-                  Built on Instagram, But Works Everywhere
-                </span>
+            <header className="mx-auto max-w-4xl mb-12">
+              <h2 id="multi-platform-heading" className="text-4xl md:text-5xl font-black mb-4">
+                Built on Instagram, But Works Everywhere
               </h2>
-              <p className="text-xl glass-body max-w-3xl mx-auto">
+              <p className="text-xl max-w-3xl">
                 One link that works across all your marketing channels
               </p>
             </header>
 
             <div className="max-w-4xl mx-auto">
-              <div className="p-8 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
-                <h3 className="text-2xl font-light text-foreground mb-6 text-center">
+              <div className="p-8 rounded-xl bg-gray-50">
+                <h3 className="text-2xl font-bold text-foreground mb-6 text-center">
                   Add your AgentBio link to:
                 </h3>
                 <div className="grid md:grid-cols-2 gap-4">
                   <div className="flex items-center gap-3 p-4 rounded-lg bg-background/50">
-                    <div className="w-2 h-2 rounded-full bg-gradient-to-r from-[#80d0c7] to-[#a1c4fd]" />
-                    <span className="glass-body">Instagram bio</span>
+                    <div className="w-2 h-2 rounded-full bg-brand-600" />
+                    Instagram bio
                   </div>
                   <div className="flex items-center gap-3 p-4 rounded-lg bg-background/50">
-                    <div className="w-2 h-2 rounded-full bg-gradient-to-r from-[#80d0c7] to-[#a1c4fd]" />
-                    <span className="glass-body">TikTok profile</span>
+                    <div className="w-2 h-2 rounded-full bg-brand-600" />
+                    TikTok profile
                   </div>
                   <div className="flex items-center gap-3 p-4 rounded-lg bg-background/50">
-                    <div className="w-2 h-2 rounded-full bg-gradient-to-r from-[#80d0c7] to-[#a1c4fd]" />
-                    <span className="glass-body">Facebook business page</span>
+                    <div className="w-2 h-2 rounded-full bg-brand-600" />
+                    Facebook business page
                   </div>
                   <div className="flex items-center gap-3 p-4 rounded-lg bg-background/50">
-                    <div className="w-2 h-2 rounded-full bg-gradient-to-r from-[#80d0c7] to-[#a1c4fd]" />
-                    <span className="glass-body">LinkedIn headline</span>
+                    <div className="w-2 h-2 rounded-full bg-brand-600" />
+                    LinkedIn headline
                   </div>
                   <div className="flex items-center gap-3 p-4 rounded-lg bg-background/50">
-                    <div className="w-2 h-2 rounded-full bg-gradient-to-r from-[#80d0c7] to-[#a1c4fd]" />
-                    <span className="glass-body">Email signature</span>
+                    <div className="w-2 h-2 rounded-full bg-brand-600" />
+                    Email signature
                   </div>
                   <div className="flex items-center gap-3 p-4 rounded-lg bg-background/50">
-                    <div className="w-2 h-2 rounded-full bg-gradient-to-r from-[#80d0c7] to-[#a1c4fd]" />
-                    <span className="glass-body">Text message signatures</span>
+                    <div className="w-2 h-2 rounded-full bg-brand-600" />
+                    Text message signatures
                   </div>
                   <div className="flex items-center gap-3 p-4 rounded-lg bg-background/50">
-                    <div className="w-2 h-2 rounded-full bg-gradient-to-r from-[#80d0c7] to-[#a1c4fd]" />
-                    <span className="glass-body">QR code on yard signs</span>
+                    <div className="w-2 h-2 rounded-full bg-brand-600" />
+                    QR code on yard signs
                   </div>
                   <div className="flex items-center gap-3 p-4 rounded-lg bg-background/50">
-                    <div className="w-2 h-2 rounded-full bg-gradient-to-r from-[#80d0c7] to-[#a1c4fd]" />
-                    <span className="glass-body">Business cards</span>
+                    <div className="w-2 h-2 rounded-full bg-brand-600" />
+                    Business cards
                   </div>
                 </div>
               </div>
@@ -573,14 +524,11 @@ export default function Landing() {
         {/* FAQ Section */}
         <section className="py-20 bg-background" aria-labelledby="faq-heading">
           <div className="container mx-auto px-4">
-            <header className="text-center mb-16">
-              <h2
-                id="faq-heading"
-                className="text-4xl md:text-5xl font-light tracking-tight text-foreground mb-4"
-              >
-                <span className="glass-heading">Frequently Asked Questions</span>
+            <header className="mx-auto max-w-4xl mb-10">
+              <h2 id="faq-heading" className="text-4xl md:text-5xl font-black mb-4">
+                Frequently Asked Questions
               </h2>
-              <p className="text-xl glass-body max-w-2xl mx-auto">
+              <p className="text-xl max-w-2xl">
                 Everything you need to know about creating your professional real estate agent
                 portfolio
               </p>
@@ -596,26 +544,22 @@ export default function Landing() {
 
         {/* CTA Section */}
         <section className="py-20 relative overflow-hidden" aria-labelledby="cta-heading">
-          <div className="absolute inset-0 bg-gradient-to-br from-[#80d0c7]/20 via-[#a1c4fd]/20 to-[#c2e9fb]/20" />
-          <div className="absolute inset-0 bg-glass-background backdrop-blur-sm" />
           <div className="container mx-auto px-4 text-center relative z-10">
-            <h2 id="cta-heading" className="text-4xl md:text-5xl font-light tracking-tight mb-4">
-              <span className="glass-heading">Ready to Turn Instagram Followers Into Clients?</span>
+            <h2 id="cta-heading" className="text-4xl md:text-5xl font-black mb-4">
+              Ready to Turn Instagram Followers Into Clients?
             </h2>
-            <p className="text-xl mb-8 glass-body max-w-2xl mx-auto">
+            <p className="text-xl mb-8 max-w-2xl mx-auto">
               {MARKETING_COPY.joinLine} using AgentBio to showcase listings, capture leads, and book
               showings from one mobile-optimized bio page
             </p>
             <Link
               to="/auth/register"
-              className="inline-flex items-center gap-2 px-8 py-4 bg-glass-background backdrop-blur-md border border-glass-border rounded-xl font-light tracking-tight transition-all hover:border-[#80d0c7] hover:shadow-lg hover:shadow-[#80d0c7]/20"
+              className="inline-flex items-center gap-2 px-8 py-4 bg-brand-600 text-white font-bold rounded-lg hover:bg-brand-700 transition-colors"
               aria-label="Create your agent bio page - no credit card required"
             >
-              <span className="glass-accent">Create Your Agent Bio Page Free</span>
+              Create Your Agent Bio Page Free
             </Link>
-            <p className="text-sm text-muted-foreground font-light mt-4">
-              No credit card required • Setup in 5 minutes
-            </p>
+            <p className="text-sm text-muted-foreground mt-4">No credit card required</p>
           </div>
         </section>
 
@@ -636,18 +580,14 @@ function FeatureCard({
   description: string;
 }) {
   return (
-    <div className="group p-6 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border hover:border-[#80d0c7] hover:shadow-lg hover:shadow-[#80d0c7]/10 transition-all relative overflow-hidden">
-      <div className="absolute inset-0 bg-gradient-to-br from-[#80d0c7]/5 to-[#a1c4fd]/5 opacity-0 group-hover:opacity-100 transition-opacity" />
-      <div className="relative z-10">
-        {/* Solid, not clipped. background-clip:text paints a background
-            through the shape of an element's TEXT; a lucide icon is an inline
-            SVG stroked with currentColor, so the gradient never reached it and
-            text-transparent made currentColor transparent — every one of these
-            nine feature-card icons rendered invisible (US-192). */}
-        <div className="mb-4 text-[#80d0c7]">{icon}</div>
-        <h3 className="text-xl font-light tracking-tight text-foreground mb-2">{title}</h3>
-        <p className="glass-body">{description}</p>
-      </div>
+    <div className="border-t-2 border-brand-600 pt-5">
+      <h3 className="mb-2 flex items-center gap-2.5 text-xl font-bold">
+        {/* Drawn in the text colour: an icon has no text for a gradient to
+            fill, which once made all nine of these invisible (US-192). */}
+        <span className="text-brand-600">{icon}</span>
+        {title}
+      </h3>
+      <p className="leading-relaxed text-gray-700">{description}</p>
     </div>
   );
 }
@@ -656,17 +596,15 @@ function FAQItem({ question, answer }: { question: string; answer: string }) {
   const [isOpen, setIsOpen] = React.useState(false);
 
   return (
-    <div className="border border-glass-border rounded-xl bg-glass-background backdrop-blur-md overflow-hidden transition-all hover:border-[#80d0c7]/50">
+    <div className="border border-gray-200 rounded-xl bg-gray-50 overflow-hidden transition-all hover:border-brand-300">
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="w-full px-6 py-4 text-left flex items-center justify-between group"
         aria-expanded={isOpen}
       >
-        <h3 className="text-lg font-light tracking-tight text-foreground pr-4 group-hover:text-[#80d0c7] transition-colors">
-          {question}
-        </h3>
+        <h3 className="text-lg pr-4 group-hover:text-brand-600 transition-colors">{question}</h3>
         <svg
-          className={`w-5 h-5 text-[#80d0c7] transition-transform flex-shrink-0 ${
+          className={`w-5 h-5 text-brand-600 transition-transform flex-shrink-0 ${
             isOpen ? 'rotate-180' : ''
           }`}
           fill="none"
@@ -683,7 +621,7 @@ function FAQItem({ question, answer }: { question: string; answer: string }) {
           requirement is that the answer be present on the page. An accordion is
           explicitly fine; not rendering the content is not (US-185). */}
       <div className="px-6 pb-4" hidden={!isOpen}>
-        <p className="glass-body leading-relaxed">{answer}</p>
+        <p className="leading-relaxed">{answer}</p>
       </div>
     </div>
   );

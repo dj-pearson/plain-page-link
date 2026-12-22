@@ -24,6 +24,7 @@
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { auditPages, auditStructuredDataUrls } from './lib/seo-audit.mjs';
+import { titleForSocialImage } from './lib/social-image-title.mjs';
 import { auditInternalLinks, auditReachability, sitemapPaths } from './lib/link-graph.mjs';
 
 const DIST = join(process.cwd(), 'dist');
@@ -56,6 +57,25 @@ if (pages.length === 0) {
 }
 
 const problems = auditPages(pages, { origin: ORIGIN });
+
+// US-175: a page's share image has its title drawn on it, so a changed title
+// needs a new image.
+const socialImages = JSON.parse(readFileSync('src/config/social-images.json', 'utf8'));
+for (const { path, title, image } of socialImages) {
+  const page = pages.find((p) => p.route === path);
+  if (!page) {
+    problems.push({ route: path, problem: `has a share image (${image}) and no page` });
+    continue;
+  }
+  const now = titleForSocialImage(page.html);
+  if (now !== title)
+    problems.push({
+      route: path,
+      problem: `its share image says "${title}" and its title is now "${now}": run npm run social-images`,
+    });
+  if (!page.html.includes(image))
+    problems.push({ route: path, problem: `does not use its share image ${image}` });
+}
 
 if (problems.length > 0) {
   const byRoute = new Map();

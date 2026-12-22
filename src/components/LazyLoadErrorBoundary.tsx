@@ -74,7 +74,7 @@ export class LazyLoadErrorBoundary extends Component<Props, State> {
         this.state.error?.message.includes('Importing a module script failed');
 
       return (
-        <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50 flex items-center justify-center px-4">
+        <div className="min-h-screen page-wash flex items-center justify-center px-4">
           <div className="max-w-lg w-full bg-white rounded-lg shadow-lg p-8">
             <div className="flex items-center gap-3 mb-6">
               <div className="p-3 bg-orange-100 rounded-full">

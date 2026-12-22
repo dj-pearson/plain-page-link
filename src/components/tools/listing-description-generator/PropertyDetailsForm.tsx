@@ -117,7 +117,7 @@ export function PropertyDetailsForm({ onSubmit, onStepChange }: PropertyDetailsF
         </div>
         <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
           <div
-            className="h-full bg-gradient-to-r from-blue-500 to-teal-500 transition-all duration-300"
+            className="h-full bg-brand-600 transition-all duration-300"
             style={{ width: `${progress}%` }}
           />
         </div>
@@ -127,7 +127,7 @@ export function PropertyDetailsForm({ onSubmit, onStepChange }: PropertyDetailsF
       {step === 1 && (
         <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-teal-500 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-full bg-brand-600 flex items-center justify-center">
               <Home className="w-5 h-5 text-white" />
             </div>
             <div>
@@ -263,7 +263,7 @@ export function PropertyDetailsForm({ onSubmit, onStepChange }: PropertyDetailsF
       {step === 2 && (
         <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-teal-500 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-full bg-brand-600 flex items-center justify-center">
               <MapPin className="w-5 h-5 text-white" />
             </div>
             <div>
@@ -370,7 +370,7 @@ export function PropertyDetailsForm({ onSubmit, onStepChange }: PropertyDetailsF
       {step === 3 && (
         <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-teal-500 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-full bg-brand-600 flex items-center justify-center">
               <Sparkles className="w-5 h-5 text-white" />
             </div>
             <div>
@@ -392,7 +392,7 @@ export function PropertyDetailsForm({ onSubmit, onStepChange }: PropertyDetailsF
                     className={`
                       border-2 rounded-lg p-3 text-left transition-all
                       ${selectedFeatures.includes(feature.id)
-                        ? 'border-blue-500 bg-blue-50'
+                        ? 'border-brand-500 bg-brand-50'
                         : 'border-gray-200 hover:border-gray-300'
                       }
                     `}
@@ -415,7 +415,7 @@ export function PropertyDetailsForm({ onSubmit, onStepChange }: PropertyDetailsF
                     className={`
                       border-2 rounded-lg p-3 text-left transition-all
                       ${selectedFeatures.includes(feature.id)
-                        ? 'border-blue-500 bg-blue-50'
+                        ? 'border-brand-500 bg-brand-50'
                         : 'border-gray-200 hover:border-gray-300'
                       }
                     `}
@@ -438,7 +438,7 @@ export function PropertyDetailsForm({ onSubmit, onStepChange }: PropertyDetailsF
                     className={`
                       border-2 rounded-lg p-3 text-left transition-all
                       ${selectedFeatures.includes(feature.id)
-                        ? 'border-blue-500 bg-blue-50'
+                        ? 'border-brand-500 bg-brand-50'
                         : 'border-gray-200 hover:border-gray-300'
                       }
                     `}
@@ -461,7 +461,7 @@ export function PropertyDetailsForm({ onSubmit, onStepChange }: PropertyDetailsF
                     className={`
                       border-2 rounded-lg p-3 text-left transition-all
                       ${selectedFeatures.includes(feature.id)
-                        ? 'border-blue-500 bg-blue-50'
+                        ? 'border-brand-500 bg-brand-50'
                         : 'border-gray-200 hover:border-gray-300'
                       }
                     `}
@@ -496,7 +496,7 @@ export function PropertyDetailsForm({ onSubmit, onStepChange }: PropertyDetailsF
       {step === 4 && (
         <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-teal-500 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-full bg-brand-600 flex items-center justify-center">
               <Target className="w-5 h-5 text-white" />
             </div>
             <div>
@@ -520,7 +520,7 @@ export function PropertyDetailsForm({ onSubmit, onStepChange }: PropertyDetailsF
                 className={`
                   border-2 rounded-lg p-4 cursor-pointer transition-all
                   ${watch('targetBuyer') === buyer.value
-                    ? 'border-blue-500 bg-blue-50'
+                    ? 'border-brand-500 bg-brand-50'
                     : 'border-gray-200 hover:border-gray-300'
                   }
                 `}
@@ -542,9 +542,9 @@ export function PropertyDetailsForm({ onSubmit, onStepChange }: PropertyDetailsF
           </div>
 
           {/* Summary */}
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 mt-6">
-            <h3 className="font-bold text-blue-900 mb-3">Summary</h3>
-            <div className="text-sm text-blue-800 space-y-1">
+          <div className="bg-brand-50 border border-brand-200 rounded-lg p-6 mt-6">
+            <h3 className="font-bold text-brand-900 mb-3">Summary</h3>
+            <div className="text-sm text-brand-800 space-y-1">
               <p>• {watch('bedrooms')} bed, {watch('bathrooms')} bath {watch('propertyType')}</p>
               <p>• {watch('squareFeet')?.toLocaleString()} sq ft</p>
               <p>• ${watch('price')?.toLocaleString()}</p>
@@ -572,7 +572,7 @@ export function PropertyDetailsForm({ onSubmit, onStepChange }: PropertyDetailsF
           <Button
             type="button"
             onClick={() => void nextStep()}
-            className="gap-2 bg-gradient-to-r from-blue-500 to-teal-500 hover:from-blue-600 hover:to-teal-600"
+            className="gap-2 bg-brand-600 hover:bg-brand-700"
           >
             Next
             <ArrowRight className="w-4 h-4" />
@@ -580,7 +580,7 @@ export function PropertyDetailsForm({ onSubmit, onStepChange }: PropertyDetailsF
         ) : (
           <Button
             type="submit"
-            className="gap-2 bg-gradient-to-r from-blue-500 to-teal-500 hover:from-blue-600 hover:to-teal-600"
+            className="gap-2 bg-brand-600 hover:bg-brand-700"
           >
             Generate Descriptions
             <Sparkles className="w-4 h-4" />

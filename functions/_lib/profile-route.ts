@@ -326,6 +326,18 @@ export function dropAppleWebAppTitle(html: string): string {
   return html.replace(APPLE_WEB_APP_TITLE, '');
 }
 
+/** index.html's preload of the site's own font (US-161). */
+const FONT_PRELOAD = /[ \t]*<link\b[^>]*\bas=["']?font["']?[^>]*>[ \t]*\r?\n?/gi;
+
+/**
+ * Drop the site's font preload from an agent's page (US-161). Most agents'
+ * themes do not use Overpass, and a visitor on a phone should not wait for a
+ * font the page never shows. One that does still loads it from the stylesheet.
+ */
+export function dropFontPreload(html: string): string {
+  return html.replace(FONT_PRELOAD, '');
+}
+
 /**
  * Point the document's web app manifest at the agent's own (US-471).
  *
@@ -335,12 +347,12 @@ export function dropAppleWebAppTitle(html: string): string {
  * app under the agent's URL. Every manifest link is removed and exactly one,
  * naming /:username/manifest.json, goes back in its place (or before </head>
  * if the document had none). The AgentBio home-screen label goes with it
- * (dropAppleWebAppTitle, US-569): every caller is serving an agent's page.
+ * (dropAppleWebAppTitle, US-569) and the font preload (US-161): every caller is serving an agent's page.
  */
 export function linkProfileManifest(html: string, username: string): string {
   const link = `<link rel="manifest" href="${profileManifestPath(username)}" />`;
   let placed = false;
-  const out = dropAppleWebAppTitle(html).replace(MANIFEST_LINK, () => {
+  const out = dropFontPreload(dropAppleWebAppTitle(html)).replace(MANIFEST_LINK, () => {
     if (placed) return '';
     placed = true;
     return link;

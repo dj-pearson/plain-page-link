@@ -51,10 +51,6 @@ vi.mock('@/components/theme/CustomCssEditor', () => ({
   ),
 }));
 vi.mock('@/components/dashboard/ThemeCard', () => ({ ThemeCard: () => null }));
-vi.mock('@/lib/themes', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/themes')>();
-  return { ...actual, applyTheme: vi.fn() };
-});
 // Radix tabs render only the active panel; the colour pickers live in another.
 vi.mock('@/components/ui/tabs', () => {
   const Pass = ({ children }: { children?: ReactNode }) => <div>{children}</div>;

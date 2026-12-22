@@ -139,11 +139,11 @@ export default function Pipeline() {
         <p className="max-w-prose text-foreground">
           The pipeline is not available yet. It is on its way, and there is nothing you need to do.
           Your{' '}
-          <Link to="/dashboard/leads" className="font-medium text-blue-700 underline">
+          <Link to="/dashboard/leads" className="font-medium text-brand-700 underline">
             leads
           </Link>{' '}
           and{' '}
-          <Link to="/dashboard/clients" className="font-medium text-blue-700 underline">
+          <Link to="/dashboard/clients" className="font-medium text-brand-700 underline">
             clients
           </Link>{' '}
           work as usual.

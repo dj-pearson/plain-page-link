@@ -255,9 +255,9 @@ export default function QuickActionsDashboard() {
 
       {/* Empty State */}
       {listings.length === 0 && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 text-center">
-          <h3 className="text-lg font-semibold text-blue-900 mb-2">No Listings Yet</h3>
-          <p className="text-blue-700">
+        <div className="bg-brand-50 border border-brand-200 rounded-lg p-6 text-center">
+          <h3 className="text-lg font-semibold text-brand-900 mb-2">No Listings Yet</h3>
+          <p className="text-brand-700">
             Add your first listing to start managing your properties here.
           </p>
         </div>

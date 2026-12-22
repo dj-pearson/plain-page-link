@@ -188,16 +188,16 @@ export const SEOManager = () => {
                     )}
 
                     {auditResults.recommendations.length > 0 && (
-                      <Card className="border-blue-500">
+                      <Card className="border-brand-500">
                         <CardHeader>
-                          <CardTitle className="text-blue-600">
+                          <CardTitle className="text-brand-600">
                             Recommendations ({auditResults.recommendations.length})
                           </CardTitle>
                         </CardHeader>
                         <CardContent>
                           <ul className="list-disc pl-5 space-y-1">
                             {auditResults.recommendations.map((rec: string, i: number) => (
-                              <li key={i} className="text-blue-600">
+                              <li key={i} className="text-brand-600">
                                 {rec}
                               </li>
                             ))}
