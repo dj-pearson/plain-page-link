@@ -59,9 +59,9 @@ export default function AcceptableUse() {
             <section>
               <h2 className="text-2xl font-semibold mb-4">1. Introduction</h2>
               <p className="mb-4">
-                This Acceptable Use Policy ("AUP") governs your use of AgentBio.net and describes
-                prohibited conduct that may result in account suspension or termination. This AUP is
-                incorporated into and part of our Terms of Service.
+                This Acceptable Use Policy (&quot;AUP&quot;) governs your use of AgentBio.net and
+                describes prohibited conduct that may result in account suspension or termination.
+                This AUP is incorporated into and part of our Terms of Service.
               </p>
               <p className="mb-4">
                 By using AgentBio.net, you agree to comply with this AUP. Violations may result in
@@ -101,13 +101,14 @@ export default function AcceptableUse() {
                   characteristics
                 </li>
                 <li>
-                  Uses discriminatory language in property descriptions (e.g., "perfect for single
-                  professionals," "great for empty nesters," "ideal Christian community")
+                  Uses discriminatory language in property descriptions (e.g., &quot;perfect for
+                  single professionals,&quot; &quot;great for empty nesters,&quot; &quot;ideal
+                  Christian community&quot;)
                 </li>
                 <li>Displays symbols or imagery suggesting discriminatory preferences</li>
                 <li>Steers clients based on protected characteristics</li>
                 <li>Violates Equal Housing Opportunity requirements</li>
-                <li>Contains any language prohibited by HUD's Fair Housing guidelines</li>
+                <li>Contains any language prohibited by HUD&apos;s Fair Housing guidelines</li>
               </ul>
 
               <h3 className="text-xl font-semibold mt-6 mb-3">
@@ -152,7 +153,7 @@ export default function AcceptableUse() {
 
               <h3 className="text-xl font-semibold mt-6 mb-3">2.6 Violates Privacy Rights</h3>
               <ul className="list-disc pl-6 mb-4 space-y-2">
-                <li>Posts others' personal information without consent (doxxing)</li>
+                <li>Posts others&apos; personal information without consent (doxxing)</li>
                 <li>Violates reasonable expectations of privacy</li>
                 <li>Uses testimonials without proper consent</li>
                 <li>Publishes private communications without authorization</li>
@@ -264,7 +265,7 @@ export default function AcceptableUse() {
               <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li>Accurately represent your current brokerage affiliation</li>
                 <li>Remove brokerage logos and trademarks immediately upon leaving a brokerage</li>
-                <li>Comply with your brokerage's policies regarding online marketing</li>
+                <li>Comply with your brokerage&apos;s policies regarding online marketing</li>
                 <li>Update your profile within 10 days of changing brokerages</li>
                 <li>Do not misrepresent your role or authority within your brokerage</li>
               </ul>
@@ -283,27 +284,29 @@ export default function AcceptableUse() {
               <p className="mb-4">Your listings, descriptions, and profile must NOT contain:</p>
               <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li>
-                  References to race or color (e.g., "diverse neighborhood," "traditional
-                  community")
+                  References to race or color (e.g., &quot;diverse neighborhood,&quot;
+                  &quot;traditional community&quot;)
                 </li>
                 <li>
-                  Religious references suggesting preference (e.g., "close to churches," "perfect
-                  for Christian families")
+                  Religious references suggesting preference (e.g., &quot;close to churches,&quot;
+                  &quot;perfect for Christian families&quot;)
                 </li>
                 <li>
-                  Sex or gender indications (e.g., "bachelor pad," "perfect for career women")
+                  Sex or gender indications (e.g., &quot;bachelor pad,&quot; &quot;perfect for
+                  career women&quot;)
                 </li>
                 <li>
-                  Familial status preferences (e.g., "great for empty nesters," "ideal for young
-                  families," "adults only," "no kids")
+                  Familial status preferences (e.g., &quot;great for empty nesters,&quot;
+                  &quot;ideal for young families,&quot; &quot;adults only,&quot; &quot;no
+                  kids&quot;)
                 </li>
                 <li>
-                  Disability or handicap references (e.g., "able-bodied," "great for active
-                  individuals," "must see stairs")
+                  Disability or handicap references (e.g., &quot;able-bodied,&quot; &quot;great for
+                  active individuals,&quot; &quot;must see stairs&quot;)
                 </li>
                 <li>
-                  National origin indicators (e.g., "close to ethnic markets," "English-speaking
-                  preferred")
+                  National origin indicators (e.g., &quot;close to ethnic markets,&quot;
+                  &quot;English-speaking preferred&quot;)
                 </li>
                 <li>Age preferences (except legally qualified senior housing)</li>
               </ul>
@@ -329,8 +332,8 @@ export default function AcceptableUse() {
               </h3>
               <p className="mb-4">
                 If you encounter content that violates fair housing laws, please report it
-                immediately to <strong>legal@agentbio.net</strong> with the subject line "Fair
-                Housing Complaint."
+                immediately to <strong>legal@agentbio.net</strong> with the subject line &quot;Fair
+                Housing Complaint.&quot;
               </p>
               <p className="mb-4">
                 We investigate all fair housing complaints within 24-48 hours and take prompt
@@ -349,7 +352,7 @@ export default function AcceptableUse() {
               <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li>Review the reported content or activity</li>
                 <li>Assess the severity and nature of the violation</li>
-                <li>Consider the user's history and any prior violations</li>
+                <li>Consider the user&apos;s history and any prior violations</li>
                 <li>Take appropriate enforcement action based on our policies</li>
                 <li>Document all actions taken</li>
               </ul>
@@ -482,7 +485,7 @@ export default function AcceptableUse() {
               <ul className="list-disc pl-6 mb-4 space-y-2">
                 <li>Email notification at least 30 days in advance</li>
                 <li>Prominent notice on the Platform</li>
-                <li>Updated "Last Updated" date at the top of this policy</li>
+                <li>Updated &quot;Last Updated&quot; date at the top of this policy</li>
               </ul>
               <p className="mb-4">
                 Your continued use of the Platform after changes become effective constitutes

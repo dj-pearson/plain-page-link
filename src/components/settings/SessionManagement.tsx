@@ -77,7 +77,7 @@ export function SessionManagement() {
               <div>
                 <CardTitle>Active Sessions</CardTitle>
                 <CardDescription>
-                  Manage devices and browsers where you're signed in
+                  Manage devices and browsers where you&apos;re signed in
                 </CardDescription>
               </div>
             </div>
@@ -211,7 +211,7 @@ export function SessionManagement() {
                 {sessionToRevoke?.browser || 'Unknown browser'}
                 {sessionToRevoke?.os && ` on ${sessionToRevoke.os}`}
               </strong>
-              . They'll need to sign in again to access their account.
+              . They&apos;ll need to sign in again to access their account.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

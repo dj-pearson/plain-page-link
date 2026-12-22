@@ -180,13 +180,15 @@ export default function ApiKeysPage() {
       <Card>
         <CardHeader>
           <CardTitle>Create a key</CardTitle>
-          <CardDescription>Give it a recognizable name, e.g. "Follow Up Boss".</CardDescription>
+          <CardDescription>
+            Give it a recognizable name, e.g. &quot;Follow Up Boss&quot;.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {createdKey ? (
             <div className="space-y-3">
               <div className="rounded-lg border border-warning-border bg-warning p-3 text-sm text-warning-foreground">
-                Copy this key now — you won't be able to see it again.
+                Copy this key now — you won&apos;t be able to see it again.
               </div>
               <div className="flex items-center gap-2">
                 <code

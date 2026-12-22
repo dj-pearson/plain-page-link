@@ -382,7 +382,7 @@ export default function Register() {
                   </div>
                   <h2 className="text-2xl font-bold text-gray-900 mb-2">Check your email</h2>
                   <p className="text-sm text-gray-500 mb-1">
-                    We've sent a 6-digit verification code to
+                    We&apos;ve sent a 6-digit verification code to
                   </p>
                   <p className="text-sm font-semibold text-gray-900 break-all">{registeredEmail}</p>
                 </div>
@@ -421,7 +421,7 @@ export default function Register() {
                   </button>
 
                   <div className="text-center">
-                    <p className="text-xs text-gray-500 mb-1.5">Didn't receive the code?</p>
+                    <p className="text-xs text-gray-500 mb-1.5">Didn&apos;t receive the code?</p>
                     <button
                       type="button"
                       onClick={handleResendCode}
@@ -435,8 +435,8 @@ export default function Register() {
 
                 <div className="mt-6 p-4 bg-blue-50 border border-blue-100 rounded-xl">
                   <p className="text-xs text-blue-700">
-                    <strong>Tip:</strong> Check your spam folder if you don't see the email. The
-                    code expires in 1 hour.
+                    <strong>Tip:</strong> Check your spam folder if you don&apos;t see the email.
+                    The code expires in 1 hour.
                   </p>
                 </div>
               </div>

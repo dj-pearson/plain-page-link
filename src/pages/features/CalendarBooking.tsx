@@ -96,8 +96,8 @@ export default function CalendarBooking() {
                   <h3 className="text-xl font-light text-red-700 mb-4">Without a booking button</h3>
                   <ol className="space-y-3 text-sm glass-body list-decimal pl-5">
                     <li>Buyer sees a listing and calls or texts to ask for a time</li>
-                    <li>You're at another showing and miss the call</li>
-                    <li>You call back later and they don't answer</li>
+                    <li>You&apos;re at another showing and miss the call</li>
+                    <li>You call back later and they don&apos;t answer</li>
                     <li>A string of texts trying to find a time that works</li>
                     <li>By the time you connect, they may have moved on</li>
                   </ol>
@@ -108,10 +108,10 @@ export default function CalendarBooking() {
                     With your Calendly on AgentBio
                   </h3>
                   <ol className="space-y-3 text-sm glass-body list-decimal pl-5">
-                    <li>Buyer opens a listing and taps "Schedule a Showing"</li>
+                    <li>Buyer opens a listing and taps &quot;Schedule a Showing&quot;</li>
                     <li>They enter their name and email</li>
                     <li>Your Calendly opens inside the page with those details filled in</li>
-                    <li>They pick one of the times you've made available</li>
+                    <li>They pick one of the times you&apos;ve made available</li>
                     <li>The booking is saved to your leads with the listing address</li>
                   </ol>
                 </div>
@@ -231,10 +231,10 @@ export default function CalendarBooking() {
 
             <div className="max-w-3xl mx-auto p-8 rounded-xl bg-glass-background backdrop-blur-md border border-glass-border">
               <p className="glass-body leading-relaxed">
-                Open houses you schedule in AgentBio appear on your public page with an "Add to
-                calendar" option: an .ics file for Apple Calendar, Outlook and most phones, or a
-                Google Calendar link. Visitors keep the date, time and address without writing them
-                down.
+                Open houses you schedule in AgentBio appear on your public page with an &quot;Add to
+                calendar&quot; option: an .ics file for Apple Calendar, Outlook and most phones, or
+                a Google Calendar link. Visitors keep the date, time and address without writing
+                them down.
               </p>
             </div>
           </div>

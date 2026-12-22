@@ -354,7 +354,7 @@ export default function InstagramBioAnalyzer() {
             <div className="bg-white border-b border-gray-200 py-8">
               <div className="container max-w-4xl mx-auto px-4">
                 <p className="text-base md:text-lg text-gray-700 leading-relaxed">
-                  <strong>The Instagram Bio Analyzer is a free tool designed specifically for real estate agents to evaluate and optimize their Instagram bio for maximum lead generation.</strong> In 60 seconds, you'll receive an effectiveness score (0-100) based on six key factors—clarity, call-to-action strength, keyword optimization, link strategy, credibility signals, and mobile readability—plus three professionally rewritten bio versions tailored to your market and experience level. A bio scoring in the 80s says who you help, where, and what to do next; a bio in the 40s usually says none of the three.
+                  <strong>The Instagram Bio Analyzer is a free tool designed specifically for real estate agents to evaluate and optimize their Instagram bio for maximum lead generation.</strong> In 60 seconds, you&apos;ll receive an effectiveness score (0-100) based on six key factors—clarity, call-to-action strength, keyword optimization, link strategy, credibility signals, and mobile readability—plus three professionally rewritten bio versions tailored to your market and experience level. A bio scoring in the 80s says who you help, where, and what to do next; a bio in the 40s usually says none of the three.
                 </p>
               </div>
             </div>
@@ -413,7 +413,7 @@ export default function InstagramBioAnalyzer() {
             <div className="text-center mb-12">
               <h1 className="text-4xl font-bold mb-4">Your Instagram Bio Analysis</h1>
               <p className="text-xl text-gray-600">
-                Here's how your bio scores, and what to change first
+                Here&apos;s how your bio scores, and what to change first
               </p>
             </div>
 
@@ -475,7 +475,7 @@ export default function InstagramBioAnalyzer() {
 
                         {/* Lead Loss Calculator */}
                         <div className="bg-gradient-to-r from-teal-50 to-teal-50 border border-teal-200 rounded-lg p-6">
-                          <h3 className="font-bold text-teal-900 mb-4">What You're Missing</h3>
+                          <h3 className="font-bold text-teal-900 mb-4">What You&apos;re Missing</h3>
                           <div className="grid md:grid-cols-3 gap-4">
                             <div className="text-center">
                               <div className="text-3xl font-bold text-teal-700">

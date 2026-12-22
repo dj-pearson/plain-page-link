@@ -136,7 +136,7 @@ export function BioAnalyzerForm({ onSubmit, onStepChange }: BioAnalyzerFormProps
             </div>
             <div>
               <h2 className="text-2xl font-bold">Current Bio Analysis</h2>
-              <p className="text-gray-600">Let's analyze your existing Instagram bio</p>
+              <p className="text-gray-600">Let&apos;s analyze your existing Instagram bio</p>
             </div>
           </div>
 
@@ -151,7 +151,7 @@ export function BioAnalyzerForm({ onSubmit, onStepChange }: BioAnalyzerFormProps
                 {...register('instagramHandle')}
                 className="mt-1"
               />
-              <p className="text-sm text-gray-500 mt-1">We'll use this for screenshot features</p>
+              <p className="text-sm text-gray-500 mt-1">We&apos;ll use this for screenshot features</p>
             </div>
 
             <div>
@@ -371,7 +371,7 @@ export function BioAnalyzerForm({ onSubmit, onStepChange }: BioAnalyzerFormProps
             </div>
             <div>
               <h2 className="text-2xl font-bold">Your Primary Goal</h2>
-              <p className="text-gray-600">What's your #1 objective on Instagram?</p>
+              <p className="text-gray-600">What&apos;s your #1 objective on Instagram?</p>
             </div>
           </div>
 

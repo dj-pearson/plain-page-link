@@ -94,7 +94,7 @@ export function EmailCaptureModal({ isOpen, onClose, onSubmit, listingId }: Emai
         <div className="space-y-4 mb-6">
           <h3 className="font-bold text-lg flex items-center gap-2">
             <Gift className="w-5 h-5 text-blue-600" />
-            Here's What You'll Get Instantly:
+            Here&apos;s What You&apos;ll Get Instantly:
           </h3>
 
           <div className="grid gap-3">
@@ -156,7 +156,7 @@ export function EmailCaptureModal({ isOpen, onClose, onSubmit, listingId }: Emai
             </div>
             <div>
               <p className="text-sm italic text-gray-700 mb-1">
-                "This AI tool writes better descriptions than I ever could. Saved me hours and my listings are getting way more interest!"
+                &quot;This AI tool writes better descriptions than I ever could. Saved me hours and my listings are getting way more interest!&quot;
               </p>
               {/* Attribution to "Sarah M., Top Producer in Austin, TX"
                   removed — hardcoded, untraceable, and the same initials appear

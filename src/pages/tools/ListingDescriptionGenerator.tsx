@@ -212,7 +212,7 @@ export default function ListingDescriptionGenerator() {
         <p className="text-base text-gray-600 mb-8 max-w-2xl mx-auto">
           Want to showcase your listings effectively?{' '}
           <a href="/features/property-listings" className="text-teal-700 underline hover:text-teal-700 font-semibold">
-            Learn about AgentBio's property listing galleries →
+            Learn about AgentBio&apos;s property listing galleries →
           </a>
         </p>
 
@@ -297,18 +297,18 @@ export default function ListingDescriptionGenerator() {
           A great listing description can make the difference between a property sitting on the market for months
           or receiving multiple offers within days. Our AI listing description generator uses advanced natural
           language processing to create professional, emotionally resonant descriptions that speak directly to
-          your target buyer's desires and needs.
+          your target buyer&apos;s desires and needs.
         </p>
 
         <p>
-          Whether you're marketing a luxury estate, a family-friendly suburban home, or an investment property,
+          Whether you&apos;re marketing a luxury estate, a family-friendly suburban home, or an investment property,
           our AI generates descriptions in three distinct styles optimized for different buyer personas. Each
           description is carefully crafted to highlight key features, create emotional connections, and include
           powerful calls-to-action that drive showings and offers.
         </p>
 
         <p>
-          Beyond just MLS descriptions, you'll receive ready-to-post content for Instagram, Facebook, LinkedIn,
+          Beyond just MLS descriptions, you&apos;ll receive ready-to-post content for Instagram, Facebook, LinkedIn,
           email campaigns, and SMS marketing - all generated in seconds. Stop spending hours writing listing
           copy and start focusing on what you do best: selling homes.
         </p>

@@ -1274,8 +1274,8 @@ export default function Profile() {
                   <li className="flex items-start gap-2">
                     <span className="text-blue-600 dark:text-blue-400 mt-0.5">•</span>
                     <span>
-                      <strong>Keywords:</strong> Include terms clients search for (e.g., "real
-                      estate agent [city]")
+                      <strong>Keywords:</strong> Include terms clients search for (e.g., &quot;real
+                      estate agent [city]&quot;)
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
@@ -1288,8 +1288,8 @@ export default function Profile() {
                   <li className="flex items-start gap-2">
                     <span className="text-blue-600 dark:text-blue-400 mt-0.5">•</span>
                     <span>
-                      <strong>Call to Action:</strong> Encourage clicks with phrases like "Contact
-                      me today"
+                      <strong>Call to Action:</strong> Encourage clicks with phrases like
+                      &quot;Contact me today&quot;
                     </span>
                   </li>
                 </ul>

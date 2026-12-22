@@ -71,7 +71,9 @@ export default function Analytics() {
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto">
               <p className="text-base md:text-lg glass-body leading-relaxed">
-                <strong>AgentBio's real estate analytics give agents data-driven insights</strong>{' '}
+                <strong>
+                  AgentBio&apos;s real estate analytics give agents data-driven insights
+                </strong>{' '}
                 into how many people visit their bio page, which listings get viewed, which links
                 and contact buttons get tapped, and where leads come from. Tag the link in your
                 Instagram bio, a QR code or an ad with a campaign source and AgentBio shows views,
@@ -280,7 +282,7 @@ export default function Analytics() {
                 <span className="glass-heading">Frequently Asked Questions</span>
               </h2>
               <p className="text-xl glass-body max-w-3xl mx-auto">
-                Common questions about AgentBio's analytics features
+                Common questions about AgentBio&apos;s analytics features
               </p>
             </header>
 

@@ -36,11 +36,15 @@ const COMPARISON_PAGES = [
 ];
 
 function visibleText(source: string): string {
-  return source
-    .replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, ' ')
-    .replace(/\/\*[\s\S]*?\*\//g, ' ')
-    .replace(/(^|[^:'"])\/\/.*$/gm, '$1')
-    .replace(/\s+/g, ' ');
+  return (
+    source
+      .replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, ' ')
+      .replace(/\/\*[\s\S]*?\*\//g, ' ')
+      .replace(/(^|[^:'"])\/\/.*$/gm, '$1')
+      // JSX text writes an apostrophe as an entity; "can&apos;t" is still "can't".
+      .replace(/&(apos|rsquo|#39);/g, "'")
+      .replace(/\s+/g, ' ')
+  );
 }
 
 /** A dollar figure written into the page as a literal, e.g. "$10" or '$24'. */

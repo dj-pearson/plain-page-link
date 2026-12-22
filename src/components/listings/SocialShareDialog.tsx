@@ -228,8 +228,8 @@ export function SocialShareDialog({ open, onOpenChange, listing }: SocialShareDi
               <div className="text-sm">
                 <p className="font-semibold text-purple-900 mb-1">For Instagram:</p>
                 <p className="text-purple-800">
-                  Copy the text above and paste it when creating your Instagram post. Don't forget
-                  to upload your listing photo!
+                  Copy the text above and paste it when creating your Instagram post. Don&apos;t
+                  forget to upload your listing photo!
                 </p>
               </div>
             </div>
