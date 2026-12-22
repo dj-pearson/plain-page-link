@@ -38,7 +38,7 @@ export function ReportsTab({ stats, totalContactTaps, totalLinkClicks }: Reports
     }
 
     return leads.map((lead) => {
-      // There is no `score` column on `leads`; the ML score is computed.
+      // There is no `score` column on `leads`; the score is computed.
       let score = 0;
       try {
         score = scoreLeadObject(lead, listingViews[lead.id]).score;

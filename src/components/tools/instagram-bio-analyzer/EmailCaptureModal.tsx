@@ -128,7 +128,7 @@ export function EmailCaptureModal({ isOpen, onClose, onSubmit, analysisId }: Ema
               {
                 icon: Star,
                 title: 'Weekly Instagram Tips Newsletter',
-                desc: 'Ongoing strategies from top-performing agents',
+                desc: 'Ideas for your bio, posts and link',
               },
             ].map((item, index) => (
               <div

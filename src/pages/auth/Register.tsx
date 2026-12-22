@@ -262,8 +262,7 @@ export default function Register() {
                 Start closing more deals <span className="text-cyan-300">today</span>
               </h1>
               <p className="mt-3 text-base text-blue-100/60 max-w-sm leading-relaxed">
-                Join thousands of top-performing agents who use AI-powered intelligence to dominate
-                their market.
+                One link for your listings, your lead forms and the clients you follow up with.
               </p>
             </div>
 
@@ -272,8 +271,8 @@ export default function Register() {
               {[
                 {
                   icon: Zap,
-                  title: 'AI Lead Scoring',
-                  desc: 'Leads ranked by how likely they are to convert',
+                  title: 'Lead Scoring',
+                  desc: 'Each lead rated hot, warm or cold from its answers',
                 },
                 {
                   icon: BarChart3,

@@ -84,9 +84,9 @@ const createMockFeatures = (overrides: Partial<LeadFeatures> = {}): LeadFeatures
   messageLength: 100,
   timeOfDay: 14,
   dayOfWeek: 2,
-  leadType: 'buyer_inquiry',
+  leadType: 'buyer',
   isPreapproved: false,
-  hasTimeline: true,
+  timeline: 'immediate',
   deviceType: 'desktop',
   ...overrides,
 });
@@ -251,7 +251,7 @@ describe('useMLLeadScoring', () => {
       const features = result.current.extractFeaturesFromLead(lead);
 
       expect(features.isPreapproved).toBe(true);
-      expect(features.hasTimeline).toBe(true);
+      expect(features.timeline).toBe('3_months');
       expect(features.deviceType).toBe('mobile');
       expect(features.utmSource).toBe('google');
     });
@@ -269,7 +269,7 @@ describe('useMLLeadScoring', () => {
       const features = result.current.extractFeaturesFromLead(lead);
 
       expect(features.isPreapproved).toBe(false);
-      expect(features.hasTimeline).toBe(false);
+      expect(features.timeline).toBeFalsy();
     });
   });
 

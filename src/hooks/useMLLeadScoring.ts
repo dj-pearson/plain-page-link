@@ -139,7 +139,9 @@ export function useMLLeadScoring(options: UseMLLeadScoringOptions = {}) {
 
   // Load model when saved weights are fetched
   useEffect(() => {
-    if (savedModel?.weights) {
+    // A saved copy of the untrained defaults is not a model: loading one would
+    // bring back the scale it was saved with (US-739).
+    if (savedModel?.weights && savedModel.weights.trainingExamples > 0) {
       try {
         scorer.importModel(savedModel.weights);
       } catch (error) {
@@ -302,9 +304,10 @@ export function useMLLeadScoring(options: UseMLLeadScoringOptions = {}) {
       messageLength: (lead.message || '').length,
       timeOfDay: createdAt ? createdAt.getHours() : 0,
       dayOfWeek: createdAt ? createdAt.getDay() : 0,
-      leadType: lead.lead_type || 'general_contact',
+      leadType: lead.lead_type || 'contact',
       isPreapproved: lead.preapproved === true,
-      hasTimeline: !!lead.timeline,
+      // A booked showing is a date, which is as soon as it gets.
+      timeline: lead.source === 'calendly_showing' ? 'immediate' : lead.timeline,
       deviceType: normaliseDevice(lead.device),
       utmSource: lead.utm_source ?? undefined,
       utmMedium: lead.utm_medium ?? undefined,

@@ -33,9 +33,6 @@ import {
   Home,
   FileText,
   Send,
-  Flame,
-  TrendingUp,
-  Brain,
   StickyNote,
   CalendarClock,
   CheckSquare,
@@ -94,6 +91,11 @@ import { isAgentAuthoredActivityType } from '@/lib/leadActivityTypes';
 
 // Loaded after the dialog opens, and only extra: like a failed read, a failed
 // download shows nothing rather than taking the lead's details down with it.
+const LeadScoreCard = lazy(() =>
+  import('@/components/leads/LeadScoreCard')
+    .then((m) => ({ default: m.LeadScoreCard }))
+    .catch(() => ({ default: () => null }))
+);
 const LeadViewedListings = lazy(() =>
   import('@/components/leads/LeadViewedListings')
     .then((m) => ({ default: m.LeadViewedListings }))
@@ -510,65 +512,10 @@ export function LeadDetailModal({ lead, open, onOpenChange, onLeadUpdated }: Lea
           {/* Who holds the lead; the owner can hand it to a teammate (US-497). */}
           <LeadAssigneeControl lead={lead} onAssigned={onLeadUpdated} />
 
-          {/* AI Lead Score */}
           {leadScore && (
-            <div className="space-y-3">
-              <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide flex items-center gap-2">
-                <Brain className="h-4 w-4" />
-                AI Lead Score
-              </h3>
-              <div className="p-4 rounded-lg border bg-gradient-to-r from-background to-muted/30">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    {leadScore.priority === 'hot' && <Flame className="h-5 w-5 text-red-500" />}
-                    {leadScore.priority === 'warm' && (
-                      <TrendingUp className="h-5 w-5 text-amber-500" />
-                    )}
-                    <span
-                      className={`text-lg font-bold ${
-                        leadScore.priority === 'hot'
-                          ? 'text-red-600 dark:text-red-400'
-                          : leadScore.priority === 'warm'
-                            ? 'text-amber-600 dark:text-amber-400'
-                            : 'text-slate-600 dark:text-slate-300'
-                      }`}
-                    >
-                      {leadScore.priority === 'hot'
-                        ? 'Hot Lead'
-                        : leadScore.priority === 'warm'
-                          ? 'Warm Lead'
-                          : 'Cold Lead'}
-                    </span>
-                  </div>
-                  <span className="text-2xl font-bold text-foreground">{leadScore.score}</span>
-                </div>
-                <div className="w-full bg-muted rounded-full h-2">
-                  <div
-                    className={`h-2 rounded-full transition-all ${
-                      leadScore.priority === 'hot'
-                        ? 'bg-red-500'
-                        : leadScore.priority === 'warm'
-                          ? 'bg-amber-500'
-                          : 'bg-slate-400'
-                    }`}
-                    style={{ width: `${Math.min(leadScore.score, 100)}%` }}
-                  />
-                </div>
-                {leadScore.featureImportance && leadScore.featureImportance.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {leadScore.featureImportance.slice(0, 3).map((f) => (
-                      <span
-                        key={f.feature}
-                        className="inline-flex items-center px-2 py-0.5 rounded text-xs bg-muted text-muted-foreground"
-                      >
-                        {f.feature}: {f.contribution > 0 ? '+' : ''}
-                        {f.contribution.toFixed(1)}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
+            <Suspense fallback={<div className="min-h-[8.5rem]" />}>
+              <LeadScoreCard score={leadScore} />
+            </Suspense>
           )}
 
           {/* Contact Information */}

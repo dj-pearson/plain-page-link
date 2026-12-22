@@ -112,12 +112,12 @@ export function EmailCaptureModal({ isOpen, onClose, onSubmit, listingId }: Emai
               {
                 icon: Lightbulb,
                 title: '50 Power Words for Real Estate',
-                desc: 'PDF guide with proven words that sell properties faster',
+                desc: 'PDF guide to words that describe a home well',
               },
               {
                 icon: TrendingUp,
                 title: 'Listing Photography Checklist',
-                desc: '25-point checklist for photos that get more showings',
+                desc: '25-point checklist for listing photos',
               },
               {
                 icon: CheckCircle,
@@ -127,7 +127,7 @@ export function EmailCaptureModal({ isOpen, onClose, onSubmit, listingId }: Emai
               {
                 icon: Star,
                 title: 'Weekly Marketing Tips',
-                desc: 'Email newsletter with proven listing marketing strategies',
+                desc: 'Email newsletter with listing marketing ideas',
               },
             ].map((item, index) => (
               <div

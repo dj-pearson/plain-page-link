@@ -158,7 +158,7 @@ export default function VsBeacons() {
         <HeroSectionLazy
           title="AgentBio vs Beacons for Real Estate Agents"
           subtitle="Creator Tools vs Real Estate Tools: Why the Difference Matters"
-          description="Beacons is built for content creators and influencers. AgentBio is built for real estate professionals. Discover why real estate-specific features convert more Instagram followers into qualified leads."
+          description="Beacons is built for content creators and influencers. AgentBio is built for real estate professionals. See which real estate features each one has for turning Instagram followers into leads."
           primaryCta={{
             text: 'Try AgentBio Free',
             href: '/auth/register',
