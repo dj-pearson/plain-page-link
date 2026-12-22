@@ -9,7 +9,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderWithProviders, screen, userEvent, waitFor } from '@/test/test-utils';
 
-const { analytics, refetchMock, linksState } = vi.hoisted(() => ({
+const { analytics, refetchMock, linksState, zoneState } = vi.hoisted(() => ({
+  zoneState: { current: { timeZone: 'America/Chicago' as string | null, isKnown: true } },
   analytics: { current: {} as Record<string, unknown> },
   refetchMock: vi.fn(),
   linksState: { current: { links: [] as unknown[], isError: false, refetch: vi.fn() } },
@@ -22,6 +23,7 @@ vi.mock('@/hooks/useProfile', () => ({
     profile: { username: 'jane', full_name: 'Jane Doe', created_at: '2025-01-01T00:00:00Z' },
   }),
 }));
+vi.mock('@/hooks/useAgentTimeZone', () => ({ useAgentTimeZone: () => zoneState.current }));
 vi.mock('@/hooks/useSubscription', () => ({ useSubscription: () => ({ subscription: null }) }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock('@/components/dashboard/ProfileCompletionWidget', () => ({
@@ -32,7 +34,9 @@ vi.mock('@/components/dashboard/ConversionFunnel', () => ({ ConversionFunnel: ()
 vi.mock('@/components/dashboard/DueFollowUps', () => ({ DueFollowUps: () => null }));
 vi.mock('@/components/dashboard/ComingUp', () => ({ ComingUp: () => null }));
 vi.mock('@/components/dashboard/PlanUsageCard', () => ({ PlanUsageCard: () => null }));
-vi.mock('@/components/dashboard/TimeZonePrompt', () => ({ TimeZonePrompt: () => null }));
+vi.mock('@/components/dashboard/TimeZonePrompt', () => ({
+  TimeZonePrompt: () => <p>time zone offer</p>,
+}));
 
 import Overview from './Overview';
 
@@ -49,6 +53,22 @@ describe('Overview', () => {
     refetchMock.mockReset();
     analytics.current = { ...base };
     linksState.current = { links: [], isError: false, refetch: vi.fn() };
+    zoneState.current = { timeZone: 'America/Chicago', isKnown: true };
+  });
+
+  it('loads the time zone offer only for an agent known to have none (US-697)', async () => {
+    const saved = renderWithProviders(<Overview />);
+    expect(screen.queryByText('time zone offer')).not.toBeInTheDocument();
+    saved.unmount();
+
+    zoneState.current = { timeZone: null, isKnown: false };
+    const unread = renderWithProviders(<Overview />);
+    expect(screen.queryByText('time zone offer')).not.toBeInTheDocument();
+    unread.unmount();
+
+    zoneState.current = { timeZone: null, isKnown: true };
+    renderWithProviders(<Overview />);
+    expect(await screen.findByText('time zone offer')).toBeInTheDocument();
   });
 
   it('shows an error card with Retry instead of zeros when analytics fail', async () => {

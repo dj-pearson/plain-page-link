@@ -28,7 +28,7 @@ const oldSchema = z
 
 const oldValidate = (username: string): { valid: boolean; error?: string } => {
   const result = oldSchema.safeParse(username);
-  return result.success ? { valid: true } : { valid: false, error: result.error.errors[0].message };
+  return result.success ? { valid: true } : { valid: false, error: result.error.issues[0].message };
 };
 
 const CASES = [

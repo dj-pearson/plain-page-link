@@ -146,7 +146,7 @@ serve(async (req) => {
       ssoConfig.organization_domain,
     );
 
-    if (!decision.ok) {
+    if (decision.ok === false) {
       await supabase.from('sso_audit_logs').insert({
         config_id: ssoConfig.id,
         event_type: 'login_failed',

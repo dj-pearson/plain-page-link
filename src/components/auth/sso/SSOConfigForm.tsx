@@ -41,7 +41,9 @@ const ssoConfigSchema = z.object({
   auto_provision_users: z.boolean().default(true),
 });
 
-type SSOConfigFormData = z.infer<typeof ssoConfigSchema>;
+// The defaults make two fields optional going in and present coming out.
+type SSOConfigFormInput = z.input<typeof ssoConfigSchema>;
+type SSOConfigFormData = z.output<typeof ssoConfigSchema>;
 
 interface SSOConfigFormProps {
   config?: SSOConfig;
@@ -61,7 +63,7 @@ export const SSOConfigForm = ({ config, onSuccess, onCancel }: SSOConfigFormProp
     watch,
     setValue,
     formState: { errors },
-  } = useForm<SSOConfigFormData>({
+  } = useForm<SSOConfigFormInput, unknown, SSOConfigFormData>({
     resolver: zodResolver(ssoConfigSchema),
     defaultValues: {
       organization_name: config?.organization_name || '',

@@ -75,7 +75,7 @@ const ReactQueryDevtools = import.meta.env.DEV
   : null;
 
 ReactDOM.createRoot(rootEl).render(
-  <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+  <BrowserRouter>
     <ErrorBoundary>
       <HelmetProvider>
         <QueryClientProvider client={queryClient}>

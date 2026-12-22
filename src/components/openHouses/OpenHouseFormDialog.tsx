@@ -89,7 +89,7 @@ export function buildOpenHouseSchema(timeZone: string, originalStartsAt?: string
       new Date(),
       originalStartsAt
     );
-    if (message) ctx.addIssue({ code: z.ZodIssueCode.custom, message, path: ['start_time'] });
+    if (message) ctx.addIssue({ code: 'custom', message, path: ['start_time'] });
   });
 }
 

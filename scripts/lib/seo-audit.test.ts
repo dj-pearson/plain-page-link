@@ -501,6 +501,40 @@ describe('structured data URLs', () => {
     );
   });
 
+  // US-697: a profile is served by functions/[username].ts, not prerendered.
+  describe('an article author with a published profile', () => {
+    const profile = `${ORIGIN_URL}/jane-agent`;
+    const article = (author: object, body: string) => {
+      const p = page('/blog/a', [{ '@type': 'Article', author }]);
+      return auditStructuredDataUrls([{ ...p, html: p.html + body }], routes, {
+        origin: ORIGIN_URL,
+      });
+    };
+    const byline = `<a href="${profile}" itemProp="url" rel="author">Jane Agent</a>`;
+
+    it('is accepted when the page links the same profile as its byline', () => {
+      expect(article({ '@type': 'Person', url: profile }, byline)).toEqual([]);
+    });
+
+    it('is refused without that byline link, or when it points elsewhere', () => {
+      expect(article({ '@type': 'Person', url: profile }, '')).toHaveLength(1);
+      expect(
+        article({ '@type': 'Person', url: `${ORIGIN_URL}/someone-else` }, byline)
+      ).toHaveLength(1);
+      expect(
+        article({ '@type': 'Person', url: profile }, `<a href="${profile}">Jane</a>`)
+      ).toHaveLength(1);
+    });
+
+    it('covers a Person profile only, not other types or deeper paths', () => {
+      expect(article({ '@type': 'Organization', url: profile }, byline)).toHaveLength(1);
+      const deep = `${profile}/about`;
+      expect(
+        article({ '@type': 'Person', url: deep }, `<a rel="author" href="${deep}">Jane</a>`)
+      ).toHaveLength(1);
+    });
+  });
+
   it('accepts a search endpoint that is a real page', () => {
     expect(
       check([

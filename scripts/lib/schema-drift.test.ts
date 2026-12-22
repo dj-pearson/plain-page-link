@@ -23,7 +23,15 @@ import { SchemaHistory, catalogMap, compareSchemas, renderReport } from './schem
 import { localServer } from '../schema-drift.mjs';
 
 type Row = { kind: string; name: string; parent: string | null; def: Record<string, unknown> };
-type Finding = { group: string; kind: string; name: string; note?: string; migration: string | null; more?: string[]; less?: string[] };
+type Finding = {
+  group: string;
+  kind: string;
+  name: string;
+  note?: string;
+  migration: string | null;
+  more?: string[];
+  less?: string[];
+};
 
 const split = (sql: string) => splitStatements(sql).map((s) => s.sql);
 const read = (sql: string) => splitStatements(sql).map((s) => classifyStatement(s));
@@ -41,7 +49,9 @@ describe('reading a dump', () => {
   });
 
   it('keeps the heading that names the object', () => {
-    const [s] = splitStatements('--\n-- Name: leads Agents; see own; Type: POLICY; Schema: public; Owner: -\n--\n\nCREATE POLICY p ON public.leads;');
+    const [s] = splitStatements(
+      '--\n-- Name: leads Agents; see own; Type: POLICY; Schema: public; Owner: -\n--\n\nCREATE POLICY p ON public.leads;'
+    );
     expect(s.toc).toEqual({ name: 'leads Agents; see own', type: 'POLICY', schema: 'public' });
     expect(s.sql).toBe('CREATE POLICY p ON public.leads');
     expect(keysForToc(s.toc)).toEqual(['policy|leads: Agents; see own']);
@@ -64,7 +74,9 @@ describe('reading a dump', () => {
   });
 
   it('leaves a backslash inside quotes and bodies alone', () => {
-    expect(split("ALTER TABLE a ADD CHECK (x ~ '^\\d+$'); CREATE FUNCTION f() AS $$ '\\!' $$;")).toHaveLength(2);
+    expect(
+      split("ALTER TABLE a ADD CHECK (x ~ '^\\d+$'); CREATE FUNCTION f() AS $$ '\\!' $$;")
+    ).toHaveLength(2);
   });
 
   it('refuses table data without repeating it', () => {
@@ -79,7 +91,14 @@ describe('reading a dump', () => {
   });
 
   it('refuses statements a schema-only dump never holds', () => {
-    for (const sql of ["DO $$ BEGIN END $$;", 'DROP TABLE a;', 'ALTER SYSTEM SET a = 1;', 'CREATE ROLE x SUPERUSER;', 'SELECT pg_read_file(1);', 'ALTER ROLE x SUPERUSER;']) {
+    for (const sql of [
+      'DO $$ BEGIN END $$;',
+      'DROP TABLE a;',
+      'ALTER SYSTEM SET a = 1;',
+      'CREATE ROLE x SUPERUSER;',
+      'SELECT pg_read_file(1);',
+      'ALTER ROLE x SUPERUSER;',
+    ]) {
       expect(() => read(sql), sql).toThrow(/never contains/);
     }
     expect(() => read('SET standard_conforming_strings = off;')).toThrow(DumpRefusedError);
@@ -87,33 +106,51 @@ describe('reading a dump', () => {
 
   it('skips owners, comments and other schemas', () => {
     expect(
-      new Set(read(`SET x = 1; CREATE SCHEMA public; ALTER TABLE public.a OWNER TO "sb admin"; COMMENT ON TABLE a IS 'x';
-        ALTER DEFAULT PRIVILEGES FOR ROLE y GRANT ALL ON TABLES TO anon; GRANT USAGE ON SCHEMA public TO anon;`))
+      new Set(
+        read(`SET x = 1; CREATE SCHEMA public; ALTER TABLE public.a OWNER TO "sb admin"; COMMENT ON TABLE a IS 'x';
+        ALTER DEFAULT PRIVILEGES FOR ROLE y GRANT ALL ON TABLES TO anon; GRANT USAGE ON SCHEMA public TO anon;`)
+      )
     ).toEqual(new Set(['ignore']));
-    expect(read('GRANT ALL ON TABLE public.a TO anon; ALTER TABLE ONLY public.a ENABLE ROW LEVEL SECURITY;')).toEqual(['run', 'run']);
+    expect(
+      read(
+        'GRANT ALL ON TABLE public.a TO anon; ALTER TABLE ONLY public.a ENABLE ROW LEVEL SECURITY;'
+      )
+    ).toEqual(['run', 'run']);
   });
 
   it('reads what a Windows PowerShell redirect writes, and refuses a cut-off or binary file', () => {
     const sql = 'SET a = 1;\r\n';
-    expect(decodeDump(Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(sql, 'utf16le')]))).toBe('SET a = 1;\n');
+    expect(
+      decodeDump(Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(sql, 'utf16le')]))
+    ).toBe('SET a = 1;\n');
     expect(() => decodeDump(Buffer.from('PGDMP\x01\x0e'))).toThrow(/custom-format/);
     expect(() => splitStatements('CREATE TABLE a (x int')).toThrow(/cut short/);
     expect(() => splitStatements("CREATE TABLE a (x text DEFAULT 'abc")).toThrow(/cut short/);
   });
 
   it('spots the extensions a public-only dump leaves out', () => {
-    const found = extensionsUsed(splitStatements(`
+    const found = extensionsUsed(
+      splitStatements(`
       CREATE INDEX i ON public.a USING gin (n public.gin_trgm_ops);
       CREATE TABLE b (id uuid DEFAULT extensions.uuid_generate_v4());
-      CREATE FUNCTION f() AS $$ SELECT public.citext $$;`));
-    expect([...found]).toEqual([['pg_trgm', 'public'], ['uuid-ossp', 'extensions']]);
+      CREATE FUNCTION f() AS $$ SELECT public.citext $$;`)
+    );
+    expect([...found]).toEqual([
+      ['pg_trgm', 'public'],
+      ['uuid-ossp', 'extensions'],
+    ]);
   });
 });
 
 describe('the scratch server', () => {
   it('must be on this computer', () => {
-    expect(localServer('postgresql://postgres:x@localhost:5433/postgres')).toMatchObject({ host: 'localhost', port: '5433' });
-    expect(localServer('postgresql:///postgres?host=/var/run/postgresql')).toMatchObject({ socket: '/var/run/postgresql' });
+    expect(localServer('postgresql://postgres:x@localhost:5433/postgres')).toMatchObject({
+      host: 'localhost',
+      port: '5433',
+    });
+    expect(localServer('postgresql:///postgres?host=/var/run/postgresql')).toMatchObject({
+      socket: '/var/run/postgresql',
+    });
   });
 
   it.each([
@@ -132,29 +169,59 @@ describe('the scratch server', () => {
 });
 
 describe('comparing', () => {
-  const grant = (table: string, role: string, can: string[], columns: Record<string, string[]> = {}): Row => ({
-    kind: 'grant', name: `table ${table} to ${role}`, parent: table, def: { can, columns },
+  const grant = (
+    table: string,
+    role: string,
+    can: string[],
+    columns: Record<string, string[]> = {}
+  ): Row => ({
+    kind: 'grant',
+    name: `table ${table} to ${role}`,
+    parent: table,
+    def: { can, columns },
   });
-  const column = (table: string, name: string, type = 'text'): Row => ({ kind: 'column', name: `${table}.${name}`, parent: table, def: { type } });
+  const column = (table: string, name: string, type = 'text'): Row => ({
+    kind: 'column',
+    name: `${table}.${name}`,
+    parent: table,
+    def: { type },
+  });
   const table = (name: string): Row => ({ kind: 'table', name, parent: null, def: {} });
   const compare = (want: Row[], have: Row[], options = {}) =>
     compareSchemas(catalogMap(want), catalogMap(have), options).findings as Finding[];
 
   it('folds everything that belongs to a missing table into the table', () => {
-    const found = compare([table('teams'), column('teams', 'id'), grant('teams', 'anon', ['SELECT'])], []);
+    const found = compare(
+      [table('teams'), column('teams', 'id'), grant('teams', 'anon', ['SELECT'])],
+      []
+    );
     expect(found.map((f) => f.name)).toEqual(['teams']);
   });
 
   it('puts what the app uses first', () => {
-    const usage = { table: (n: string) => (n === 'zebra' ? ['src/z.ts'] : []), rpc: () => [], column: () => [] };
+    const usage = {
+      table: (n: string) => (n === 'zebra' ? ['src/z.ts'] : []),
+      rpc: () => [],
+      column: () => [],
+    };
     const found = compare([table('apple'), table('zebra')], [], { usage });
-    expect(found.map((f) => [f.group, f.name])).toEqual([['needed', 'zebra'], ['missing', 'apple']]);
+    expect(found.map((f) => [f.group, f.name])).toEqual([
+      ['needed', 'zebra'],
+      ['missing', 'apple'],
+    ]);
   });
 
   it('calls wider rights "more", and does not blame rights for a missing column', () => {
     const base = [table('leads'), column('leads', 'id'), column('leads', 'secret')];
-    const [wide] = compare([...base, grant('leads', 'authenticated', [], { SELECT: ['id'] })], [...base, grant('leads', 'authenticated', ['SELECT'])]);
-    expect(wide).toMatchObject({ group: 'security', more: ['SELECT on every column instead of 1'], less: [] });
+    const [wide] = compare(
+      [...base, grant('leads', 'authenticated', [], { SELECT: ['id'] })],
+      [...base, grant('leads', 'authenticated', ['SELECT'])]
+    );
+    expect(wide).toMatchObject({
+      group: 'security',
+      more: ['SELECT on every column instead of 1'],
+      less: [],
+    });
 
     const newer = column('leads', 'visitor_id');
     const found = compare(
@@ -165,12 +232,19 @@ describe('comparing', () => {
   });
 
   it('says "could not be checked", never "missing", for what would not restore', () => {
-    const found = compare([table('docs'), column('docs', 'id')], [], { unverified: new Set(['table|docs']) });
+    const found = compare([table('docs'), column('docs', 'id')], [], {
+      unverified: new Set(['table|docs']),
+    });
     expect(found).toMatchObject([{ group: 'unchecked', name: 'docs' }]);
   });
 
   it('names the migration that creates, replaces or removes a thing', () => {
-    const fn = (body: string): Row => ({ kind: 'function', name: 'f()', parent: null, def: { body } });
+    const fn = (body: string): Row => ({
+      kind: 'function',
+      name: 'f()',
+      parent: null,
+      def: { body },
+    });
     const history = new SchemaHistory();
     history.observe('1.sql', catalogMap([table('a'), column('a', 'old'), fn('v1')]));
     history.observe('2.sql', catalogMap([table('a'), fn('v2')]));
@@ -180,22 +254,46 @@ describe('comparing', () => {
     const { findings, migrations } = compareSchemas(want, have, { history });
     const by = Object.fromEntries((findings as Finding[]).map((f) => [f.name, f]));
     expect(by.b.migration).toBe('3.sql');
-    expect(by['f()']).toMatchObject({ migration: '3.sql', note: expect.stringContaining('from before this migration') });
-    expect(by['a.old']).toMatchObject({ group: 'extra', migration: '2.sql', note: 'a migration removes it' });
-    expect(migrations.map((m: { status: string }) => m.status)).toEqual(['applied', 'missing', 'missing']);
+    expect(by['f()']).toMatchObject({
+      migration: '3.sql',
+      note: expect.stringContaining('from before this migration'),
+    });
+    expect(by['a.old']).toMatchObject({
+      group: 'extra',
+      migration: '2.sql',
+      note: 'a migration removes it',
+    });
+    expect(migrations.map((m: { status: string }) => m.status)).toEqual([
+      'applied',
+      'missing',
+      'missing',
+    ]);
   });
 
   it('prints names from the file harmlessly', () => {
-    const report = renderReport({ findings: compare([], [table('x`\n# Owned\u001b[2J')]), migrations: [] });
+    const report = renderReport({
+      findings: compare([], [table('x`\n# Owned\u001b[2J')]),
+      migrations: [],
+    });
     expect(report).not.toMatch(/\n# Owned/);
     expect(report).not.toContain('\u001b');
   });
 });
 
-const SERVER = process.env.SCHEMA_DRIFT_TEST_SERVER ?? 'postgresql:///postgres?host=/var/run/postgresql';
-const psql = (args: string[], input?: string) => spawnSync('psql', ['-Xq', '-v', 'ON_ERROR_STOP=1', ...args], { input, encoding: 'utf8' });
-const reachable = psql(['-d', SERVER, '-tAc', 'SELECT 1']).stdout?.trim() === '1' && spawnSync('pg_dump', ['--version']).status === 0;
-if (!reachable) console.warn('schema-drift.test: no scratch Postgres; set SCHEMA_DRIFT_TEST_SERVER to run the end-to-end half.');
+const SERVER =
+  process.env.SCHEMA_DRIFT_TEST_SERVER ?? 'postgresql:///postgres?host=/var/run/postgresql';
+const psql = (args: string[], input?: string) =>
+  spawnSync('psql', ['-Xq', '-v', 'ON_ERROR_STOP=1', ...args], { input, encoding: 'utf8' });
+const reachable =
+  psql(['-d', SERVER, '-tAc', 'SELECT 1']).stdout?.trim() === '1' &&
+  spawnSync('pg_dump', ['--version']).status === 0;
+if (!reachable && process.env.SCHEMA_DRIFT_TEST_SERVER) {
+  throw new Error('SCHEMA_DRIFT_TEST_SERVER is set, but it did not answer or pg_dump is missing.');
+}
+if (!reachable)
+  console.warn(
+    'schema-drift.test: no scratch Postgres; set SCHEMA_DRIFT_TEST_SERVER to run the end-to-end half.'
+  );
 
 describe.skipIf(!reachable)('against a drifted database', () => {
   const dir = mkdtempSync(join(tmpdir(), 'schema-drift-'));
@@ -226,14 +324,34 @@ describe.skipIf(!reachable)('against a drifted database', () => {
   };
 
   const drift = (file: string, ...extra: string[]) =>
-    spawnSync('node', ['scripts/schema-drift.mjs', '--dump', file, '--server', SERVER, '--migrations', migrations, '--out-dir', dir, ...extra], {
-      encoding: 'utf8',
-      // A shell set up for production must not be able to redirect the check.
-      env: { ...process.env, PGHOST: 'db.invalid', PGSERVICE: 'prod', PGDATABASE: 'prod' },
-    });
+    spawnSync(
+      'node',
+      [
+        'scripts/schema-drift.mjs',
+        '--dump',
+        file,
+        '--server',
+        SERVER,
+        '--migrations',
+        migrations,
+        '--out-dir',
+        dir,
+        ...extra,
+      ],
+      {
+        encoding: 'utf8',
+        // A shell set up for production must not be able to redirect the check.
+        env: { ...process.env, PGHOST: 'db.invalid', PGSERVICE: 'prod', PGDATABASE: 'prod' },
+      }
+    );
   const result = () => JSON.parse(readFileSync(join(dir, 'schema-drift-report.json'), 'utf8'));
   const leftovers = () =>
-    psql(['-d', SERVER, '-tAc', "SELECT datname FROM pg_database WHERE datname LIKE 'drift\\_%' AND datname NOT LIKE 'drift\\_fixture%' UNION ALL SELECT rolname FROM pg_roles WHERE rolname LIKE 'drift\\_restore%'"]).stdout.trim();
+    psql([
+      '-d',
+      SERVER,
+      '-tAc',
+      "SELECT datname FROM pg_database WHERE datname LIKE 'drift\\_%' AND datname NOT LIKE 'drift\\_fixture%' UNION ALL SELECT rolname FROM pg_roles WHERE rolname LIKE 'drift\\_restore%'",
+    ]).stdout.trim();
 
   beforeAll(() => {
     mkdirSync(migrations);
@@ -243,15 +361,20 @@ describe.skipIf(!reachable)('against a drifted database', () => {
     psql(['-d', url, '-f', join(migrations, '1_base.sql')]);
     // 2 and 3 never ran; 4 was applied by hand; the rest was done in a console.
     psql(['-d', url, '-f', join(migrations, '4_digest.sql')]);
-    const seeded = psql(['-d', url], `
+    const seeded = psql(
+      ['-d', url],
+      `
       INSERT INTO public.leads VALUES ('00000000-0000-0000-0000-000000000001', 'Jane Private', 'jane@private.test', 'new');
       ALTER TABLE public.digest_log DISABLE ROW LEVEL SECURITY;
       CREATE POLICY "Everyone" ON public.leads FOR SELECT USING (true);
       CREATE POLICY "Legacy" ON public.leads FOR SELECT TO ${role} USING (true);
       ALTER INDEX public.leads_status_idx RENAME TO hand_made_idx;
-      CREATE TABLE public.old_bookings (id int PRIMARY KEY);`);
+      CREATE TABLE public.old_bookings (id int PRIMARY KEY);`
+    );
     expect(seeded.stderr).toBe('');
-    const out = spawnSync('pg_dump', ['--schema-only', '--schema=public', '-d', url], { encoding: 'utf8' });
+    const out = spawnSync('pg_dump', ['--schema-only', '--schema=public', '-d', url], {
+      encoding: 'utf8',
+    });
     // As a pg_dump on Windows would hand it over.
     writeFileSync(dump, out.stdout.replace(/\n/g, '\r\n'));
     // The production role does not exist where the check runs.
@@ -271,24 +394,31 @@ describe.skipIf(!reachable)('against a drifted database', () => {
     expect(run.status).toBe(1);
     const { findings, migrations: files, rehearsal, unrestored } = result();
     const seen = (findings as Finding[]).map((f) => `${f.group} ${f.kind} ${f.name}`).sort();
-    expect(seen).toEqual([
-      'extra column leads.email',
-      'extra table old_bookings',
-      'missing index leads_email_hash_idx',
-      'missing trigger leads: leads_touch',
-      // The real app names these, so they come first in the report.
-      'needed column leads.email_hash',
-      'needed function lead_stats(integer)',
-      'needed table teams',
-      'renamed index leads_status_idx',
-      'security policy leads: Everyone',
-      'security policy leads: Legacy',
-      'security rls digest_log',
-    ].sort());
+    expect(seen).toEqual(
+      [
+        'extra column leads.email',
+        'extra table old_bookings',
+        'missing index leads_email_hash_idx',
+        'missing trigger leads: leads_touch',
+        // The real app names these, so they come first in the report.
+        'needed column leads.email_hash',
+        'needed function lead_stats(integer)',
+        'needed table teams',
+        'renamed index leads_status_idx',
+        'security policy leads: Everyone',
+        'security policy leads: Legacy',
+        'security rls digest_log',
+      ].sort()
+    );
     const by = Object.fromEntries((findings as Finding[]).map((f) => [f.name, f.migration]));
     expect(by['lead_stats(integer)']).toBe('3_teams.sql');
     expect(by['leads.email']).toBe('2_drop_email.sql');
-    expect(files.map((m: { status: string }) => m.status)).toEqual(['applied', 'missing', 'missing', 'partly']);
+    expect(files.map((m: { status: string }) => m.status)).toEqual([
+      'applied',
+      'missing',
+      'missing',
+      'partly',
+    ]);
     expect(unrestored).toEqual([]);
     // The hand-applied file is not safe to run twice, and the rehearsal says so.
     expect(rehearsal.steps.map((s: { ok: boolean }) => s.ok)).toEqual([true, true, false]);
@@ -304,7 +434,11 @@ describe.skipIf(!reachable)('against a drifted database', () => {
     psql(['-d', url, '-f', 'scripts/supabase-prelude.sql']);
     for (const file of Object.keys(FILES)) psql(['-d', url, '-f', join(migrations, file)]);
     const clean = join(dir, 'clean.sql');
-    writeFileSync(clean, spawnSync('pg_dump', ['--schema-only', '--schema=public', '-d', url], { encoding: 'utf8' }).stdout);
+    writeFileSync(
+      clean,
+      spawnSync('pg_dump', ['--schema-only', '--schema=public', '-d', url], { encoding: 'utf8' })
+        .stdout
+    );
     psql(['-d', SERVER, '-c', `DROP DATABASE ${name}`]);
     const run = drift(clean);
     expect(result().findings).toEqual([]);
@@ -321,7 +455,9 @@ describe.skipIf(!reachable)('against a drifted database', () => {
     expect(run.stderr).toMatch(/backslash command/);
 
     // Shaped like dump statements, so these reach the server, as a role that may do none of it.
-    writeFileSync(hostile, `
+    writeFileSync(
+      hostile,
+      `
       CREATE TABLE public.fine (id int);
       CREATE TABLE public.passwd AS SELECT pg_catalog.pg_read_file('/etc/passwd') AS x;
       CREATE FUNCTION public.boom() RETURNS int LANGUAGE plpgsql AS $f$ BEGIN
@@ -330,11 +466,14 @@ describe.skipIf(!reachable)('against a drifted database', () => {
       CREATE TABLE public.go AS SELECT public.boom();
       CREATE FUNCTION public.c() RETURNS int LANGUAGE c AS '/lib/x86_64-linux-gnu/libc.so.6', 'system';
       GRANT pg_execute_server_program TO PUBLIC;
-    `);
+    `
+    );
     run = drift(hostile);
     expect(run.status).toBe(1);
     expect(existsSync(marker)).toBe(false);
-    const refusals = result().unrestored.map((u: { error: string }) => u.error).join('\n');
+    const refusals = result()
+      .unrestored.map((u: { error: string }) => u.error)
+      .join('\n');
     expect(refusals).toMatch(/permission denied to COPY to or from an external program/);
     expect(refusals).toMatch(/permission denied for function pg_read_file/);
     const names = (result().findings as Finding[]).map((f) => f.name);

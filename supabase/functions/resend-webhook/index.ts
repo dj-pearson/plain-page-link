@@ -48,7 +48,7 @@ serve(async (req) => {
   try {
     const rawBody = await req.text();
     const verified = await verifyResendWebhook(req.headers, rawBody, webhookSecret.trim());
-    if (!verified.ok) {
+    if (verified.ok === false) {
       if (verified.reason === 'bad_secret') {
         console.error('[resend-webhook] RESEND_WEBHOOK_SECRET is not a valid whsec_ secret');
         return json(503, { error: 'Webhook not configured' });

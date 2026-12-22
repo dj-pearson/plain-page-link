@@ -29,7 +29,7 @@ export interface WebhookHeaders {
   get(name: string): string | null;
 }
 
-function base64ToBytes(value: string): Uint8Array | null {
+function base64ToBytes(value: string): Uint8Array<ArrayBuffer> | null {
   try {
     const binary = atob(value);
     const bytes = new Uint8Array(binary.length);
