@@ -251,10 +251,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # US-223: was --max-warnings=-1, which let the count only grow. This is
-      # the count on 2026-11-07 (US-352; was 673); lower it whenever a change removes warnings.
+      # US-223: the warning limit is in package.json's lint script, the one
+      # place it is written. Lower it whenever a change removes warnings. New
+      # `any` and missing hook dependencies are errors (US-125, eslint.config.js).
       - name: Run ESLint
-        run: npx eslint src/ --max-warnings=527
+        run: npm run lint
 
       # US-124: fails on a file nothing reaches and on an unused or undeclared
       # package. What is unused on purpose is listed, with reasons, in knip.jsonc.
@@ -286,7 +287,7 @@ jobs:
         run: npm audit --audit-level=high
 
       - name: Run ESLint
-        run: npx eslint src/ --max-warnings=527
+        run: npm run lint
 
   e2e:
     name: End-to-End (Playwright)
