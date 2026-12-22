@@ -12,7 +12,7 @@ serve(async (req) => {
 
   // verify_jwt is disabled, so enforce the service-role key in code — otherwise
   // any anonymous caller could post an attacker-supplied customMessage to a
-  // user's configured Slack/webhook for a known alertId.
+  // user's configured Slack for a known alertId.
   if (!isServiceRoleRequest(req)) {
     return new Response(JSON.stringify({ error: 'Unauthorized' }), {
       status: 401,
@@ -45,9 +45,18 @@ serve(async (req) => {
       .eq('user_id', alert.user_id)
       .single();
 
+    // US-207: this read preferences.notification_channels, which is not a
+    // column, so turning Slack on, or email off, changed nothing. No settings
+    // row still means email.
     const channels = notificationType
       ? [notificationType]
-      : preferences?.notification_channels || ['email'];
+      : preferences
+        ? [
+            preferences.email_enabled && 'email',
+            preferences.slack_enabled && 'slack',
+            preferences.in_app_enabled && 'in_app',
+          ].filter(Boolean)
+        : ['email'];
 
     const results: any[] = [];
 
@@ -62,9 +71,6 @@ serve(async (req) => {
             break;
           case 'slack':
             sent = await sendSlack(alert, preferences?.slack_webhook_url, customMessage);
-            break;
-          case 'webhook':
-            sent = await sendWebhook(alert, preferences?.webhook_url, customMessage);
             break;
           case 'in_app':
             sent = true; // Already in database as alert
@@ -172,42 +178,13 @@ async function sendSlack(alert: any, webhookUrl?: string, customMessage?: string
         },
         {
           title: 'URL',
-          value: alert.related_url || 'N/A',
+          value: alert.affected_url || 'N/A',
           short: false,
         },
       ],
       footer: 'SEO Management System',
       ts: Math.floor(new Date(alert.created_at).getTime() / 1000),
     }],
-  };
-
-  const response = await fetch(webhookUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-
-  return response.ok;
-}
-
-async function sendWebhook(alert: any, webhookUrl?: string, customMessage?: string): Promise<boolean> {
-  if (!webhookUrl) {
-    console.log('No webhook URL configured');
-    return false;
-  }
-
-  const payload = {
-    event: 'seo_alert',
-    timestamp: new Date().toISOString(),
-    alert: {
-      id: alert.id,
-      type: alert.alert_type,
-      severity: alert.severity,
-      message: customMessage || alert.message,
-      url: alert.related_url,
-      metadata: alert.metadata,
-      created_at: alert.created_at,
-    },
   };
 
   const response = await fetch(webhookUrl, {
