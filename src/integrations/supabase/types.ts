@@ -10224,6 +10224,7 @@ export type Database = {
         Returns: boolean;
       };
       parse_listing_price: { Args: { _price: string }; Returns: number[] };
+      parse_price_range: { Args: { _range: string }; Returns: number[] };
       plan_limit: { Args: { _key: string; _user_id: string }; Returns: number };
       plan_limit_label: { Args: { _key: string }; Returns: string };
       plan_usage: {

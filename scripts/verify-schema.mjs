@@ -820,6 +820,115 @@ check('zip routing rules match against the property address', () => {
 });
 
 // ---------------------------------------------------------------------------
+// 6d-1. Price routing rules read the budget the visitor gave (US-736).
+//
+//       auto_assign_lead kept only the digits of leads.price_range, so
+//       '500k-750k' was 500750 and '0-250k' was 250, and the lead went to the
+//       wrong teammate. A rule matches only a budget wholly inside its limits;
+//       anything else, unreadable text included, goes to the next rule. And a
+//       routing failure of any kind must leave the lead saved.
+// ---------------------------------------------------------------------------
+check('price routing rules read the budget, and routing never costs a lead', () => {
+  const out = [];
+  const idOf = (n) => `00000000-dead-beef-0736-0000000000${String(n).padStart(2, '0')}`;
+  const [owner, team] = [idOf(1), idOf(2)];
+  const people = { fallback: idOf(3), low: idOf(4), mid: idOf(5), high: idOf(6) };
+  const nameOf = (id) => Object.keys(people).find((k) => people[k] === id) ?? (id || 'nobody');
+  const users = [owner, ...Object.values(people)];
+  const insertLead = (range) => `
+    INSERT INTO public.leads (user_id, name, encrypted_email, lead_type, price_range)
+    VALUES ('${owner}', 'Price Check', 'enc:v1:pricecheck', 'buyer', ${range === null ? 'NULL' : `'${range}'`})
+    RETURNING coalesce(assigned_to::text, '');`;
+
+  try {
+    for (const id of users)
+      q(`INSERT INTO auth.users (id, email) VALUES ('${id}', '${id}@example.test');`);
+    q(
+      `INSERT INTO public.teams (id, owner_id, name) VALUES ('${team}', '${owner}', 'Price Check Team');`
+    );
+    Object.values(people).forEach((id, i) =>
+      q(`INSERT INTO public.team_members (team_id, user_id, accepted_at, invited_at)
+         VALUES ('${team}', '${id}', now(), now() + interval '${i} seconds');`)
+    );
+    q(`
+      INSERT INTO public.lead_routing_rules (team_id, name, criteria, assigned_to, priority, is_active) VALUES
+        ('${team}', 'low', '{"price_max":300000}', '${people.low}', 2, true),
+        ('${team}', 'mid', '{"price_min":"500000","price_max":"1000000"}', '${people.mid}', 3, true),
+        ('${team}', 'high', '{"price_min":1000000}', '${people.high}', 4, true),
+        -- A limit that is not a number matches nothing, and stops nothing.
+        ('${team}', 'not a number', '{"price_min":"lots"}', '${people.high}', 5, true);
+    `);
+
+    const cases = [
+      // Every value the buyer form offers (src/lib/leadFormSchema.ts).
+      ['0-250k', 'low'],
+      ['250k-500k', 'fallback'],
+      ['500k-750k', 'mid'],
+      ['750k-1m', 'mid'],
+      ['1m-2m', 'high'],
+      ['2m+', 'high'],
+      // Typed.
+      ['Under $250k', 'low'],
+      ['up to 500,000', 'fallback'],
+      ['$500,000 - $750,000', 'mid'],
+      ['500-750k', 'mid'],
+      ['600000 to 700000', 'mid'],
+      ['$650,000', 'mid'],
+      ['$1.2M', 'high'],
+      ['over 1.5 million', 'high'],
+      // Straddles a limit, or cannot be read: no price rule.
+      ['800k-1.2m', 'fallback'],
+      ['250', 'fallback'],
+      ['1.2.3', 'fallback'],
+      ['3 or 4 bedrooms', 'fallback'],
+      ['flexible', 'fallback'],
+      ['', 'fallback'],
+      [null, 'fallback'],
+    ];
+    for (const [range, expected] of cases) {
+      // The round robin starts at the earliest-invited member: fallback.
+      q(`DELETE FROM public.team_round_robin WHERE team_id = '${team}';`);
+      const got = nameOf(q(insertLead(range))[0]);
+      if (got !== expected)
+        out.push(`price_range ${JSON.stringify(range)}: went to ${got}, expected ${expected}`);
+    }
+
+    const saved = q(`
+      BEGIN;
+      ALTER TABLE public.lead_routing_rules RENAME TO lead_routing_rules_gone;
+      DO $t$ BEGIN
+        INSERT INTO public.leads (user_id, name, encrypted_email, lead_type, price_range)
+        VALUES ('${owner}', 'Routing Down', 'enc:v1:pricecheck', 'buyer', '500k-750k');
+      END $t$;
+      SELECT 'saved ' || count(*) FROM public.leads WHERE user_id = '${owner}' AND name = 'Routing Down';
+      ROLLBACK;`);
+    if (!saved.includes('saved 1')) out.push('a lead was lost when routing failed');
+  } catch (e) {
+    const msg = String(e.stderr || e.message)
+      .split('\n')
+      .filter((l) => l.includes('ERROR'))
+      .join('; ');
+    out.push(msg || 'price routing check raised an error');
+  } finally {
+    const list = users.map((id) => `'${id}'`).join(', ');
+    try {
+      q(`
+        DELETE FROM public.leads WHERE user_id = '${owner}';
+        DELETE FROM public.lead_routing_rules WHERE team_id = '${team}';
+        DELETE FROM public.team_round_robin WHERE team_id = '${team}';
+        DELETE FROM public.team_members WHERE team_id = '${team}';
+        DELETE FROM public.teams WHERE id = '${team}';
+        DELETE FROM public.profiles WHERE id IN (${list});
+        DELETE FROM auth.users WHERE id IN (${list});
+      `);
+    } catch {
+      /* cleanup is best effort */
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // 6d-2. A lead can be handed only to an accepted teammate (US-497).
 //
 //       The owner picks the assignee on the Leads dashboard. Whoever
