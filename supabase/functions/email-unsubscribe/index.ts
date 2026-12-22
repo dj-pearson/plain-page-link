@@ -15,6 +15,11 @@
  * harmless, and a capture that has since been deleted still answers success:
  * there is nothing left to email.
  *
+ * US-703: links in email sent in an agent's name have list 'client' and the
+ * send's id. They opt the address out of that one agent, in
+ * client_email_optouts. The page may first post `action: 'preview'` to show
+ * whose emails they are; that changes nothing.
+ *
  * POST only. A GET would let link scanners and prefetchers opt people out.
  */
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
@@ -23,6 +28,7 @@ import { getCorsHeaders, handleCorsPreFlight } from '../_shared/cors.ts';
 import { checkRateLimitDb, RATE_LIMITS } from '../_shared/rate-limiter.ts';
 import { getClientIP } from '../_shared/client-ip.ts';
 import { emailLookupHash } from '../_shared/spam-guard.ts';
+import { optOutOfAgent, supabaseOptOutStore, unsubscribeAgentName } from './clientOptOut.ts';
 import {
   CAPTURE_TABLE,
   parseUnsubscribeRequest,
@@ -67,12 +73,20 @@ serve(async (req) => {
 
     const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
+    const isPreview = !isOneClick && (body as Record<string, unknown> | null)?.action === 'preview';
+
     // The page path is rate limited per IP. The one-click path is not: those
     // POSTs come from a handful of mail-provider servers on behalf of many
     // people, and the HMAC already means only a real link does anything.
     const rate = isOneClick
       ? { allowed: true, retryAfterSeconds: 0 }
-      : await checkRateLimitDb(supabase, getClientIP(req), 'email-unsubscribe', RATE_LIMITS.submission);
+      : isPreview
+        ? await checkRateLimitDb(supabase, getClientIP(req), 'email-unsubscribe-preview', {
+            maxRequests: 30,
+            windowSeconds: 60,
+            failClosed: false,
+          })
+        : await checkRateLimitDb(supabase, getClientIP(req), 'email-unsubscribe', RATE_LIMITS.submission);
     if (!rate.allowed) {
       return json(
         429,
@@ -80,6 +94,16 @@ serve(async (req) => {
         { 'Retry-After': String(rate.retryAfterSeconds) }
       );
     }
+
+    if (request.list === 'client') {
+      const store = supabaseOptOutStore(supabase);
+      if (isPreview) {
+        return json(200, { agentName: await unsubscribeAgentName(store, request.captureId) });
+      }
+      await optOutOfAgent(store, request.captureId, isOneClick ? 'one_click' : 'link');
+      return json(200, { success: true });
+    }
+    if (isPreview) return json(200, { agentName: null });
 
     const table = CAPTURE_TABLE[request.list];
     const { data: capture, error: captureError } = await supabase

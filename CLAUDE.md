@@ -680,6 +680,16 @@ Kiosk sign-ins are leads (`lead_type = 'open_house'`, `leads.open_house_id`)
 submitted through `submit-lead`. `listings.open_house_date` /
 `open_house_end_date` are superseded and no longer written.
 
+**client_email_settings / _consents / _optouts / _sends** — email to a client in
+the agent's name (US-703). Anything that sends one calls `sendClientEmail()` in
+`supabase/functions/_shared/client-email.ts` (`checkClientEmail()` to ask first);
+never call Resend directly. The rules (lock, suppression, opt-out, consent,
+postal address, plan quota, one key one email) are `begin_client_email_send()`.
+People are matched by the keyed email hash. The agent reads the last three and
+writes none; the hashes are not browser-readable. Consent is never backfilled or
+assumed, and the words agreed to live in `_shared/email-consent.ts`, where a
+published version is never edited.
+
 **articles** — the blog. This is the table; `blog_posts` does not exist.
 ```
 id, title (NOT NULL), slug (NOT NULL), content (NOT NULL), excerpt
@@ -756,9 +766,9 @@ the free tools (`instagram_bio_*`, `listing_*`).
 - Metered monthly quotas (`*_per_month` in `feature_usage`) are charged at the
   moment of use by `consume_plan_quota(user, key, n)` — service role only, a
   negative `n` refunds. Wired: AI listing descriptions (signed-in callers of
-  generate-listing-description). Workflow email steps do NOT send yet and are
-  NOT charged (US-224) — the runtime that sends them (US-136) must call
-  `consume_plan_quota` when it does. The quotas for market
+  generate-listing-description). Client email (`emails_per_month`, charged
+  inside `begin_client_email_send`, so a caller must not charge it again).
+  Workflow email steps do NOT send yet (US-224). The quotas for market
   reports, CMA reports, virtual staging, video tours and SMS exist; those
   features do not yet — a new one must call `consume_plan_quota` before doing
   the work.

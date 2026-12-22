@@ -10,6 +10,8 @@ import { Mail, Loader2, CheckCircle, AlertCircle } from 'lucide-react';
 import { submitLead, trackFormSubmission } from '@/lib/leadSubmission';
 import { useSpamGuard } from '@/hooks/useSpamGuard';
 import { useFormOpenTracking } from '@/hooks/useFormOpenTracking';
+import { EmailConsentField } from './EmailConsentField';
+import { formConsent } from '../../../supabase/functions/_shared/email-consent';
 import { HoneypotField } from './HoneypotField';
 import { logger } from '@/lib/logger';
 
@@ -49,6 +51,7 @@ export function ContactForm({ agentId, agentName, listing, onSuccess }: ContactF
   // Whether the visitor gave an email, kept past reset() so the success copy
   // can say how they will hear back (US-246).
   const [gaveEmail, setGaveEmail] = useState(false);
+  const [mayEmail, setMayEmail] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const { honeypotRef, signals } = useSpamGuard();
@@ -79,6 +82,7 @@ export function ContactForm({ agentId, agentName, listing, onSuccess }: ContactF
         email: data.email || undefined,
         phone: data.phone || undefined,
         listingId: listing?.id,
+        emailConsent: formConsent('contact_form', agentName, mayEmail),
         data: {
           message: data.message,
           ...(listing ? { address: listing.address } : {}),
@@ -94,6 +98,7 @@ export function ContactForm({ agentId, agentName, listing, onSuccess }: ContactF
       setGaveEmail(!!data.email);
       setIsSuccess(true);
       reset();
+      setMayEmail(false);
 
       setTimeout(() => {
         setIsSuccess(false);
@@ -198,6 +203,13 @@ export function ContactForm({ agentId, agentName, listing, onSuccess }: ContactF
             rows={4}
             error={errors.message?.message}
             {...register('message')}
+          />
+
+          <EmailConsentField
+            id="contact-email-consent"
+            agentName={agentName}
+            checked={mayEmail}
+            onChange={setMayEmail}
           />
 
           <Button type="submit" className="w-full" disabled={isSubmitting}>

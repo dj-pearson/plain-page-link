@@ -20,6 +20,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
 import { Loader2, CheckCircle } from 'lucide-react';
 import { useSpamGuard } from '@/hooks/useSpamGuard';
+import { EmailConsentField } from '@/components/forms/EmailConsentField';
+import { formConsent } from '../../../../supabase/functions/_shared/email-consent';
 import { HoneypotField } from '@/components/forms/HoneypotField';
 import { getLeadAttribution } from '@/lib/attribution';
 import { edgeFunctions } from '@/lib/edgeFunctions';
@@ -29,15 +31,18 @@ interface ContactBlockProps {
   config: ContactBlockConfig;
   isEditing?: boolean;
   userId?: string;
+  /** Named in the marketing email box; without it the box is not offered. */
+  agentName?: string | null;
 }
 
 interface FormDataState {
   [key: string]: string | boolean | undefined;
 }
 
-export function ContactBlock({ config, isEditing = false, userId }: ContactBlockProps) {
+export function ContactBlock({ config, isEditing = false, userId, agentName }: ContactBlockProps) {
   const [formData, setFormData] = useState<FormDataState>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [mayEmail, setMayEmail] = useState(false);
   const { honeypotRef, signals } = useSpamGuard();
   const [isSuccess, setIsSuccess] = useState(false);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
@@ -114,6 +119,7 @@ export function ContactBlock({ config, isEditing = false, userId }: ContactBlock
         ...getLeadAttribution(),
         // Joins the lead to this browser's listing views (US-531).
         visitor_id: getVisitorId() ?? undefined,
+        email_consent: formConsent('page_form', agentName, mayEmail),
         ...signals(),
       };
 
@@ -132,6 +138,7 @@ export function ContactBlock({ config, isEditing = false, userId }: ContactBlock
       // Reset form after 3 seconds
       setTimeout(() => {
         setFormData({});
+        setMayEmail(false);
         setIsSuccess(false);
       }, 3000);
     } catch (error) {
@@ -283,6 +290,16 @@ export function ContactBlock({ config, isEditing = false, userId }: ContactBlock
             )}
           </div>
         ))}
+
+        {config.fields.some((field) => field.type === 'email') && (
+          <EmailConsentField
+            id="page-form-email-consent"
+            agentName={agentName}
+            checked={mayEmail}
+            onChange={setMayEmail}
+            disabled={isEditing || isSubmitting}
+          />
+        )}
 
         {/* Submit Button */}
         <Button type="submit" className="w-full gap-2" disabled={isEditing || isSubmitting}>

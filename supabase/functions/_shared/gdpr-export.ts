@@ -60,6 +60,12 @@ export interface SectionSpec {
   columns: string;
   ownerColumn: string;
   single?: boolean;
+  /**
+   * The table is newer than some databases this runs against, where it cannot
+   * hold anything about the subject. Missing then reads as empty; any other
+   * error still fails the export.
+   */
+  mayNotExist?: boolean;
 }
 
 export const SECTIONS: readonly SectionSpec[] = [
@@ -72,6 +78,18 @@ export const SECTIONS: readonly SectionSpec[] = [
   { key: 'contacts', table: 'contacts', columns: '*', ownerColumn: 'user_id' },
   { key: 'contactKeyDates', table: 'contact_key_dates', columns: '*', ownerColumn: 'user_id' },
   { key: 'contactInteractions', table: 'contact_interactions', columns: '*', ownerColumn: 'user_id' },
+  // US-703. The keyed address hashes are left out: they mean nothing to the
+  // subject and are what the opt-outs are matched on.
+  { key: 'clientEmailSettings', table: 'client_email_settings', columns: '*', ownerColumn: 'user_id', single: true, mayNotExist: true },
+  { key: 'clientEmailConsents', table: 'client_email_consents',
+    columns: 'id, source, origin, wording_version, wording, agreed_at, recorded_at, lead_id, contact_id',
+    ownerColumn: 'user_id', mayNotExist: true },
+  { key: 'clientEmailOptOuts', table: 'client_email_optouts',
+    columns: 'id, method, created_at, lead_id, contact_id',
+    ownerColumn: 'user_id', mayNotExist: true },
+  { key: 'clientEmailSends', table: 'client_email_sends',
+    columns: 'id, contact_id, lead_id, category, purpose, subject, status, error_code, created_at, sent_at',
+    ownerColumn: 'user_id', mayNotExist: true },
   { key: 'testimonials', table: 'testimonials', columns: '*', ownerColumn: 'user_id' },
   { key: 'links', table: 'links', columns: '*', ownerColumn: 'user_id' },
   { key: 'customPages', table: 'custom_pages', columns: '*', ownerColumn: 'user_id' },
@@ -219,22 +237,31 @@ export function maskLoginAttempt(attempt: Row): Row {
   return { ...attempt, device_fingerprint: attempt.device_fingerprint ? '[PRESENT]' : null };
 }
 
+/** PostgREST PGRST205 (not in the schema cache) or Postgres 42P01 (undefined_table). */
+function tableIsMissing(error: ReadError | null): boolean {
+  return error?.code === 'PGRST205' || error?.code === '42P01';
+}
+
 /** {@link ExportReader} over a service-role client. */
 export function supabaseExportReader(supabase: SupabaseClient): ExportReader {
   return {
-    page: (spec, userId, from, to) =>
-      supabase
+    async page(spec, userId, from, to) {
+      const { data, error } = (await supabase
         .from(spec.table)
         .select(spec.columns)
         .eq(spec.ownerColumn, userId)
         .order('id', { ascending: true })
-        .range(from, to) as unknown as PromiseLike<ReadResult<Row[]>>,
-    one: (spec, userId) =>
-      supabase
+        .range(from, to)) as unknown as ReadResult<Row[]>;
+      return spec.mayNotExist && tableIsMissing(error) ? { data: [], error: null } : { data, error };
+    },
+    async one(spec, userId) {
+      const { data, error } = (await supabase
         .from(spec.table)
         .select(spec.columns)
         .eq(spec.ownerColumn, userId)
-        .maybeSingle() as unknown as PromiseLike<ReadResult<Row>>,
+        .maybeSingle()) as unknown as ReadResult<Row>;
+      return spec.mayNotExist && tableIsMissing(error) ? { data: null, error: null } : { data, error };
+    },
   };
 }
 
@@ -301,6 +328,12 @@ export async function buildExportDocument(
     contacts,
     contactKeyDates: rows.contactKeyDates ?? [],
     contactInteractions: rows.contactInteractions ?? [],
+    clientEmail: {
+      settings: singles.clientEmailSettings ?? null,
+      consents: rows.clientEmailConsents ?? [],
+      optOuts: rows.clientEmailOptOuts ?? [],
+      sends: rows.clientEmailSends ?? [],
+    },
     testimonials: rows.testimonials ?? [],
     links: rows.links ?? [],
     customPages: rows.customPages ?? [],
@@ -378,6 +411,17 @@ const DOCUMENT_LAYOUT: LayoutNode = {
     ['contacts', section('contacts')],
     ['contactKeyDates', section('contactKeyDates')],
     ['contactInteractions', section('contactInteractions')],
+    [
+      'clientEmail',
+      {
+        group: [
+          ['settings', section('clientEmailSettings')],
+          ['consents', section('clientEmailConsents')],
+          ['optOuts', section('clientEmailOptOuts')],
+          ['sends', section('clientEmailSends')],
+        ],
+      },
+    ],
     ['testimonials', section('testimonials')],
     ['links', section('links')],
     ['customPages', section('customPages')],

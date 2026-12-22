@@ -346,6 +346,7 @@ export default function ListingPage() {
               onClose={() => setIsCalendlyModalOpen(false)}
               calendlyUrl={profile.calendly_url}
               agentId={profile.id}
+              agentName={agentName}
               title="Schedule a Showing"
               subtitle="Choose a time that works best for you"
               listingAddress={listing.address}

@@ -3274,6 +3274,260 @@ check("contact lookup hashes are unreadable and unwritable by the browser, and r
 });
 
 // ---------------------------------------------------------------------------
+// US-703: consent, opt-outs and the send log are evidence. The agent reads
+//   their own and writes none: forged consent, or a deleted opt-out, would let
+//   them mail someone who said no.
+// ---------------------------------------------------------------------------
+check('an agent reads their own email consent, opt-outs and sends, and can write none of them', () => {
+  const out = [];
+  const agent = '00000000-dead-beef-0000-000000703a01';
+  const other = '00000000-dead-beef-0000-000000703a02';
+  const as = (sub, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${sub}'; ${sql}`);
+  const refused = (fn) => {
+    try {
+      fn();
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  const TABLES = {
+    client_email_consents: {
+      insert: (u) => `(user_id, email_hash, source, origin, wording_version, wording, agreed_at)
+                      VALUES ('${u}', 'h-${u}', 'agent', 'in_person', 'v', 'w', now())`,
+      set: `agreed_at = now()`,
+    },
+    client_email_optouts: {
+      insert: (u) => `(user_id, email_hash, agent_email_hash, method) VALUES ('${u}', 'h-${u}', 'a-${u}', 'link')`,
+      set: `user_id = NULL`,
+    },
+    client_email_sends: {
+      insert: (u) => `(user_id, idempotency_key, email_hash, agent_email_hash, category, purpose, subject)
+                      VALUES ('${u}', 'verify-key', 'h-${u}', 'a-${u}', 'marketing', 'check_in', 'S')`,
+      set: `status = 'failed'`,
+    },
+  };
+  const address = (u) => `INSERT INTO public.client_email_settings (user_id, street, city, region, postal_code)
+                            VALUES ('${u}', '1 Main St', 'Austin', 'TX', '78701')`;
+  try {
+    q(`INSERT INTO auth.users (id, email) VALUES ('${agent}', 'us703a@example.test'), ('${other}', 'us703b@example.test')
+         ON CONFLICT (id) DO NOTHING;`);
+    for (const [table, { insert, set }] of Object.entries(TABLES)) {
+      q(`SET ROLE service_role; INSERT INTO public.${table} ${insert(agent)}; INSERT INTO public.${table} ${insert(other)};`);
+      if (as(agent, `SELECT user_id FROM public.${table};`).join() !== agent)
+        out.push(`an agent does not see exactly their own ${table}`);
+      for (const u of [agent, other]) {
+        if (!refused(() => as(agent, `INSERT INTO public.${table} ${insert(u)};`)))
+          out.push(`an agent could insert into ${table} for ${u === agent ? 'themselves' : 'another agent'}`);
+      }
+      if (!refused(() => as(agent, `UPDATE public.${table} SET ${set} WHERE user_id = '${agent}';`)))
+        out.push(`an agent could update ${table}`);
+      if (!refused(() => as(agent, `DELETE FROM public.${table} WHERE user_id = '${agent}';`)))
+        out.push(`an agent could delete from ${table}`);
+      if (!refused(() => as(agent, `SELECT email_hash FROM public.${table};`)))
+        out.push(`an agent could read ${table}.email_hash`);
+      if (!refused(() => q(`SET ROLE anon; SELECT id FROM public.${table};`))) out.push(`anon could read ${table}`);
+    }
+    if (!refused(() => as(agent, `DELETE FROM public.email_suppressions;`)))
+      out.push('an agent could delete from email_suppressions');
+
+    as(agent, `${address(agent)};`);
+    if (!refused(() => as(agent, `${address(other)};`))) out.push("an agent could write another agent's postal address");
+    q(`${address(other)};`);
+    if (as(agent, `SELECT user_id FROM public.client_email_settings;`).join() !== agent)
+      out.push('an agent does not see exactly their own postal address');
+    if (!refused(() => q(`SET ROLE anon; SELECT city FROM public.client_email_settings;`)))
+      out.push('anon could read postal addresses');
+    if (!refused(() => as(agent, `UPDATE public.client_email_settings SET street = '   ';`)))
+      out.push('a blank street was accepted');
+
+    for (const fn of [
+      'client_email_standing(uuid, text, text)',
+      'begin_client_email_send(uuid, text, uuid, uuid, text, text, text, text, text, uuid, text, boolean)',
+      'finish_client_email_send(uuid, integer, text, text, text)',
+    ]) {
+      for (const role of ['anon', 'authenticated']) {
+        if (q(`SELECT has_function_privilege('${role}', 'public.${fn}', 'EXECUTE')::text;`)[0] !== 'false')
+          out.push(`${role} can execute ${fn}`);
+      }
+    }
+
+    // Closing the account takes everything but the opt-out, which keeps hashes only.
+    q(`DELETE FROM auth.users WHERE id = '${agent}';`);
+    const left = q(`SELECT
+        (SELECT count(*) FROM public.client_email_settings WHERE user_id = '${agent}') || ' ' ||
+        (SELECT count(*) FROM public.client_email_consents WHERE email_hash = 'h-${agent}') || ' ' ||
+        (SELECT count(*) FROM public.client_email_sends WHERE email_hash = 'h-${agent}') || ' ' ||
+        (SELECT count(*) FROM public.client_email_optouts
+          WHERE email_hash = 'h-${agent}' AND num_nonnulls(user_id, contact_id, lead_id) = 0);`)[0];
+    if (left !== '0 0 0 1') out.push(`after closing the account, rows left were ${left}, expected 0 0 0 1`);
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+  } finally {
+    try {
+      q(`DELETE FROM public.client_email_optouts WHERE email_hash IN ('h-${agent}', 'h-${other}');
+         DELETE FROM auth.users WHERE id IN ('${agent}', '${other}');`);
+    } catch {
+      /* best effort */
+    }
+  }
+  return out;
+});
+
+check('begin_client_email_send refuses for free, charges once, and never sends one key twice', () => {
+  const out = [];
+  const agent = '00000000-dead-beef-0000-000000703b01';
+  const again = '00000000-dead-beef-0000-000000703b02';
+  const contact = '00000000-dead-beef-0000-000000703c01';
+  const copy = '00000000-dead-beef-0000-000000703c02';
+  const enquiry = '00000000-dead-beef-0000-000000703d01';
+  const typed = '00000000-dead-beef-0000-000000703d02';
+  const locked = '00000000-dead-beef-0000-000000703d03';
+  const starterLimits = q(`SELECT limits::text FROM public.subscription_plans WHERE name = 'starter';`)[0] ?? '{}';
+  const lit = (v) => (v === null ? 'NULL' : `'${v}'`);
+  const begin = (o = {}) => {
+    const a = {
+      user: agent, key: 'verify-1', contact, lead: null, enc: 'enc:v1:c', hash: 'hc', agentHash: 'ha',
+      category: 'marketing', purpose: 'check_in', answers: null, dry: false, ...o,
+    };
+    const r = JSON.parse(
+      q(`SET ROLE service_role; SELECT public.begin_client_email_send('${a.user}', '${a.key}', ${lit(a.contact)}, ${lit(a.lead)},
+           '${a.enc}', '${a.hash}', '${a.agentHash}', '${a.category}', '${a.purpose}', ${lit(a.answers)}, 'Subject', ${a.dry})::text;`)[0]
+    );
+    return { ...r, short: r.reason ?? (r.attempt ? `${r.state} ${r.attempt}` : r.state) };
+  };
+  const reply = (o = {}) => begin({ category: 'transactional', purpose: 'requested_reply', answers: enquiry, ...o });
+  const finish = (r, outcome) =>
+    q(`SET ROLE service_role; SELECT coalesce(public.finish_client_email_send('${r.send_id}', ${r.attempt}, '${outcome}', 'p', 'c'), 'nothing');`)[0];
+  const used = () => q(`SELECT public.plan_usage('${agent}', 'emails_per_month');`)[0];
+  const expect = (label, got, want) => {
+    if (String(got) !== String(want)) out.push(`${label}: got "${got}", expected "${want}"`);
+  };
+  try {
+    q(`INSERT INTO auth.users (id, email) VALUES ('${agent}', 'us703c@example.test'), ('${again}', 'us703d@example.test')
+         ON CONFLICT (id) DO NOTHING;
+       INSERT INTO public.contacts (id, user_id, first_name, relationship, encrypted_email)
+         VALUES ('${contact}', '${agent}', 'C', 'past_client', 'enc:v1:c');`);
+
+    // Each missing thing in turn, none of them charged.
+    expect('no consent', begin().short, 'no_consent');
+    q(`INSERT INTO public.client_email_consents (user_id, email_hash, source, origin, wording_version, wording, agreed_at)
+         VALUES ('${agent}', 'hc', 'agent', 'in_person', 'v', 'w', now());`);
+    expect('no postal address', begin().short, 'no_postal_address');
+    q(`INSERT INTO public.client_email_settings (user_id, street, city, region, postal_code)
+         VALUES ('${agent}', '1 Main St', 'Austin', 'TX', '78701');`);
+    expect('a plan without email', begin().short, 'not_in_plan');
+    q(`INSERT INTO public.user_subscriptions (user_id, plan_id, status, current_period_end)
+         SELECT '${agent}', id, 'active', now() + interval '30 days' FROM public.subscription_plans WHERE name = 'starter';`);
+    expect('allowed on asking', begin({ dry: true }).short, 'allowed');
+    expect("another agent's client", begin({ user: again }).short, 'recipient_not_found');
+    expect('an address changed since', begin({ enc: 'enc:v1:old' }).short, 'recipient_changed');
+    expect('marketing called a reply', begin({ category: 'transactional' }).short, 'invalid_request');
+    expect('a reply called marketing', begin({ purpose: 'requested_reply' }).short, 'invalid_request');
+    expect('refusals and questions charged', used(), 0);
+    expect('and recorded', q(`SELECT count(*) FROM public.client_email_sends WHERE user_id = '${agent}';`)[0], 0);
+
+    // One key, one email, one charge, one line on the timeline.
+    const first = begin();
+    expect('first', first.short, 'claimed 1');
+    expect('while it is being sent', begin().short, 'in_progress');
+    expect('finish', finish(first, 'sent'), 'sent');
+    expect('finish again', finish(first, 'failed'), 'nothing');
+    expect('the same key later', begin().short, 'sent');
+    expect('the key for somebody else', begin({ contact: null, lead: enquiry }).short, 'key_reused');
+    expect('charged once', used(), 1);
+    expect('timeline', q(`SELECT string_agg(kind || ': ' || summary, '|') FROM public.contact_interactions WHERE contact_id = '${contact}';`)[0],
+      'email: Sent through AgentBio: Subject');
+
+    // A definite failure is refunded and the key can be used again.
+    const second = begin({ key: 'verify-2' });
+    expect('failed', finish(second, 'failed'), 'failed');
+    expect('refunded', used(), 1);
+    const retry = begin({ key: 'verify-2' });
+    expect('retry', retry.short, 'claimed 2');
+    expect("the first attempt's late answer", finish(second, 'sent'), 'nothing');
+
+    // No answer: kept, retried for free under the same attempt, then never again.
+    expect('unknown', finish(retry, 'unknown'), 'unknown');
+    expect('unknown stays charged', used(), 2);
+    const resumed = begin({ key: 'verify-2' });
+    expect('resumed', resumed.short, 'claimed 2');
+    expect('a refusal of the repeat settles nothing', finish(resumed, 'failed'), 'unknown');
+    expect('still charged once', used(), 2);
+    expect('one line each', q(`SELECT count(*) FROM public.contact_interactions WHERE contact_id = '${contact}';`)[0], 2);
+    q(`UPDATE public.client_email_sends SET attempted_at = now() - interval '24 hours' WHERE idempotency_key = 'verify-2';`);
+    expect('a day later', begin({ key: 'verify-2' }).short, 'unknown');
+
+    // A reply needs a real enquiry from the same address.
+    q(`INSERT INTO public.leads (id, user_id, name, lead_type, encrypted_email, email_hash) VALUES
+         ('${enquiry}', '${agent}', 'E', 'contact', 'enc:v1:e', 'he'),
+         ('${typed}', '${agent}', 'T', 'contact', 'enc:v1:t', NULL);`);
+    const toLead = { contact: null, lead: enquiry, enc: 'enc:v1:e', hash: 'he' };
+    expect('marketing to an enquiry', begin({ key: 'verify-3', ...toLead }).short, 'no_consent');
+    expect('a reply to it', reply({ key: 'verify-3', dry: true, ...toLead }).short, 'allowed');
+    expect('a reply to somebody who did not ask', reply({ key: 'verify-3' }).short, 'no_enquiry');
+    expect('a lead the agent typed in',
+      reply({ key: 'verify-3', contact: null, lead: typed, enc: 'enc:v1:t', hash: 'ht', answers: typed }).short, 'no_enquiry');
+    q(`UPDATE public.leads SET created_at = now() - interval '31 days' WHERE id = '${enquiry}';`);
+    expect('a reply a month late', reply({ key: 'verify-3', ...toLead }).short, 'no_enquiry');
+    q(`UPDATE public.leads SET created_at = now() WHERE id = '${enquiry}';`);
+
+    // An opt-out outlives the client's record and stops marketing, not a reply.
+    q(`INSERT INTO public.client_email_optouts (user_id, email_hash, agent_email_hash, method, contact_id)
+         VALUES ('${agent}', 'hc', 'ha', 'link', '${contact}'), ('${agent}', 'he', 'ha', 'link', NULL);
+       DELETE FROM public.contacts WHERE id = '${contact}';
+       INSERT INTO public.contacts (id, user_id, first_name, relationship, encrypted_email)
+         VALUES ('${contact}', '${agent}', 'C', 'past_client', 'enc:v1:c');`);
+    expect('after re-importing the client', begin({ key: 'verify-4' }).short, 'unsubscribed');
+    expect('a reply after opting out', reply({ key: 'verify-3', dry: true, ...toLead }).short, 'allowed');
+    // Another account with the same sign-in address is the same agent; any other is not.
+    const standing = (user, hash) =>
+      q(`SET ROLE service_role; SELECT (public.client_email_standing('${user}', 'hc', '${hash}') ->> 'opted_out_at' IS NOT NULL)::text;`)[0];
+    expect('the same agent on a new account', standing(again, 'ha'), 'true');
+    expect('a different agent', standing(again, 'hz'), 'false');
+    for (const method of ['bounce', 'complaint']) {
+      q(`INSERT INTO public.email_suppressions (email_hash, source, method) VALUES ('he', 'resend', '${method}')
+           ON CONFLICT (email_hash) DO UPDATE SET method = excluded.method;`);
+      expect(`a reply after a ${method}`, reply({ key: 'verify-5', ...toLead }).short, 'suppressed');
+    }
+
+    // A lead over the allowance, and a client copied from one. Consent they
+    // gave is not reported either: that would confirm a guessed address.
+    q(`UPDATE public.subscription_plans SET limits = limits || '{"leads_per_month": 2}' WHERE name = 'starter';
+       INSERT INTO public.leads (id, user_id, name, lead_type, encrypted_email, email_hash, created_at)
+         VALUES ('${locked}', '${agent}', 'L', 'contact', 'enc:v1:l', 'hl', now() + interval '1 minute');
+       INSERT INTO public.contacts (id, user_id, first_name, relationship, encrypted_email)
+         VALUES ('${copy}', '${agent}', 'L', 'past_client', 'enc:v1:l');
+       INSERT INTO public.client_email_consents (user_id, email_hash, source, origin, wording_version, wording, agreed_at, lead_id)
+         VALUES ('${agent}', 'hl', 'form', 'contact_form', 'v', 'w', now(), '${locked}');`);
+    const toLocked = { contact: null, lead: locked, enc: 'enc:v1:l', hash: 'hl', key: 'verify-6' };
+    expect('a locked lead', begin(toLocked).short, 'lead_locked');
+    expect('a reply to a locked lead', reply({ ...toLocked, answers: locked }).short, 'lead_locked');
+    expect('a client copied from it', begin({ ...toLocked, lead: null, contact: copy }).short, 'lead_locked');
+    expect("a locked lead's consent",
+      q(`SET ROLE service_role; SELECT coalesce(public.client_email_standing('${agent}', 'hl', 'ha') ->> 'consent', 'hidden');`)[0], 'hidden');
+
+    // The allowance itself.
+    q(`UPDATE public.subscription_plans SET limits = limits || '{"emails_per_month": 2, "leads_per_month": -1}' WHERE name = 'starter';`);
+    expect('unlocked after an upgrade', begin({ ...toLocked, dry: true }).short, 'quota_used');
+    expect('over the allowance', begin(toLocked).short, 'quota_used');
+    expect('never charged past it', used(), 2);
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+  } finally {
+    try {
+      q(`UPDATE public.subscription_plans SET limits = '${starterLimits}'::jsonb WHERE name = 'starter';
+         DELETE FROM public.email_suppressions WHERE email_hash = 'he';
+         DELETE FROM public.client_email_optouts WHERE agent_email_hash = 'ha';
+         DELETE FROM auth.users WHERE id IN ('${agent}', '${again}');`);
+    } catch {
+      /* best effort */
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // US-322: an agent marks their own notifications read, and changes nothing else.
 //   "Users update own notifications" checked only the row, and UPDATE was
 //   granted table-wide, so the owner could rewrite a system-written row —

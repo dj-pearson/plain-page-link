@@ -19,6 +19,7 @@
 import { callEdgeFunction } from '@/lib/edgeFunctions';
 import { getLeadAttribution } from '@/lib/attribution';
 import { logger } from '@/lib/logger';
+import type { FormConsent } from '../../supabase/functions/_shared/email-consent';
 import type { SpamSignals } from '@/hooks/useSpamGuard';
 import { getVisitorId, trackFormSubmit } from '@/lib/analyticsEvents';
 
@@ -44,6 +45,8 @@ export interface LeadSubmissionData {
   referrer?: string;
   /** From useSpamGuard().signals() — honeypot and time-to-submit (US-220). */
   spam?: SpamSignals;
+  /** The marketing email box, when it was ticked (US-703). */
+  emailConsent?: FormConsent;
 }
 
 export interface LeadSubmissionResponse {
@@ -164,6 +167,7 @@ export async function submitLead(leadData: LeadSubmissionData): Promise<LeadSubm
         visitor_id: getVisitorId() ?? undefined,
         ...columns,
         form_data: Object.keys(formData).length > 0 ? formData : undefined,
+        email_consent: leadData.emailConsent,
         ...leadData.spam,
       },
       auth: false, // public capture — visitors are not signed in

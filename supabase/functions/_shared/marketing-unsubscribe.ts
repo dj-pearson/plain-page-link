@@ -27,11 +27,18 @@
  * The /unsubscribe page asks for a click before it posts: link scanners and
  * prefetchers follow GET links, and an opt-out they trigger is one the person
  * never made.
+ *
+ * US-703: the same links end every email sent to a client in an agent's name.
+ * There the scope is 'client' and the id is the client_email_sends row, which
+ * says which agent and which address, so the opt-out is from that agent only.
  */
 import { emailLookupHash } from './spam-guard.ts';
 
 export const UNSUBSCRIBE_LISTS = ['listing', 'bio'] as const;
 export type UnsubscribeList = (typeof UNSUBSCRIBE_LISTS)[number];
+
+/** What a link unsubscribes from: a free-tool list, or one agent ('client', US-703). */
+export type UnsubscribeScope = UnsubscribeList | 'client';
 
 /** The capture table each list's drip reads. */
 export const CAPTURE_TABLE: Record<UnsubscribeList, 'listing_email_captures' | 'instagram_bio_email_captures'> = {
@@ -60,7 +67,11 @@ function hex(buffer: ArrayBuffer): string {
   return Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-export async function signUnsubscribe(list: UnsubscribeList, captureId: string, secret: string): Promise<string> {
+function isUnsubscribeScope(value: unknown): value is UnsubscribeScope {
+  return value === 'client' || isUnsubscribeList(value);
+}
+
+export async function signUnsubscribe(list: UnsubscribeScope, captureId: string, secret: string): Promise<string> {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(
     'raw',
@@ -83,7 +94,7 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 export async function verifyUnsubscribe(
-  list: UnsubscribeList,
+  list: UnsubscribeScope,
   captureId: string,
   token: string,
   secret: string
@@ -93,7 +104,8 @@ export async function verifyUnsubscribe(
 }
 
 export interface UnsubscribeRequest {
-  list: UnsubscribeList;
+  list: UnsubscribeScope;
+  /** The capture's id, or for 'client' the send's. */
   captureId: string;
   token: string;
 }
@@ -108,7 +120,7 @@ export function parseUnsubscribeRequest(url: URL, body: unknown): UnsubscribeReq
   const list = url.searchParams.get('l') ?? b.list;
   const captureId = url.searchParams.get('c') ?? b.captureId;
   const token = url.searchParams.get('t') ?? b.token;
-  if (!isUnsubscribeList(list)) return null;
+  if (!isUnsubscribeScope(list)) return null;
   if (typeof captureId !== 'string' || !UUID_RE.test(captureId)) return null;
   if (typeof token !== 'string' || !TOKEN_RE.test(token.toLowerCase())) return null;
   return { list, captureId: captureId.toLowerCase(), token: token.toLowerCase() };
@@ -122,7 +134,7 @@ export interface UnsubscribeLinks {
 }
 
 export async function unsubscribeLinks(
-  list: UnsubscribeList,
+  list: UnsubscribeScope,
   captureId: string,
   secret: string,
   origins: { siteUrl: string; functionsUrl: string }

@@ -25,6 +25,7 @@ import {
   insertLead,
 } from '../_shared/lead-storage.ts'
 import { validateLeadData, sanitizeString, getClientIP, isValidWebhookUrl, leadVisitorId } from '../_shared/validation.ts'
+import { readFormConsent } from '../_shared/email-consent.ts'
 import { safeFetch } from '../_shared/ssrf-guard.ts'
 import { getAgentContact } from '../_shared/agent-contact.ts'
 import { successResponse, validationError, rateLimitResponse, handleUnexpectedError } from '../_shared/response.ts'
@@ -110,6 +111,47 @@ async function issueEnrichToken(leadId: string): Promise<string | null> {
   } catch (e) {
     reportDegraded(e instanceof Error ? e : new Error(String(e)))
     return null
+  }
+}
+
+/**
+ * The visitor ticked "may email me" (US-703): keep what they agreed to, against
+ * the keyed hash of their address. Best effort, and never the visitor's
+ * problem: the enquiry is stored either way, and consent that could not be
+ * kept means only that no marketing email goes to them.
+ */
+async function recordFormConsent(
+  raw: unknown,
+  lead: { id: string; userId: string; emailHash: string | null | undefined }
+): Promise<void> {
+  if (!raw || !lead.emailHash) return
+  try {
+    const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+    const { data: agent, error: agentError } = await supabase
+      .from('profiles')
+      .select('full_name, username')
+      .eq('id', lead.userId)
+      .maybeSingle()
+    if (agentError) throw databaseError('reading the agent named in a consent', agentError)
+    const consent = readFormConsent(raw, [agent?.full_name, agent?.username])
+    if (!consent) return
+    if (consent === 'invalid') {
+      console.warn(`[submit-lead] consent on lead ${lead.id} was not the wording shown; not recorded`)
+      return
+    }
+    const { error } = await supabase.from('client_email_consents').insert({
+      user_id: lead.userId,
+      email_hash: lead.emailHash,
+      source: 'form',
+      origin: consent.form,
+      wording_version: consent.version,
+      wording: consent.wording,
+      agreed_at: new Date().toISOString(),
+      lead_id: lead.id,
+    })
+    if (error) throw new Error(`could not record email consent on lead ${lead.id} (${error.code || 'no code'})`)
+  } catch (e) {
+    reportDegraded(e instanceof Error ? e : new Error(String(e)))
   }
 }
 
@@ -355,6 +397,11 @@ serve(async (req) => {
             console.error(`[submit-lead] could not log the repeat enquiry on ${earlier.id}: ${activityError.message}`)
           }
         }
+        await recordFormConsent(rawData.email_consent, {
+          id: earlier.id,
+          userId: leadData.user_id,
+          emailHash: lookup.email_hash,
+        })
         return successResponse({ lead_id: earlier.id, update_token: await issueEnrichToken(earlier.id) }, req)
       }
     }
@@ -379,6 +426,12 @@ serve(async (req) => {
     if (dropped.length > 0) {
       reportDegraded(new Error(`leads has no ${dropped.join(', ')}; lead ${lead.id} stored without it`))
     }
+
+    await recordFormConsent(rawData.email_consent, {
+      id: lead.id,
+      userId: leadData.user_id,
+      emailHash: lookup.email_hash,
+    })
 
     // Get agent contact details for the personalised email and the Zapier
     // webhook. The account address lives in auth.users, not on the profile —

@@ -66,6 +66,7 @@ vi.mock('@/components/settings/LeadNotificationPreferences', () => ({
   LeadNotificationPreferences: () => null,
 }));
 vi.mock('@/components/settings/TimeZoneSetting', () => ({ TimeZoneSetting: () => null }));
+vi.mock('@/components/settings/ClientEmailAddressSetting', () => ({ ClientEmailAddressSetting: () => null }));
 vi.mock('@/components/auth/mfa/NativeMFASettings', () => ({
   NativeMFASettings: () => <p>Two-factor section</p>,
 }));

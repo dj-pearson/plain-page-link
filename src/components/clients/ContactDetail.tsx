@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { MarketingEmailConsent } from '@/components/clients/MarketingEmailConsent';
 import { formatDate } from '@/lib/dateFormat';
 import { formatDistanceToNowWithSuffix, formatDistanceToNowWords } from '@/lib/relativeTime';
 import {
@@ -722,6 +723,8 @@ function DetailsPanel({ contact }: { contact: Contact }) {
           <p className="max-w-prose whitespace-pre-wrap text-sm text-foreground">{contact.notes}</p>
         </section>
       )}
+
+      {contact.email && <MarketingEmailConsent contactId={contact.id} />}
 
       {contact.lead_id && (
         <Link

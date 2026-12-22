@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Loader2, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -18,11 +18,16 @@ import { logger } from '@/lib/logger';
  * and link prefetchers open every link in an email, and an opt-out they
  * trigger is not one the person made. A mail client's own Unsubscribe button
  * posts straight to email-unsubscribe and never comes here.
+ *
+ * US-703: l=client is an email sent in an agent's name. Opening the page asks
+ * whose emails they are, which changes nothing, and it works without the
+ * answer. The opt-out is from that agent only.
  */
 const LIST_NAMES: Record<string, string> = {
   listing: 'the listing description generator emails',
   bio: 'the Instagram bio analyzer emails',
 };
+const AGENT_LIST = 'client';
 
 type State = 'ready' | 'working' | 'done' | 'invalid' | 'failed';
 
@@ -31,8 +36,30 @@ export default function Unsubscribe() {
   const list = params.get('l') ?? '';
   const captureId = params.get('c') ?? '';
   const token = params.get('t') ?? '';
-  const complete = Boolean(LIST_NAMES[list] && captureId && token);
+  const complete = Boolean((LIST_NAMES[list] || list === AGENT_LIST) && captureId && token);
   const [state, setState] = useState<State>(complete ? 'ready' : 'invalid');
+
+  const [agentName, setAgentName] = useState<string | null>(null);
+  const isAgent = list === AGENT_LIST;
+  const agent = agentName ?? 'this agent';
+
+  useEffect(() => {
+    if (!isAgent || !captureId || !token) return;
+    let current = true;
+    callEdgeFunction<{ agentName: string | null }>('email-unsubscribe', {
+      body: { list: AGENT_LIST, captureId, token, action: 'preview' },
+      auth: false,
+    })
+      .then((result) => current && setAgentName(result?.agentName ?? null))
+      .catch((error: unknown) => {
+        if (!current) return;
+        const status = error instanceof EdgeFunctionError ? error.status : undefined;
+        if (status === 400 || status === 403) setState('invalid');
+      });
+    return () => {
+      current = false;
+    };
+  }, [isAgent, captureId, token]);
 
   const unsubscribe = async () => {
     setState('working');
@@ -65,11 +92,14 @@ export default function Unsubscribe() {
         {(state === 'ready' || state === 'working') && (
           <>
             <h1 className="text-xl font-semibold text-foreground">
-              Unsubscribe from AgentBio emails
+              {isAgent
+                ? `Unsubscribe from ${agentName ? `${agentName}'s` : "this agent's"} emails`
+                : 'Unsubscribe from AgentBio emails'}
             </h1>
             <p className="text-muted-foreground">
-              You signed up for {LIST_NAMES[list]}. Unsubscribe and we will not send marketing email
-              to this address again, from this tool or any other.
+              {isAgent
+                ? `Unsubscribe and ${agent} will not be able to send you marketing email through AgentBio again. If you ask them something, they can still answer you.`
+                : `You signed up for ${LIST_NAMES[list]}. Unsubscribe and we will not send marketing email to this address again, from this tool or any other.`}
             </p>
             <Button
               onClick={unsubscribe}
@@ -94,8 +124,10 @@ export default function Unsubscribe() {
               You&apos;re unsubscribed
             </h1>
             <p className="text-muted-foreground">
-              We will not send you any more of these emails. If one was already on its way, it may
-              still arrive today.
+              {isAgent
+                ? `You will get no more marketing email from ${agent} through AgentBio.`
+                : 'We will not send you any more of these emails.'}{' '}
+              If one was already on its way, it may still arrive today.
             </p>
             <Button asChild variant="outline" className="min-h-[44px]">
               <Link to="/">Go to AgentBio</Link>

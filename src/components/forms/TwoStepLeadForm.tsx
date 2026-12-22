@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FormField, TextareaField } from './FormField';
 import { FormPrivacyNotice } from './FormPrivacyNotice';
+import { EmailConsentField } from './EmailConsentField';
+import { formConsent } from '../../../supabase/functions/_shared/email-consent';
 import { HoneypotField } from './HoneypotField';
 import { useSpamGuard } from '@/hooks/useSpamGuard';
 import { useFormOpenTracking } from '@/hooks/useFormOpenTracking';
@@ -64,6 +66,7 @@ export function TwoStepLeadForm({
 }: TwoStepLeadFormProps) {
   const [step, setStep] = useState<'contact' | 'details' | 'done'>('contact');
   const [contact, setContact] = useState({ name: '', email: '', phone: '', address: '' });
+  const [mayEmail, setMayEmail] = useState(false);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -102,6 +105,7 @@ export function TwoStepLeadForm({
       email: email || undefined,
       phone: phone || undefined,
       listingId,
+      emailConsent: formConsent('profile_form', agentName, mayEmail),
       data: { ...extraData, ...(askAddress ? { address: contact.address.trim() } : {}) },
     });
     setBusy(false);
@@ -219,6 +223,12 @@ export function TwoStepLeadForm({
                 onChange={(e) => setContact({ ...contact, address: e.target.value })}
               />
             )}
+            <EmailConsentField
+              id={`${formType}-email-consent`}
+              agentName={agentName}
+              checked={mayEmail}
+              onChange={setMayEmail}
+            />
             <Button type="submit" className="w-full min-h-[44px]" disabled={busy}>
               {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
               Send to {agentName}
