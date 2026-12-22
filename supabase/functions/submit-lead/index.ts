@@ -227,7 +227,7 @@ serve(async (req) => {
 
       const { data: target, error: targetError } = await supabase
         .from('leads')
-        .select('id, message, form_data')
+        .select('id, message, form_data, source')
         .eq('id', rawData.lead_id)
         .eq('update_token_hash', await hashEnrichToken(token))
         .gt('update_token_expires_at', new Date().toISOString())

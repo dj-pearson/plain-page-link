@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import {
   buildEnrichment,
@@ -67,5 +69,39 @@ describe('enrichmentUpdate (US-565)', () => {
       preapproved: true,
       form_data: { source_page: 'listing', bedrooms: '3' },
     });
+  });
+});
+
+describe('how they heard about the agent (US-731)', () => {
+  const said = (heardFrom: string, extra = {}) => buildEnrichment({ form_data: { heardFrom, ...extra } });
+  const lead = (source: string | null) => ({ message: null, form_data: null, source });
+
+  it('becomes the source of a lead whose source only named the form', () => {
+    for (const source of ['website', 'contact_form', null]) {
+      expect(enrichmentUpdate(lead(source), said('referral', { referrer_name: 'Pat Lee' }))).toEqual({
+        source: 'referral',
+        form_data: { heardFrom: 'referral', referrer_name: 'Pat Lee' },
+      });
+    }
+  });
+
+  it('never replaces a source that was tracked, or touches the campaign columns', () => {
+    for (const source of ['calendly_showing', 'listing_inquiry', 'open_house', 'zillow']) {
+      const update = enrichmentUpdate(lead(source), said('instagram'));
+      expect(update).toEqual({ form_data: { heardFrom: 'instagram' } });
+    }
+    const sneaky = buildEnrichment({ source: 'referral', utm_source: 'x', form_data: { heardFrom: 'google' } });
+    expect(Object.keys(enrichmentUpdate(lead('website'), sneaky)).sort()).toEqual(['form_data', 'source']);
+  });
+
+  it('"Other", unknown text or no answer leaves the source alone', () => {
+    for (const answer of ['other', 'my dentist', '']) {
+      expect(enrichmentUpdate(lead('website'), said(answer))).not.toHaveProperty('source');
+    }
+  });
+
+  it('submit-lead reads the current source before deciding', () => {
+    const src = readFileSync(join(process.cwd(), 'supabase/functions/submit-lead/index.ts'), 'utf8');
+    expect(src).toContain(".select('id, message, form_data, source')");
   });
 });

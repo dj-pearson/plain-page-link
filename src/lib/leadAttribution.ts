@@ -30,6 +30,8 @@ export type OriginConfidence =
   | 'campaign'
   /** No campaign, but a referring site: inferred from the referrer's host. */
   | 'referral'
+  /** Nothing was tracked, but the lead's source names a channel: the visitor said so (US-731), or it is the way in itself. */
+  | 'stated'
   /** A visit with neither. Typed, bookmarked, or a referrer the browser hid. */
   | 'direct'
   /** Captured before attribution existed. Not the same as 'direct'. */
@@ -89,6 +91,22 @@ const KNOWN_SOURCES: Record<string, string> = {
   newsletter: 'Newsletter',
   qr: 'QR code',
   sms: 'Text message',
+};
+
+/**
+ * leads.source values that are a channel: the answers heardFromSource() accepts.
+ * Written out because Overview loads this file and not the form questions; a
+ * test holds the two together.
+ */
+export const STATED_SOURCES: Record<string, string> = {
+  instagram: 'Instagram',
+  facebook: 'Facebook',
+  google: 'Google',
+  zillow: 'Zillow',
+  realtor: 'Realtor.com',
+  referral: 'Referral',
+  open_house: 'Open house',
+  yard_sign: 'Yard sign',
 };
 
 function clean(value: string | null | undefined): string | null {
@@ -178,6 +196,21 @@ export function describeLeadOrigin(
     };
   }
 
+  // Tracking says nothing. leads.source usually names only the form, but it is a
+  // channel when the visitor answered "How did you hear about me?".
+  const stated = clean(lead.source)?.toLowerCase() ?? '';
+  if (Object.prototype.hasOwnProperty.call(STATED_SOURCES, stated)) {
+    return {
+      channel: stated,
+      label: STATED_SOURCES[stated],
+      confidence: 'stated',
+      campaign: null,
+      medium: null,
+      referrerHost: null,
+      device,
+    };
+  }
+
   // Nothing at all. A lead captured before US-188 and a genuinely direct visit
   // look identical in the row, and `device` is the one thing US-188 always
   // sends — so its absence is what tells them apart. This is a guess about
@@ -202,9 +235,12 @@ export function groupLeadsByChannel(
 
   for (const lead of leads) {
     const origin = describeLeadOrigin(lead, selfHost);
-    const existing = buckets.get(origin.channel);
+    // By the name shown: a campaign says 'instagram', a referrer 'l.instagram.com'
+    // and a visitor 'instagram', and they are one row to the agent.
+    const key = origin.label.toLowerCase();
+    const existing = buckets.get(key);
     if (existing) existing.count += 1;
-    else buckets.set(origin.channel, { channel: origin.channel, label: origin.label, count: 1 });
+    else buckets.set(key, { channel: origin.channel, label: origin.label, count: 1 });
   }
 
   return [...buckets.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
