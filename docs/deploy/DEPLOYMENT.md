@@ -201,6 +201,10 @@ Resend webhook endpoint (US-448): in Resend → Webhooks add
 `RESEND_WEBHOOK_SECRET`. Hard bounces and spam complaints then go into
 `email_suppressions`, and the drips stop mailing those addresses.
 
+`PII_ENCRYPTION_KEY` also keys the hashes that opt-outs and suppressions are
+matched on (US-425, US-703). Replacing it makes every stored opt-out stop
+matching, so do not rotate it without re-hashing those tables first.
+
 ---
 
 ## 4. Post-deploy verification checklist

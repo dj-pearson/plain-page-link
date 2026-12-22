@@ -14,6 +14,8 @@ import { buildCalendlyUrl, isCalendlyBooking } from '@/lib/calendly';
 import { getLeadAttribution } from '@/lib/attribution';
 import { submitLead } from '@/lib/leadSubmission';
 import { useSpamGuard } from '@/hooks/useSpamGuard';
+import { EmailConsentField } from '@/components/forms/EmailConsentField';
+import { formConsent } from '../../../supabase/functions/_shared/email-consent';
 import { HoneypotField } from '@/components/forms/HoneypotField';
 import { logger } from '@/lib/logger';
 import { trackFormSubmit } from '@/lib/analyticsEvents';
@@ -35,6 +37,8 @@ interface CalendlyModalProps {
   calendlyUrl: string;
   /** The agent (profiles.id) the lead belongs to. */
   agentId: string;
+  /** Named in the marketing email box (US-703). */
+  agentName?: string | null;
   title?: string;
   subtitle?: string;
   listingAddress?: string;
@@ -46,12 +50,18 @@ export function CalendlyModal({
   onClose,
   calendlyUrl,
   agentId,
+  agentName,
   title = 'Schedule a Showing',
   subtitle = 'Choose a time that works for you',
   listingAddress,
   listingId,
 }: CalendlyModalProps) {
-  const [visitor, setVisitor] = useState<{ name: string; email: string } | null>(null);
+  const [visitor, setVisitor] = useState<{
+    name: string;
+    email: string;
+    mayEmail: boolean;
+  } | null>(null);
+  const [mayEmail, setMayEmail] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [booked, setBooked] = useState(false);
@@ -63,6 +73,7 @@ export function CalendlyModal({
     if (isOpen) {
       setVisitor(null);
       setBooked(false);
+      setMayEmail(false);
       recorded.current = false;
     }
   }, [isOpen]);
@@ -88,6 +99,7 @@ export function CalendlyModal({
             : 'Booked a meeting through Calendly.',
           ...(listingAddress ? { address: listingAddress } : {}),
         },
+        emailConsent: formConsent('showing_form', agentName, visitor.mayEmail),
         spam: signals(),
       }).then((result) => {
         if (!result.success)
@@ -96,12 +108,12 @@ export function CalendlyModal({
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [isOpen, visitor, agentId, listingId, listingAddress, signals]);
+  }, [isOpen, visitor, agentId, agentName, listingId, listingAddress, signals]);
 
   const handleDetails = (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !/^\S+@\S+\.\S+$/.test(email.trim())) return;
-    setVisitor({ name: name.trim(), email: email.trim() });
+    setVisitor({ name: name.trim(), email: email.trim(), mayEmail });
   };
 
   // US-290: only an https:// link is framed or linked. calendly_url is the
@@ -168,6 +180,12 @@ export function CalendlyModal({
                 required
               />
             </div>
+            <EmailConsentField
+              id="calendly-email-consent"
+              agentName={agentName}
+              checked={mayEmail}
+              onChange={setMayEmail}
+            />
             <Button type="submit" className="w-full min-h-[44px]">
               Pick a time
             </Button>

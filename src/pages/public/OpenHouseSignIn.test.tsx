@@ -220,6 +220,27 @@ describe('OpenHouseSignIn', () => {
     expect(screen.getByLabelText(/^name/i)).toHaveValue('');
   });
 
+  it('records marketing agreement only when ticked, and unticks it for the next visitor (US-703)', async () => {
+    submitMock.mockResolvedValue(undefined);
+    renderPage();
+    const user = userEvent.setup();
+    const box = () => screen.getByRole('checkbox', { name: /^Jane Doe may email me/ });
+    expect(box()).not.toBeChecked();
+    await user.type(screen.getByLabelText(/^Name/), 'Pat Lee');
+    await user.type(screen.getByLabelText(/^Email/), 'pat@example.com');
+    await user.click(box());
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await user.click(await screen.findByRole('button', { name: 'Next visitor' }));
+    expect(submitMock.mock.calls[0][0].emailConsent).toMatchObject({ form: 'open_house' });
+
+    expect(box()).not.toBeChecked();
+    await user.type(screen.getByLabelText(/^Name/), 'Sam Roe');
+    await user.type(screen.getByLabelText(/^Email/), 'sam@example.com');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(submitMock).toHaveBeenCalledTimes(2));
+    expect(submitMock.mock.calls[1][0].emailConsent).toBeUndefined();
+  });
+
   it('asks the visitor to wait when rate limited', async () => {
     submitMock.mockRejectedValue(new Error('Too many requests'));
     renderPage();

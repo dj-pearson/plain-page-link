@@ -589,6 +589,7 @@ export default function FullProfilePage() {
                     <CustomBlocksSection
                       blocks={customPage.blocks}
                       userId={profile.id}
+                      agentName={profile.full_name || profile.username}
                       title={customPage.title}
                       listingHref={blockListingHref}
                     />
@@ -639,6 +640,7 @@ export default function FullProfilePage() {
               onClose={closeCalendlyModal}
               calendlyUrl={profile.calendly_url}
               agentId={profile.id}
+              agentName={profile.full_name || profile.username}
               title="Schedule a Showing"
               subtitle="Choose a time that works best for you"
             />

@@ -12,6 +12,7 @@
  * same validation, rate limiting, encryption, routing and notification.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { FormConsent } from '../../supabase/functions/_shared/email-consent';
 import type { SpamSignals } from '@/hooks/useSpamGuard';
 import { supabase } from '@/integrations/supabase/client';
 import type { Database } from '@/integrations/supabase/types';
@@ -257,6 +258,8 @@ export interface OpenHouseSignIn {
   message?: string;
   /** useSpamGuard().signals() (US-220). */
   spam?: SpamSignals;
+  /** The marketing email box, when it was ticked (US-703). */
+  emailConsent?: FormConsent;
 }
 
 /** Sends one kiosk sign-in through submit-lead. Throws with a readable message. */
@@ -280,6 +283,7 @@ export async function submitOpenHouseSignIn(signIn: OpenHouseSignIn): Promise<vo
       ...getLeadAttribution(),
       device: 'open_house_kiosk',
       form_data: Object.keys(formData).length > 0 ? formData : undefined,
+      email_consent: signIn.emailConsent,
       ...signIn.spam,
     },
     auth: false,

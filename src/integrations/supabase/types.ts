@@ -965,6 +965,254 @@ export type Database = {
           },
         ];
       };
+      client_email_consents: {
+        Row: {
+          agreed_at: string;
+          contact_id: string | null;
+          email_hash: string;
+          id: string;
+          lead_id: string | null;
+          origin: string;
+          recorded_at: string;
+          source: string;
+          user_id: string;
+          wording: string;
+          wording_version: string;
+        };
+        Insert: {
+          agreed_at: string;
+          contact_id?: string | null;
+          email_hash: string;
+          id?: string;
+          lead_id?: string | null;
+          origin: string;
+          recorded_at?: string;
+          source: string;
+          user_id: string;
+          wording: string;
+          wording_version: string;
+        };
+        Update: {
+          agreed_at?: string;
+          contact_id?: string | null;
+          email_hash?: string;
+          id?: string;
+          lead_id?: string | null;
+          origin?: string;
+          recorded_at?: string;
+          source?: string;
+          user_id?: string;
+          wording?: string;
+          wording_version?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'client_email_consents_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'client_email_consents_lead_id_fkey';
+            columns: ['lead_id'];
+            isOneToOne: false;
+            referencedRelation: 'leads';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'client_email_consents_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      client_email_optouts: {
+        Row: {
+          agent_email_hash: string;
+          contact_id: string | null;
+          created_at: string;
+          email_hash: string;
+          id: string;
+          lead_id: string | null;
+          method: string;
+          user_id: string | null;
+        };
+        Insert: {
+          agent_email_hash: string;
+          contact_id?: string | null;
+          created_at?: string;
+          email_hash: string;
+          id?: string;
+          lead_id?: string | null;
+          method: string;
+          user_id?: string | null;
+        };
+        Update: {
+          agent_email_hash?: string;
+          contact_id?: string | null;
+          created_at?: string;
+          email_hash?: string;
+          id?: string;
+          lead_id?: string | null;
+          method?: string;
+          user_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'client_email_optouts_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'client_email_optouts_lead_id_fkey';
+            columns: ['lead_id'];
+            isOneToOne: false;
+            referencedRelation: 'leads';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'client_email_optouts_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      client_email_sends: {
+        Row: {
+          agent_email_hash: string;
+          attempt: number;
+          attempted_at: string;
+          category: string;
+          contact_id: string | null;
+          created_at: string;
+          email_hash: string;
+          error_code: string | null;
+          id: string;
+          idempotency_key: string;
+          lead_id: string | null;
+          provider_id: string | null;
+          purpose: string;
+          sent_at: string | null;
+          status: string;
+          subject: string;
+          timeline_id: string | null;
+          uncertain: boolean;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          agent_email_hash: string;
+          attempt?: number;
+          attempted_at?: string;
+          category: string;
+          contact_id?: string | null;
+          created_at?: string;
+          email_hash: string;
+          error_code?: string | null;
+          id?: string;
+          idempotency_key: string;
+          lead_id?: string | null;
+          provider_id?: string | null;
+          purpose: string;
+          sent_at?: string | null;
+          status?: string;
+          subject: string;
+          timeline_id?: string | null;
+          uncertain?: boolean;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          agent_email_hash?: string;
+          attempt?: number;
+          attempted_at?: string;
+          category?: string;
+          contact_id?: string | null;
+          created_at?: string;
+          email_hash?: string;
+          error_code?: string | null;
+          id?: string;
+          idempotency_key?: string;
+          lead_id?: string | null;
+          provider_id?: string | null;
+          purpose?: string;
+          sent_at?: string | null;
+          status?: string;
+          subject?: string;
+          timeline_id?: string | null;
+          uncertain?: boolean;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'client_email_sends_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'client_email_sends_lead_id_fkey';
+            columns: ['lead_id'];
+            isOneToOne: false;
+            referencedRelation: 'leads';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'client_email_sends_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      client_email_settings: {
+        Row: {
+          city: string;
+          created_at: string;
+          postal_code: string;
+          region: string;
+          street: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          city: string;
+          created_at?: string;
+          postal_code: string;
+          region: string;
+          street: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          city?: string;
+          created_at?: string;
+          postal_code?: string;
+          region?: string;
+          street?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'client_email_settings_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: true;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       contact_interactions: {
         Row: {
           contact_id: string;
@@ -9368,6 +9616,23 @@ export type Database = {
         Returns: undefined;
       };
       auth_user_id_by_email: { Args: { p_email: string }; Returns: string };
+      begin_client_email_send: {
+        Args: {
+          _agent_email_hash: string;
+          _answers_lead_id: string;
+          _category: string;
+          _contact_id: string;
+          _dry_run?: boolean;
+          _email_hash: string;
+          _encrypted_email: string;
+          _idempotency_key: string;
+          _lead_id: string;
+          _purpose: string;
+          _subject: string;
+          _user_id: string;
+        };
+        Returns: Json;
+      };
       calculate_content_freshness_score: {
         Args: { p_analyzed_at: string };
         Returns: number;
@@ -9439,6 +9704,10 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: Record<string, unknown>[];
       };
+      client_email_standing: {
+        Args: { _agent_email_hash: string; _email_hash: string; _user_id: string };
+        Returns: Json;
+      };
       complete_workflow_execution: {
         Args: {
           p_error_message?: string;
@@ -9480,6 +9749,16 @@ export type Database = {
       find_topic_cluster_opportunities: {
         Args: Record<PropertyKey, never>;
         Returns: Record<string, unknown>[];
+      };
+      finish_client_email_send: {
+        Args: {
+          _attempt: number;
+          _error_code?: string;
+          _outcome: string;
+          _provider_id?: string;
+          _send_id: string;
+        };
+        Returns: string;
       };
       generate_encryption_key: {
         Args: Record<PropertyKey, never>;

@@ -8,6 +8,8 @@ interface CustomBlocksSectionProps {
   blocks: unknown;
   /** The profile the page belongs to — blocks that fetch their own data need it. */
   userId: string;
+  /** The agent, named in a contact form's marketing email box (US-703). */
+  agentName?: string | null;
   /** The page's title, used as the section heading when it has one. */
   title?: string | null;
   /** The listing page a listings block's card opens, or null for none. */
@@ -36,6 +38,7 @@ interface CustomBlocksSectionProps {
 export function CustomBlocksSection({
   blocks,
   userId,
+  agentName,
   title,
   listingHref,
 }: CustomBlocksSectionProps) {
@@ -64,6 +67,7 @@ export function CustomBlocksSection({
               block={block}
               isEditing={false}
               userId={userId}
+              agentName={agentName}
               listingHref={listingHref}
             />
           </div>

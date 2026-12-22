@@ -31,6 +31,8 @@ import {
 } from '@/lib/openHouseSchedule';
 import { cn } from '@/lib/utils';
 import { useSpamGuard } from '@/hooks/useSpamGuard';
+import { EmailConsentField } from '@/components/forms/EmailConsentField';
+import { formConsent } from '../../../supabase/functions/_shared/email-consent';
 import { HoneypotField } from '@/components/forms/HoneypotField';
 import { AvatarImage } from '@/components/profile/AvatarImage';
 
@@ -150,6 +152,8 @@ interface FormState {
   preapproval: Preapproval | null;
   timeline: string;
   heardFrom: string;
+  /** Agreed to marketing email. Cleared with the rest for the next visitor. */
+  mayEmail: boolean;
 }
 
 const EMPTY_FORM: FormState = {
@@ -160,6 +164,7 @@ const EMPTY_FORM: FormState = {
   preapproval: null,
   timeline: '',
   heardFrom: '',
+  mayEmail: false,
 };
 
 function friendlyError(error: unknown): string {
@@ -279,6 +284,11 @@ export default function OpenHouseSignIn() {
         preapproved: form.preapproval === null ? undefined : form.preapproval === 'yes',
         timeline: form.timeline || undefined,
         heardFrom: form.heardFrom || undefined,
+        emailConsent: formConsent(
+          'open_house',
+          openHouse.agentName ?? openHouse.agentUsername,
+          form.mayEmail
+        ),
       });
       setSubmittedName(parsed.data.name.split(/\s+/)[0] ?? parsed.data.name);
     } catch (error) {
@@ -584,6 +594,14 @@ export default function OpenHouseSignIn() {
               </div>
             </div>
 
+            <EmailConsentField
+              id="oh-email-consent"
+              agentName={openHouse.agentName ?? openHouse.agentUsername}
+              checked={form.mayEmail}
+              onChange={(v) => update('mayEmail', v)}
+              className="min-h-[52px] text-base"
+            />
+
             {submitError && (
               <p
                 role="alert"
@@ -603,7 +621,7 @@ export default function OpenHouseSignIn() {
             </button>
 
             <p className="text-sm text-muted-foreground">
-              By signing in you agree that {agentName} may contact you about this and similar homes.
+              By signing in you agree that {agentName} may contact you about this open house.
             </p>
           </form>
         )}

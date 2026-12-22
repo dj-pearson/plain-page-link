@@ -526,3 +526,30 @@ describe('a table newer than the database (US-701)', () => {
     expect((await readerAnswering(gone).page(spec('leads'), 'u', 0, 9)).error).toEqual(gone);
   });
 });
+
+describe('sections whose table may not exist yet (US-703)', () => {
+  const reader = (code: string) => {
+    const query: Record<string, unknown> = {};
+    const answer = Promise.resolve({ data: null, error: { code, message: 'no' } });
+    for (const step of ['select', 'eq', 'order']) query[step] = () => query;
+    query.range = query.maybeSingle = () => answer;
+    return supabaseExportReader({ from: () => query } as never);
+  };
+  const spec = (key: string) => SECTIONS.find((s) => s.key === key)!;
+
+  it('read a missing table as empty, and only there', async () => {
+    for (const code of ['PGRST205', '42P01']) {
+      expect(await reader(code).page(spec('clientEmailSends'), 'u', 0, 9)).toEqual({ data: [], error: null });
+      expect(await reader(code).one(spec('clientEmailSettings'), 'u')).toEqual({ data: null, error: null });
+      expect((await reader(code).page(spec('leads'), 'u', 0, 9)).error).toBeTruthy();
+    }
+    expect((await reader('57014').page(spec('clientEmailSends'), 'u', 0, 9)).error).toBeTruthy();
+  });
+
+  it('never hand out the keyed address hashes', () => {
+    for (const s of SECTIONS.filter((s) => s.table.startsWith('client_email_'))) {
+      expect(s.columns).not.toContain('hash');
+      if (s.key !== 'clientEmailSettings') expect(s.columns).not.toBe('*');
+    }
+  });
+});
