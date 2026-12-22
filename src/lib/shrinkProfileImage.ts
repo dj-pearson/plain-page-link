@@ -171,21 +171,48 @@ export function variantSize(
  * with a PNG). Only the app draws the companion; the lead auto-reply email and
  * share cards keep the JPEG avatar_url, so WebP is safe here. Never throws.
  */
-export async function renderAvatarVariant(file: Blob, minSide: number): Promise<Blob | null> {
+export function renderAvatarVariant(file: Blob, minSide: number): Promise<Blob | null> {
+  return renderWebp(file, (width, height) => variantSize(width, height, minSide), true);
+}
+
+/**
+ * Render the brokerage logo's small WebP companion (US-686), `maxHeight` tall
+ * with its transparency kept, or null when it could not be made or is no
+ * smaller than the logo itself. Never throws.
+ */
+export async function renderLogoVariant(file: Blob, maxHeight: number): Promise<Blob | null> {
+  const small = await renderWebp(
+    file,
+    (width, height) =>
+      height <= maxHeight
+        ? { width, height }
+        : { width: Math.max(1, Math.round((width * maxHeight) / height)), height: maxHeight },
+    false
+  );
+  return small && small.size < file.size ? small : null;
+}
+
+async function renderWebp(
+  file: Blob,
+  sizeFor: (width: number, height: number) => { width: number; height: number },
+  opaque: boolean
+): Promise<Blob | null> {
   if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') return null;
 
   let bitmap: ImageBitmap | null = null;
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    const { width, height } = variantSize(bitmap.width, bitmap.height, minSide);
+    const { width, height } = sizeFor(bitmap.width, bitmap.height);
 
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const context = canvas.getContext('2d');
     if (!context) return null;
-    context.fillStyle = OPAQUE_BACKGROUND;
-    context.fillRect(0, 0, width, height);
+    if (opaque) {
+      context.fillStyle = OPAQUE_BACKGROUND;
+      context.fillRect(0, 0, width, height);
+    }
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = 'high';
     context.drawImage(bitmap, 0, 0, width, height);

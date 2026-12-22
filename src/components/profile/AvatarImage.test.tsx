@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { AvatarImage } from './AvatarImage';
+import { AvatarImage, LogoImage } from './AvatarImage';
 import ProfileHeader from './ProfileHeader';
 import type { PublicProfile } from '@/types/profile';
 
@@ -34,6 +34,31 @@ describe('AvatarImage (US-604)', () => {
     } as unknown as PublicProfile;
     render(<ProfileHeader profile={profile} />);
     expect(screen.getByAltText('Jane Doe').getAttribute('src')).toBe(`${DIR}avatar-1-256.webp`);
+  });
+});
+
+describe('LogoImage (US-686)', () => {
+  const LOGOS = DIR.replace('/avatars/', '/brokerage-logos/');
+
+  it('ProfileHeader draws the small companion, and the logo when that fails', () => {
+    const profile = {
+      username: 'jane',
+      brokerage_name: 'Acme Realty',
+      brokerage_logo: `${LOGOS}logo-1-full.webp`,
+    } as unknown as PublicProfile;
+    render(<ProfileHeader profile={profile} />);
+    const img = screen.getByAltText('Acme Realty');
+    expect(img.getAttribute('src')).toBe(`${LOGOS}logo-1-64.webp`);
+    fireEvent.error(img);
+    expect(img.getAttribute('src')).toBe(`${LOGOS}logo-1-full.webp`);
+  });
+
+  it('draws an older logo, or one stored elsewhere, as it is', () => {
+    for (const url of [`${LOGOS}logo-1.png`, `${DIR}logo-1-full.webp`]) {
+      const { unmount } = render(<LogoImage url={url} alt="Logo" />);
+      expect(screen.getByAltText('Logo').getAttribute('src')).toBe(url);
+      unmount();
+    }
   });
 });
 

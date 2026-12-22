@@ -21,6 +21,8 @@ export function useBrokerageLogoUpload() {
     label: 'brokerage logo',
     // Stored downscaled: the public page draws it small (US-591).
     shrink: LOGO_SHRINK,
+    // And a 64px-tall companion for the 20px line that draws it (US-686).
+    smallVariant: true,
   });
 
   return { uploadLogo: upload, uploading, acceptedTypes, maxSize };

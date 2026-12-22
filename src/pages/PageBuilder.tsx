@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from 'react';
 import { usePageBuilderStore } from '@/stores/pageBuilderStore';
+import { useAuthStore } from '@/stores/useAuthStore';
 import { useUnsavedChangesWarning } from '@/hooks/useUnsavedChangesWarning';
 import { pageSnapshot } from '@/lib/pageSnapshot';
 import { slugify, validateSlug } from '@/lib/pageSlug';
@@ -105,6 +106,8 @@ export default function PageBuilderEditor() {
     isPreviewMode,
     isSaving,
     lastSavedSnapshot,
+    savedElsewhere,
+    flushPendingEdits,
     canUndo,
     canRedo,
     setPage,
@@ -148,6 +151,9 @@ export default function PageBuilderEditor() {
   const slugCheck = validateSlug(page?.slug ?? '');
   useEffect(() => {
     if (!page || !snapshot || snapshot === lastSavedSnapshot) return;
+    // Another tab saved this page since. Which version to keep is the agent's
+    // call, made with Save (US-682).
+    if (savedElsewhere) return;
     // Mid-edit the slug is briefly empty or malformed; autosaving then would
     // turn a keystroke into a "Failed to save page" toast.
     if (!validateSlug(page.slug).valid) return;
@@ -166,14 +172,49 @@ export default function PageBuilderEditor() {
     // depending on it is what made this loop in the first place. `snapshot` is
     // its value.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [snapshot, lastSavedSnapshot, savePage]);
+  }, [snapshot, lastSavedSnapshot, savedElsewhere, savePage]);
 
   // Edits not yet written. Autosave waits three seconds after the last one, so
   // there is always a window in which leaving the editor would lose them: a
   // reload, a closed tab or a dashboard link used to drop them silently
   // (US-671).
   const hasUnsavedChanges = !!page && !!snapshot && snapshot !== lastSavedSnapshot;
-  useUnsavedChangesWarning(hasUnsavedChanges);
+  // Leaving for another page of the app saves them on the way out (below), so a
+  // link only asks when that cannot work.
+  useUnsavedChangesWarning(hasUnsavedChanges, undefined, {
+    guardLinks: !slugCheck.valid || savedElsewhere,
+  });
+
+  // Phones close a tab without a word: switching apps hides it, and the system
+  // may discard it later. Save as soon as it is hidden, and on pagehide for
+  // the browsers that send only that.
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') void flushPendingEdits();
+    };
+    const onPageHide = () => void flushPendingEdits();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, [flushPendingEdits]);
+
+  // Browser back, or any other way out of the editor inside the app. The page
+  // stays in the store, so edits that could not be saved are still there when
+  // the agent comes back; say so rather than leave them to find out.
+  useEffect(
+    () => () => {
+      void flushPendingEdits().then((saved) => {
+        if (saved || !useAuthStore.getState().user) return;
+        toast.warning('Your last page edits are not saved yet', {
+          description: 'Open Page Builder again to finish saving them. Keep this tab open.',
+        });
+      });
+    },
+    [flushPendingEdits]
+  );
 
   // "Pages" used to call setPage(null) at once. That cleared the pending
   // autosave timer along with the page, so the last few seconds of edits were
@@ -181,28 +222,25 @@ export default function PageBuilderEditor() {
   const handleBackToPages = async () => {
     if (hasUnsavedChanges) {
       let saved = false;
-      if (slugCheck.valid) {
+      if (slugCheck.valid && !savedElsewhere) {
         try {
           await savePage();
           setLastSaved(new Date());
           saved = true;
         } catch (error) {
-          // The autosave timer can fire during this save. For a page not yet
-          // stored, the two writes race to insert and the loser fails on the
-          // primary key while the winner wrote exactly these edits.
-          const latest = usePageBuilderStore.getState();
-          saved = pageSnapshot(latest.page) === latest.lastSavedSnapshot;
-          if (!saved) logger.error('Save before leaving the editor failed', error as Error);
+          logger.error('Save before leaving the editor failed', error as Error);
         }
       }
       if (
         !saved &&
         !window.confirm(
-          slugCheck.valid
-            ? 'Your latest changes could not be saved. Leave the editor and lose them?'
-            : `Your latest changes cannot be saved until the page address is fixed (${
-                slugCheck.error ?? 'invalid address'
-              }). Leave the editor and lose them?`
+          savedElsewhere
+            ? 'This page was also changed in another tab or on another device. Leave the editor and lose the changes you made here?'
+            : slugCheck.valid
+              ? 'Your latest changes could not be saved. Leave the editor and lose them?'
+              : `Your latest changes cannot be saved until the page address is fixed (${
+                  slugCheck.error ?? 'invalid address'
+                }). Leave the editor and lose them?`
         )
       ) {
         return;
@@ -541,6 +579,13 @@ export default function PageBuilderEditor() {
             </Button>
           </div>
         </div>
+
+        {savedElsewhere && (
+          <p role="alert" className="border-b bg-amber-50 px-4 py-2 text-sm text-amber-900">
+            This page was also changed in another tab or on another device. Save to keep what you
+            have here, or go back to Pages to open the other version.
+          </p>
+        )}
 
         {/* Canvas Area */}
         <div className="flex-1 overflow-y-auto p-6 md:p-8">

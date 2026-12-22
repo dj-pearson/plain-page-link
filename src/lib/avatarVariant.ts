@@ -46,15 +46,24 @@ export function avatarVariantObjectName(stem: string): string {
  * browser that could not encode WebP, a hot-linked image).
  */
 export function avatarVariantUrl(avatarUrl: string | null | undefined): string | null {
-  if (!avatarUrl) return null;
-  const queryAt = avatarUrl.search(/[?#]/);
-  const base = queryAt === -1 ? avatarUrl : avatarUrl.slice(0, queryAt);
-  if (!/^https?:\/\//i.test(base) || !base.includes(PUBLIC_AVATARS)) return null;
+  return companionUrl(avatarUrl, PUBLIC_AVATARS, avatarVariantObjectName);
+}
+
+/** The scheme above for any bucket: src/lib/logoVariant.ts uses it too (US-686). */
+export function companionUrl(
+  imageUrl: string | null | undefined,
+  publicBucketPath: string,
+  companionName: (stem: string) => string
+): string | null {
+  if (!imageUrl) return null;
+  const queryAt = imageUrl.search(/[?#]/);
+  const base = queryAt === -1 ? imageUrl : imageUrl.slice(0, queryAt);
+  if (!/^https?:\/\//i.test(base) || !base.includes(publicBucketPath)) return null;
 
   const fileName = base.slice(base.lastIndexOf('/') + 1);
   const match = /^(.+)-full\.[A-Za-z0-9]+$/.exec(fileName);
   if (!match) return null;
-  return `${base.slice(0, base.length - fileName.length)}${avatarVariantObjectName(match[1])}`;
+  return `${base.slice(0, base.length - fileName.length)}${companionName(match[1])}`;
 }
 
 /** What an avatar <img> needs: the image to draw, and the photo to fall back to. */

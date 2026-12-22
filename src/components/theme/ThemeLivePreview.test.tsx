@@ -3,7 +3,8 @@
  * CSS, sanitised, against a sample of the public page — and nowhere else.
  */
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { sanitizeCustomCss } from '@/lib/customCss';
 import { DEFAULT_THEMES } from '@/lib/themes';
 import { ThemeLivePreview } from './ThemeLivePreview';
@@ -12,7 +13,7 @@ const theme = DEFAULT_THEMES[0];
 
 function renderPreview(typed: string, mode: 'desktop' | 'mobile' = 'desktop') {
   return render(
-    <div>
+    <MemoryRouter>
       <h1 data-testid="dashboard-heading">Theme</h1>
       <ThemeLivePreview
         colors={theme.colors}
@@ -20,7 +21,7 @@ function renderPreview(typed: string, mode: 'desktop' | 'mobile' = 'desktop') {
         mode={mode}
         customCss={sanitizeCustomCss(typed).css}
       />
-    </div>
+    </MemoryRouter>
   );
 }
 
@@ -71,5 +72,44 @@ describe('ThemeLivePreview', () => {
     const buttons = sample.querySelectorAll('button');
     expect(buttons.length).toBeGreaterThan(0);
     buttons.forEach((button) => expect(button).toHaveAttribute('tabindex', '-1'));
+  });
+});
+
+describe('ThemeLivePreview: the sections of the public page (US-544)', () => {
+  const loaded = () =>
+    waitFor(() => expect(preview().querySelector('#testimonials')).not.toBeNull());
+  const scope = () => preview().querySelector('.ab-custom-css') as HTMLElement;
+
+  it('shows listings, reviews and links, drawn by the public page components', async () => {
+    renderPreview('');
+    await loaded();
+    expect(scope().querySelectorAll('#listings h3')).toHaveLength(2);
+    expect(scope().querySelector('#testimonials h2')?.textContent).toBe('What My Clients Say');
+    expect(scope().querySelectorAll('a[href^="https://example.com"]')).toHaveLength(2);
+  });
+
+  it('styles them with the sanitised CSS only', async () => {
+    renderPreview(
+      '#testimonials h2 { color: rgb(255, 0, 0); } a[target="_blank"] { color: rgb(0, 128, 0); background: url(https://x.test/p.gif) }'
+    );
+    await loaded();
+    const heading = scope().querySelector('#testimonials h2') as HTMLElement;
+    expect(getComputedStyle(heading).color).toBe('rgb(255, 0, 0)');
+    const link = scope().querySelector('a[target="_blank"]') as HTMLElement;
+    expect(getComputedStyle(link).color).toBe('rgb(0, 128, 0)');
+    expect(scope().querySelector('style')?.textContent).not.toContain('x.test');
+  });
+
+  it('does nothing when clicked and takes no keyboard focus', async () => {
+    renderPreview('');
+    await loaded();
+    for (const control of scope().querySelectorAll('a[href], button, input')) {
+      expect(control).toHaveAttribute('tabindex', '-1');
+    }
+    const link = scope().querySelector('a[target="_blank"]') as HTMLElement;
+    // fireEvent answers false when the default action was prevented.
+    expect(fireEvent.click(link)).toBe(false);
+    fireEvent.click(scope().querySelector('[aria-label="Save property"]') as HTMLElement);
+    expect(localStorage.getItem('agentbio_saved_listings')).toBeNull();
   });
 });

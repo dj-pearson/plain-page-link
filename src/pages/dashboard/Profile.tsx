@@ -382,7 +382,10 @@ export default function Profile() {
       // The username is not editable here any more, so it must not be sent:
       // this form used to submit whatever was in the field, raw and
       // un-normalised, competing with Settings' validated editor (US-117).
-      const { username: _username, phone, ...rest } = submitted;
+      //
+      // Nor the photo: the upload saved it, and the one this form was opened
+      // with may have been replaced and deleted since (US-603).
+      const { username: _username, avatar_url: _avatarUrl, phone, ...rest } = submitted;
       // A phone that could not be decrypted was never shown, so an empty
       // field means "unknown", not "remove it". Leave the stored number alone
       // unless the agent typed a new one (US-237).
