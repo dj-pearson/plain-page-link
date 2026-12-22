@@ -18,10 +18,11 @@ const db = vi.hoisted(() => ({
   hold: null as null | Promise<void>,
   updateError: null as { message: string } | null,
   updates: [] as unknown[],
+  tasks: { data: [] as unknown[] | null, error: null as { code: string } | null },
 }));
 
 vi.mock('@/integrations/supabase/client', () => {
-  const from = () => {
+  const from = (table: string) => {
     let patch: Record<string, unknown> | null = null;
     let id = '';
     const chain: Record<string, unknown> = {
@@ -29,10 +30,14 @@ vi.mock('@/integrations/supabase/client', () => {
       update: (p: Record<string, unknown>) => ((patch = p), chain),
       eq: (column: string, value: string) => (column === 'id' && (id = value), chain),
       order: () => chain,
+      not: () => chain,
+      is: () => chain,
       limit: async () =>
-        db.readError
-          ? { data: null, error: db.readError }
-          : { data: db.rows.map((r) => ({ ...r })), error: null },
+        table === 'lead_activities'
+          ? db.tasks
+          : db.readError
+            ? { data: null, error: db.readError }
+            : { data: db.rows.map((r) => ({ ...r })), error: null },
     };
     const save = async () => {
       db.updates.push({ id, ...patch });
@@ -96,7 +101,52 @@ Element.prototype.hasPointerCapture = () => false;
 
 beforeEach(() => {
   Object.assign(db, { rows: [], readError: null, hold: null, updateError: null, updates: [] });
+  db.tasks = { data: [], error: null };
   vi.clearAllMocks();
+});
+
+describe('a deal card (US-718)', () => {
+  const task = (id: string, deal_id: string, due: string) => ({
+    id,
+    deal_id,
+    title: `Task ${id}`,
+    task_due_date: due,
+  });
+
+  it('shows days in stage and the soonest task of that deal', async () => {
+    db.rows = [
+      deal({ stage_changed_at: new Date(Date.now() - 12.5 * 86_400_000).toISOString() }),
+      deal({ id: 'd2', contacts: { first_name: 'Sam', last_name: null } }),
+    ];
+    db.tasks.data = [
+      task('late', 'd1', '2020-03-04T12:00:00Z'),
+      task('later', 'd1', '2099-03-04T12:00:00Z'),
+    ];
+    renderPage();
+    const card = (await screen.findByRole('button', { name: 'Open deal with Dana Lee' })).closest(
+      'li'
+    )!;
+    expect(within(card).getByText('12 days in this stage')).toBeInTheDocument();
+    expect(await within(card).findByText(/Next: Task late/)).toHaveTextContent('was due Mar 4');
+    expect(screen.queryByText(/Task later/)).not.toBeInTheDocument();
+    const other = screen.getByRole('button', { name: 'Open deal with Sam' }).closest('li')!;
+    expect(within(other).queryByText(/Next:/)).not.toBeInTheDocument();
+  });
+
+  it('is quiet without deal tasks in the database, and says so on a failure', async () => {
+    db.rows = [deal({})];
+    db.tasks = { data: null, error: { code: '42703' } };
+    const old = renderPage();
+    await screen.findByText(/in this stage/);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    old.unmount();
+
+    db.tasks = { data: null, error: { code: '42501' } };
+    renderPage();
+    expect(
+      await screen.findByText(/The next task on each deal did not load/, {}, { timeout: 9000 })
+    ).toBeInTheDocument();
+  }, 10_000);
 });
 
 describe('Pipeline (US-704)', () => {

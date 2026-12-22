@@ -20,7 +20,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -2320,6 +2320,93 @@ check('merging two client records loses nothing and never an opt-out', () => {
 });
 
 // ---------------------------------------------------------------------------
+// 7c-3. An agent's own tasks on a deal (US-718, 20261223000718).
+//
+//     Asserted: any number per deal; closing, correcting and reopening leave
+//     them alone; another agent, and a teammate the deal's lead is assigned to,
+//     can neither add, read, finish nor remove one; and a deal task still
+//     cannot be inserted directly.
+// ---------------------------------------------------------------------------
+check("US-718: an agent's own deal tasks are theirs alone and survive a close and a reopen", () => {
+  const out = [];
+  const id = (n) => `00000000-dead-beef-0000-0000000718${n}`;
+  const [a, b, contact, lead, deal] = [id('a1'), id('b1'), id('c1'), id('e1'), id('d1')];
+  const as = (who, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${who}'; ${sql}`);
+  const error = (who, sql) => {
+    try {
+      as(who, sql);
+      return '';
+    } catch (e) {
+      return String(e.stderr || e.message);
+    }
+  };
+  const expect = (what, got, want) => {
+    if (got !== want) out.push(`${what}: got "${got}", expected "${want}"`);
+  };
+  const tasks = () =>
+    q(`SELECT string_agg(title || ',' || (task_completed_at IS NOT NULL)::text, ';' ORDER BY title)
+         FROM public.lead_activities WHERE deal_id = '${deal}' AND deal_task IS NULL;`)[0] ?? '';
+  const add = (title, due = "'2026-03-04T23:59:59Z'") => `SELECT public.add_deal_task('${deal}', '${title}', ${due});`;
+  const cleanUp = `RESET ROLE; DELETE FROM auth.users WHERE id IN ('${a}', '${b}');`;
+  try {
+    q(cleanUp);
+    q(`
+      INSERT INTO auth.users (id, email) VALUES ('${a}', 'dealtask-a@example.test'), ('${b}', 'dealtask-b@example.test');
+      INSERT INTO public.profiles (id, username) VALUES ('${a}', 'verifydealtask-a'), ('${b}', 'verifydealtask-b')
+        ON CONFLICT (id) DO UPDATE SET username = excluded.username;
+      INSERT INTO public.contacts (id, user_id, first_name, relationship) VALUES ('${contact}', '${a}', 'Pat', 'active_buyer');
+      INSERT INTO public.leads (id, user_id, lead_type, name) VALUES ('${lead}', '${a}', 'buyer', 'Pat');
+      INSERT INTO public.deals (id, user_id, contact_id, lead_id, side, stage)
+        VALUES ('${deal}', '${a}', '${contact}', '${lead}', 'buy', 'touring');
+      SET session_replication_role = replica;
+      UPDATE public.leads SET assigned_to = '${b}' WHERE id = '${lead}';
+      SET session_replication_role = origin;`);
+    expect('the lead is readable by its assignee', as(b, `SELECT count(*) FROM public.leads WHERE id = '${lead}';`)[0], '1');
+
+    as(a, add('Appraisal'));
+    as(a, add('Inspection'));
+    as(a, `SELECT public.complete_deal_task(id) FROM public.lead_activities WHERE deal_id = '${deal}' AND title = 'Inspection';`);
+    const mine = 'Appraisal,false;Inspection,true';
+    expect('two tasks, one done', tasks(), mine);
+
+    if (!/what needs doing/.test(error(a, add('  ')))) out.push('a task with no words was accepted');
+    if (!/day it is due/.test(error(a, add('x', 'NULL')))) out.push('a task with no due day was accepted');
+    if (!/no longer exists/.test(error(b, add('Theirs')))) out.push("another agent could add a task to this agent's deal");
+    for (const who of [a, b]) {
+      if (!error(who, `INSERT INTO public.lead_activities (user_id, deal_id, activity_type, title) VALUES ('${who}', '${deal}', 'task', 'x');`)) {
+        out.push('a deal task could be inserted directly');
+      }
+    }
+    expect('tasks the assignee can read', as(b, `SELECT count(*) FROM public.lead_activities WHERE deal_id = '${deal}';`)[0], '0');
+    as(b, `SELECT public.complete_deal_task(id) FROM (SELECT '${q(`SELECT id FROM public.lead_activities WHERE deal_id = '${deal}' AND title = 'Appraisal';`)[0]}'::uuid AS id) t;
+           DELETE FROM public.lead_activities WHERE deal_id = '${deal}';`);
+    expect('after another agent tried', tasks(), mine);
+
+    const close = (price) => `SELECT public.close_deal('${deal}', '2026-03-05', ${price}, '1 Task Way');`;
+    as(a, close(500000));
+    expect('after the close', tasks(), mine);
+    as(a, close(510000));
+    expect('after a correction', tasks(), mine);
+    expect('review tasks', q(`SELECT count(*) FROM public.lead_activities WHERE deal_id = '${deal}' AND deal_task = 'review_request';`)[0], '1');
+    as(a, `SELECT public.reopen_deal('${deal}');`);
+    expect('after reopening', tasks(), mine);
+
+    as(a, `DELETE FROM public.lead_activities WHERE deal_id = '${deal}' AND title = 'Appraisal';`);
+    expect('after the agent removed one', tasks(), 'Inspection,true');
+    expect('anon may add one', q(`SELECT has_function_privilege('anon', 'public.add_deal_task(uuid,text,timestamptz)', 'EXECUTE')::text;`)[0], 'false');
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').filter((l) => l.includes('ERROR')).join('; ') || String(e.message));
+  } finally {
+    try {
+      q(cleanUp);
+    } catch {
+      /* cleanup is best effort */
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // 7d. Matching buyers to listings (US-708, 20261222000708).
 //
 //     One matcher read both ways. Asserted: the price reader; each criterion at
@@ -3140,6 +3227,8 @@ check('SECURITY DEFINER functions pin search_path', () =>
 //     EXECUTE in its migration or adding it here with the reason it is safe.
 // ---------------------------------------------------------------------------
 const DEFINER_CALLABLE = new Map([
+  // Not applied yet (supabase/migrations/pending); here for the day it is.
+  ['mfa_satisfied', { why: 'RLS policies; answers for auth.uid() only (US-085)' }],
   // anon + authenticated: public by design, or used by RLS policies that are
   // evaluated for visitors.
   ['has_role', { anon: true, why: 'RLS policies' }],
@@ -3173,6 +3262,8 @@ const DEFINER_CALLABLE = new Map([
   ['activation_funnel', { why: 'assert_caller_is_admin; counts only (US-701)' }],
   ['add_deal_review_task', { why: 'own won deal only (auth.uid()); one task per deal, all values from the deal (US-707)' }],
   ['carry_client_email_records', { why: 'both contacts must be the caller\'s (auth.uid()); moves their email records and can only add an opt-out (US-681)' }],
+  ['add_deal_task', { why: 'own deal only (auth.uid()); adds one task to it (US-718)' }],
+  ['has_copied_link', { why: 'takes no argument; answers for auth.uid() only (US-723)' }],
   ['complete_deal_task', { why: 'own deal task only (auth.uid()); sets the completion time (US-707)' }],
   ['record_first_link_copied', { why: 'no argument; one fixed step for auth.uid() (US-701)' }],
 ]);
@@ -5667,6 +5758,136 @@ check('every column referenced in a .select() exists', () => {
 });
 
 // ---------------------------------------------------------------------------
+// 9b. US-729: the waiting two-step sign-in rules cover every table of clients'
+//     details.
+//
+//     supabase/migrations/pending/20260901000002 is not applied, so nothing else
+//     here looks at it. It named two kinds of table while clients, deals and
+//     client email were added beside it, and the policies it replaced had since
+//     been renamed, so it would have enforced nothing. It is applied here inside
+//     a transaction that is rolled back.
+//
+//     A table counts when an agent can read it and it names, reaches or belongs
+//     to a person: a column below, or a foreign key to a table that counts. One
+//     that should stay readable goes in NOT_CLIENT_DETAILS with the reason.
+// ---------------------------------------------------------------------------
+const AAL2_FILE = '20260901000002_require_aal2_for_mfa_users.sql';
+const PERSON_COLUMN =
+  '^(email|phone|phone_number|first_name|last_name|email_hash|phone_hash|encrypted_(email|phone)|(lead|contact|deal)_id|(client|customer|visitor|buyer|seller|guest|attendee|person|contact|recipient)_(name|email|phone))$';
+const NOT_CLIENT_DETAILS = new Map([
+  ['profiles', "the agent's own page, public once published"],
+  ['testimonials', 'reviews written to be shown on the public page'],
+  ['team_members', 'colleagues, not clients'],
+  ['user_mfa_settings', "the agent's own second factor, which they need before completing it"],
+  ['login_attempts', "sign-ins to the agent's own account"],
+  ['stripe_customers', "the agent's own billing record"],
+  ['instagram_bio_email_captures', 'people who used a free tool; admins only'],
+  ['listing_email_captures', 'people who used a free tool; admins only'],
+]);
+
+/** The pending file's SQL, or nothing once it has been moved up and applied. */
+function pendingAal2() {
+  const file = join(ROOT, 'supabase/migrations/pending', AAL2_FILE);
+  return existsSync(file) ? readFileSync(file, 'utf8') : '';
+}
+
+check("US-729: the pending two-step rules cover every table of clients' details", () => {
+  const out = [];
+  const rows = q(`
+    BEGIN;
+    ${pendingAal2()}
+    WITH RECURSIVE tables AS (
+      SELECT c.oid, c.relname FROM pg_class c
+       WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+    ), personal(oid) AS (
+      SELECT t.oid FROM tables t
+       WHERE t.relname <> ALL (ARRAY[${[...NOT_CLIENT_DETAILS.keys()].map((t) => `'${t}'`).join(', ')}])
+         AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = t.oid AND a.attnum > 0
+                        AND NOT a.attisdropped AND a.attname ~ '${PERSON_COLUMN}')
+      UNION
+      SELECT t.oid FROM personal p
+        JOIN pg_constraint f ON f.confrelid = p.oid AND f.contype = 'f'
+        JOIN tables t ON t.oid = f.conrelid
+       WHERE t.relname <> ALL (ARRAY[${[...NOT_CLIENT_DETAILS.keys()].map((t) => `'${t}'`).join(', ')}])
+    ), reaches AS (
+      SELECT p.polrelid, p.polcmd, p.polpermissive,
+             pg_get_expr(p.polqual, p.polrelid) AS qual
+        FROM pg_policy p
+       WHERE p.polroles && ARRAY[0::oid, 'authenticated'::regrole::oid]
+    )
+    SELECT t.relname || '|' ||
+           EXISTS (SELECT 1 FROM reaches r WHERE r.polrelid = t.oid AND NOT r.polpermissive
+                      AND r.polcmd IN ('*', 'r') AND r.qual ILIKE '%mfa_satisfied()%')
+      FROM tables t JOIN personal p ON p.oid = t.oid
+     WHERE EXISTS (SELECT 1 FROM reaches r WHERE r.polrelid = t.oid AND r.polpermissive AND r.polcmd IN ('*', 'r'))
+     ORDER BY 1;
+    ROLLBACK;`);
+  if (!rows.some((r) => r.startsWith('leads|'))) out.push('the check found no leads table, so it proves nothing');
+  for (const row of rows) {
+    const [table, covered] = row.split('|');
+    if (covered !== 'true') {
+      out.push(`${table} holds clients' details and is not in ${AAL2_FILE}: add it there, or to NOT_CLIENT_DETAILS with the reason`);
+    }
+  }
+  return out;
+});
+
+check('US-729: with the pending rules, an enrolled agent sees clients only after the second factor', () => {
+  const id = (n) => `00000000-dead-beef-0000-0000000729${n}`;
+  const [enrolled, plain, half] = [id('a1'), id('b1'), id('e1')];
+  const seed = (who, n) => `
+    INSERT INTO public.contacts (id, user_id, first_name, relationship) VALUES ('${id(`c${n}`)}', '${who}', 'Pat', 'active_buyer');
+    INSERT INTO public.leads (id, user_id, lead_type, name) VALUES ('${id(`1${n}`)}', '${who}', 'buyer', 'Pat');
+    INSERT INTO public.contact_key_dates (user_id, contact_id, kind, label, event_date) VALUES ('${who}', '${id(`c${n}`)}', 'birthday', 'x', '2000-01-01');
+    INSERT INTO public.contact_interactions (user_id, contact_id, kind) VALUES ('${who}', '${id(`c${n}`)}', 'call');
+    INSERT INTO public.deals (id, user_id, contact_id, side, stage) VALUES ('${id(`d${n}`)}', '${who}', '${id(`c${n}`)}', 'buy', 'touring');
+    INSERT INTO public.lead_activities (user_id, deal_id, activity_type, title) VALUES ('${who}', '${id(`d${n}`)}', 'task', 'x');
+    INSERT INTO public.mortgage_calculations (user_id, visitor_name, home_price, down_payment, loan_amount, interest_rate, loan_term_years, monthly_payment)
+      VALUES ('${who}', 'Pat', 1, 1, 1, 1, 30, 1);`;
+  const read = ['leads', 'contacts', 'contact_key_dates', 'contact_interactions', 'deals', 'deal_stage_history', 'lead_activities', 'mortgage_calculations'];
+  const seen = (what, who, aal) => `
+    SET LOCAL ROLE authenticated;
+    SET LOCAL request.jwt.claim.sub = '${who}';
+    SET LOCAL request.jwt.claims = '${JSON.stringify({ sub: who, ...(aal && { aal }) })}';
+    SELECT '${what}: ' || concat_ws(',', ${read.map((t) => `(SELECT least(count(*), 1) FROM public.${t})`).join(', ')});
+    RESET ROLE;`;
+  const touched = (what, sql) => `
+    SET LOCAL ROLE authenticated;
+    WITH x AS (${sql} RETURNING 1) SELECT '${what}: ' || count(*) FROM x;
+    RESET ROLE;`;
+  const got = q(`
+    BEGIN;
+    ${pendingAal2()}
+    INSERT INTO auth.users (id, email) VALUES ('${enrolled}', 'aal-a@example.test'), ('${plain}', 'aal-b@example.test'), ('${half}', 'aal-c@example.test');
+    INSERT INTO auth.mfa_factors (user_id, status) VALUES ('${enrolled}', 'verified'), ('${half}', 'unverified');
+    ${seed(enrolled, 1)} ${seed(plain, 2)} ${seed(half, 3)}
+    ${seen('enrolled, password only', enrolled, 'aal1')}
+    ${touched('changed with the password only', "UPDATE public.contacts SET notes = 'x'")}
+    ${touched('deleted with the password only', 'DELETE FROM public.deals')}
+    ${seen('enrolled, token without a level', enrolled)}
+    ${seen('enrolled, both steps', enrolled, 'aal2')}
+    ${touched('changed after both steps', "UPDATE public.contacts SET notes = 'x'")}
+    ${seen('never enrolled', plain, 'aal1')}
+    ${touched('changed by one who never enrolled', "UPDATE public.contacts SET notes = 'x'")}
+    ${seen('started enrolling and stopped', half, 'aal1')}
+    ROLLBACK;`);
+  const none = read.map(() => 0).join(',');
+  const all = read.map(() => 1).join(',');
+  const want = [
+    `enrolled, password only: ${none}`,
+    'changed with the password only: 0',
+    'deleted with the password only: 0',
+    `enrolled, token without a level: ${none}`,
+    `enrolled, both steps: ${all}`,
+    'changed after both steps: 1',
+    `never enrolled: ${all}`,
+    'changed by one who never enrolled: 1',
+    `started enrolling and stopped: ${all}`,
+  ];
+  return want.flatMap((line, i) => (got[i] === line ? [] : [`got "${got[i]}", expected "${line}"`]));
+});
+
+// ---------------------------------------------------------------------------
 // 10. Every trigger function defined in public must be attached to something.
 //     handle_new_user() survived the US-060 squash but `on_auth_user_created`
 //     did not — the baseline came from a public-schema dump and the trigger
@@ -6026,6 +6247,7 @@ check('US-696: no placeholder Stripe price, and a yearly plan never answers with
       if (!refuses(`${setup} ${claims(a)} ${sql}`)) out.push(`an agent could ${what}`);
     }
     if (!refuses('SET LOCAL ROLE anon; SELECT public.record_first_link_copied();')) out.push('anon could record a copied link');
+    if (!refuses('SET LOCAL ROLE anon; SELECT public.has_copied_link();')) out.push('anon could ask about a copied link');
     if (!refuses('SET LOCAL ROLE anon; SELECT * FROM public.activation_funnel(12);')) out.push('anon could read the admin funnel');
     try {
       const [who] = q(`
@@ -6036,6 +6258,16 @@ check('US-696: no placeholder Stripe price, and a yearly plan never answers with
          WHERE event = 'first_link_copied' AND user_id IN ('${a}', '${b}');
         ROLLBACK;`).filter((r) => r.startsWith('row:'));
       if (who !== 'row:a1') out.push(`copying recorded the step for ${who}`);
+      // US-723: the checklist's own answer, for the caller alone.
+      const told = q(`
+        BEGIN; ${setup} ${claims(a)}
+        SELECT 'row:' || public.has_copied_link();
+        SELECT public.record_first_link_copied();
+        SELECT 'row:' || public.has_copied_link();
+        ${claims(b)}
+        SELECT 'row:' || public.has_copied_link();
+        ROLLBACK;`).filter((r) => r.startsWith('row:'));
+      if (told.join() !== 'row:false,row:true,row:false') out.push(`has_copied_link before, after and for another agent: ${told.join()}`);
     } catch (e) {
       out.push(anError(e));
     }

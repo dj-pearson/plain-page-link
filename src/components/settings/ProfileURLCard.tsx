@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ExternalLink, Copy, Check, Share2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,15 @@ interface ProfileURLCardProps {
 export function ProfileURLCard({ username }: ProfileURLCardProps) {
   const [copied, setCopied] = useState(false);
   const { toast } = useToast();
+
+  // The setup checklist and its email link to /dashboard/settings#page-link
+  // (US-723). The router does not scroll to a hash.
+  useEffect(() => {
+    if (window.location.hash === '#page-link') {
+      document.getElementById('page-link')?.scrollIntoView?.({ block: 'start' });
+    }
+  }, []);
+
   const profileURL = `${window.location.origin}/${username}`;
 
   const copyToClipboard = async () => {
@@ -54,7 +63,10 @@ export function ProfileURLCard({ username }: ProfileURLCardProps) {
   };
 
   return (
-    <Card className="border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50">
+    <Card
+      id="page-link"
+      className="scroll-mt-24 border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50"
+    >
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <ExternalLink className="h-5 w-5 text-blue-600" />

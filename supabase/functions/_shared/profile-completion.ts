@@ -15,6 +15,8 @@ export type CompletionStepId =
   | 'bio'
   | 'contact'
   | 'listings'
+  | 'share-link'
+  | 'clients'
   | 'service-areas'
   | 'testimonials'
   | 'brokerage-logo'
@@ -48,6 +50,14 @@ export interface CompletionCounts {
   listings: number;
   testimonials: number;
   links: number;
+  /**
+   * Clients the agent added or imported; one made from a lead does not count.
+   * Null when it could not be told, which leaves the step out. So does a null
+   * linkCopied.
+   */
+  clients: number | null;
+  /** Whether they have copied or shared the link to their page (US-701). */
+  linkCopied: boolean | null;
 }
 
 function hasText(value: string | null | undefined): boolean {
@@ -61,7 +71,7 @@ export function buildCompletionSteps(
   const serviceAreas =
     (profile.service_cities?.length ?? 0) + (profile.service_zip_codes?.length ?? 0);
 
-  return [
+  const steps: (CompletionStep | false)[] = [
     {
       id: 'avatar',
       label: 'Add profile photo',
@@ -92,6 +102,22 @@ export function buildCompletionSteps(
       description: "Showcase properties you're selling",
       completed: counts.listings > 0,
       link: '/dashboard/listings',
+      priority: 'medium',
+    },
+    counts.linkCopied !== null && {
+      id: 'share-link',
+      label: 'Copy your page link',
+      description: 'Put it in your bio, email signature and texts',
+      completed: counts.linkCopied,
+      link: '/dashboard/settings#page-link',
+      priority: 'medium',
+    },
+    counts.clients !== null && {
+      id: 'clients',
+      label: 'Bring in your past clients',
+      description: 'Import a spreadsheet, or add them one at a time',
+      completed: counts.clients > 0,
+      link: '/dashboard/clients',
       priority: 'medium',
     },
     {
@@ -145,6 +171,7 @@ export function buildCompletionSteps(
       priority: 'high',
     },
   ];
+  return steps.filter((step) => step !== false);
 }
 
 /**

@@ -10,7 +10,7 @@ import type { Deal } from '@/hooks/useDeals';
 export const CLOSED_DEALS_LIMIT = 100;
 
 /** Closed and lost deals, the most recently ended or corrected first. */
-export function useClosedDeals(enabled: boolean) {
+export function useClosedDeals() {
   const userId = useAuthStore((s) => s.user?.id);
   return useQuery({
     queryKey: ['deals', userId, 'closed'],
@@ -26,7 +26,7 @@ export function useClosedDeals(enabled: boolean) {
       if (error) throw error;
       return data;
     },
-    enabled: enabled && !!userId,
+    enabled: !!userId,
     staleTime: 60 * 1000,
   });
 }

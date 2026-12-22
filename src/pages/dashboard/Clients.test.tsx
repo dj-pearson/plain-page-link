@@ -71,6 +71,7 @@ const rows = () =>
 
 describe('Clients page', () => {
   beforeEach(() => {
+    window.history.pushState({}, '', '/');
     contactsRef.current = [
       contact({
         id: 'c-1',
@@ -158,7 +159,6 @@ describe('Clients page', () => {
     renderWithProviders(<Clients />);
     // useContact is mocked to resolve nothing, so the dialog reports that.
     expect(await screen.findByRole('dialog')).toHaveTextContent('Client not found');
-    window.history.pushState({}, '', '/');
   });
 
   describe('with more people than one screen of rows (US-713)', () => {

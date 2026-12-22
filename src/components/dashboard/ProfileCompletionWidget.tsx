@@ -12,6 +12,7 @@ import { useProfile } from '@/hooks/useProfile';
 import { useListings } from '@/hooks/useListings';
 import { useTestimonials } from '@/hooks/useTestimonials';
 import { useLinks } from '@/hooks/useLinks';
+import { useSetupProgress } from '@/hooks/useSetupProgress';
 import { buildCompletionSteps, nextCompletionStep } from '@/lib/profileCompletion';
 
 export function ProfileCompletionWidget() {
@@ -20,12 +21,16 @@ export function ProfileCompletionWidget() {
   const { testimonials } = useTestimonials();
   const { links } = useLinks();
 
-  if (!profile) return null;
+  const { progress, isLoading } = useSetupProgress();
+
+  // Waits, so that the count of steps does not change under the agent.
+  if (!profile || isLoading) return null;
 
   const steps = buildCompletionSteps(profile, {
     listings: listings?.length ?? 0,
     testimonials: testimonials?.length ?? 0,
     links: links?.length ?? 0,
+    ...progress,
   });
 
   const completedSteps = steps.filter((step) => step.completed).length;

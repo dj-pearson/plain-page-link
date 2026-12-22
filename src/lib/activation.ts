@@ -6,6 +6,9 @@
 import { supabase } from '@/integrations/supabase/client';
 import { logger } from '@/lib/logger';
 
+/** Fired on `window` once the first copy is saved, for a checklist on screen (US-723). */
+export const LINK_COPIED_EVENT = 'agentbio:link-copied';
+
 let recorded: Promise<void> | null = null;
 
 /**
@@ -19,6 +22,7 @@ export function recordFirstLinkCopied(): void {
     try {
       const { error } = await supabase.rpc('record_first_link_copied');
       if (error) throw new Error(error.message);
+      window.dispatchEvent(new Event(LINK_COPIED_EVENT));
     } catch (error) {
       recorded = null;
       logger.debug('The first copied link was not recorded', { error: String(error) });

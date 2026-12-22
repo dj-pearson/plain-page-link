@@ -9726,6 +9726,10 @@ export type Database = {
         Args: { _deal_id: string; _time_zone: string };
         Returns: boolean;
       };
+      add_deal_task: {
+        Args: { p_deal_id: string; p_due_at: string; p_title: string };
+        Returns: string;
+      };
       analytics_summary: {
         Args: { p_since: string; p_tz?: string; p_until?: string };
         Returns: Json;
@@ -10058,6 +10062,7 @@ export type Database = {
         Args: { _user_id: string };
         Returns: Json;
       };
+      has_copied_link: { Args: Record<PropertyKey, never>; Returns: boolean };
       has_role: {
         Args: { _role: Database['public']['Enums']['app_role']; _user_id: string };
         Returns: boolean;

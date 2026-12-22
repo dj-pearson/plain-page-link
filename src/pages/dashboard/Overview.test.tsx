@@ -32,6 +32,7 @@ vi.mock('@/components/dashboard/ProfileCompletionWidget', () => ({
 vi.mock('@/components/dashboard/QuickActionsWidget', () => ({ QuickActionsWidget: () => null }));
 vi.mock('@/components/dashboard/ConversionFunnel', () => ({ ConversionFunnel: () => null }));
 vi.mock('@/components/dashboard/DueFollowUps', () => ({ DueFollowUps: () => null }));
+vi.mock('@/components/dashboard/DealsStrip', () => ({ DealsStrip: () => <p>deals strip</p> }));
 vi.mock('@/components/dashboard/ComingUp', () => ({ ComingUp: () => null }));
 vi.mock('@/components/dashboard/PlanUsageCard', () => ({ PlanUsageCard: () => null }));
 vi.mock('@/components/dashboard/TimeZonePrompt', () => ({
@@ -83,6 +84,11 @@ describe('Overview', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(refetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows where the deals stand (US-718)', async () => {
+    renderWithProviders(<Overview />);
+    expect(await screen.findByText('deals strip')).toBeInTheDocument();
   });
 
   it('shows the stats when analytics load', () => {

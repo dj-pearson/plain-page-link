@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/table';
 import { ChevronDown, ChevronUp, Mail, Phone, User } from 'lucide-react';
 import type { RecentLead } from '@/hooks/useAnalytics';
-import { formatRelativeTime } from '@/lib/format';
+import { formatRelativeTime } from '@/lib/relativeTime';
 import { leadStatusLabel } from '@/lib/leadStatus';
 
 interface LeadsTableProps {

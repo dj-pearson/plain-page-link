@@ -62,7 +62,7 @@ function world(agents: Record<string, Agent>) {
         is_published: true, ...agents[id].profile,
       })),
     listPendingDeletions: async (ids) => new Set(ids.filter((id) => agents[id].leaving)),
-    countContent: async (id) => agents[id].counts ?? { listings: 0, testimonials: 0, links: 0 },
+    countContent: async (id) => agents[id].counts ?? { listings: 0, testimonials: 0, links: 0, clients: 0, linkCopied: false },
     reachableEmail: async (id) => (agents[id].email === undefined ? `${id}@x.test` : agents[id].email!),
     async claim(user_id, nudge, step) {
       if (nudges.some((n) => n.user_id === user_id && n.nudge === nudge)) return 'duplicate';
@@ -115,7 +115,7 @@ describe('who is nudged, and when', () => {
 
   it('leaves out the finished, the opted out, the leaving and the unreachable', async () => {
     const w = world({
-      finished: { days: 4, profile: FINISHED, counts: { listings: 1, testimonials: 1, links: 1 } },
+      finished: { days: 4, profile: FINISHED, counts: { listings: 1, testimonials: 1, links: 1, clients: 1, linkCopied: true } },
       off: { days: 4, profile: { notification_preferences: { setup_tips: 'off' } } },
       leaving: { days: 4, leaving: true },
       suppressed: { days: 4, email: null },

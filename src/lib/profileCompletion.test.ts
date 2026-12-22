@@ -17,7 +17,7 @@ const done: CompletionProfile = {
   service_zip_codes: [],
   is_published: true,
 };
-const counts = { listings: 1, testimonials: 1, links: 1 };
+const counts = { listings: 1, testimonials: 1, links: 1, clients: 1, linkCopied: true };
 
 const step = (profile: CompletionProfile, id: string) =>
   buildCompletionSteps(profile, counts).find((s) => s.id === id);
@@ -46,6 +46,24 @@ describe('buildCompletionSteps', () => {
     expect(step({ ...none, service_cities: ['Austin'] }, 'service-areas')?.completed).toBe(true);
   });
 
+  it('has a step for the page link and one for past clients, ticked by each (US-723)', () => {
+    const of = (over: Partial<typeof counts>) =>
+      buildCompletionSteps(done, { ...counts, ...over })
+        .filter((s) => !s.completed)
+        .map((s) => [s.id, s.link]);
+    expect(of({ linkCopied: false })).toEqual([['share-link', '/dashboard/settings#page-link']]);
+    expect(of({ clients: 0 })).toEqual([['clients', '/dashboard/clients']]);
+  });
+
+  it('leaves out a step it cannot tell about, rather than call it undone', () => {
+    const ids = buildCompletionSteps(done, { ...counts, clients: null, linkCopied: null }).map(
+      (s) => s.id
+    );
+    expect(ids).toHaveLength(10);
+    expect(ids).not.toContain('share-link');
+    expect(ids).not.toContain('clients');
+  });
+
   it('an unpublished but otherwise finished page is not 100%', () => {
     const steps = buildCompletionSteps({ ...done, is_published: false }, counts);
     expect(steps.filter((s) => s.completed).length).toBe(steps.length - 1);
@@ -61,7 +79,7 @@ describe('nextCompletionStep', () => {
   it('suggests publishing ahead of medium and low steps', () => {
     const steps = buildCompletionSteps(
       { ...done, is_published: false, brokerage_logo: null },
-      { listings: 0, testimonials: 0, links: 0 }
+      { listings: 0, testimonials: 0, links: 0, clients: 0, linkCopied: false }
     );
     expect(nextCompletionStep(steps)?.id).toBe('publish');
   });

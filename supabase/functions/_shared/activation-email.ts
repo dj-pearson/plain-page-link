@@ -46,6 +46,16 @@ export const STEP_WORDS: Record<CompletionStepId, StepWords> = {
     line: 'Your AgentBio page has no listings yet. Add one with its photos, price and details, and visitors can ask you about it.',
     button: 'Add a listing',
   },
+  'share-link': {
+    subject: 'Next step: share your page',
+    line: 'Copy the link to your AgentBio page and put it in your Instagram bio, your email signature and your texts.',
+    button: 'Copy your link',
+  },
+  clients: {
+    subject: 'Next step: bring in your past clients',
+    line: 'Add the people you have already worked with, from a spreadsheet or one at a time, and AgentBio reminds you of the birthdays and home anniversaries you enter.',
+    button: 'Add your clients',
+  },
   'service-areas': {
     subject: 'Next step: add the areas you work in',
     line: 'Add the cities and ZIP codes you cover, so visitors know you work where they are looking.',
