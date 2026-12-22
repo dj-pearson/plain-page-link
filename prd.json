@@ -1977,7 +1977,7 @@
       ],
       "priority": 124,
       "passes": false,
-      "notes": "Found by the 2026-09 review (architecture and content slices). Do after US-102 and US-116 so those decisions are not undone here. REFINED 2026-09-03 by the product deep-dive: more dead code found, and several items are now CLAIMED by new stories, so the sweep must not delete them — exportUtils.formatLeadsForExport (zero callers; delete), src/lib/mortgageCalculator.ts (claimed by US-141), src/pages/Sitemap.tsx (unrouted; generate-sitemap is the live one; delete), the LegacyLead/LeadFormType/LeadStatus/LeadPriority/ContactMethod types in src/types/lead.ts (claimed by US-130), MLLeadScoringDashboard and useMLLeadScoring.recordLeadConversion (no route, no caller), useLeadActivities.logMeeting and deleteActivity (claimed by US-130 and US-140), _shared/email.ts createAutoResponseEmail (claimed by US-138 or delete), run-scheduled-audit and schedule-seo-audit (no caller anywhere; US-126), workflow_templates/workflow_node_templates with zero rows (claimed by US-136), check_feature_limit/feature_catalog/feature_usage/monthly_usage_summary (claimed by US-143), and profiles.custom_css (claimed by US-142). Run knip after those land and treat their claims as the allowlist."
+      "notes": "Found by the 2026-09 review (architecture and content slices). Do after US-102 and US-116 so those decisions are not undone here. REFINED 2026-09-03 by the product deep-dive: more dead code found, and several items are now CLAIMED by new stories, so the sweep must not delete them — exportUtils.formatLeadsForExport (zero callers; delete), src/lib/mortgageCalculator.ts (claimed by US-141), src/pages/Sitemap.tsx (unrouted; generate-sitemap is the live one; delete), the LegacyLead/LeadFormType/LeadStatus/LeadPriority/ContactMethod types in src/types/lead.ts (claimed by US-130), MLLeadScoringDashboard and useMLLeadScoring.recordLeadConversion (no route, no caller), useLeadActivities.logMeeting and deleteActivity (claimed by US-130 and US-140), _shared/email.ts createAutoResponseEmail (claimed by US-138 or delete), run-scheduled-audit and schedule-seo-audit (no caller anywhere; US-126), workflow_templates/workflow_node_templates with zero rows (claimed by US-136), check_feature_limit/feature_catalog/feature_usage/monthly_usage_summary (claimed by US-143), and profiles.custom_css (claimed by US-142). Run knip after those land and treat their claims as the allowlist. Round 22: 48 files and 14 dependencies removed; knip gates CI. Left for the owner: feature flags that nothing reads, and the unmounted SSO screens."
     },
     {
       "id": "US-125",
@@ -1991,8 +1991,8 @@
         "react/no-unescaped-entities is cleared with eslint --fix in one commit"
       ],
       "priority": 125,
-      "passes": false,
-      "notes": "Found by the 2026-09 architecture review. Builds on US-026."
+      "passes": true,
+      "notes": "Found by the 2026-09 architecture review. Builds on US-026.\n\nWarning limit 527 to 217, written once; any, missing hook dependencies and unescaped quotes are errors for new code; scripts are linted too."
     },
     {
       "id": "US-126",
@@ -2140,7 +2140,7 @@
       ],
       "priority": 134,
       "passes": false,
-      "notes": "Found by the 2026-09-03 product deep-dive (docs/reviews/PRODUCT_REVIEW_2026-09-03.md). Depends on US-128 and US-129. Keep the cadence defaults editable but not the stage list."
+      "notes": "Found by the 2026-09-03 product deep-dive (docs/reviews/PRODUCT_REVIEW_2026-09-03.md). Depends on US-128 and US-129. Keep the cadence defaults editable but not the stage list. Round 22: all done but US-731 (how did you hear about me), an owner decision."
     },
     {
       "id": "US-135",
@@ -2238,7 +2238,7 @@
       ],
       "priority": 140,
       "passes": false,
-      "notes": "Found by the 2026-09-03 product deep-dive (docs/reviews/PRODUCT_REVIEW_2026-09-03.md). Depends on US-128 and US-135. Self-serve availability booking (windows, buffers) is deliberately out of scope; Calendly covers it today and the copy should say so."
+      "notes": "Found by the 2026-09-03 product deep-dive (docs/reviews/PRODUCT_REVIEW_2026-09-03.md). Depends on US-128 and US-135. Self-serve availability booking (windows, buffers) is deliberately out of scope; Calendly covers it today and the copy should say so. Round 22: all done but a reminder before the appointment, an owner decision."
     },
     {
       "id": "US-141",
@@ -2253,7 +2253,7 @@
       ],
       "priority": 141,
       "passes": false,
-      "notes": "Found by the 2026-09-03 product deep-dive (docs/reviews/PRODUCT_REVIEW_2026-09-03.md). Independent. The listing page is what makes the profile a website substitute: it is the URL an agent puts on a sign, in a story, in a text."
+      "notes": "Found by the 2026-09-03 product deep-dive (docs/reviews/PRODUCT_REVIEW_2026-09-03.md). Independent. The listing page is what makes the profile a website substitute: it is the URL an agent puts on a sign, in a story, in a text. Round 22: all done but US-728 (monthly payment), an owner decision."
     },
     {
       "id": "US-142",

@@ -6550,3 +6550,19 @@ Opened:
 - US-689 [marketing] Welcome email footer uses the same postal address
 - US-690 [marketing] Listing drips send through _shared/email.ts
 - US-691 [mobile] Cap the public profile quick-actions panel to the visible viewport on landscape phones
+
+## Round 22 (2026-12-22): every open story
+
+Worked through the open stories in parallel lanes. 119 were open at the start;
+28 are left, and each needs the owner's decision or production access.
+
+Learned:
+- A story's text goes stale: check what later work did before building.
+- Production's database is behind main, which deploys itself. New code must
+  behave as before when its table, column or function is absent.
+- A test that relied on the order of parallel calls failed once under load
+  (send-listing preview). Look a call up by its argument, not its position.
+- verify:schema needs a fresh database each time: its zip-routing check fails
+  on a second run.
+
+Owner actions: docs/improvement-loops/DEPLOY.md has the migrations and settings.
