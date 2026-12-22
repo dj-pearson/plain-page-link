@@ -33,6 +33,7 @@ import { useAnalytics, type TimeRange } from '@/hooks/useAnalytics';
 import { useLeads } from '@/hooks/useLeads';
 import { useLeadStats } from '@/hooks/useLeadStats';
 import { useCampaignConversion } from '@/hooks/useCampaignConversion';
+import { useLeadListingViews } from '@/hooks/useLeadListingViews';
 import { useMLLeadScoring } from '@/hooks/useMLLeadScoring';
 import { ConversionFunnel } from '@/components/analytics/ConversionFunnel';
 import { LeadSourceBreakdown } from '@/components/analytics/LeadSourceBreakdown';
@@ -102,6 +103,7 @@ export default function Analytics() {
   const topListings = useTopListings(dateRange);
   const { leads } = useLeads();
   const { scoreLeadObject } = useMLLeadScoring();
+  const listingViews = useLeadListingViews(leads);
   // US-225: range-bound totals over ALL of the agent's leads. The funnel and
   // source table used to count the first page of the paged lead list (the
   // latest 50 leads of all time) beside visitor numbers bound to the range.
@@ -212,7 +214,7 @@ export default function Analytics() {
       // There is no `score` column on `leads`; the ML score is computed.
       let score = 0;
       try {
-        score = scoreLeadObject(lead).score;
+        score = scoreLeadObject(lead, listingViews[lead.id]).score;
       } catch {
         // Scoring is best-effort here; an unscoreable lead exports as 0.
       }

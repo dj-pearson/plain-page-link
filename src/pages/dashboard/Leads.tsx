@@ -64,6 +64,7 @@ import type { LeadScore } from '@/hooks/useMLLeadScoring';
 import { logger } from '@/lib/logger';
 import { describeLeadOrigin } from '@/lib/leadAttribution';
 import { timeAgo } from '@/lib/timeAgo';
+import { useLeadListingViews } from '@/hooks/useLeadListingViews';
 import { useLeadStats } from '@/hooks/useLeadStats';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useLeadAssignees } from '@/hooks/useLeadAssignees';
@@ -263,19 +264,22 @@ export default function Leads() {
     return map;
   }, [activitySummaries]);
 
+  // US-541: homes each lead opened before asking, part of the score.
+  const listingViews = useLeadListingViews(leads);
+
   // Score all leads and cache results
   const leadScores = useMemo(() => {
     if (!leads) return new Map<string, LeadScore>();
     const scores = new Map<string, LeadScore>();
     for (const lead of leads) {
       try {
-        scores.set(lead.id, scoreLeadObject(lead));
+        scores.set(lead.id, scoreLeadObject(lead, listingViews[lead.id]));
       } catch {
         // If scoring fails for a lead, skip it
       }
     }
     return scores;
-  }, [leads, scoreLeadObject]);
+  }, [leads, scoreLeadObject, listingViews]);
 
   const slaMs = slaHours * 60 * 60 * 1000;
 
@@ -673,7 +677,7 @@ export default function Leads() {
     return (
       <span
         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border ${config.className}`}
-        title={`Priority ${config.label.toLowerCase()} (${score.score}/100) — from the lead's source, contact details, type and timing. Rules-based; no model has been trained.`}
+        title={`Priority ${config.label.toLowerCase()} (${score.score}/100) — from the lead's source, contact details, type, timing and the listings they opened first. Rules-based; no model has been trained.`}
       >
         {config.icon}
         {config.label}
@@ -933,7 +937,7 @@ export default function Leads() {
             aria-pressed={sortBy === 'score'}
             title={
               sortBy === 'score'
-                ? 'Sorted by priority — a rules-based score over source, contact details, lead type and timing'
+                ? 'Sorted by priority — a rules-based score over source, contact details, lead type, timing and listings viewed'
                 : 'Sort by priority'
             }
           >

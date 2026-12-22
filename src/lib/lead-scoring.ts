@@ -18,6 +18,27 @@ interface LeadData {
     priceRange?: "low" | "medium" | "high";
 }
 
+/** More than one home opened: comparing, not just following a link. */
+const MULTIPLE_LISTINGS = 2;
+
+/**
+ * Points for the different listings a lead opened before getting in touch
+ * (US-541): 0 for none or not known, 3 for one, 8 for two, 10 for three or
+ * four, 13 for five or more. The model in ml-lead-scoring.ts weighs the same
+ * points, so both agree on what browsing is worth.
+ */
+export function listingViewPoints(listingViews: number | null | undefined): number {
+    const views = listingViews ?? 0;
+    const bonus = views >= MULTIPLE_LISTINGS ? 5 : 0;
+    if (views >= 5) return 8 + bonus;
+    if (views >= 3) return 5 + bonus;
+    if (views >= 1) return 3 + bonus;
+    return 0;
+}
+
+/** The most listingViewPoints() can give. */
+export const MAX_LISTING_VIEW_POINTS = 13;
+
 export class LeadScoringSystem {
     // Base scores for different factors
     private static SOURCE_SCORES: Record<string, number> = {
@@ -138,12 +159,8 @@ export class LeadScoringSystem {
     }): number {
         let score = 0;
 
-        // Listing views (0-8 points)
-        if (data.listingViews) {
-            if (data.listingViews >= 5) score += 8;
-            else if (data.listingViews >= 3) score += 5;
-            else if (data.listingViews >= 1) score += 3;
-        }
+        // Listings opened, with the bonus for more than one (0-13 points)
+        score += listingViewPoints(data.listingViews);
 
         // Page view count (0-7 points)
         if (data.pageViewCount) {
@@ -160,8 +177,13 @@ export class LeadScoringSystem {
             else if (minutes >= 2) score += 1;
         }
 
-        // Multiple listings viewed (5 points bonus)
-        if (data.hasViewedMultipleListings) score += 5;
+        // The same bonus for a caller that knows only that there were several
+        if (
+            data.hasViewedMultipleListings &&
+            (data.listingViews ?? 0) < MULTIPLE_LISTINGS
+        ) {
+            score += 5;
+        }
 
         return Math.min(score, 25);
     }

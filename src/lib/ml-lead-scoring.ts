@@ -24,16 +24,17 @@ export interface LeadFeatures {
   // Message quality
   messageLength: number;
 
-  // Behavioural features are ABSENT on purpose.
-  //
-  // listingViews, pageViewCount, timeOnSite, scrollDepth and
-  // hasViewedMultipleListings were read from lead.form_data and nothing has
-  // ever written them — no code in src/ or supabase/functions/ records a
-  // listing view against a lead. They arrived as 0/false for every lead, and
-  // carried 4.8 of the weight vector's mass between them, so the model's
-  // remaining signal was source, phone, message length and the hour of the
-  // day: a Hot badge meant "included a phone number and wrote at 10am"
-  // (US-105). Add them back with the capture that measures them, not before.
+  /**
+   * Different listings the visitor opened before the enquiry (US-541), from
+   * lead_listing_view_counts(). Left out or 0 when there is nothing to count: an
+   * older lead, a kiosk sign-in, or a browser that kept no visitor id.
+   *
+   * The other behavioural features (page views, time on site, scroll depth) are
+   * absent on purpose. Nothing records them against a lead, and as constant
+   * zeros they only diluted the score (US-105). Add one with the capture that
+   * measures it, not before.
+   */
+  listingViews?: number;
 
   // Timing features
   timeOfDay: number; // 0-23
@@ -172,6 +173,9 @@ export class FeatureExtractor {
       // UTM signals (presence)
       features.utmSource ? 0.5 : 0,
       features.utmMedium === 'cpc' ? 0.6 : features.utmMedium ? 0.3 : 0,
+
+      // Listings opened before the enquiry
+      listingViewPoints(features.listingViews) / MAX_LISTING_VIEW_POINTS,
     ];
   }
 
@@ -192,6 +196,7 @@ export class FeatureExtractor {
       'device_type',
       'has_utm_source',
       'utm_is_paid',
+      'listing_views',
     ];
   }
 
@@ -375,6 +380,9 @@ export class MLLeadScoringSystem {
       device_type: 0.2,
       has_utm_source: 0.3,
       utm_is_paid: 0.5,
+      // Near the middle of the scale this moves the score by about the 13
+      // points the rules give for the same browsing.
+      listing_views: 0.6,
     },
     bias: -2.5,
     version: '1.0.0',
@@ -594,7 +602,12 @@ export class MLLeadScoringSystem {
    */
   importModel(modelWeights: ModelWeights): void {
     const featureNames = FeatureExtractor.getFeatureNames();
-    const weights = featureNames.map((name) => modelWeights.weights[name] ?? 0);
+    // A model saved before a feature existed says nothing about it, which is not
+    // the same as finding it worthless: use the default weight.
+    const weights = featureNames.map(
+      (name) =>
+        modelWeights.weights[name] ?? MLLeadScoringSystem.DEFAULT_WEIGHTS.weights[name] ?? 0
+    );
 
     this.model.importWeights({
       weights,
@@ -838,7 +851,7 @@ export class ABTestManager {
 // Unified Lead Scoring Interface
 // ============================================================================
 
-import { LeadScoringSystem } from './lead-scoring';
+import { LeadScoringSystem, listingViewPoints, MAX_LISTING_VIEW_POINTS } from './lead-scoring';
 
 export class UnifiedLeadScorer {
   private mlSystem: MLLeadScoringSystem;
@@ -885,9 +898,8 @@ export class UnifiedLeadScorer {
       };
     } else {
       // Use rule-based system
-      // The behavioural fields LeadData still accepts are omitted: nothing
-      // measures them, so passing 0 through would only re-add the dead weight
-      // this change removed (US-105).
+      // The other behavioural fields LeadData accepts are omitted: nothing
+      // measures them (US-105).
       const ruleBasedScore = LeadScoringSystem.calculateScore({
         source: features.source,
         hasPhone: features.hasPhone,
@@ -895,6 +907,7 @@ export class UnifiedLeadScorer {
         messageLength: features.messageLength,
         timeOfDay: features.timeOfDay,
         dayOfWeek: features.dayOfWeek,
+        listingViews: features.listingViews,
       });
 
       const priority = LeadScoringSystem.getPriority(ruleBasedScore);

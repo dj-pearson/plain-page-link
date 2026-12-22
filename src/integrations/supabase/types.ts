@@ -10064,6 +10064,10 @@ export type Database = {
         Args: { p_team_id: string; p_user_id: string };
         Returns: boolean;
       };
+      lead_listing_view_counts: {
+        Args: { p_lead_ids: string[] };
+        Returns: Record<string, unknown>[];
+      };
       lead_stats: {
         Args: {
           p_assignee?: string;

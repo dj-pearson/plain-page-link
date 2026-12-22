@@ -3217,6 +3217,52 @@ check('lead_stats counts every lead the caller owns, and only those', () => {
   return out;
 });
 
+check('lead_listing_view_counts counts what the lead opened before asking (US-541)', () => {
+  const out = [];
+  const me = '00000000-dead-beef-0000-000000541001';
+  const other = '00000000-dead-beef-0000-000000541002';
+  const visitor = '00000000-dead-beef-0000-000000541003';
+  const lead = '00000000-dead-beef-0000-000000541004';
+  const noVisitor = '00000000-dead-beef-0000-000000541005';
+  try {
+    q(`INSERT INTO auth.users (id, email) VALUES ('${me}', 'views1@example.test'), ('${other}', 'views2@example.test')
+         ON CONFLICT (id) DO NOTHING;
+       INSERT INTO public.leads (id, user_id, lead_type, name, encrypted_email, visitor_id, created_at) VALUES
+         ('${lead}', '${me}', 'buyer', 'Looked', 'enc', '${visitor}', now() - interval '1 hour'),
+         ('${noVisitor}', '${me}', 'buyer', 'Unknown', 'enc', NULL, now());
+       INSERT INTO public.analytics_events (user_id, visitor_id, event_type, target_id, occurred_at) VALUES
+         ('${me}', '${visitor}', 'listing_view', '00000000-dead-beef-0000-000000541101', now() - interval '3 hours'),
+         ('${me}', '${visitor}', 'listing_view', '00000000-dead-beef-0000-000000541101', now() - interval '2 hours'),
+         ('${me}', '${visitor}', 'listing_view', '00000000-dead-beef-0000-000000541102', now() - interval '2 hours'),
+         ('${me}', '${visitor}', 'listing_view', '00000000-dead-beef-0000-000000541103', now()),
+         ('${other}', '${visitor}', 'listing_view', '00000000-dead-beef-0000-000000541104', now() - interval '2 hours');`);
+    const ask = (who) =>
+      q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${who}';
+         SELECT lead_id || '=' || listing_views FROM public.lead_listing_view_counts(ARRAY['${lead}', '${noVisitor}']::uuid[]);`);
+    const mine = ask(me).join(',');
+    if (mine !== `${lead}=2`) out.push(`the owner got '${mine}', expected one row of 2`);
+    if (ask(other).length > 0) out.push('another agent can count this lead\'s views');
+    try {
+      q(`SET ROLE anon; SELECT * FROM public.lead_listing_view_counts(ARRAY['${lead}']::uuid[]);`);
+      out.push('anon can call lead_listing_view_counts');
+    } catch {
+      /* expected */
+    }
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+  } finally {
+    try {
+      q(`DELETE FROM public.analytics_events WHERE user_id IN ('${me}', '${other}');
+         DELETE FROM public.leads WHERE user_id IN ('${me}', '${other}');
+         DELETE FROM public.profiles WHERE id IN ('${me}', '${other}');
+         DELETE FROM auth.users WHERE id IN ('${me}', '${other}');`);
+    } catch {
+      /* best effort */
+    }
+  }
+  return out;
+});
+
 check('leads.status holds only the one vocabulary (US-428)', () => {
   const out = [];
   const me = '00000000-dead-beef-0000-000000428001';

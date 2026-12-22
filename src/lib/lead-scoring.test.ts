@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { LeadScoringSystem, calculateLeadScore, getLeadPriority, analyzeLead } from './lead-scoring';
+import {
+  LeadScoringSystem,
+  MAX_LISTING_VIEW_POINTS,
+  calculateLeadScore,
+  getLeadPriority,
+  analyzeLead,
+  listingViewPoints,
+} from './lead-scoring';
 
 describe('LeadScoringSystem', () => {
   describe('calculateScore', () => {
@@ -463,5 +470,31 @@ describe('LeadScoringSystem', () => {
       });
       expect(lowerScore).toBe(upperScore);
     });
+  });
+});
+
+// US-541: the listings a lead opened before asking are measured now.
+describe('listing views', () => {
+  const base = { source: 'website', hasPhone: false, hasEmail: true, messageLength: 50 };
+
+  it.each([
+    [0, 0],
+    [1, 3],
+    [2, 8],
+    [3, 10],
+    [5, 13],
+    [40, MAX_LISTING_VIEW_POINTS],
+  ])('%i views are worth %i points', (views, points) => {
+    expect(listingViewPoints(views)).toBe(points);
+    expect(calculateLeadScore({ ...base, listingViews: views }) - calculateLeadScore(base)).toBe(
+      points
+    );
+  });
+
+  it('gives the bonus for several listings once', () => {
+    const counted = calculateLeadScore({ ...base, listingViews: 3 });
+    expect(calculateLeadScore({ ...base, listingViews: 3, hasViewedMultipleListings: true })).toBe(
+      counted
+    );
   });
 });
