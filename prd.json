@@ -11012,9 +11012,9 @@
         "GDPR export and account deletion include deals"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "parent": "US-131",
-      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\ndeals and deal_stage_history, owner only; history written by trigger alone. /dashboard/pipeline with Buyers and Sellers. Starting from a lead links or creates the client through useLeadClient; contacts_one_per_lead stops a second client for the same lead. The lead's status is left alone. VERIFIED on the integrated branch: vitest 3,805, e2e 30, a11y 44, verify:schema, types, build and every build check. KNOWN GAP: two different enquiries from one person converted in two tabs at the same moment can still make two clients. OWNER ACTIONS: apply 20261222000704_deals.sql (it unlinks the newer of two clients sharing a lead; deletes nothing); rebuild the functions app; decide whether deals need a plan limit (none now)."
     },
     {
       "id": "US-705",
