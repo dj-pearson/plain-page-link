@@ -20,9 +20,12 @@
  * Everything here is pure so a unit test holds it.
  */
 import type { NewListing } from '@/hooks/useListings';
+import { parseCsvRecords } from '@/lib/csv';
 import { parseSquareFeet } from '@/lib/format';
 import { CLOSED_LISTING_STATUSES, LISTING_STATUSES } from '@/lib/listingStatus';
 import { sanitizeExternalUrl } from '@/utils/sanitizeUrl';
+
+export { parseCsvRecords };
 
 export type CsvRow = Record<string, string>;
 
@@ -99,57 +102,6 @@ export function normalizeCsvHeader(header: string): string {
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
   return HEADER_ALIASES[key] ?? key;
-}
-
-/**
- * RFC 4180 records: quoted fields may hold commas, doubled quotes and line
- * breaks. A quote inside an unquoted field is kept as a literal character. A leading byte-order mark is dropped, and a record whose every field
- * is blank (a trailing newline, a spacer row) is skipped.
- */
-export function parseCsvRecords(text: string): string[][] {
-  const source = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
-  const records: string[][] = [];
-  let record: string[] = [];
-  let field = '';
-  let inQuotes = false;
-
-  const endRecord = () => {
-    record.push(field);
-    field = '';
-    if (record.some((value) => value.trim() !== '')) records.push(record);
-    record = [];
-  };
-
-  for (let i = 0; i < source.length; i++) {
-    const char = source[i];
-    if (inQuotes) {
-      if (char === '"') {
-        if (source[i + 1] === '"') {
-          field += '"';
-          i++;
-        } else {
-          inQuotes = false;
-        }
-      } else {
-        field += char;
-      }
-    } else if (char === '"' && field === '') {
-      // Only a quote that opens the field starts quote mode. A stray one
-      // inside an unquoted field (12" tiles) is a literal; treating it as an
-      // opener would swallow every following row into this field.
-      inQuotes = true;
-    } else if (char === ',') {
-      record.push(field);
-      field = '';
-    } else if (char === '\n' || char === '\r') {
-      if (char === '\r' && source[i + 1] === '\n') i++;
-      endRecord();
-    } else {
-      field += char;
-    }
-  }
-  if (field !== '' || record.length > 0) endRecord();
-  return records;
 }
 
 /** The data rows, keyed by normalised header. */

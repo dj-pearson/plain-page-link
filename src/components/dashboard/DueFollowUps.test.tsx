@@ -10,7 +10,11 @@ import { renderWithProviders, screen, userEvent } from '@/test/test-utils';
 const { tasksMock, failState, completeState } = vi.hoisted(() => ({
   tasksMock: { current: [] as unknown[] },
   failState: { isError: false, refetch: vi.fn() },
-  completeState: { completeTask: vi.fn(), completingTaskId: undefined as string | undefined },
+  completeState: {
+    completeTask: vi.fn(),
+    completeDealTask: vi.fn(),
+    completingTaskId: undefined as string | undefined,
+  },
 }));
 
 vi.mock('@/hooks/useLeadActivities', () => ({
@@ -22,9 +26,12 @@ vi.mock('@/hooks/useLeadActivities', () => ({
   }),
   useLeadActivities: () => ({
     completeTask: completeState.completeTask,
+    completeDealTask: completeState.completeDealTask,
     completingTaskId: completeState.completingTaskId,
   }),
 }));
+
+vi.mock('@/hooks/useProfile', () => ({ useProfile: () => ({ profile: { username: 'janedoe' } }) }));
 
 import { DueFollowUps } from './DueFollowUps';
 
@@ -118,5 +125,50 @@ describe('DueFollowUps Done button on a phone (US-618)', () => {
     expect(a).toBeDisabled();
     expect(a).toHaveTextContent('Saving');
     expect(screen.getByRole('button', { name: 'Mark "Task b" done' })).toBeEnabled();
+  });
+});
+
+describe('DueFollowUps with a review task on a deal (US-707)', () => {
+  const review = (deals: unknown) => ({
+    ...task('r', '2099-01-01T00:00:00+00:00'),
+    lead_id: null,
+    leads: null,
+    deal_id: 'd1',
+    deal_task: 'review_request',
+    deals,
+  });
+
+  it("names and links the client, and shows the agent's review link", async () => {
+    tasksMock.current = [
+      review({ contact_id: 'c1', contacts: { first_name: 'Dana', last_name: 'Lee' } }),
+    ];
+    renderWithProviders(<DueFollowUps />);
+    expect(screen.getByRole('link', { name: 'Task r' })).toHaveAttribute(
+      'href',
+      '/dashboard/clients?client=c1'
+    );
+    expect(screen.getByText(/Dana Lee/)).toBeInTheDocument();
+    expect(screen.getByText(`${window.location.origin}/janedoe/review`)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy review link' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Mark "Task r" done' }));
+    expect(completeState.completeDealTask).toHaveBeenCalledWith('r');
+    expect(completeState.completeTask).not.toHaveBeenCalled();
+  });
+
+  it('still works once the client is deleted, and leaves lead tasks alone', () => {
+    tasksMock.current = [
+      review({ contact_id: null, contacts: null }),
+      task('a', '2099-01-01T00:00:00+00:00'),
+    ];
+    renderWithProviders(<DueFollowUps />);
+    expect(screen.getByRole('link', { name: 'Task r' })).toHaveAttribute(
+      'href',
+      '/dashboard/pipeline'
+    );
+    expect(screen.getByRole('link', { name: 'Task a' })).toHaveAttribute(
+      'href',
+      '/dashboard/leads?lead=lead-a'
+    );
+    expect(screen.getAllByRole('button', { name: 'Copy review link' })).toHaveLength(1);
   });
 });

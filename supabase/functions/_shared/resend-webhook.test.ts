@@ -154,3 +154,13 @@ describe('the webhook and the table agree', () => {
     expect(handler).not.toMatch(/email:\s*email/);
   });
 });
+
+describe('a bounce or complaint after an opt-out (US-703)', () => {
+  // An opt-out stops marketing only; keeping the older row would let an agent
+  // go on replying to an address that reported spam.
+  it('replaces the older row', () => {
+    const handler = readFileSync('supabase/functions/resend-webhook/index.ts', 'utf8');
+    expect(handler).toContain("onConflict: 'email_hash'");
+    expect(handler).not.toContain('ignoreDuplicates');
+  });
+});

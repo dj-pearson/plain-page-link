@@ -178,6 +178,73 @@ export type Database = {
           },
         ];
       };
+      activation_events: {
+        Row: {
+          event: string;
+          id: string;
+          occurred_at: string | null;
+          source: string;
+          user_id: string;
+        };
+        Insert: {
+          event: string;
+          id?: string;
+          occurred_at?: string | null;
+          source?: string;
+          user_id: string;
+        };
+        Update: {
+          event?: string;
+          id?: string;
+          occurred_at?: string | null;
+          source?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'activation_events_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      activation_nudges: {
+        Row: {
+          claimed_at: string;
+          id: string;
+          nudge: number;
+          sent_at: string | null;
+          step: string;
+          user_id: string;
+        };
+        Insert: {
+          claimed_at?: string;
+          id?: string;
+          nudge: number;
+          sent_at?: string | null;
+          step: string;
+          user_id: string;
+        };
+        Update: {
+          claimed_at?: string;
+          id?: string;
+          nudge?: number;
+          sent_at?: string | null;
+          step?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'activation_nudges_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       admin_audit_log: {
         Row: {
           action: string;
@@ -898,6 +965,254 @@ export type Database = {
           },
         ];
       };
+      client_email_consents: {
+        Row: {
+          agreed_at: string;
+          contact_id: string | null;
+          email_hash: string;
+          id: string;
+          lead_id: string | null;
+          origin: string;
+          recorded_at: string;
+          source: string;
+          user_id: string;
+          wording: string;
+          wording_version: string;
+        };
+        Insert: {
+          agreed_at: string;
+          contact_id?: string | null;
+          email_hash: string;
+          id?: string;
+          lead_id?: string | null;
+          origin: string;
+          recorded_at?: string;
+          source: string;
+          user_id: string;
+          wording: string;
+          wording_version: string;
+        };
+        Update: {
+          agreed_at?: string;
+          contact_id?: string | null;
+          email_hash?: string;
+          id?: string;
+          lead_id?: string | null;
+          origin?: string;
+          recorded_at?: string;
+          source?: string;
+          user_id?: string;
+          wording?: string;
+          wording_version?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'client_email_consents_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'client_email_consents_lead_id_fkey';
+            columns: ['lead_id'];
+            isOneToOne: false;
+            referencedRelation: 'leads';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'client_email_consents_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      client_email_optouts: {
+        Row: {
+          agent_email_hash: string;
+          contact_id: string | null;
+          created_at: string;
+          email_hash: string;
+          id: string;
+          lead_id: string | null;
+          method: string;
+          user_id: string | null;
+        };
+        Insert: {
+          agent_email_hash: string;
+          contact_id?: string | null;
+          created_at?: string;
+          email_hash: string;
+          id?: string;
+          lead_id?: string | null;
+          method: string;
+          user_id?: string | null;
+        };
+        Update: {
+          agent_email_hash?: string;
+          contact_id?: string | null;
+          created_at?: string;
+          email_hash?: string;
+          id?: string;
+          lead_id?: string | null;
+          method?: string;
+          user_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'client_email_optouts_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'client_email_optouts_lead_id_fkey';
+            columns: ['lead_id'];
+            isOneToOne: false;
+            referencedRelation: 'leads';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'client_email_optouts_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      client_email_sends: {
+        Row: {
+          agent_email_hash: string;
+          attempt: number;
+          attempted_at: string;
+          category: string;
+          contact_id: string | null;
+          created_at: string;
+          email_hash: string;
+          error_code: string | null;
+          id: string;
+          idempotency_key: string;
+          lead_id: string | null;
+          provider_id: string | null;
+          purpose: string;
+          sent_at: string | null;
+          status: string;
+          subject: string;
+          timeline_id: string | null;
+          uncertain: boolean;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          agent_email_hash: string;
+          attempt?: number;
+          attempted_at?: string;
+          category: string;
+          contact_id?: string | null;
+          created_at?: string;
+          email_hash: string;
+          error_code?: string | null;
+          id?: string;
+          idempotency_key: string;
+          lead_id?: string | null;
+          provider_id?: string | null;
+          purpose: string;
+          sent_at?: string | null;
+          status?: string;
+          subject: string;
+          timeline_id?: string | null;
+          uncertain?: boolean;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          agent_email_hash?: string;
+          attempt?: number;
+          attempted_at?: string;
+          category?: string;
+          contact_id?: string | null;
+          created_at?: string;
+          email_hash?: string;
+          error_code?: string | null;
+          id?: string;
+          idempotency_key?: string;
+          lead_id?: string | null;
+          provider_id?: string | null;
+          purpose?: string;
+          sent_at?: string | null;
+          status?: string;
+          subject?: string;
+          timeline_id?: string | null;
+          uncertain?: boolean;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'client_email_sends_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'client_email_sends_lead_id_fkey';
+            columns: ['lead_id'];
+            isOneToOne: false;
+            referencedRelation: 'leads';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'client_email_sends_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      client_email_settings: {
+        Row: {
+          city: string;
+          created_at: string;
+          postal_code: string;
+          region: string;
+          street: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          city: string;
+          created_at?: string;
+          postal_code: string;
+          region: string;
+          street: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          city?: string;
+          created_at?: string;
+          postal_code?: string;
+          region?: string;
+          street?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'client_email_settings_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: true;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       contact_interactions: {
         Row: {
           contact_id: string;
@@ -947,6 +1262,7 @@ export type Database = {
         Row: {
           contact_id: string;
           created_at: string;
+          deal_id: string | null;
           event_date: string;
           id: string;
           kind: string;
@@ -962,6 +1278,7 @@ export type Database = {
         Insert: {
           contact_id: string;
           created_at?: string;
+          deal_id?: string | null;
           event_date: string;
           id?: string;
           kind?: string;
@@ -977,6 +1294,7 @@ export type Database = {
         Update: {
           contact_id?: string;
           created_at?: string;
+          deal_id?: string | null;
           event_date?: string;
           id?: string;
           kind?: string;
@@ -995,6 +1313,13 @@ export type Database = {
             columns: ['contact_id'];
             isOneToOne: false;
             referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'contact_key_dates_deal_id_fkey';
+            columns: ['deal_id'];
+            isOneToOne: false;
+            referencedRelation: 'deals';
             referencedColumns: ['id'];
           },
           {
@@ -1220,6 +1545,173 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: 'custom_pages_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      deal_stage_history: {
+        Row: {
+          changed_at: string;
+          deal_id: string;
+          from_stage: string | null;
+          from_status: string | null;
+          id: string;
+          to_stage: string;
+          to_status: string;
+          user_id: string;
+        };
+        Insert: {
+          changed_at?: string;
+          deal_id: string;
+          from_stage?: string | null;
+          from_status?: string | null;
+          id?: string;
+          to_stage: string;
+          to_status: string;
+          user_id: string;
+        };
+        Update: {
+          changed_at?: string;
+          deal_id?: string;
+          from_stage?: string | null;
+          from_status?: string | null;
+          id?: string;
+          to_stage?: string;
+          to_status?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'deal_stage_history_deal_id_fkey';
+            columns: ['deal_id'];
+            isOneToOne: false;
+            referencedRelation: 'deals';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'deal_stage_history_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      deals: {
+        Row: {
+          actual_close_date: string | null;
+          before_close: Json | null;
+          commission_type: string | null;
+          commission_value: number | null;
+          contact_id: string | null;
+          created_at: string;
+          criteria_areas: string[] | null;
+          criteria_max_price: number | null;
+          criteria_min_baths: number | null;
+          criteria_min_beds: number | null;
+          criteria_min_price: number | null;
+          criteria_property_types: string[] | null;
+          expected_close_date: string | null;
+          expected_price: number | null;
+          final_price: number | null;
+          id: string;
+          lead_id: string | null;
+          listing_id: string | null;
+          lost_reason: string | null;
+          notes: string | null;
+          property_address: string | null;
+          side: string;
+          stage: string;
+          stage_changed_at: string;
+          status: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          actual_close_date?: string | null;
+          before_close?: Json | null;
+          commission_type?: string | null;
+          commission_value?: number | null;
+          contact_id?: string | null;
+          created_at?: string;
+          criteria_areas?: string[] | null;
+          criteria_max_price?: number | null;
+          criteria_min_baths?: number | null;
+          criteria_min_beds?: number | null;
+          criteria_min_price?: number | null;
+          criteria_property_types?: string[] | null;
+          expected_close_date?: string | null;
+          expected_price?: number | null;
+          final_price?: number | null;
+          id?: string;
+          lead_id?: string | null;
+          listing_id?: string | null;
+          lost_reason?: string | null;
+          notes?: string | null;
+          property_address?: string | null;
+          side: string;
+          stage: string;
+          stage_changed_at?: string;
+          status?: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          actual_close_date?: string | null;
+          before_close?: Json | null;
+          commission_type?: string | null;
+          commission_value?: number | null;
+          contact_id?: string | null;
+          created_at?: string;
+          criteria_areas?: string[] | null;
+          criteria_max_price?: number | null;
+          criteria_min_baths?: number | null;
+          criteria_min_beds?: number | null;
+          criteria_min_price?: number | null;
+          criteria_property_types?: string[] | null;
+          expected_close_date?: string | null;
+          expected_price?: number | null;
+          final_price?: number | null;
+          id?: string;
+          lead_id?: string | null;
+          listing_id?: string | null;
+          lost_reason?: string | null;
+          notes?: string | null;
+          property_address?: string | null;
+          side?: string;
+          stage?: string;
+          stage_changed_at?: string;
+          status?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'deals_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'deals_lead_id_fkey';
+            columns: ['lead_id'];
+            isOneToOne: false;
+            referencedRelation: 'leads';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'deals_listing_id_fkey';
+            columns: ['listing_id'];
+            isOneToOne: false;
+            referencedRelation: 'listings';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'deals_user_id_fkey';
             columns: ['user_id'];
             isOneToOne: false;
             referencedRelation: 'users';
@@ -2574,11 +3066,13 @@ export type Database = {
           call_outcome: string | null;
           content: string | null;
           created_at: string | null;
+          deal_id: string | null;
+          deal_task: string | null;
           email_recipient: string | null;
           email_subject: string | null;
           id: string;
           is_internal: boolean | null;
-          lead_id: string;
+          lead_id: string | null;
           meeting_location: string | null;
           meeting_scheduled_at: string | null;
           meeting_type: string | null;
@@ -2599,11 +3093,13 @@ export type Database = {
           call_outcome?: string | null;
           content?: string | null;
           created_at?: string | null;
+          deal_id?: string | null;
+          deal_task?: string | null;
           email_recipient?: string | null;
           email_subject?: string | null;
           id?: string;
           is_internal?: boolean | null;
-          lead_id: string;
+          lead_id?: string | null;
           meeting_location?: string | null;
           meeting_scheduled_at?: string | null;
           meeting_type?: string | null;
@@ -2624,11 +3120,13 @@ export type Database = {
           call_outcome?: string | null;
           content?: string | null;
           created_at?: string | null;
+          deal_id?: string | null;
+          deal_task?: string | null;
           email_recipient?: string | null;
           email_subject?: string | null;
           id?: string;
           is_internal?: boolean | null;
-          lead_id?: string;
+          lead_id?: string | null;
           meeting_location?: string | null;
           meeting_scheduled_at?: string | null;
           meeting_type?: string | null;
@@ -2643,6 +3141,13 @@ export type Database = {
           user_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: 'lead_activities_deal_id_fkey';
+            columns: ['deal_id'];
+            isOneToOne: false;
+            referencedRelation: 'deals';
+            referencedColumns: ['id'];
+          },
           {
             foreignKeyName: 'lead_activities_lead_id_fkey';
             columns: ['lead_id'];
@@ -8366,17 +8871,23 @@ export type Database = {
         Row: {
           completed_at: string | null;
           completed_nodes: string[] | null;
+          contact_id: string | null;
           context: Json | null;
           created_at: string | null;
           current_node_id: string | null;
+          deal_id: string | null;
           error_message: string | null;
           error_node_id: string | null;
           id: string;
+          lead_id: string | null;
+          next_step_at: string | null;
           result: Json | null;
           started_at: string | null;
           status: string;
+          stop_reason: string | null;
           timeout_at: string | null;
           trigger_data: Json | null;
+          trigger_key: string | null;
           trigger_type: string;
           user_id: string;
           variables: Json | null;
@@ -8386,17 +8897,23 @@ export type Database = {
         Insert: {
           completed_at?: string | null;
           completed_nodes?: string[] | null;
+          contact_id?: string | null;
           context?: Json | null;
           created_at?: string | null;
           current_node_id?: string | null;
+          deal_id?: string | null;
           error_message?: string | null;
           error_node_id?: string | null;
           id?: string;
+          lead_id?: string | null;
+          next_step_at?: string | null;
           result?: Json | null;
           started_at?: string | null;
           status?: string;
+          stop_reason?: string | null;
           timeout_at?: string | null;
           trigger_data?: Json | null;
+          trigger_key?: string | null;
           trigger_type: string;
           user_id: string;
           variables?: Json | null;
@@ -8406,17 +8923,23 @@ export type Database = {
         Update: {
           completed_at?: string | null;
           completed_nodes?: string[] | null;
+          contact_id?: string | null;
           context?: Json | null;
           created_at?: string | null;
           current_node_id?: string | null;
+          deal_id?: string | null;
           error_message?: string | null;
           error_node_id?: string | null;
           id?: string;
+          lead_id?: string | null;
+          next_step_at?: string | null;
           result?: Json | null;
           started_at?: string | null;
           status?: string;
+          stop_reason?: string | null;
           timeout_at?: string | null;
           trigger_data?: Json | null;
+          trigger_key?: string | null;
           trigger_type?: string;
           user_id?: string;
           variables?: Json | null;
@@ -8424,6 +8947,27 @@ export type Database = {
           workflow_version?: number;
         };
         Relationships: [
+          {
+            foreignKeyName: 'workflow_executions_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'workflow_executions_deal_id_fkey';
+            columns: ['deal_id'];
+            isOneToOne: false;
+            referencedRelation: 'deals';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'workflow_executions_lead_id_fkey';
+            columns: ['lead_id'];
+            isOneToOne: false;
+            referencedRelation: 'leads';
+            referencedColumns: ['id'];
+          },
           {
             foreignKeyName: 'workflow_executions_user_id_fkey';
             columns: ['user_id'];
@@ -9133,6 +9677,14 @@ export type Database = {
       };
     };
     Functions: {
+      activation_funnel: {
+        Args: { p_weeks?: number };
+        Returns: Record<string, unknown>[];
+      };
+      add_deal_review_task: {
+        Args: { _deal_id: string; _time_zone: string };
+        Returns: boolean;
+      };
       analytics_summary: {
         Args: { p_since: string; p_tz?: string; p_until?: string };
         Returns: Json;
@@ -9151,6 +9703,23 @@ export type Database = {
         Returns: undefined;
       };
       auth_user_id_by_email: { Args: { p_email: string }; Returns: string };
+      begin_client_email_send: {
+        Args: {
+          _agent_email_hash: string;
+          _answers_lead_id: string;
+          _category: string;
+          _contact_id: string;
+          _dry_run?: boolean;
+          _email_hash: string;
+          _encrypted_email: string;
+          _idempotency_key: string;
+          _lead_id: string;
+          _purpose: string;
+          _subject: string;
+          _user_id: string;
+        };
+        Returns: Json;
+      };
       calculate_content_freshness_score: {
         Args: { p_analyzed_at: string };
         Returns: number;
@@ -9202,6 +9771,7 @@ export type Database = {
         Args: { _current_user_id?: string; _username: string };
         Returns: boolean;
       };
+      claim_workflow_step: { Args: Record<PropertyKey, never>; Returns: Json };
       cleanup_expired_mfa_codes: {
         Args: Record<PropertyKey, never>;
         Returns: number;
@@ -9222,19 +9792,35 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: Record<string, unknown>[];
       };
-      complete_workflow_execution: {
-        Args: {
-          p_error_message?: string;
-          p_error_node_id?: string;
-          p_execution_id: string;
-          p_result?: Json;
-          p_status: string;
-        };
-        Returns: undefined;
+      client_email_standing: {
+        Args: { _agent_email_hash: string; _email_hash: string; _user_id: string };
+        Returns: Json;
       };
+      close_deal: {
+        Args: {
+          p_close_date: string;
+          p_deal_id: string;
+          p_final_price: number;
+          p_listing_id?: string;
+          p_mark_listing_sold?: boolean;
+          p_property_address: string;
+          p_time_zone?: string;
+        };
+        Returns: Json;
+      };
+      complete_deal_task: { Args: { p_task_id: string }; Returns: boolean };
       consume_plan_quota: {
         Args: { _count?: number; _key: string; _user_id: string };
         Returns: Json;
+      };
+      deal_anniversary_label: {
+        Args: { _address: string; _closed_on: string; _side: string };
+        Returns: string;
+      };
+      deal_listing_price: { Args: { _price: number }; Returns: string };
+      deal_review_due: {
+        Args: { _closed_on: string; _time_zone: string };
+        Returns: string;
       };
       decrement_profile_leads: {
         Args: { _profile_id: string };
@@ -9263,6 +9849,32 @@ export type Database = {
       find_topic_cluster_opportunities: {
         Args: Record<PropertyKey, never>;
         Returns: Record<string, unknown>[];
+      };
+      finish_client_email_send: {
+        Args: {
+          _attempt: number;
+          _error_code?: string;
+          _outcome: string;
+          _provider_id?: string;
+          _send_id: string;
+        };
+        Returns: string;
+      };
+      finish_workflow_step: {
+        Args: {
+          _attention?: boolean;
+          _delay_seconds?: number;
+          _lease: string;
+          _message?: string;
+          _next_node?: string;
+          _node_name: string;
+          _node_type: string;
+          _output?: Json;
+          _queue_id: string;
+          _reason?: string;
+          _result: string;
+        };
+        Returns: string;
       };
       generate_encryption_key: {
         Args: Record<PropertyKey, never>;
@@ -9380,10 +9992,6 @@ export type Database = {
         Returns: Record<string, unknown>[];
       };
       get_public_profile_page: { Args: { _username: string }; Returns: Json };
-      get_scheduled_workflows: {
-        Args: { p_limit?: number };
-        Returns: Record<string, unknown>[];
-      };
       get_stripe_price_id: {
         Args: { _interval?: string; _plan_name: string };
         Returns: string;
@@ -9408,6 +10016,10 @@ export type Database = {
       has_role: {
         Args: { _role: Database['public']['Enums']['app_role']; _user_id: string };
         Returns: boolean;
+      };
+      import_contacts: {
+        Args: { _rows: Json; _user_id: string };
+        Returns: Json;
       };
       increment_article_view: {
         Args: { p_article_id: string; p_visitor_id?: string };
@@ -9464,6 +10076,14 @@ export type Database = {
       };
       list_public_open_houses: {
         Args: { _user_id: string };
+        Returns: Record<string, unknown>[];
+      };
+      listing_buyer_match_counts: {
+        Args: Record<PropertyKey, never>;
+        Returns: Record<string, unknown>[];
+      };
+      listing_buyer_matches: {
+        Args: { p_deal_id?: string; p_listing_id?: string };
         Returns: Record<string, unknown>[];
       };
       listing_view_stats: {
@@ -9593,7 +10213,9 @@ export type Database = {
         };
         Returns: string;
       };
+      match_city_key: { Args: { _city: string }; Returns: string[] };
       normalize_agent_url: { Args: { p_url: string }; Returns: string };
+      parse_listing_price: { Args: { _price: string }; Returns: number[] };
       plan_limit: { Args: { _key: string; _user_id: string }; Returns: number };
       plan_limit_label: { Args: { _key: string }; Returns: string };
       plan_usage: {
@@ -9622,9 +10244,25 @@ export type Database = {
         };
         Returns: string;
       };
+      queue_workflow_runs: {
+        Args: {
+          _contact_id: string;
+          _deal_id: string;
+          _facts: Json;
+          _key: string;
+          _lead_id: string;
+          _trigger: string;
+          _user_id: string;
+        };
+        Returns: undefined;
+      };
       record_feature_usage: {
         Args: { _count?: number; _feature_key: string; _metadata?: Json; _user_id: string };
         Returns: boolean;
+      };
+      record_first_link_copied: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
       };
       record_login_attempt: {
         Args: {
@@ -9653,6 +10291,10 @@ export type Database = {
         Args: { p_end_date: string; p_start_date: string; p_user_id: string };
         Returns: number;
       };
+      reopen_deal: {
+        Args: { p_deal_id: string; p_restore_listing?: boolean };
+        Returns: undefined;
+      };
       request_account_deletion: {
         Args: {
           p_grace_period_days?: number;
@@ -9680,10 +10322,11 @@ export type Database = {
         Args: { p_reason?: string; p_session_id: string; p_user_id: string };
         Returns: boolean;
       };
-      start_workflow_execution: {
-        Args: { p_trigger_data?: Json; p_trigger_type: string; p_workflow_id: string };
-        Returns: string;
+      stop_ended_workflow_runs: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
       };
+      stop_workflow_run: { Args: { p_run_id: string }; Returns: boolean };
       top_listings: {
         Args: { p_limit?: number; p_since: string };
         Returns: Record<string, unknown>[];
@@ -9692,10 +10335,16 @@ export type Database = {
         Args: { p_limit?: number };
         Returns: Record<string, unknown>[];
       };
+      turn_off_setup_tips: { Args: { p_user_id: string }; Returns: undefined };
       update_autofix_rule_stats: {
         Args: { p_rule_id: string; p_success: boolean };
         Returns: undefined;
       };
+      workflow_run_counts: {
+        Args: Record<PropertyKey, never>;
+        Returns: Record<string, unknown>[];
+      };
+      workflow_run_stop_reason: { Args: { _run: unknown }; Returns: string };
     };
     Enums: {
       app_role: 'admin' | 'user';

@@ -52,6 +52,7 @@ import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 import { TEST_EMAIL, TEST_PASSWORD } from '../support/credentials';
+import { mockOwnProfile, mockPublicProfilePage } from '../support/profilePage';
 const SERIOUS = ['critical', 'serious'];
 
 /**
@@ -86,6 +87,11 @@ function describe(
 }
 
 async function setupMocks(page: Page) {
+  // Entrance animations fade in from opacity 0, and axe scores the blended
+  // colour of whatever frame it catches: a slow runner failed the profile's
+  // contact panel at 2.7:1 for colours that settle well above 4.5 (US-697).
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+
   // Pre-seed cookie consent so the banner doesn't overlay/serialize into a11y noise.
   await page.addInitScript(() => {
     try {
@@ -139,47 +145,50 @@ async function setupMocks(page: Page) {
       body: JSON.stringify([{ user_id: '00000000-0000-4000-8000-000000000001', role: 'admin' }]),
     })
   );
+  const listings = [
+    {
+      id: '00000000-0000-4000-8000-000000000010',
+      image: null,
+      photos: [],
+      address: '412 Maple Avenue',
+      city: 'Salt Lake City',
+      price: '525000',
+      bedrooms: 3,
+      bathrooms: 2,
+      square_feet: 1980,
+      status: 'active',
+      sort_order: 1,
+      is_featured: false,
+      days_on_market: 12,
+      description: 'A quiet street, a loud kitchen.',
+      property_type: 'Single Family',
+      state: 'UT',
+      zip_code: '84103',
+      mls_number: 'MLS-0001',
+      lot_size_acres: 0.19,
+      virtual_tour_url: null,
+      highlights: [],
+      created_at: '2026-03-01T12:00:00.000Z',
+    },
+  ];
   await page.route('**/rest/v1/listings**', (r) =>
-    r.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify([
-        {
-          id: '00000000-0000-4000-8000-000000000010',
-          image: null,
-          photos: [],
-          address: '412 Maple Avenue',
-          city: 'Salt Lake City',
-          price: '525000',
-          bedrooms: 3,
-          bathrooms: 2,
-          square_feet: 1980,
-          status: 'active',
-          sort_order: 1,
-          is_featured: false,
-          days_on_market: 12,
-          description: 'A quiet street, a loud kitchen.',
-          property_type: 'Single Family',
-          state: 'UT',
-          zip_code: '84103',
-          mls_number: 'MLS-0001',
-          lot_size_acres: 0.19,
-          virtual_tour_url: null,
-          highlights: [],
-          created_at: '2026-03-01T12:00:00.000Z',
-        },
-      ]),
-    })
+    r.fulfill({ contentType: 'application/json', body: JSON.stringify(listings) })
   );
+  const profile = {
+    id: '00000000-0000-4000-8000-000000000001',
+    username: 'demo',
+    full_name: 'Demo Agent',
+  };
   await page.route('**/rest/v1/profiles**', (r) =>
-    r.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({
-        id: '00000000-0000-4000-8000-000000000001',
-        username: 'demo',
-        full_name: 'Demo Agent',
-      }),
-    })
+    r.fulfill({ contentType: 'application/json', body: JSON.stringify(profile) })
   );
+  // US-697: /:username reads the whole page from one RPC. Without this the
+  // suite measured "This page isn't available" and called it the profile.
+  await mockPublicProfilePage(page, { profile, listings });
+  await mockOwnProfile(page, () => ({
+    ...profile,
+    onboarding_completed_at: '2026-01-15T09:00:00.000Z',
+  }));
   await page.route('**/functions/v1/**', (r) =>
     r.fulfill({ contentType: 'application/json', body: '{"success":true}' })
   );
@@ -329,6 +338,7 @@ const PAGES: { name: string; path: string; authenticated?: boolean }[] = [
   { name: 'admin seo', path: '/admin/seo', authenticated: true },
   { name: 'admin audit log', path: '/admin/audit-log', authenticated: true },
   { name: 'admin health', path: '/admin/health', authenticated: true },
+  { name: 'admin activation', path: '/admin/activation', authenticated: true },
   { name: 'admin search analytics', path: '/admin/search-analytics', authenticated: true },
 ];
 

@@ -662,11 +662,46 @@ household (jsonb array of {name, relation, notes}), interests / tags (text[]), n
 touch_frequency_days (int), last_contacted_at, next_touch_at (trigger-derived; do not write)
 created_at, updated_at
 ```
+Spreadsheet imports go through the `import-contacts` edge function and
+`import_contacts()` (US-700), which skips people already there and applies the
+plan limit itself: the contacts limit trigger does not meter the service role.
 **contact_key_dates** — birthdays, anniversaries, closing/move-in dates, parties.
 `event_date` is a `date`; when `year_known` is false its year is a placeholder
 (2000). Upcoming dates are computed client-side by `src/lib/keyDates.ts`.
 **contact_interactions** — the touch log. An insert (any kind but `note`)
 moves `contacts.last_contacted_at` forward via trigger.
+
+**deals** — one buyer or seller an agent is working with (US-704). Private to
+its owner: no `anon` grant, no team policy. Prices and commission are `numeric`.
+```
+id, user_id (NOT NULL), contact_id / lead_id / listing_id (all ON DELETE SET NULL)
+side ('buy' | 'sell', fixed once set), stage (checked against the side's list), stage_changed_at
+status ('open' | 'won' | 'lost'), lost_reason, actual_close_date, final_price
+property_address, expected_price, expected_close_date, notes
+commission_type ('percent' | 'flat') + commission_value   -- percent is 2.5 for 2.5%
+created_at, updated_at
+```
+The stage lists are the `deals_stage_for_side` CHECK and `DEAL_STAGES` in
+`src/lib/deals.ts`; a test holds the two together. The trigger
+`deals_before_write` refuses a contact, lead or listing of another agent.
+What a buyer wants is `criteria_*` on the buy-side deal (price limits, minimum
+beds and baths, `criteria_property_types`, `criteria_areas` as cities or zips;
+NULL means any). Whether a listing suits a buyer is decided only by
+`listing_buyer_matches(p_listing_id, p_deal_id)` (US-708): the caller's own open
+buyers with a client, `active` non-sample listings, one row per client.
+`is_match = false` means something could not be compared (`listings.price` that
+`parse_listing_price` cannot read, or a fact never filled in); `reason` says
+what. Never count or email those rows as matches.
+**deal_stage_history** is written only by trigger and is read-only to its owner.
+A lead has at most one contact per agent (`contacts_one_per_lead`); make a
+client from a lead through `useLeadClient`, which handles that collision.
+Close and reopen a deal only through `close_deal()` / `reopen_deal()` (US-707,
+`useCloseDeal`): one transaction that also writes the past client, the
+`home_anniversary` key date (`contact_key_dates.deal_id`), the sold listing
+(sell side only) and the review task. Calling `close_deal` on a closed deal
+corrects it and adds nothing. `before_close` is what reopening restores.
+**lead_activities** holds tasks for deals too: such a row has `deal_id` and
+`deal_task` and a NULL `lead_id`, and only the deal's owner sees it.
 
 **open_houses** — per listing: `starts_at`, `ends_at`, `status`
 ('scheduled' | 'completed' | 'cancelled'), `is_public`, `public_notes`,
@@ -676,6 +711,59 @@ moves `contacts.last_contacted_at` forward via trigger.
 Kiosk sign-ins are leads (`lead_type = 'open_house'`, `leads.open_house_id`)
 submitted through `submit-lead`. `listings.open_house_date` /
 `open_house_end_date` are superseded and no longer written.
+
+**workflows** — follow-up sequences (US-705). `nodes` / `edges` (jsonb) hold one
+trigger and a straight line of steps; what may be in them, the words a message
+can fill in and whether it can run are
+`supabase/functions/_shared/workflow-definition.ts`, shared by the dashboard,
+the hourly job and the tests. Triggers: `lead_created`, `deal_stage_changed`.
+Steps: email, wait, task, change the lead. There are no conditions, webhooks,
+texts or manual runs.
+**workflow_executions** — one run per lead, or per deal and stage, ever
+(`trigger_key`). Started only by triggers on `leads` and `deals`, which swallow
+their own errors: they must never cost an enquiry. Read-only to the owner, who
+stops one with `stop_workflow_run()`. `stop_reason` is worded by `STOP_REASONS`,
+or for a refused email by the refusal itself. `workflow_execution_queue` holds a
+run's one waiting step, service role only.
+The hourly job (`scheduled-maintenance/workflows.ts`) takes a step with
+`claim_workflow_step()` (SKIP LOCKED plus a ten-minute lease) and answers with
+`finish_workflow_step()`. A step must be harmless to repeat: give its email or
+row the run-and-step key. A step tried four times, or more than 72 hours late,
+ends its run. Edits apply to steps not reached yet; switching off stops every
+run and switching on enrols nobody.
+**workflow_templates** — the four ready-made ones (US-706), seeded by migration
+`20261222000706`; an agent gets a copy, switched off. The emails go to real
+clients in the agent's name: `workflow-templates.test.ts` reads the migration
+and holds the copy to that. Add a placeholder only with words to fall back on.
+
+**activation_events** — one row per agent per step (`signed_up`,
+`onboarding_completed`, `profile_published`, `first_listing`,
+`first_link_copied`, `first_lead`), for the funnel at `/admin/activation`
+(US-701). Written by triggers that swallow their own errors, and by
+`record_first_link_copied()`; the browser cannot read or write it. Read it
+through `activation_funnel()` (admins). `occurred_at` is NULL when a backfilled
+step is proven but its time is not. Sample listings and leads do not count.
+
+**activation_nudges** — the claim for the setup emails scheduled-maintenance
+sends new agents (US-702): at most two, days 3 and 7 after signup, never to an
+agent older than 14 days, off unless `ACTIVATION_NUDGES_ENABLED` is `true`. The
+step named comes from `_shared/profile-completion.ts`, which the dashboard
+checklist uses too. Rules in `scheduled-maintenance/nudges.ts`.
+
+**client_email_settings / _consents / _optouts / _sends** — email to a client in
+the agent's name (US-703). Anything that sends one calls `sendClientEmail()` in
+`supabase/functions/_shared/client-email.ts` (`checkClientEmail()` to ask first);
+never call Resend directly. The rules (lock, suppression, opt-out, consent,
+postal address, plan quota, one key one email) are `begin_client_email_send()`.
+People are matched by the keyed email hash. The agent reads the last three and
+writes none; the hashes are not browser-readable. Consent is never backfilled or
+assumed, and the words agreed to live in `_shared/email-consent.ts`, where a
+published version is never edited.
+Sending a listing to its matching buyers is the `send-listing` function (US-709):
+it recomputes the matches as the agent, only `is_match` rows are sendable, and
+the listing must be active on a published page. With purpose `listing_match` the
+key must be `listing:<listing id>:<contact id>`, and one address gets one listing
+once whichever client record it is on (`same_address`, 20261222000709).
 
 **articles** — the blog. This is the table; `blog_posts` does not exist.
 ```
@@ -753,9 +841,9 @@ the free tools (`instagram_bio_*`, `listing_*`).
 - Metered monthly quotas (`*_per_month` in `feature_usage`) are charged at the
   moment of use by `consume_plan_quota(user, key, n)` — service role only, a
   negative `n` refunds. Wired: AI listing descriptions (signed-in callers of
-  generate-listing-description). Workflow email steps do NOT send yet and are
-  NOT charged (US-224) — the runtime that sends them (US-136) must call
-  `consume_plan_quota` when it does. The quotas for market
+  generate-listing-description). Client email (`emails_per_month`, charged
+  inside `begin_client_email_send`, so a caller must not charge it again).
+  Workflow email steps go through it. The quotas for market
   reports, CMA reports, virtual staging, video tours and SMS exist; those
   features do not yet — a new one must call `consume_plan_quota` before doing
   the work.

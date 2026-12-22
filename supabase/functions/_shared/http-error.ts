@@ -27,6 +27,7 @@ export type HttpErrorCode =
   | 'AUTH_TOKEN_EXPIRED'
   | 'AUTH_SESSION_INVALID'
   | 'FORBIDDEN'
+  | 'NOT_FOUND'
   | 'REQUEST_VALIDATION_FAILED';
 
 export class HttpError extends Error {

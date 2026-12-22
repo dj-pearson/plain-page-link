@@ -1743,6 +1743,726 @@ check('client sphere is per-agent and open houses hide private notes', () => {
 });
 
 // ---------------------------------------------------------------------------
+// 7c. Deals (US-704, 20261222000704).
+//
+//     A deal carries a price and a commission and points at three other tables,
+//     so what is asserted is: only its owner sees it (a teammate holding the
+//     lead does not), it cannot be hung off another agent's client, lead or
+//     listing on insert or on update, by the owner or by the service role; the
+//     history is written by the database and cannot be written by the agent;
+//     deleting a client, lead or listing leaves the deal; deleting the account
+//     does not.
+// ---------------------------------------------------------------------------
+check('deals are owner-only, keep their history and outlive what they point at', () => {
+  const out = [];
+  const id = (n) => `00000000-dead-beef-0000-0000000704${n}`;
+  const [a, b] = [id('a1'), id('b1')];
+  const own = { contact: id('a2'), lead: id('a3'), listing: id('a4') };
+  const theirs = { contact: id('b2'), lead: id('b3'), listing: id('b4') };
+  const deal = id('a5');
+  const as = (who, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${who}'; ${sql}`);
+  const refused = (fn) => {
+    try {
+      fn();
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  const insert = (cols) => {
+    const row = { user_id: a, contact_id: own.contact, side: 'buy', stage: 'consultation', ...cols };
+    const values = Object.values(row).map((v) => (v === null ? 'NULL' : `'${v}'`));
+    return `INSERT INTO public.deals (${Object.keys(row).join(', ')}) VALUES (${values.join(', ')});`;
+  };
+  const cleanUp = `RESET ROLE; DELETE FROM auth.users WHERE id IN ('${a}', '${b}');`;
+  try {
+    q(cleanUp);
+    q(`
+      INSERT INTO auth.users (id, email) VALUES ('${a}', 'deals-a@example.test'), ('${b}', 'deals-b@example.test');
+      INSERT INTO public.profiles (id, username) VALUES ('${a}', 'verifydeals-a'), ('${b}', 'verifydeals-b')
+        ON CONFLICT (id) DO NOTHING;
+      INSERT INTO public.contacts (id, user_id, first_name) VALUES
+        ('${own.contact}', '${a}', 'Pat'), ('${theirs.contact}', '${b}', 'Sam');
+      INSERT INTO public.leads (id, user_id, lead_type, name, assigned_to) VALUES
+        ('${own.lead}', '${a}', 'buyer', 'Pat', '${b}'), ('${theirs.lead}', '${b}', 'buyer', 'Sam', '${a}');
+      INSERT INTO public.listings (id, user_id, address, city, price, status) VALUES
+        ('${own.listing}', '${a}', '1 Verify Way', 'Testville', '500000', 'active'),
+        ('${theirs.listing}', '${b}', '2 Verify Way', 'Testville', '500000', 'active');
+    `);
+
+    as(a, insert({ id: deal, lead_id: own.lead, listing_id: own.listing, commission_type: 'percent', commission_value: 2.5 }));
+
+    // Agent B holds the lead (assigned_to) and still sees neither deal nor history.
+    const [seen] = as(b, `SELECT (SELECT count(*) FROM public.deals) + (SELECT count(*) FROM public.deal_stage_history);`);
+    if (seen !== '0') out.push(`the teammate the lead is assigned to can read ${seen} of the owner's deal rows`);
+    as(b, `UPDATE public.deals SET notes = 'x' WHERE id = '${deal}'; DELETE FROM public.deals WHERE id = '${deal}';`);
+    const [untouched] = q(`SELECT count(*) FROM public.deals WHERE id = '${deal}' AND notes IS NULL;`);
+    if (untouched !== '1') out.push("another agent changed or deleted this agent's deal");
+    if (!refused(() => as(b, insert({ contact_id: theirs.contact })))) out.push('an agent could create a deal owned by somebody else');
+    for (const table of ['deals', 'deal_stage_history']) {
+      const [can] = q(`SELECT has_table_privilege('anon', 'public.${table}', 'SELECT,INSERT,UPDATE,DELETE')::text;`);
+      if (can !== 'false') out.push(`anon holds a privilege on ${table}`);
+    }
+
+    for (const [name, value] of Object.entries(theirs)) {
+      const column = `${name}_id`;
+      const update = `UPDATE public.deals SET ${column} = '${value}' WHERE id = '${deal}';`;
+      if (!refused(() => as(a, insert({ [column]: value })))) out.push(`a deal could be created with another agent's ${name}`);
+      if (!refused(() => as(a, update))) out.push(`a deal could be moved to another agent's ${name}`);
+      if (!refused(() => q(insert({ [column]: value })))) out.push(`the service role could create a deal with another agent's ${name}`);
+      if (!refused(() => q(update))) out.push(`the service role could move a deal to another agent's ${name}`);
+    }
+    if (!refused(() => as(a, `UPDATE public.deals SET user_id = '${b}' WHERE id = '${deal}';`))) out.push('a deal could be given to another agent');
+
+    const invalid = {
+      'no client': { contact_id: null },
+      'a seller stage on a buyer deal': { stage: 'on_market' },
+      'a buyer stage on a seller deal': { side: 'sell', stage: 'touring' },
+      'an unknown side': { side: 'both' },
+      'a commission with no type': { commission_value: 3 },
+      'a commission type with no value': { commission_type: 'flat' },
+      'a commission over 100 percent': { commission_type: 'percent', commission_value: 101 },
+      'a won deal with no closing date': { status: 'won', final_price: 1 },
+      'a lost deal with no reason': { status: 'lost', lost_reason: ' ' },
+      'a zero price': { expected_price: 0 },
+    };
+    for (const [what, cols] of Object.entries(invalid)) {
+      if (!refused(() => as(a, insert(cols)))) out.push(`a deal was accepted with ${what}`);
+    }
+    if (!refused(() => as(a, `UPDATE public.deals SET side = 'sell' WHERE id = '${deal}';`))) out.push('a deal could change sides');
+
+    // An edit is not a move; a move is recorded, and its date is the database's.
+    as(a, `UPDATE public.deals SET notes = 'edited', stage_changed_at = '2020-01-01' WHERE id = '${deal}';`);
+    as(a, `UPDATE public.deals SET stage = 'touring', stage_changed_at = '2020-01-01' WHERE id = '${deal}';`);
+    as(a, `UPDATE public.deals SET status = 'won', actual_close_date = '2026-12-01', final_price = 500000 WHERE id = '${deal}';`);
+    const history = as(a, `
+      SELECT concat_ws('>', coalesce(from_stage, '-'), to_stage, coalesce(from_status, '-'), to_status)
+        FROM public.deal_stage_history WHERE deal_id = '${deal}' ORDER BY changed_at;`).join(' ');
+    const expected = '->consultation>->open consultation>touring>open>open touring>touring>open>won';
+    if (history !== expected) out.push(`the stage history reads "${history}"; expected "${expected}"`);
+    const [forged] = q(`SELECT count(*) FROM public.deals WHERE id = '${deal}' AND stage_changed_at < now() - interval '1 day';`);
+    if (forged !== '0') out.push('the browser could set stage_changed_at');
+    for (const sql of [
+      `INSERT INTO public.deal_stage_history (deal_id, user_id, to_stage, to_status) VALUES ('${deal}', '${a}', 'offer', 'open');`,
+      `UPDATE public.deal_stage_history SET changed_at = '2020-01-01';`,
+      `DELETE FROM public.deal_stage_history;`,
+    ]) {
+      if (!refused(() => as(a, sql))) out.push(`an agent could write their own stage history: ${sql.slice(0, 40)}`);
+    }
+
+    // The address is kept from the listing; the closed sale outlives all three.
+    as(a, `DELETE FROM public.contacts WHERE id = '${own.contact}'; DELETE FROM public.leads WHERE id = '${own.lead}';
+           DELETE FROM public.listings WHERE id = '${own.listing}';`);
+    const [kept] = q(`
+      SELECT concat_ws('|', status, final_price, property_address, coalesce(contact_id, lead_id, listing_id)::text,
+             (SELECT count(*) FROM public.deal_stage_history h WHERE h.deal_id = d.id))
+        FROM public.deals d WHERE id = '${deal}';`);
+    if (kept !== 'won|500000.00|1 Verify Way, Testville|3') out.push(`after its client, lead and listing were deleted the deal reads "${kept}"`);
+
+    // Two tabs cannot turn one lead into two clients.
+    as(b, `INSERT INTO public.contacts (user_id, first_name, lead_id) VALUES ('${b}', 'Sam', '${theirs.lead}');`);
+    if (!refused(() => as(b, `INSERT INTO public.contacts (user_id, first_name, lead_id) VALUES ('${b}', 'Sam', '${theirs.lead}');`))) {
+      out.push('one lead could become two clients of the same agent');
+    }
+
+    // Erasing the account takes the deals, live references and all.
+    q(insert({ user_id: b, contact_id: theirs.contact, lead_id: theirs.lead, listing_id: theirs.listing }));
+    q(`DELETE FROM auth.users WHERE id IN ('${a}', '${b}');`);
+    const [left] = q(`
+      SELECT (SELECT count(*) FROM public.deals WHERE user_id IN ('${a}', '${b}'))
+           + (SELECT count(*) FROM public.deal_stage_history WHERE user_id IN ('${a}', '${b}'));`);
+    if (left !== '0') out.push(`${left} deal rows are left after the account was deleted`);
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').filter((l) => l.includes('ERROR')).join('; ') || String(e.message));
+  } finally {
+    try {
+      q(cleanUp);
+    } catch {
+      /* cleanup is best effort */
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
+// 7c-2. Closing a deal (US-707, 20261222000707).
+//
+//     close_deal() writes to five tables. What is asserted: all of it or none
+//     (a plan-limit refusal leaves the deal open); called again, or eight times
+//     at once, it adds nothing; a correction moves what the close wrote and
+//     leaves what the agent wrote; reopening puts things back; another agent
+//     can neither call it on this deal nor see its task; and a deal with no
+//     client or listing still closes.
+// ---------------------------------------------------------------------------
+check('closing a deal is all or nothing, once, and can be corrected and reopened', () => {
+  const out = [];
+  const id = (n) => `00000000-dead-beef-0000-0000000707${n}`;
+  const [a, b] = [id('a1'), id('b1')];
+  const as = (who, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${who}'; ${sql}`);
+  const error = (fn) => {
+    try {
+      fn();
+      return '';
+    } catch (e) {
+      return String(e.stderr || e.message);
+    }
+  };
+  const expect = (what, got, want) => {
+    if (got !== want) out.push(`${what}: got "${got}", expected "${want}"`);
+  };
+  const close = (deal, { date = '2026-03-05', price = 500000, address = '1 Close Way', extra = '' } = {}) =>
+    `SELECT public.close_deal('${deal}', '${date}', ${price}, '${address}', p_time_zone => 'America/Los_Angeles'${extra});`;
+  let n = 0;
+  /** A client, an active listing and a deal, all agent A's. */
+  const start = (side, { contact = null } = {}) => {
+    n += 1;
+    const d = { deal: id(`d${n}`), contact: contact ?? id(`c${n}`), listing: id(`e${n}`) };
+    q(`
+      INSERT INTO public.contacts (id, user_id, first_name, relationship) VALUES ('${d.contact}', '${a}', 'Pat', 'active_seller')
+        ON CONFLICT (id) DO NOTHING;
+      INSERT INTO public.listings (id, user_id, address, city, price, status)
+        VALUES ('${d.listing}', '${a}', '1 Close Way', 'Testville', '$525,000', 'active');
+      INSERT INTO public.deals (id, user_id, contact_id, listing_id, side, stage)
+        VALUES ('${d.deal}', '${a}', '${d.contact}', '${d.listing}', '${side}', 'under_contract');`);
+    return d;
+  };
+  /** Everything a close touches, on one line. */
+  const state = (d) =>
+    q(`
+      SELECT concat_ws(' / ',
+        (SELECT concat_ws(',', status, actual_close_date, final_price) FROM public.deals WHERE id = '${d.deal}'),
+        (SELECT relationship FROM public.contacts WHERE id = '${d.contact}'),
+        (SELECT concat_ws(',', status, price, sold_date) FROM public.listings WHERE id = '${d.listing}'),
+        (SELECT string_agg(concat_ws(',', kind, label, event_date, recurs_annually, year_known), ';' ORDER BY event_date, label)
+           FROM public.contact_key_dates WHERE contact_id = '${d.contact}'),
+        (SELECT string_agg(concat_ws(',', title, task_due_date AT TIME ZONE 'America/Los_Angeles',
+                (task_completed_at IS NOT NULL)::text), ';')
+           FROM public.lead_activities WHERE deal_id = '${d.deal}'));`)[0];
+  const cleanUp = `RESET ROLE; DELETE FROM auth.users WHERE id IN ('${a}', '${b}');`;
+  try {
+    q(cleanUp);
+    q(`
+      INSERT INTO auth.users (id, email) VALUES ('${a}', 'close-a@example.test'), ('${b}', 'close-b@example.test');
+      INSERT INTO public.profiles (id, username) VALUES ('${a}', 'verifyclose-a'), ('${b}', 'verifyclose-b')
+        ON CONFLICT (id) DO UPDATE SET username = excluded.username;`);
+
+    // Sell side, eight calls at once. 7 days after 5 March is 12 March, across
+    // no clock change; the correction below goes across one (8 March).
+    const sale = start('sell');
+    const openSale = 'open / active_seller / active,$525,000';
+    expect('before the close', state(sale), openSale);
+    execFileSync(
+      'bash',
+      ['-c', 'for i in 1 2 3 4 5 6 7 8; do psql "$1" -tAq -c "$2" >/dev/null 2>&1 & done; wait', '_', DB_URL,
+        `SET ROLE authenticated; SET request.jwt.claim.sub = '${a}'; ${close(sale.deal)}`],
+      { stdio: 'ignore' }
+    );
+    const closedSale =
+      'won,2026-03-05,500000.00 / past_client / sold,500000,2026-03-05 / ' +
+      'home_anniversary,Sold 1 Close Way in 2026,2026-03-05,t,f / Ask for a review: 1 Close Way,2026-03-12 23:59:59.999,false';
+    expect('after eight closes at once', state(sale), closedSale);
+    expect('a repeat', as(a, close(sale.deal))[0], '{"outcome": "unchanged"}');
+    expect('after a repeat', state(sale), closedSale);
+    const [link] = q(`SELECT content FROM public.lead_activities WHERE deal_id = '${sale.deal}';`);
+    if (!link?.includes('/verifyclose-a/review')) out.push(`the review task does not hold the agent's review link: ${link}`);
+
+    // The keys, not only the function, refuse a second.
+    for (const sql of [
+      `INSERT INTO public.contact_key_dates (user_id, contact_id, deal_id, kind, label, event_date) VALUES ('${a}', '${sale.contact}', '${sale.deal}', 'home_anniversary', 'x', '2026-03-06');`,
+      `INSERT INTO public.lead_activities (user_id, deal_id, deal_task, activity_type, title) VALUES ('${a}', '${sale.deal}', 'review_request', 'task', 'x');`,
+    ]) {
+      if (!/duplicate key/.test(error(() => q(sql)))) out.push(`a second row was accepted: ${sql.slice(0, 50)}`);
+    }
+    if (!error(() => q(`INSERT INTO public.lead_activities (user_id, activity_type, title) VALUES ('${a}', 'task', 'x');`))) {
+      out.push('a task with neither a lead nor a deal was accepted');
+    }
+
+    // Another agent.
+    if (!/no longer exists/.test(error(() => as(b, close(sale.deal, { price: 1 }))))) out.push("another agent could close or correct this agent's deal");
+    if (!/no longer exists/.test(error(() => as(b, `SELECT public.reopen_deal('${sale.deal}');`)))) out.push("another agent could reopen this agent's deal");
+    expect('deal tasks another agent can read', as(b, `SELECT count(*) FROM public.lead_activities WHERE deal_id IS NOT NULL;`)[0], '0');
+    const taskOf = (d) => q(`SELECT id FROM public.lead_activities WHERE deal_id = '${d.deal}';`)[0];
+    expect('another agent completing the task', as(b, `SELECT public.complete_deal_task('${taskOf(sale)}');`)[0], 'f');
+    as(b, `SELECT public.add_deal_review_task('${sale.deal}', NULL); UPDATE public.lead_activities SET task_completed_at = now() WHERE deal_id = '${sale.deal}'; DELETE FROM public.lead_activities WHERE deal_id = '${sale.deal}';`);
+    if (!error(() => as(b, `INSERT INTO public.lead_activities (user_id, deal_id, deal_task, activity_type) VALUES ('${b}', '${sale.deal}', 'review_request', 'task');`))) {
+      out.push("another agent could put a task on this agent's deal");
+    }
+    for (const fn of ['close_deal(uuid,date,numeric,text,uuid,boolean,text)', 'reopen_deal(uuid,boolean)', 'complete_deal_task(uuid)', 'add_deal_review_task(uuid,text)']) {
+      expect(`anon may run ${fn}`, q(`SELECT has_function_privilege('anon', 'public.${fn}', 'EXECUTE')::text;`)[0], 'false');
+    }
+    expect('after another agent tried', state(sale), closedSale);
+
+    // A correction moves all of it; reopening puts all of it back.
+    as(a, close(sale.deal, { date: '2026-03-02', price: 510000.5, address: '1 Close Way, Testville' }));
+    expect(
+      'after a correction',
+      state(sale),
+      'won,2026-03-02,510000.50 / past_client / sold,510000.50,2026-03-02 / ' +
+        'home_anniversary,Sold 1 Close Way, Testville in 2026,2026-03-02,t,f / Ask for a review: 1 Close Way, Testville,2026-03-09 23:59:59.999,false'
+    );
+    as(a, `SELECT public.reopen_deal('${sale.deal}'); SELECT public.reopen_deal('${sale.deal}');`);
+    expect('after reopening twice', state(sale), openSale);
+    as(a, close(sale.deal));
+    expect('after closing again', state(sale), closedSale);
+
+    // What the agent finished or changed is theirs: no second review task, and
+    // the edited anniversary survives a reopen.
+    as(a, `SELECT public.complete_deal_task('${taskOf(sale)}');
+           UPDATE public.contact_key_dates SET notes = 'loves tulips' WHERE deal_id = '${sale.deal}';
+           SELECT public.reopen_deal('${sale.deal}');`);
+    as(a, close(sale.deal));
+    expect('after a finished review, a reopen and a close', state(sale), closedSale.replace(',false', ',true'));
+
+    // Buy side: the listing is the agent's own and is not theirs to mark sold,
+    // and the agent's own anniversary for the day is the only one.
+    const purchase = start('buy');
+    as(a, `INSERT INTO public.contact_key_dates (user_id, contact_id, kind, label, event_date)
+             VALUES ('${a}', '${purchase.contact}', 'home_anniversary', 'Mine', '2026-03-05');`);
+    as(a, close(purchase.deal));
+    const task = 'Ask for a review: 1 Close Way,2026-03-12 23:59:59.999,false';
+    expect(
+      'a purchase with an anniversary already entered',
+      state(purchase),
+      `won,2026-03-05,500000.00 / past_client / active,$525,000 / home_anniversary,Mine,2026-03-05,t,t / ${task}`
+    );
+    const typo = start('buy');
+    as(a, `INSERT INTO public.contact_key_dates (user_id, contact_id, kind, label, event_date)
+             VALUES ('${a}', '${typo.contact}', 'home_anniversary', 'Mine', '2026-03-05');`);
+    as(a, close(typo.deal, { date: '2026-02-05' }));
+    as(a, close(typo.deal));
+    expect(
+      'a date corrected onto one the agent had entered',
+      state(typo),
+      `won,2026-03-05,500000.00 / past_client / active,$525,000 / home_anniversary,Mine,2026-03-05,t,t / ${task}`
+    );
+
+    // No client, no listing.
+    const bare = start('sell');
+    as(a, `DELETE FROM public.contacts WHERE id = '${bare.contact}'; DELETE FROM public.listings WHERE id = '${bare.listing}';`);
+    as(a, close(bare.deal));
+    expect('a deal with no client or listing', state(bare), `won,2026-03-05,500000.00 / ${task}`);
+
+    // Refused by the plan (3 sold on Free: one above, two here): nothing moves.
+    q(`INSERT INTO public.listings (user_id, address, city, price, status)
+         SELECT '${a}', 'Filler ' || i, 'Testville', '1', 'sold' FROM generate_series(1, 2) i;`);
+    const full = start('sell');
+    const refusal = error(() => as(a, close(full.deal)));
+    if (!/plan allows/.test(refusal)) out.push(`a close past the sold limit was not refused as one: "${refusal.slice(0, 120)}"`);
+    expect('after a plan refusal', state(full), openSale);
+    as(a, close(full.deal, { extra: ', p_mark_listing_sold => false' }));
+    expect(
+      'closed without the listing',
+      state(full),
+      `won,2026-03-05,500000.00 / past_client / active,$525,000 / home_anniversary,Sold 1 Close Way in 2026,2026-03-05,t,f / ${task}`
+    );
+
+    // Refused input, and a lost deal.
+    const lost = start('buy');
+    for (const [what, args] of Object.entries({
+      'a future date': { date: '2199-01-01' },
+      'no price': { price: 'NULL' },
+      'no address': { address: ' ' },
+    })) {
+      if (!error(() => as(a, close(lost.deal, args)))) out.push(`a deal closed with ${what}`);
+    }
+    as(a, `UPDATE public.deals SET status = 'lost', lost_reason = 'Moved away' WHERE id = '${lost.deal}';`);
+    if (!/marked lost/.test(error(() => as(a, close(lost.deal))))) out.push('a lost deal could be closed without reopening it');
+    as(a, `SELECT public.reopen_deal('${lost.deal}');`);
+    expect('a lost deal reopened', state(lost), 'open / active_seller / active,$525,000');
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').filter((l) => l.includes('ERROR')).join('; ') || String(e.message));
+  } finally {
+    try {
+      q(cleanUp);
+    } catch {
+      /* cleanup is best effort */
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
+// 7d. Matching buyers to listings (US-708, 20261222000708).
+//
+//     One matcher read both ways. Asserted: the price reader; each criterion at
+//     and past its edge; blank criteria; a fact the listing lacks comes back as
+//     "could not be compared" and is never a match; both directions and the
+//     counts give one answer; two deals of one client are one buyer; and
+//     another agent's buyers and listings, sample data, closed deals and
+//     listings that are not active never appear.
+// ---------------------------------------------------------------------------
+check('US-708: listing prices are read as numbers or not at all', () => {
+  const cases = {
+    '$450,000': '450000-450000', '1,250,000': '1250000-1250000', '1250000.00': '1250000-1250000',
+    '450k': '450000-450000', '$1.2M': '1200000-1200000', '1.2 million': '1200000-1200000',
+    '$450k - $475k': '450000-475000', '1.2-1.4M': '1200000-1400000', '450,000 to 475,000': '450000-475000',
+    'Call for price': '-', 'from 450k': '-', '450,000+': '-', '2,500/mo': '-', '450': '-', '0': '-', '': '-',
+    '1,2M': '-', '475k-450k': '-', '99999999999999999999': '-',
+  };
+  const keys = Object.keys(cases);
+  const got = q(`
+    SELECT concat(trim_scale(p[1]), '-', trim_scale(p[2]))
+      FROM unnest(ARRAY[${keys.map((k) => `'${k}'`).join(', ')}]) WITH ORDINALITY t(price, n),
+           LATERAL public.parse_listing_price(price) p ORDER BY n;`);
+  return keys.flatMap((k, i) => (got[i] === cases[k] ? [] : [`"${k}" was read as ${got[i]}; expected ${cases[k]}`]));
+});
+
+check("US-708: buyers and listings match by one rule, and never across agents", () => {
+  const out = [];
+  const id = (n) => `00000000-dead-beef-0000-0000000708${n}`;
+  const [a, b] = [id('a1'), id('b1')];
+  const as = (who, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${who}'; ${sql}`);
+  const cleanUp = `RESET ROLE; DELETE FROM auth.users WHERE id IN ('${a}', '${b}');`;
+  const refused = (fn) => {
+    try {
+      fn();
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  const sqlValue = (v) => (v === null ? 'NULL' : Array.isArray(v) ? `ARRAY[${v.map((x) => `'${x}'`).join(', ')}]::text[]` : `'${v}'`);
+  const insert = (table, row) =>
+    `INSERT INTO public.${table} (${Object.keys(row).join(', ')}) VALUES (${Object.values(row).map(sqlValue).join(', ')});`;
+  const listing = id('a2');
+  const client = id('a3');
+  const deal = id('a4');
+  const home = {
+    price: '$500,000', bedrooms: 3, bathrooms: 2.5, property_type: 'condo', city: 'Austin', state: 'TX',
+    zip_code: '78704-1234', status: 'active', is_sample: false,
+  };
+  const blank = {
+    criteria_min_price: null, criteria_max_price: null, criteria_min_beds: null, criteria_min_baths: null,
+    criteria_property_types: null, criteria_areas: null, status: 'open', lost_reason: null,
+  };
+  const set = (table, row, rowId) =>
+    `UPDATE public.${table} SET ${Object.entries(row).map(([k, v]) => `${k} = ${sqlValue(v)}`).join(', ')} WHERE id = '${rowId}';`;
+  // 'yes', 'check' (something could not be compared) or 'no', asked both ways and of the counts.
+  const verdict = (criteria, facts = {}) => {
+    q(set('listings', { ...home, ...facts }, listing) + set('deals', { ...blank, ...criteria }, deal));
+    const word = `coalesce((SELECT CASE WHEN is_match THEN 'yes' ELSE 'check' END`;
+    const [row] = as(a, `
+      SELECT concat_ws('|',
+        ${word} FROM public.listing_buyer_matches(p_listing_id => '${listing}')), 'no'),
+        ${word} FROM public.listing_buyer_matches(p_deal_id => '${deal}')), 'no'),
+        coalesce((SELECT CASE WHEN buyers = 1 AND to_check = 0 THEN 'yes' WHEN buyers = 0 AND to_check = 1 THEN 'check' WHEN buyers + to_check > 1 THEN 'many' END
+                    FROM public.listing_buyer_match_counts() WHERE listing_id = '${listing}'), 'no'),
+        coalesce((SELECT reason FROM public.listing_buyer_matches(p_deal_id => '${deal}')), '-'));`);
+    const [forListing, forDeal, counted, reason] = row.split('|');
+    if (forListing !== forDeal || forListing !== counted) {
+      out.push(`${JSON.stringify({ ...criteria, ...facts })}: listing says ${forListing}, deal says ${forDeal}, count says ${counted}`);
+    }
+    return { verdict: forListing, reason };
+  };
+  try {
+    q(cleanUp);
+    q(`
+      INSERT INTO auth.users (id, email) VALUES ('${a}', 'match-a@example.test'), ('${b}', 'match-b@example.test');
+      INSERT INTO public.profiles (id, username) VALUES ('${a}', 'verifymatch-a'), ('${b}', 'verifymatch-b') ON CONFLICT (id) DO NOTHING;
+      UPDATE public.profiles SET is_published = true WHERE id IN ('${a}', '${b}');
+      ${insert('contacts', { id: client, user_id: a, first_name: 'Pat', last_name: 'Lee' })}
+      ${insert('listings', { id: listing, user_id: a, address: '1 Verify Way', ...home })}
+      ${insert('deals', { id: deal, user_id: a, contact_id: client, side: 'buy', stage: 'touring' })}
+      ${insert('contacts', { id: id('b3'), user_id: b, first_name: 'Sam' })}
+      ${insert('listings', { id: id('b2'), user_id: b, address: '2 Verify Way', ...home })}
+      ${insert('deals', { id: id('b4'), user_id: b, contact_id: id('b3'), side: 'buy', stage: 'touring' })}
+    `);
+
+    const max = (n) => ({ criteria_max_price: n });
+    const min = (n) => ({ criteria_min_price: n });
+    const areas = (...list) => ({ criteria_areas: list });
+    const expected = [
+      ['yes', {}],
+      ['yes', {}, { price: 'Call for price' }],
+      ['yes', max(500000)], ['no', max(499999.99)], ['yes', min(500000)], ['no', min(500000.01)],
+      ['yes', max(500000), { price: '500k' }], ['no', max(500000), { price: '$1.2M' }],
+      ['yes', max(500000), { price: '$490k - $520k' }], ['yes', min(520000), { price: '$490k - $520k' }],
+      ['no', max(480000), { price: '$490k - $520k' }],
+      ['check', max(500000), { price: 'Call for price' }], ['check', min(1), { price: '450' }],
+      ['no', { ...max(500000), ...areas('Dallas') }, { price: 'Call for price' }],
+      ['yes', { criteria_min_beds: 3 }], ['no', { criteria_min_beds: 4 }],
+      ['check', { criteria_min_beds: 3 }, { bedrooms: 0 }],
+      ['no', { criteria_min_beds: 3 }, { bedrooms: 0, property_type: 'land' }],
+      ['yes', { criteria_min_baths: 2.5 }], ['no', { criteria_min_baths: 3 }],
+      ['yes', { criteria_property_types: ['townhouse', 'condo'] }], ['no', { criteria_property_types: ['land'] }],
+      ['check', { criteria_property_types: ['condo'] }, { property_type: null }],
+      ['yes', areas('austin')], ['yes', areas('Austin, TX')], ['no', areas('Austin, MN')], ['no', areas('Dallas', '75201')],
+      ['yes', areas('St Louis')], ['yes', areas('78704')], ['yes', areas('Dallas', '78704')],
+      ['check', areas('78704'), { zip_code: null }], ['no', areas('Dallas'), { zip_code: null }],
+      ['no', { status: 'lost', lost_reason: 'x' }],
+      ...['pending', 'under_contract', 'sold', 'draft', 'off_market'].map((status) => ['no', {}, { status }]),
+      ['no', {}, { is_sample: true }],
+    ];
+    for (const [want, criteria, facts = {}] of expected) {
+      const where = criteria.criteria_areas?.[0] === 'St Louis' ? { city: 'St. Louis' } : facts;
+      const got = verdict(criteria, where).verdict;
+      if (got !== want) out.push(`${JSON.stringify({ ...criteria, ...where })} gave ${got}; expected ${want}`);
+    }
+
+    const everything = { ...min(400000), ...max(500000), criteria_min_beds: 2, criteria_min_baths: 2, criteria_property_types: ['condo'], ...areas('78704') };
+    for (const [criteria, facts, want] of [
+      [everything, {}, 'Price fits $400,000 to $500,000; 3 beds; 2.5 baths; Condo; In 78704'],
+      [max(500000), { price: 'Call for price' }, 'Price could not be compared'],
+      [{}, {}, 'No search details yet, so any listing fits'],
+    ]) {
+      const { reason } = verdict(criteria, facts);
+      if (reason !== want) out.push(`the reason reads "${reason}"; expected "${want}"`);
+    }
+
+    // The same client twice is one buyer, and the better fit is the one kept.
+    q(set('listings', { ...home, price: 'Call for price' }, listing) + set('deals', { ...blank, ...max(500000) }, deal)
+      + insert('deals', { id: id('a5'), user_id: a, contact_id: client, side: 'buy', stage: 'offer' })
+      + insert('deals', { id: id('a6'), user_id: a, contact_id: client, side: 'sell', stage: 'on_market' }));
+    const [twice] = as(a, `SELECT string_agg(deal_id || ':' || is_match, ',') || '|' || (SELECT buyers || '+' || to_check FROM public.listing_buyer_match_counts())
+      FROM public.listing_buyer_matches('${listing}');`);
+    if (twice !== `${id('a5')}:true|1+0`) out.push(`a client with two buying deals came back as ${twice}`);
+
+    // Both agents are published, so each can read the other's listing row. Neither may match with it.
+    q(set('listings', home, listing));
+    const [foreign] = as(b, `
+      SELECT concat_ws('|', (SELECT count(*) FROM public.listing_buyer_matches('${listing}')),
+        (SELECT count(*) FROM public.listing_buyer_matches(NULL, '${deal}')),
+        (SELECT string_agg(client_name || '@' || address, ',') FROM public.listing_buyer_matches()),
+        (SELECT string_agg(listing_id::text, ',') FROM public.listing_buyer_match_counts()));`);
+    if (foreign !== `0|0|Sam@2 Verify Way, Austin|${id('b2')}`) out.push(`another agent sees ${foreign}`);
+    const [team] = as(a, `SELECT string_agg(DISTINCT client_name, ',') FROM public.listing_buyer_matches();`);
+    if (team !== 'Pat Lee') out.push(`the owner sees buyers ${team}; expected only their own`);
+
+    // A sample lead is not a buyer, whether the deal or the client holds it.
+    q(`DELETE FROM public.deals WHERE user_id = '${a}' AND id <> '${deal}';
+       ${insert('leads', { id: id('a7'), user_id: a, lead_type: 'buyer', name: 'Sample', is_sample: true })}
+       UPDATE public.contacts SET lead_id = '${id('a7')}' WHERE id = '${client}';`);
+    if (verdict({}).verdict !== 'no') out.push('a client made from a sample lead matched');
+    // Nor is a deal whose client has been deleted.
+    q(`UPDATE public.contacts SET lead_id = NULL WHERE id = '${client}';`);
+    if (verdict({}).verdict !== 'yes') out.push('unlinking the sample lead did not bring the buyer back');
+    q(`DELETE FROM public.contacts WHERE id = '${client}';`);
+    if (verdict({}).verdict !== 'no') out.push('a deal with no client left still counted as a buyer');
+
+    for (const [what, row] of Object.entries({
+      'a lowest price above the highest': { ...min(2), ...max(1) },
+      'an unknown property type': { criteria_property_types: ['castle'] },
+      'an empty area list': { criteria_areas: [] },
+      'zero bedrooms': { criteria_min_beds: 0 },
+    })) {
+      if (!refused(() => q(set('deals', row, deal)))) out.push(`criteria were accepted with ${what}`);
+    }
+    q(insert('deals', { id: id('b5'), user_id: b, contact_id: id('b3'), side: 'sell', stage: 'on_market' }));
+    if (!refused(() => q(set('deals', max(1), id('b5'))))) out.push('a seller deal accepted buyer criteria');
+    for (const fn of ['listing_buyer_matches(uuid, uuid)', 'listing_buyer_match_counts()', 'parse_listing_price(text)', 'match_city_key(text)']) {
+      const [can] = q(`SELECT has_function_privilege('anon', 'public.${fn}', 'EXECUTE')::text;`);
+      if (can !== 'false') out.push(`anon can call ${fn}`);
+    }
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').filter((l) => l.includes('ERROR')).join('; ') || String(e.message));
+  } finally {
+    try {
+      q(cleanUp);
+    } catch {
+      /* cleanup is best effort */
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
+// 7e. Follow-up workflows (US-705, 20261222000705).
+//
+//     A run emails a client, so what is asserted is who gets one and that no
+//     step is handed out twice: one run per lead and per deal stage; none for a
+//     sample, a locked lead, an opted-out person, an old lead or another
+//     agent's lead; a broken workflow never costs the lead; eight claimers at
+//     once share the steps without overlap; a lost lease records nothing; the
+//     fourth failure ends the run; and closing, opting out, switching off and a
+//     long delay each end it with their reason.
+// ---------------------------------------------------------------------------
+check('workflow runs start once, are claimed once, and stop when they should', () => {
+  const out = [];
+  const id = (n) => `00000000-dead-beef-0000-0000000705${n}`;
+  const [a, b] = [id('a1'), id('b1')];
+  const wf = { leads: id('a2'), deals: id('a3'), broken: id('a4'), theirs: id('b2') };
+  const expect = (what, got, want) => {
+    if (String(got) !== String(want)) out.push(`${what}: got ${got}, expected ${want}`);
+  };
+  const one = (sql) => q(sql)[0] ?? '';
+  const as = (who, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${who}'; ${sql}`);
+  const refused = (fn) => {
+    try {
+      fn();
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  const node = (nid, type, subtype, config = {}) => ({ id: nid, type, subtype, label: nid, config });
+  const graph = (...nodes) =>
+    `'${JSON.stringify(nodes)}', '${JSON.stringify(nodes.slice(1).map((n, i) => ({ source: nodes[i].id, target: n.id })))}'`;
+  const email = node('mail', 'action', 'send_email', { subject: 'S', body: 'B' });
+  const lead = (n, cols = {}) => {
+    const row = { id: id(n), user_id: a, lead_type: 'buyer', name: 'Pat Smith', email_hash: `h-${n}`, ...cols };
+    q(`INSERT INTO public.leads (${Object.keys(row).join(', ')})
+         VALUES (${Object.values(row).map((v) => (/^now\(\)/.test(v) ? v : `'${v}'`)).join(', ')});`);
+    return row.id;
+  };
+  const runs = (where) => one(`SELECT count(*) FROM public.workflow_executions WHERE ${where};`);
+  const due = (where) => q(`UPDATE public.workflow_execution_queue SET scheduled_for = now() - interval '1 minute',
+                              locked_at = NULL WHERE execution_id IN (SELECT id FROM public.workflow_executions WHERE ${where});`);
+  const claim = () => JSON.parse(one('SET ROLE service_role; SELECT public.claim_workflow_step();'));
+  const finish = (step, result, extra = '') =>
+    one(`SET ROLE service_role; SELECT public.finish_workflow_step('${step.queue_id}', '${step.lease}', '${result}', 'action', 'x'${extra});`);
+  const ended = (leadId) =>
+    one(`SELECT status || ' ' || coalesce(stop_reason, '-') FROM public.workflow_executions WHERE lead_id = '${leadId}';`);
+  const cleanUp = `RESET ROLE; DELETE FROM auth.users WHERE id IN ('${a}', '${b}');
+                   DELETE FROM public.email_suppressions WHERE email_hash LIKE 'h-c%';`;
+  try {
+    q(cleanUp);
+    const [others] = q(`SELECT count(*) FROM public.workflow_execution_queue;`);
+    if (others !== '0') return [`${others} queued steps from elsewhere would be claimed; run this on a scratch database`];
+    q(`INSERT INTO auth.users (id, email) VALUES ('${a}', 'us705a@example.test'), ('${b}', 'us705b@example.test');
+       INSERT INTO public.profiles (id, username) VALUES ('${a}', 'verifyflow-a'), ('${b}', 'verifyflow-b') ON CONFLICT (id) DO NOTHING;
+       INSERT INTO public.user_subscriptions (user_id, plan_id, status, current_period_end)
+         SELECT '${a}', id, 'active', now() + interval '20 days' FROM public.subscription_plans WHERE name = 'professional';`);
+    const early = lead('c0');
+    q(`INSERT INTO public.workflows (id, user_id, name, is_active, nodes, edges) VALUES
+         ('${wf.leads}', '${a}', 'Buyers', true, ${graph(node('t', 'trigger', 'lead_created', { leadTypes: ['buyer'] }), email)}),
+         ('${wf.deals}', '${a}', 'Closed', true, ${graph(node('t', 'trigger', 'deal_stage_changed', { side: 'any', stage: 'won' }), email)}),
+         ('${wf.theirs}', '${b}', 'Not yours', true, ${graph(node('t', 'trigger', 'lead_created'), email)});
+       INSERT INTO public.workflows (id, user_id, name, is_active, nodes) VALUES
+         ('${wf.broken}', '${a}', 'Broken', true, '{"not": "a list"}');`);
+    expect('switching a workflow on enrolled an existing lead', runs(`lead_id = '${early}'`), 0);
+
+    // Who is enrolled. The broken workflow is active throughout: no insert below may fail.
+    const first = lead('c1');
+    expect("a new buyer's runs", one(`SELECT string_agg(workflow_id || ' ' || user_id, ',') FROM public.workflow_executions WHERE lead_id = '${first}';`), `${wf.leads} ${a}`);
+    expect('a seller joined a buyers workflow', runs(`lead_id = '${lead('c2', { lead_type: 'seller' })}'`), 0);
+    expect('a sample lead was enrolled', runs(`lead_id = '${lead('c3', { is_sample: 'true' })}'`), 0);
+    expect('an old lead was enrolled', runs(`lead_id = '${lead('c4', { created_at: "now() - interval '3 days'" })}'`), 0);
+    expect('the same person was enrolled twice at once', runs(`lead_id = '${lead('c5', { email_hash: 'h-c1' })}'`), 0);
+    q(`INSERT INTO public.client_email_optouts (user_id, email_hash, agent_email_hash, method) VALUES ('${a}', 'h-c6', 'x', 'link');`);
+    expect('an opted-out person was enrolled', runs(`lead_id = '${lead('c6')}'`), 0);
+
+    // A deal: once for the stage, however often it is reopened and won.
+    q(`INSERT INTO public.contacts (id, user_id, first_name) VALUES ('${id('d1')}', '${a}', 'Pat');
+       INSERT INTO public.deals (id, user_id, contact_id, side, stage) VALUES ('${id('d2')}', '${a}', '${id('d1')}', 'buy', 'consultation');`);
+    expect('a deal that is not won was enrolled', runs(`deal_id = '${id('d2')}'`), 0);
+    q(`UPDATE public.deals SET status = 'won', actual_close_date = current_date, final_price = 500000 WHERE id = '${id('d2')}';`);
+    expect('a won deal', runs(`deal_id = '${id('d2')}'`), 1);
+    q(`UPDATE public.deals SET status = 'open', actual_close_date = NULL, final_price = NULL WHERE id = '${id('d2')}';`);
+    q(`SET ROLE service_role; SELECT public.stop_ended_workflow_runs();`);
+    expect('a reopened deal', one(`SELECT stop_reason FROM public.workflow_executions WHERE deal_id = '${id('d2')}';`), 'deal_moved_on');
+    q(`UPDATE public.deals SET status = 'won', actual_close_date = current_date, final_price = 500000 WHERE id = '${id('d2')}';`);
+    expect('a deal won twice', runs(`deal_id = '${id('d2')}'`), 1);
+    // An old sale typed in now is a record, not a client who has just closed.
+    q(`INSERT INTO public.contacts (id, user_id, first_name, relationship) VALUES ('${id('d8')}', '${a}', 'Old', 'active_buyer');
+       INSERT INTO public.deals (id, user_id, contact_id, side, stage) VALUES ('${id('d9')}', '${a}', '${id('d8')}', 'buy', 'consultation');
+       UPDATE public.deals SET status = 'won', actual_close_date = current_date - 31, final_price = 500000 WHERE id = '${id('d9')}';`);
+    expect('a sale that closed over 30 days ago was enrolled', runs(`deal_id = '${id('d9')}'`), 0);
+
+    // The browser: reads its own, stops its own, and nothing else.
+    expect("another agent sees this agent's runs", as(b, 'SELECT count(*) FROM public.workflow_executions;')[0], 0);
+    expect("another agent stopped this agent's run", as(b, `SELECT public.stop_workflow_run(id) FROM public.workflow_executions;`).length, 0);
+    const run = one(`SELECT id FROM public.workflow_executions WHERE lead_id = '${first}';`);
+    expect("another agent stopped this agent's run by id", as(b, `SELECT public.stop_workflow_run('${run}');`)[0], 'f');
+    for (const [what, sql] of [
+      ['claim a step', 'SELECT public.claim_workflow_step();'],
+      ['add a run', `INSERT INTO public.workflow_executions (workflow_id, user_id, workflow_version, trigger_type) VALUES ('${wf.leads}', '${a}', 1, 'lead_created');`],
+      ['change a run', `UPDATE public.workflow_executions SET next_step_at = now();`],
+      ['read the queue', 'SELECT * FROM public.workflow_execution_queue;'],
+    ]) {
+      if (!refused(() => as(a, sql))) out.push(`an agent could ${what}`);
+    }
+
+    // Eight connections at once, each claiming until nothing is left. Read from
+    // stdin, so that every claim is its own transaction, as it is for the job.
+    // They wait for the same moment, or the first is done before the last connects.
+    q(`DELETE FROM public.workflow_executions;`);
+    const many = Array.from({ length: 40 }, (_, i) => lead(String(i + 10)));
+    due(`user_id = '${a}'`);
+    const [start] = q(`SELECT clock_timestamp() + interval '1.5 seconds';`);
+    const claimLoop = `SET ROLE service_role; SELECT pg_sleep(extract(epoch FROM '${start}'::timestamptz - clock_timestamp()));\n` +
+      Array.from({ length: 40 }, () => 'SELECT public.claim_workflow_step();').join('\n');
+    const claims = execFileSync(
+      'bash',
+      ['-c', 'for i in 1 2 3 4 5 6 7 8; do psql "$0" -tAq -v ON_ERROR_STOP=1 <<< "$1" & done; for p in $(jobs -p); do wait "$p" || exit 1; done', DB_URL, claimLoop],
+      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
+    ).split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((c) => c.state === 'run');
+    expect('steps handed to eight claimers', claims.length, many.length);
+    expect('different steps handed out', new Set(claims.map((c) => c.run_id)).size, many.length);
+    expect('a leased step was claimed again', claim().state, 'none');
+
+    // A lease that ran out: the step goes to someone else, and the first holder's answer is dropped.
+    const [slow] = claims;
+    q(`UPDATE public.workflow_execution_queue SET locked_at = now() - interval '11 minutes' WHERE id = '${slow.queue_id}';`);
+    let held = claim();
+    expect('the step of a crashed runner', held.run_id, slow.run_id);
+    expect('the try after a crash', held.attempt, 2);
+    expect('the crashed runner recorded a result', finish(slow, 'done'), 'lost');
+    expect('a failed step', finish(held, 'retry', ", _delay_seconds => 0"), 'recorded');
+    held = claim();
+    finish(held, 'retry', ", _delay_seconds => 0");
+    held = claim();
+    expect('the last try', held.attempt, 4);
+    finish(held, 'retry', ", _delay_seconds => 0, _message => 'no'");
+    expect('after four failures', one(`SELECT status || ' ' || stop_reason || ' ' || error_message FROM public.workflow_executions WHERE id = '${held.run_id}';`), 'failed step_failed no');
+
+    // A step moves the run on once its wait is over, and not back to a step it has taken.
+    const next = claims[1];
+    finish(next, 'done', ", _next_node => 'mail', _delay_seconds => 86400");
+    expect('a delayed step was handed out early', claim().state, 'none');
+    due(`id = '${next.run_id}'`);
+    held = claim();
+    expect('the step after a wait', `${held.node_id} ${held.attempt}`, 'mail 1');
+    finish(held, 'done', ", _next_node => 't'");
+    expect('a run at its end', one(`SELECT status FROM public.workflow_executions WHERE id = '${next.run_id}';`), 'completed');
+
+    // What ends a run.
+    q(`DELETE FROM public.workflow_executions;`);
+    const [closed, gone, bounced, late, stopped] = ['f1', 'f2', 'f3', 'f4', 'f5'].map((n) => lead(n, { email_hash: `h-c${n}` }));
+    due(`user_id = '${a}'`);
+    q(`UPDATE public.leads SET status = 'lost' WHERE id = '${closed}';
+       INSERT INTO public.client_email_optouts (user_id, email_hash, agent_email_hash, method) VALUES ('${a}', 'h-cf2', 'x', 'link');
+       INSERT INTO public.email_suppressions (email_hash, source, method) VALUES ('h-cf3', 'resend', 'bounce');
+       UPDATE public.workflow_execution_queue SET scheduled_for = now() - interval '73 hours'
+        WHERE execution_id = (SELECT id FROM public.workflow_executions WHERE lead_id = '${late}');`);
+    expect('stopping a run', as(a, `SELECT public.stop_workflow_run(id) FROM public.workflow_executions WHERE lead_id = '${stopped}';`)[0], 't');
+    while (claim().state === 'stopped');
+    expect('a lost lead', ended(closed), 'cancelled lead_closed');
+    expect('an unsubscribed client', ended(gone), 'cancelled unsubscribed');
+    expect('a bounced address', ended(bounced), 'cancelled suppressed');
+    expect('a step three days late', ended(late), 'cancelled too_late');
+    expect('a run the agent stopped', ended(stopped), 'cancelled stopped_by_agent');
+
+    const last = lead('f6');
+    q(`UPDATE public.workflows SET is_active = false WHERE id = '${wf.leads}';`);
+    expect('switching off', ended(last), 'cancelled switched_off');
+    q(`UPDATE public.workflows SET is_active = true WHERE id = '${wf.leads}';`);
+    due(`lead_id = '${last}'`);
+    expect('switching back on restarted a run', claim().state, 'none');
+
+    // Over the plan's monthly allowance: stored, locked, not enrolled.
+    q(`DELETE FROM public.user_subscriptions WHERE user_id = '${a}';`);
+    const [limit] = q(`SELECT public.plan_limit('${a}', 'leads_per_month');`);
+    if (Number(limit) >= 0) {
+      q(`INSERT INTO public.leads (user_id, lead_type, name) SELECT '${a}', 'seller', 'Filler' FROM generate_series(1, ${Number(limit)});`);
+      expect('a locked lead was enrolled', runs(`lead_id = '${lead('f7')}'`), 0);
+    }
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').filter((l) => l.includes('ERROR')).join('; ') || String(e.message));
+  } finally {
+    q(cleanUp);
+  }
+  return out;
+});
+
+// 7e. The four ready-made workflows (US-706). Their words are checked by
+//     workflow-templates.test.ts; here, that an agent can read them.
+check('the workflow templates are there for an agent to copy', () => {
+  const names = q(`SET ROLE authenticated; SELECT name FROM public.workflow_templates WHERE is_public ORDER BY id;`);
+  const want = ['New buyer', 'New seller', 'Open house follow-up', 'Past client check-in'];
+  return want.filter((name) => !names.includes(name)).map((name) => `missing: ${name}`);
+});
+
+// ---------------------------------------------------------------------------
 // 7b2. Unpublishing a page hides everything on it (US-308).
 //
 //      The profile row has been gated on is_published since 20260808000002,
@@ -2195,11 +2915,15 @@ const DEFINER_CALLABLE = new Map([
   ['log_lead_call', { why: 'checks the caller owns or is assigned the lead (auth.uid())' }],
   ['log_lead_email', { why: 'checks the caller owns or is assigned the lead (auth.uid())' }],
   ['log_lead_meeting', { why: 'checks the caller owns or is assigned the lead (auth.uid())' }],
-  ['start_workflow_execution', { why: 'assert_caller_is on the workflow owner' }],
+  ['stop_workflow_run', { why: 'only a run WHERE user_id = auth.uid() (US-705)' }],
   ['get_user_statistics', { why: 'assert_caller_is_admin' }],
   ['log_admin_action', { why: 'assert_caller_is_admin + assert_caller_is' }],
   ['top_slow_queries', { why: 'assert_caller_is_admin' }],
   ['get_system_health_summary', { why: 'assert_caller_is_admin' }],
+  ['activation_funnel', { why: 'assert_caller_is_admin; counts only (US-701)' }],
+  ['add_deal_review_task', { why: 'own won deal only (auth.uid()); one task per deal, all values from the deal (US-707)' }],
+  ['complete_deal_task', { why: 'own deal task only (auth.uid()); sets the completion time (US-707)' }],
+  ['record_first_link_copied', { why: 'no argument; one fixed step for auth.uid() (US-701)' }],
 ]);
 
 check('SECURITY DEFINER functions are not callable by anon/authenticated unless allowed', () => {
@@ -3092,6 +3816,126 @@ check("the browser cannot select a lead's ciphertext, and a copied one is recogn
 });
 
 // ---------------------------------------------------------------------------
+// US-700: importing clients from a spreadsheet.
+//   import_contacts() runs as the service role, which the contacts plan-limit
+//   trigger deliberately does not meter, so the limit, the duplicate check and
+//   the safety of repeating a batch are all this one function's to keep.
+// ---------------------------------------------------------------------------
+check('import_contacts skips people already there, holds the plan limit and can be repeated', () => {
+  const out = [];
+  const agent = '00000000-dead-beef-0000-000000700a01';
+  const other = '00000000-dead-beef-0000-000000700a02';
+  const id = (n) => `00000000-dead-beef-0700-${String(n).padStart(12, '0')}`;
+  const person = (n, extra = {}) => ({
+    row: n,
+    id: id(n),
+    first_name: `P${n}`,
+    last_name: 'Import',
+    encrypted_email: `enc:v1:e${n}`,
+    email_hash: `e${n}`,
+    relationship: 'past_client',
+    tags: ['a'],
+    key_dates: [],
+    ...extra,
+  });
+  const noDetails = { encrypted_email: null, email_hash: null };
+  const run = (rows, user = agent) => {
+    const [json] = q(
+      `SET ROLE service_role; SELECT public.import_contacts('${user}', $j$${JSON.stringify(rows)}$j$::jsonb)::text;`
+    );
+    const result = JSON.parse(json);
+    return result.ready ? result.results.map((r) => `${r.row}:${r.status}`).join(' ') : 'not ready';
+  };
+  const count = () => Number(q(`SELECT count(*) FROM public.contacts WHERE user_id = '${agent}';`)[0]);
+  const expect = (label, got, want) => {
+    if (got !== want) out.push(`${label}: got "${got}", expected "${want}"`);
+  };
+  try {
+    for (const role of ['anon', 'authenticated']) {
+      const [can] = q(
+        `SELECT has_function_privilege('${role}', 'public.import_contacts(uuid, jsonb)', 'EXECUTE')::text;`
+      );
+      if (can !== 'false') out.push(`${role} can execute import_contacts`);
+    }
+    q(`INSERT INTO auth.users (id, email) VALUES
+         ('${agent}', 'us700@example.test'), ('${other}', 'us700b@example.test') ON CONFLICT (id) DO NOTHING;`);
+
+    const first = [
+      person(1, {
+        phone_hash: 'p1',
+        key_dates: [
+          { kind: 'birthday', label: 'Birthday', event_date: '2000-05-14', year_known: false, recurs_annually: true },
+          { kind: 'home_anniversary', label: 'Home anniversary', event_date: '2021-08-20', year_known: true, recurs_annually: true },
+        ],
+      }),
+      person(2, { email_hash: 'other', phone_hash: 'p1' }), // same phone as row 1
+      person(3, { ...noDetails, first_name: 'No', last_name: 'Details' }),
+      person(4, { relationship: 'nonsense' }), // refused by a CHECK; must not lose the rest
+      person(5),
+    ];
+    const firstAnswer = '1:added 2:duplicate 3:added 4:failed 5:added';
+    expect('first batch', run(first), firstAnswer);
+    const [dates] = q(
+      `SELECT string_agg(kind || ' ' || event_date || ' ' || year_known || ' ' || user_id, ', ' ORDER BY kind)
+         FROM public.contact_key_dates WHERE contact_id = '${id(1)}';`
+    );
+    expect('key dates', dates, `birthday 2000-05-14 false ${agent}, home_anniversary 2021-08-20 true ${agent}`);
+
+    // The same request again (its answer was lost): the same answer, nobody new.
+    expect('repeated batch', run(first), firstAnswer);
+    // The same file imported another day carries new ids.
+    const again = [
+      person(11, { email_hash: 'e1' }),
+      person(13, { ...noDetails, first_name: 'no', last_name: 'details' }),
+      person(15, { email_hash: 'e5' }),
+    ];
+    expect('second import', run(again), '11:duplicate 13:duplicate 15:duplicate');
+    expect('clients after three runs', String(count()), '3');
+    // Another agent's clients are not this agent's duplicates, nor are their ids.
+    expect('another agent', run([person(21, { email_hash: 'e1' })], other), '21:added');
+    expect("another agent's id", run([person(1, { email_hash: 'x1' })], other), '1:failed');
+
+    // A client typed in by hand and not yet fingerprinted stops the batch.
+    q(`INSERT INTO public.contacts (user_id, first_name, encrypted_email) VALUES ('${agent}', 'Hand', 'enc:v1:hand');`);
+    expect('an unhashed client', run([person(31)]), 'not ready');
+    q(`UPDATE public.contacts SET email_hash = 'hand', lookup_hashed_at = now()
+        WHERE user_id = '${agent}' AND first_name = 'Hand';`);
+    expect('once hashed', run([person(31, { email_hash: 'hand' })]), '31:duplicate');
+
+    // A client holding a locked lead's ciphertext must not confirm its address.
+    q(`INSERT INTO public.leads (user_id, name, lead_type, encrypted_email, created_at)
+         SELECT '${agent}', 'L' || g, 'contact', 'enc:v1:lead' || g, date_trunc('month', now()) + g * interval '1 second'
+           FROM generate_series(1, public.plan_limit('${agent}', 'leads_per_month') + 1) g;
+       INSERT INTO public.contacts (user_id, first_name, encrypted_email, email_hash, lookup_hashed_at)
+         SELECT '${agent}', 'Copied', 'enc:v1:lead' || (public.plan_limit('${agent}', 'leads_per_month') + 1), 'locked', now();`);
+    expect("a locked lead's copy", run([person(41, { email_hash: 'locked' })]), '41:added');
+
+    // Free: 50 clients. A duplicate past the limit is still only a duplicate.
+    const room = 50 - count();
+    const result = run([
+      ...Array.from({ length: 60 }, (_, i) => person(100 + i)),
+      person(200, { email_hash: 'e1' }),
+    ]);
+    const tally = (status) => String(result.split(' ').filter((r) => r.endsWith(`:${status}`)).length);
+    expect('added up to the limit', tally('added'), String(room));
+    expect('left out past the limit', tally('over_limit'), String(60 - room));
+    expect('duplicates past the limit', tally('duplicate'), '1');
+    expect('clients at the limit', String(count()), '50');
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+  } finally {
+    try {
+      q(`DELETE FROM public.contacts WHERE user_id IN ('${agent}', '${other}');
+         DELETE FROM public.leads WHERE user_id = '${agent}';
+         DELETE FROM auth.users WHERE id IN ('${agent}', '${other}');`);
+    } catch {
+      /* best effort */
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // US-629: contact lookup fingerprints are the service role's alone.
 //   contacts.email_hash / phone_hash let pii-crypto find the client a lead
 //   already is. The browser cannot read them (column grant), cannot write them
@@ -3145,6 +3989,342 @@ check("contact lookup hashes are unreadable and unwritable by the browser, and r
   } finally {
     try {
       q(`DELETE FROM public.contacts WHERE user_id = '${agent}';
+         DELETE FROM auth.users WHERE id = '${agent}';`);
+    } catch {
+      /* best effort */
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
+// US-703: consent, opt-outs and the send log are evidence. The agent reads
+//   their own and writes none: forged consent, or a deleted opt-out, would let
+//   them mail someone who said no.
+// ---------------------------------------------------------------------------
+check('an agent reads their own email consent, opt-outs and sends, and can write none of them', () => {
+  const out = [];
+  const agent = '00000000-dead-beef-0000-000000703a01';
+  const other = '00000000-dead-beef-0000-000000703a02';
+  const as = (sub, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${sub}'; ${sql}`);
+  const refused = (fn) => {
+    try {
+      fn();
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  const TABLES = {
+    client_email_consents: {
+      insert: (u) => `(user_id, email_hash, source, origin, wording_version, wording, agreed_at)
+                      VALUES ('${u}', 'h-${u}', 'agent', 'in_person', 'v', 'w', now())`,
+      set: `agreed_at = now()`,
+    },
+    client_email_optouts: {
+      insert: (u) => `(user_id, email_hash, agent_email_hash, method) VALUES ('${u}', 'h-${u}', 'a-${u}', 'link')`,
+      set: `user_id = NULL`,
+    },
+    client_email_sends: {
+      insert: (u) => `(user_id, idempotency_key, email_hash, agent_email_hash, category, purpose, subject)
+                      VALUES ('${u}', 'verify-key', 'h-${u}', 'a-${u}', 'marketing', 'check_in', 'S')`,
+      set: `status = 'failed'`,
+    },
+  };
+  const address = (u) => `INSERT INTO public.client_email_settings (user_id, street, city, region, postal_code)
+                            VALUES ('${u}', '1 Main St', 'Austin', 'TX', '78701')`;
+  try {
+    q(`INSERT INTO auth.users (id, email) VALUES ('${agent}', 'us703a@example.test'), ('${other}', 'us703b@example.test')
+         ON CONFLICT (id) DO NOTHING;`);
+    for (const [table, { insert, set }] of Object.entries(TABLES)) {
+      q(`SET ROLE service_role; INSERT INTO public.${table} ${insert(agent)}; INSERT INTO public.${table} ${insert(other)};`);
+      if (as(agent, `SELECT user_id FROM public.${table};`).join() !== agent)
+        out.push(`an agent does not see exactly their own ${table}`);
+      for (const u of [agent, other]) {
+        if (!refused(() => as(agent, `INSERT INTO public.${table} ${insert(u)};`)))
+          out.push(`an agent could insert into ${table} for ${u === agent ? 'themselves' : 'another agent'}`);
+      }
+      if (!refused(() => as(agent, `UPDATE public.${table} SET ${set} WHERE user_id = '${agent}';`)))
+        out.push(`an agent could update ${table}`);
+      if (!refused(() => as(agent, `DELETE FROM public.${table} WHERE user_id = '${agent}';`)))
+        out.push(`an agent could delete from ${table}`);
+      if (!refused(() => as(agent, `SELECT email_hash FROM public.${table};`)))
+        out.push(`an agent could read ${table}.email_hash`);
+      if (!refused(() => q(`SET ROLE anon; SELECT id FROM public.${table};`))) out.push(`anon could read ${table}`);
+    }
+    if (!refused(() => as(agent, `DELETE FROM public.email_suppressions;`)))
+      out.push('an agent could delete from email_suppressions');
+
+    as(agent, `${address(agent)};`);
+    if (!refused(() => as(agent, `${address(other)};`))) out.push("an agent could write another agent's postal address");
+    q(`${address(other)};`);
+    if (as(agent, `SELECT user_id FROM public.client_email_settings;`).join() !== agent)
+      out.push('an agent does not see exactly their own postal address');
+    if (!refused(() => q(`SET ROLE anon; SELECT city FROM public.client_email_settings;`)))
+      out.push('anon could read postal addresses');
+    if (!refused(() => as(agent, `UPDATE public.client_email_settings SET street = '   ';`)))
+      out.push('a blank street was accepted');
+
+    for (const fn of [
+      'client_email_standing(uuid, text, text)',
+      'begin_client_email_send(uuid, text, uuid, uuid, text, text, text, text, text, uuid, text, boolean)',
+      'finish_client_email_send(uuid, integer, text, text, text)',
+    ]) {
+      for (const role of ['anon', 'authenticated']) {
+        if (q(`SELECT has_function_privilege('${role}', 'public.${fn}', 'EXECUTE')::text;`)[0] !== 'false')
+          out.push(`${role} can execute ${fn}`);
+      }
+    }
+
+    // Closing the account takes everything but the opt-out, which keeps hashes only.
+    q(`DELETE FROM auth.users WHERE id = '${agent}';`);
+    const left = q(`SELECT
+        (SELECT count(*) FROM public.client_email_settings WHERE user_id = '${agent}') || ' ' ||
+        (SELECT count(*) FROM public.client_email_consents WHERE email_hash = 'h-${agent}') || ' ' ||
+        (SELECT count(*) FROM public.client_email_sends WHERE email_hash = 'h-${agent}') || ' ' ||
+        (SELECT count(*) FROM public.client_email_optouts
+          WHERE email_hash = 'h-${agent}' AND num_nonnulls(user_id, contact_id, lead_id) = 0);`)[0];
+    if (left !== '0 0 0 1') out.push(`after closing the account, rows left were ${left}, expected 0 0 0 1`);
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+  } finally {
+    try {
+      q(`DELETE FROM public.client_email_optouts WHERE email_hash IN ('h-${agent}', 'h-${other}');
+         DELETE FROM auth.users WHERE id IN ('${agent}', '${other}');`);
+    } catch {
+      /* best effort */
+    }
+  }
+  return out;
+});
+
+check('begin_client_email_send refuses for free, charges once, and never sends one key twice', () => {
+  const out = [];
+  const agent = '00000000-dead-beef-0000-000000703b01';
+  const again = '00000000-dead-beef-0000-000000703b02';
+  const contact = '00000000-dead-beef-0000-000000703c01';
+  const copy = '00000000-dead-beef-0000-000000703c02';
+  const enquiry = '00000000-dead-beef-0000-000000703d01';
+  const typed = '00000000-dead-beef-0000-000000703d02';
+  const locked = '00000000-dead-beef-0000-000000703d03';
+  const starterLimits = q(`SELECT limits::text FROM public.subscription_plans WHERE name = 'starter';`)[0] ?? '{}';
+  const lit = (v) => (v === null ? 'NULL' : `'${v}'`);
+  const begin = (o = {}) => {
+    const a = {
+      user: agent, key: 'verify-1', contact, lead: null, enc: 'enc:v1:c', hash: 'hc', agentHash: 'ha',
+      category: 'marketing', purpose: 'check_in', answers: null, dry: false, ...o,
+    };
+    const r = JSON.parse(
+      q(`SET ROLE service_role; SELECT public.begin_client_email_send('${a.user}', '${a.key}', ${lit(a.contact)}, ${lit(a.lead)},
+           '${a.enc}', '${a.hash}', '${a.agentHash}', '${a.category}', '${a.purpose}', ${lit(a.answers)}, 'Subject', ${a.dry})::text;`)[0]
+    );
+    return { ...r, short: r.reason ?? (r.attempt ? `${r.state} ${r.attempt}` : r.state) };
+  };
+  const reply = (o = {}) => begin({ category: 'transactional', purpose: 'requested_reply', answers: enquiry, ...o });
+  const finish = (r, outcome) =>
+    q(`SET ROLE service_role; SELECT coalesce(public.finish_client_email_send('${r.send_id}', ${r.attempt}, '${outcome}', 'p', 'c'), 'nothing');`)[0];
+  const used = () => q(`SELECT public.plan_usage('${agent}', 'emails_per_month');`)[0];
+  const expect = (label, got, want) => {
+    if (String(got) !== String(want)) out.push(`${label}: got "${got}", expected "${want}"`);
+  };
+  try {
+    q(`INSERT INTO auth.users (id, email) VALUES ('${agent}', 'us703c@example.test'), ('${again}', 'us703d@example.test')
+         ON CONFLICT (id) DO NOTHING;
+       INSERT INTO public.contacts (id, user_id, first_name, relationship, encrypted_email)
+         VALUES ('${contact}', '${agent}', 'C', 'past_client', 'enc:v1:c');`);
+
+    // Each missing thing in turn, none of them charged.
+    expect('no consent', begin().short, 'no_consent');
+    q(`INSERT INTO public.client_email_consents (user_id, email_hash, source, origin, wording_version, wording, agreed_at)
+         VALUES ('${agent}', 'hc', 'agent', 'in_person', 'v', 'w', now());`);
+    expect('no postal address', begin().short, 'no_postal_address');
+    q(`INSERT INTO public.client_email_settings (user_id, street, city, region, postal_code)
+         VALUES ('${agent}', '1 Main St', 'Austin', 'TX', '78701');`);
+    expect('a plan without email', begin().short, 'not_in_plan');
+    q(`INSERT INTO public.user_subscriptions (user_id, plan_id, status, current_period_end)
+         SELECT '${agent}', id, 'active', now() + interval '30 days' FROM public.subscription_plans WHERE name = 'starter';`);
+    expect('allowed on asking', begin({ dry: true }).short, 'allowed');
+    expect("another agent's client", begin({ user: again }).short, 'recipient_not_found');
+    expect('an address changed since', begin({ enc: 'enc:v1:old' }).short, 'recipient_changed');
+    expect('marketing called a reply', begin({ category: 'transactional' }).short, 'invalid_request');
+    expect('a reply called marketing', begin({ purpose: 'requested_reply' }).short, 'invalid_request');
+    expect('refusals and questions charged', used(), 0);
+    expect('and recorded', q(`SELECT count(*) FROM public.client_email_sends WHERE user_id = '${agent}';`)[0], 0);
+
+    // One key, one email, one charge, one line on the timeline.
+    const first = begin();
+    expect('first', first.short, 'claimed 1');
+    expect('while it is being sent', begin().short, 'in_progress');
+    expect('finish', finish(first, 'sent'), 'sent');
+    expect('finish again', finish(first, 'failed'), 'nothing');
+    expect('the same key later', begin().short, 'sent');
+    expect('the key for somebody else', begin({ contact: null, lead: enquiry }).short, 'key_reused');
+    expect('charged once', used(), 1);
+    expect('timeline', q(`SELECT string_agg(kind || ': ' || summary, '|') FROM public.contact_interactions WHERE contact_id = '${contact}';`)[0],
+      'email: Sent through AgentBio: Subject');
+
+    // A definite failure is refunded and the key can be used again.
+    const second = begin({ key: 'verify-2' });
+    expect('failed', finish(second, 'failed'), 'failed');
+    expect('refunded', used(), 1);
+    const retry = begin({ key: 'verify-2' });
+    expect('retry', retry.short, 'claimed 2');
+    expect("the first attempt's late answer", finish(second, 'sent'), 'nothing');
+
+    // No answer: kept, retried for free under the same attempt, then never again.
+    expect('unknown', finish(retry, 'unknown'), 'unknown');
+    expect('unknown stays charged', used(), 2);
+    const resumed = begin({ key: 'verify-2' });
+    expect('resumed', resumed.short, 'claimed 2');
+    expect('a refusal of the repeat settles nothing', finish(resumed, 'failed'), 'unknown');
+    expect('still charged once', used(), 2);
+    expect('one line each', q(`SELECT count(*) FROM public.contact_interactions WHERE contact_id = '${contact}';`)[0], 2);
+    q(`UPDATE public.client_email_sends SET attempted_at = now() - interval '24 hours' WHERE idempotency_key = 'verify-2';`);
+    expect('a day later', begin({ key: 'verify-2' }).short, 'unknown');
+
+    // A reply needs a real enquiry from the same address.
+    q(`INSERT INTO public.leads (id, user_id, name, lead_type, encrypted_email, email_hash) VALUES
+         ('${enquiry}', '${agent}', 'E', 'contact', 'enc:v1:e', 'he'),
+         ('${typed}', '${agent}', 'T', 'contact', 'enc:v1:t', NULL);`);
+    const toLead = { contact: null, lead: enquiry, enc: 'enc:v1:e', hash: 'he' };
+    expect('marketing to an enquiry', begin({ key: 'verify-3', ...toLead }).short, 'no_consent');
+    expect('a reply to it', reply({ key: 'verify-3', dry: true, ...toLead }).short, 'allowed');
+    expect('a reply to somebody who did not ask', reply({ key: 'verify-3' }).short, 'no_enquiry');
+    expect('a lead the agent typed in',
+      reply({ key: 'verify-3', contact: null, lead: typed, enc: 'enc:v1:t', hash: 'ht', answers: typed }).short, 'no_enquiry');
+    q(`UPDATE public.leads SET created_at = now() - interval '31 days' WHERE id = '${enquiry}';`);
+    expect('a reply a month late', reply({ key: 'verify-3', ...toLead }).short, 'no_enquiry');
+    q(`UPDATE public.leads SET created_at = now() WHERE id = '${enquiry}';`);
+
+    // An opt-out outlives the client's record and stops marketing, not a reply.
+    q(`INSERT INTO public.client_email_optouts (user_id, email_hash, agent_email_hash, method, contact_id)
+         VALUES ('${agent}', 'hc', 'ha', 'link', '${contact}'), ('${agent}', 'he', 'ha', 'link', NULL);
+       DELETE FROM public.contacts WHERE id = '${contact}';
+       INSERT INTO public.contacts (id, user_id, first_name, relationship, encrypted_email)
+         VALUES ('${contact}', '${agent}', 'C', 'past_client', 'enc:v1:c');`);
+    expect('after re-importing the client', begin({ key: 'verify-4' }).short, 'unsubscribed');
+    expect('a reply after opting out', reply({ key: 'verify-3', dry: true, ...toLead }).short, 'allowed');
+    // Another account with the same sign-in address is the same agent; any other is not.
+    const standing = (user, hash) =>
+      q(`SET ROLE service_role; SELECT (public.client_email_standing('${user}', 'hc', '${hash}') ->> 'opted_out_at' IS NOT NULL)::text;`)[0];
+    expect('the same agent on a new account', standing(again, 'ha'), 'true');
+    expect('a different agent', standing(again, 'hz'), 'false');
+    for (const method of ['bounce', 'complaint']) {
+      q(`INSERT INTO public.email_suppressions (email_hash, source, method) VALUES ('he', 'resend', '${method}')
+           ON CONFLICT (email_hash) DO UPDATE SET method = excluded.method;`);
+      expect(`a reply after a ${method}`, reply({ key: 'verify-5', ...toLead }).short, 'suppressed');
+    }
+
+    // A lead over the allowance, and a client copied from one. Consent they
+    // gave is not reported either: that would confirm a guessed address.
+    q(`UPDATE public.subscription_plans SET limits = limits || '{"leads_per_month": 2}' WHERE name = 'starter';
+       INSERT INTO public.leads (id, user_id, name, lead_type, encrypted_email, email_hash, created_at)
+         VALUES ('${locked}', '${agent}', 'L', 'contact', 'enc:v1:l', 'hl', now() + interval '1 minute');
+       INSERT INTO public.contacts (id, user_id, first_name, relationship, encrypted_email)
+         VALUES ('${copy}', '${agent}', 'L', 'past_client', 'enc:v1:l');
+       INSERT INTO public.client_email_consents (user_id, email_hash, source, origin, wording_version, wording, agreed_at, lead_id)
+         VALUES ('${agent}', 'hl', 'form', 'contact_form', 'v', 'w', now(), '${locked}');`);
+    const toLocked = { contact: null, lead: locked, enc: 'enc:v1:l', hash: 'hl', key: 'verify-6' };
+    expect('a locked lead', begin(toLocked).short, 'lead_locked');
+    expect('a reply to a locked lead', reply({ ...toLocked, answers: locked }).short, 'lead_locked');
+    expect('a client copied from it', begin({ ...toLocked, lead: null, contact: copy }).short, 'lead_locked');
+    expect("a locked lead's consent",
+      q(`SET ROLE service_role; SELECT coalesce(public.client_email_standing('${agent}', 'hl', 'ha') ->> 'consent', 'hidden');`)[0], 'hidden');
+
+    // The allowance itself.
+    q(`UPDATE public.subscription_plans SET limits = limits || '{"emails_per_month": 2, "leads_per_month": -1}' WHERE name = 'starter';`);
+    expect('unlocked after an upgrade', begin({ ...toLocked, dry: true }).short, 'quota_used');
+    expect('over the allowance', begin(toLocked).short, 'quota_used');
+    expect('never charged past it', used(), 2);
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+  } finally {
+    try {
+      q(`UPDATE public.subscription_plans SET limits = '${starterLimits}'::jsonb WHERE name = 'starter';
+         DELETE FROM public.email_suppressions WHERE email_hash = 'he';
+         DELETE FROM public.client_email_optouts WHERE agent_email_hash = 'ha';
+         DELETE FROM auth.users WHERE id IN ('${agent}', '${again}');`);
+    } catch {
+      /* best effort */
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
+// US-709: one listing goes to one address once, even when the person is two
+//   client records or was deleted and added again with a new id.
+// ---------------------------------------------------------------------------
+check('a listing is emailed to one address once, whichever client record it is on', () => {
+  const out = [];
+  const agent = '00000000-dead-beef-0000-000000709a01';
+  const [ann, bob, back] = ['b01', 'b02', 'b03'].map((n) => `00000000-dead-beef-0000-000000709${n}`);
+  const [oak, elm] = ['c01', 'c02'].map((n) => `00000000-dead-beef-0000-000000709${n}`);
+  const starterLimits = q(`SELECT limits::text FROM public.subscription_plans WHERE name = 'starter';`)[0] ?? '{}';
+  const begin = (listing, contact, o = {}) => {
+    const a = { key: `listing:${listing}:${contact}`, hash: 'h709', dry: false, purpose: 'listing_match', ...o };
+    const r = JSON.parse(
+      q(`SET ROLE service_role; SELECT public.begin_client_email_send('${agent}', '${a.key}', '${contact}', NULL,
+           'enc:v1:${contact}', '${a.hash}', 'ha709', 'marketing', '${a.purpose}', NULL, 'Subject', ${a.dry})::text;`)[0]
+    );
+    return { ...r, short: r.reason ?? r.state };
+  };
+  const finish = (r, outcome) =>
+    q(`SET ROLE service_role; SELECT public.finish_client_email_send('${r.send_id}', ${r.attempt}, '${outcome}');`);
+  const add = (id) =>
+    q(`INSERT INTO public.contacts (id, user_id, first_name, relationship, encrypted_email)
+         VALUES ('${id}', '${agent}', 'C', 'active_buyer', 'enc:v1:${id}');`);
+  const expect = (label, got, want) => {
+    if (String(got) !== String(want)) out.push(`${label}: got "${got}", expected "${want}"`);
+  };
+  try {
+    q(`INSERT INTO auth.users (id, email) VALUES ('${agent}', 'us709@example.test') ON CONFLICT (id) DO NOTHING;
+       INSERT INTO public.client_email_settings (user_id, street, city, region, postal_code)
+         VALUES ('${agent}', '1 Main St', 'Austin', 'TX', '78701');
+       INSERT INTO public.user_subscriptions (user_id, plan_id, status, current_period_end)
+         SELECT '${agent}', id, 'active', now() + interval '30 days' FROM public.subscription_plans WHERE name = 'starter';
+       UPDATE public.subscription_plans SET limits = limits || '{"emails_per_month": 50}' WHERE name = 'starter';`);
+    add(ann);
+    add(bob);
+    expect('no consent comes first', begin(oak, ann).short, 'no_consent');
+    q(`INSERT INTO public.client_email_consents (user_id, email_hash, source, origin, wording_version, wording, agreed_at)
+         SELECT '${agent}', h, 'agent', 'in_person', 'v', 'w', now() FROM unnest(ARRAY['h709', 'h709b']) h;`);
+    expect('a key that names no listing', begin(oak, ann, { key: 'listing:oak' }).short, 'invalid_request');
+
+    const first = begin(oak, ann);
+    expect('the first', first.short, 'claimed');
+    expect('the same address while it is being sent', begin(oak, bob).short, 'same_address');
+    finish(first, 'failed');
+    const second = begin(oak, bob);
+    expect('once the first has failed', second.short, 'claimed');
+    expect('then the first again', begin(oak, ann).short, 'same_address');
+    finish(second, 'unknown');
+    expect('when it may have been sent', begin(oak, ann).short, 'same_address');
+    expect('its own retry', begin(oak, bob).short, 'claimed');
+    finish(second, 'sent');
+    expect('its own key', begin(oak, bob).short, 'sent');
+    expect('on asking', begin(oak, ann, { dry: true }).short, 'same_address');
+    expect('a different address', begin(oak, ann, { hash: 'h709b', dry: true }).short, 'allowed');
+    expect('another listing', begin(elm, ann, { dry: true }).short, 'allowed');
+    expect('another kind of email', begin(oak, ann, { key: 'check-in-709', purpose: 'check_in', dry: true }).short, 'allowed');
+    q(`DELETE FROM public.contacts WHERE id = '${bob}';`);
+    add(back);
+    expect('after the client is deleted and added again', begin(oak, back).short, 'same_address');
+    expect('charged once', q(`SELECT public.plan_usage('${agent}', 'emails_per_month');`)[0], 1);
+
+    let stopped = false;
+    try {
+      q(`INSERT INTO public.client_email_sends (user_id, idempotency_key, email_hash, agent_email_hash, category, purpose, subject)
+           VALUES ('${agent}', 'listing:${oak}:${back}', 'h709', 'ha709', 'marketing', 'listing_match', 'S');`);
+    } catch {
+      stopped = true;
+    }
+    if (!stopped) out.push('the table itself accepted a second send of one listing to one address');
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+  } finally {
+    try {
+      q(`UPDATE public.subscription_plans SET limits = '${starterLimits}'::jsonb WHERE name = 'starter';
          DELETE FROM auth.users WHERE id = '${agent}';`);
     } catch {
       /* best effort */
@@ -4433,6 +5613,229 @@ check('media buckets are not listable beyond the owner (US-592)', () => {
     } catch {
       /* cleanup is best effort */
     }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
+// US-696: placeholder Stripe prices ('price_starter_monthly') never come back,
+// and re-running the migration that clears them keeps a real id.
+// ---------------------------------------------------------------------------
+check('US-696: no placeholder Stripe price, and a yearly plan never answers with the monthly price', () => {
+  const out = q(`
+    SELECT name FROM public.subscription_plans
+     WHERE concat_ws(' ', stripe_price_id, stripe_price_id_monthly, stripe_price_id_yearly) ~ '_(monthly|yearly)'
+     ORDER BY 1;`).map((name) => `${name} holds a placeholder Stripe price`);
+  const migration = readFileSync(
+    'supabase/migrations/20261222000696_clear_placeholder_stripe_prices.sql',
+    'utf8'
+  );
+  const rows = q(`
+    BEGIN;
+    UPDATE public.subscription_plans
+       SET stripe_price_id = 'price_starter_monthly', stripe_price_id_monthly = 'price_1QmonthlyABCDEF',
+           stripe_price_id_yearly = NULL WHERE name = 'starter';
+    UPDATE public.subscription_plans
+       SET stripe_price_id_monthly = 'price_team_monthly', stripe_price_id_yearly = 'price_team_yearly'
+     WHERE name = 'team';
+    ${migration}
+    SELECT 'row:' || concat_ws('|', name, coalesce(stripe_price_id, '-'), coalesce(stripe_price_id_monthly, '-'),
+             coalesce(stripe_price_id_yearly, '-'), coalesce(public.get_stripe_price_id(name, 'year'), '-'),
+             coalesce(public.get_stripe_price_id(name), '-'))
+      FROM public.subscription_plans WHERE name IN ('starter', 'team') ORDER BY name;
+    ROLLBACK;`).filter((r) => r.startsWith('row:'));
+  const expected = [
+    'row:starter|-|price_1QmonthlyABCDEF|-|-|price_1QmonthlyABCDEF',
+    'row:team|-|-|-|-|-',
+  ];
+  if (rows.join() !== expected.join()) out.push(`after clearing: ${rows.join(', ')}`);
+  return out;
+});
+
+// ---------------------------------------------------------------------------
+// US-701: activation steps are recorded once per agent, only by the database,
+// and a step that cannot be recorded never stops the agent doing it. Production
+// lags the migrations, so the second half takes the table away and signs up.
+// ---------------------------------------------------------------------------
+{
+  const ids = ['a1', 'a2', 'a3'].map((s) => `00000000-dead-beef-0000-0000000701${s}`);
+  const [a, b, admin] = ids;
+  const anError = (e) => String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised';
+  // Everything an agent does, in order, as the superuser the triggers ignore.
+  const doEverything = (id) => `
+    INSERT INTO auth.users (id, email) VALUES ('${id}', 'act-${id.slice(-2)}@example.test');
+    UPDATE public.profiles SET onboarding_completed_at = clock_timestamp() WHERE id = '${id}';
+    UPDATE public.profiles SET is_published = false WHERE id = '${id}';
+    UPDATE public.profiles SET is_published = true WHERE id = '${id}';
+    INSERT INTO public.listings (user_id, address, city, price) VALUES ('${id}', '1 Main', 'Austin', '100');
+    INSERT INTO public.leads (user_id, lead_type, name) VALUES ('${id}', 'contact', 'Visitor');`;
+  const claims = (sub) => `SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub = '${sub}';`;
+  const refuses = (sql) => {
+    try {
+      q(`BEGIN; ${sql} ROLLBACK;`);
+      return false;
+    } catch {
+      return true;
+    }
+  };
+
+  check('US-701: each activation step is recorded once, and sample data is not a step', () => {
+    try {
+      const rows = q(`
+        BEGIN;
+        INSERT INTO auth.users (id, email) VALUES ('${b}', 'act-b@example.test');
+        INSERT INTO public.listings (user_id, address, city, price, is_sample) VALUES ('${b}', '1 Main', 'Austin', '100', true);
+        INSERT INTO public.leads (user_id, lead_type, name, is_sample) VALUES ('${b}', 'contact', 'Sample', true);
+        UPDATE public.profiles SET onboarding_completed_at = created_at WHERE id = '${b}';
+        ${doEverything(a)}
+        INSERT INTO public.leads (user_id, lead_type, name) VALUES ('${a}', 'contact', 'Second visitor');
+        SELECT 'row:' || right(user_id::text, 2) || ':' || string_agg(event || '=' || source, ',' ORDER BY event)
+          FROM public.activation_events WHERE user_id IN ('${a}', '${b}') GROUP BY user_id ORDER BY 1;
+        ROLLBACK;`).filter((r) => r.startsWith('row:'));
+      const expected = [
+        'row:a1:first_lead=live,first_listing=live,onboarding_completed=live,profile_published=live,signed_up=live',
+        'row:a2:profile_published=live,signed_up=live',
+      ];
+      return rows.join('\n') === expected.join('\n') ? [] : [`recorded: ${rows.join(' ; ')}`];
+    } catch (e) {
+      return [anError(e)];
+    }
+  });
+
+  check('US-701: signup, onboarding, publishing, a listing and a lead survive a missing activation table', () => {
+    const out = [];
+    for (const [what, breakIt] of [
+      ['missing', 'DROP TABLE public.activation_events CASCADE;'],
+      ['refusing every row', 'ALTER TABLE public.activation_events ADD CONSTRAINT verify_never CHECK (false) NOT VALID;'],
+    ]) {
+      try {
+        const [row] = q(`
+          BEGIN;
+          SET LOCAL client_min_messages = error;
+          ${breakIt}
+          ${doEverything(a)}
+          SELECT 'row:' || concat_ws('|', p.onboarding_completed_at IS NOT NULL, p.is_published,
+                   (SELECT count(*) FROM public.listings WHERE user_id = p.id),
+                   (SELECT count(*) FROM public.leads WHERE user_id = p.id))
+            FROM public.profiles p WHERE p.id = '${a}';
+          ROLLBACK;`).filter((r) => r.startsWith('row:'));
+        if (row !== 'row:t|t|1|1') out.push(`with the table ${what}, the agent ended up with ${row}`);
+      } catch (e) {
+        out.push(`with the table ${what}: ${anError(e)}`);
+      }
+    }
+    return out;
+  });
+
+  check('US-701: agents cannot read or write activation rows, and record only their own copied link', () => {
+    const out = [];
+    const setup = `INSERT INTO auth.users (id, email) VALUES ('${a}', 'act-a@example.test'), ('${b}', 'act-b@example.test');`;
+    for (const [what, sql] of [
+      ['read activation_events', 'SELECT count(*) FROM public.activation_events;'],
+      ['insert a step', `INSERT INTO public.activation_events (user_id, event) VALUES ('${a}', 'first_lead');`],
+      ['change a step', `UPDATE public.activation_events SET occurred_at = now();`],
+      ['delete a step', `DELETE FROM public.activation_events;`],
+      ['read the admin funnel', 'SELECT * FROM public.activation_funnel(12);'],
+    ]) {
+      if (!refuses(`${setup} ${claims(a)} ${sql}`)) out.push(`an agent could ${what}`);
+    }
+    if (!refuses('SET LOCAL ROLE anon; SELECT public.record_first_link_copied();')) out.push('anon could record a copied link');
+    if (!refuses('SET LOCAL ROLE anon; SELECT * FROM public.activation_funnel(12);')) out.push('anon could read the admin funnel');
+    try {
+      const [who] = q(`
+        BEGIN; ${setup} ${claims(a)}
+        SELECT public.record_first_link_copied(); SELECT public.record_first_link_copied();
+        RESET ROLE;
+        SELECT 'row:' || string_agg(right(user_id::text, 2), ',') FROM public.activation_events
+         WHERE event = 'first_link_copied' AND user_id IN ('${a}', '${b}');
+        ROLLBACK;`).filter((r) => r.startsWith('row:'));
+      if (who !== 'row:a1') out.push(`copying recorded the step for ${who}`);
+    } catch (e) {
+      out.push(anError(e));
+    }
+    return out;
+  });
+
+  check('US-701: the funnel counts a cohort by signup week, and the backfill invents no time', () => {
+    const out = [];
+    const migration = readFileSync(join(ROOT, 'supabase/migrations/20261222000701_activation_events.sql'), 'utf8');
+    try {
+      const rows = q(`
+        BEGIN;
+        SET LOCAL client_min_messages = error;
+        DELETE FROM auth.users;
+        DELETE FROM public.profiles;
+        INSERT INTO auth.users (id, email) VALUES
+          ('${a}', 'act-a@example.test'), ('${b}', 'act-b@example.test'), ('${admin}', 'act-c@example.test');
+        UPDATE public.profiles SET created_at = now() - interval '20 days', onboarding_completed_at = now() - interval '20 days';
+        UPDATE public.profiles SET created_at = now() WHERE id = '${admin}';
+        INSERT INTO public.listings (user_id, address, city, price, created_at)
+          VALUES ('${a}', '1 Main', 'Austin', '100', now() - interval '2 days'), ('${a}', '2 Main', 'Austin', '100', now());
+        INSERT INTO public.user_roles (user_id, role) VALUES ('${admin}', 'admin') ON CONFLICT DO NOTHING;
+        DELETE FROM public.activation_events;
+        ${migration}
+        SELECT 'fill:' || event || ':' || count(*) || ':' || count(occurred_at) || ':' ||
+               coalesce(max(round(extract(epoch FROM now() - occurred_at) / 86400))::text, '-')
+          FROM public.activation_events WHERE user_id = '${a}' AND source = 'backfill' GROUP BY event ORDER BY event;
+        ${claims(admin)}
+        SELECT 'week:' || dense_rank() OVER (ORDER BY signup_week) || ':' || step || ':' || agents || ':' || also_did_previous
+          FROM public.activation_funnel(12) ORDER BY signup_week, step_order;
+        ROLLBACK;`).filter((r) => /^(fill|week):/.test(r));
+      const expected = [
+        // A setup time equal to created_at came from an earlier backfill: not proof.
+        'fill:first_listing:1:1:2', 'fill:profile_published:1:0:-', 'fill:signed_up:1:1:20',
+        'week:1:signed_up:2:2', 'week:1:onboarding_completed:0:0', 'week:1:profile_published:2:0',
+        'week:1:first_listing:1:1', 'week:1:first_link_copied:0:0', 'week:1:first_lead:0:0',
+        'week:2:signed_up:1:1', 'week:2:onboarding_completed:1:1', 'week:2:profile_published:1:1',
+        'week:2:first_listing:0:0', 'week:2:first_link_copied:0:0', 'week:2:first_lead:0:0',
+      ];
+      if (rows.join('\n') !== expected.join('\n')) out.push(...rows.filter((r, i) => r !== expected[i]), 'does not match what was set up');
+    } catch (e) {
+      out.push(anError(e));
+    }
+    return out;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// US-702: a setup email is claimed once, only by the job, and unsubscribing
+// from one works.
+// ---------------------------------------------------------------------------
+check('US-702: a setup email is claimed at most once, and unsubscribing switches the setting off', () => {
+  const id = '00000000-dead-beef-0000-0000000702a1';
+  const out = [];
+  const setup = `INSERT INTO auth.users (id, email) VALUES ('${id}', 'nudge@example.test');`;
+  const claim = (n) => `INSERT INTO public.activation_nudges (user_id, nudge, step) VALUES ('${id}', ${n}, 'bio');`;
+  const agent = `SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub = '${id}';`;
+  for (const [what, sql] of [
+    ['the same nudge could be claimed twice', `${claim(1)} ${claim(1)}`],
+    ['a third nudge could be claimed', claim(3)],
+    ['an agent could read activation_nudges', `${agent} SELECT count(*) FROM public.activation_nudges;`],
+    ['an agent could write activation_nudges', `${agent} ${claim(1)}`],
+    ['an agent could call turn_off_setup_tips', `${agent} SELECT public.turn_off_setup_tips('${id}');`],
+  ]) {
+    try {
+      q(`BEGIN; ${setup} ${sql} ROLLBACK;`);
+      out.push(what);
+    } catch {
+      // Refused, as it should be.
+    }
+  }
+  try {
+    const [row] = q(`
+      BEGIN; ${setup}
+      UPDATE public.profiles SET notification_preferences = '{"leads": "off"}' WHERE id = '${id}';
+      SET LOCAL ROLE service_role;
+      ${claim(1)} ${claim(2)}
+      INSERT INTO public.email_suppressions (email_hash, source, method)
+        SELECT 'us702-' || s, s, 'link' FROM unnest(ARRAY['listing', 'bio', 'activation']) AS s;
+      SELECT public.turn_off_setup_tips('${id}');
+      SELECT 'row:' || (notification_preferences ->> 'leads') || ':' || (notification_preferences ->> 'setup_tips')
+        FROM public.profiles WHERE id = '${id}';
+      ROLLBACK;`).filter((r) => r.startsWith('row:'));
+    if (row !== 'row:off:off') out.push(`after unsubscribing the settings were ${row}`);
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
   }
   return out;
 });

@@ -40,7 +40,7 @@ serve(async (req: Request) => {
       // itself reports are accepted, risk is decided server-side and the row
       // is tagged client_reported (see policy.ts).
       const parsed = parseClientAuditEvent(await req.json().catch(() => null));
-      if (!parsed.ok) {
+      if (parsed.ok === false) {
         return new Response(
           JSON.stringify({ error: parsed.error }),
           { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 }

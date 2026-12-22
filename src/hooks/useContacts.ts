@@ -206,7 +206,7 @@ async function toStoredContact(input: Partial<ContactInput>) {
 
 const SPHERE_KEYS = [['contacts'], ['contact'], ['contact-key-dates'], ['contacts-due']];
 
-function useInvalidateSphere() {
+export function useInvalidateSphere() {
   const queryClient = useQueryClient();
   return () => {
     for (const key of SPHERE_KEYS) queryClient.invalidateQueries({ queryKey: key });

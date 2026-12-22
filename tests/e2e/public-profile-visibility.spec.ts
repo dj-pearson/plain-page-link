@@ -14,6 +14,7 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
+import { mockPublicProfilePage } from '../support/profilePage';
 
 const AGENT = {
   id: '00000000-0000-4000-8000-000000000003',
@@ -78,29 +79,25 @@ async function setupProfileMocks(page: Page, settings: Record<string, boolean> |
     route.fulfill({ contentType: 'application/json', body: '[]' })
   );
 
+  const profile = {
+    id: AGENT.id,
+    username: AGENT.username,
+    full_name: AGENT.fullName,
+    is_published: true,
+    theme: 'modern',
+    bio: 'Selling homes in Townsville.',
+  };
   await page.route('**/rest/v1/profiles**', (route) =>
-    route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({
-        id: AGENT.id,
-        username: AGENT.username,
-        full_name: AGENT.fullName,
-        is_published: true,
-        theme: 'modern',
-        bio: 'Selling homes in Townsville.',
-      }),
-    })
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify(profile) })
   );
 
+  const listings = [
+    listing('l1', ACTIVE_ADDRESS, 'active'),
+    listing('l2', PENDING_ADDRESS, 'pending'),
+    listing('l3', SOLD_ADDRESS, 'sold'),
+  ];
   await page.route('**/rest/v1/listings**', (route) =>
-    route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify([
-        listing('l1', ACTIVE_ADDRESS, 'active'),
-        listing('l2', PENDING_ADDRESS, 'pending'),
-        listing('l3', SOLD_ADDRESS, 'sold'),
-      ]),
-    })
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify(listings) })
   );
 
   // maybeSingle(): a row, or null when RLS hides it.
@@ -111,6 +108,7 @@ async function setupProfileMocks(page: Page, settings: Record<string, boolean> |
     })
   );
 
+  await mockPublicProfilePage(page, { profile, listings, settings });
   await page.route('**/functions/v1/**', (route) =>
     route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true }) })
   );

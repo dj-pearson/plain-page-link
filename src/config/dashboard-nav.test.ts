@@ -38,7 +38,7 @@ describe('dashboard navigation', () => {
     expect(routes.length).toBeGreaterThan(10);
   });
 
-  it('offers nine primary destinations, in the order the story sets', () => {
+  it('offers ten primary destinations, in the order the story sets', () => {
     expect(PRIMARY_NAV.map((item) => item.label)).toEqual([
       'Overview',
       'Profile',
@@ -46,6 +46,7 @@ describe('dashboard navigation', () => {
       'Listings',
       'Open Houses',
       'Leads',
+      'Pipeline',
       'Clients',
       'Analytics',
       'Settings',
@@ -60,7 +61,8 @@ describe('dashboard navigation', () => {
 
   it('every dashboard route is reachable from a nav', () => {
     const linked = new Set(ALL_NAV_DESTINATIONS.map((item) => item.href));
-    const orphans = dashboardRoutes().filter((route) => !linked.has(route));
+    // One item's page (/dashboard/workflows/:id) is reached from its list.
+    const orphans = dashboardRoutes().filter((route) => !linked.has(route.replace(/\/:\w+$/, '')));
     expect(orphans, 'these routes exist but nothing links to them').toEqual([]);
   });
 

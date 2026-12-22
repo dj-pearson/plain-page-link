@@ -99,6 +99,7 @@ const DashboardLayout = lazy(() => import('./components/layout/DashboardLayout')
 const Overview = lazy(() => import('./pages/dashboard/Overview'));
 const Listings = lazy(() => import('./pages/dashboard/Listings'));
 const Leads = lazy(() => import('./pages/dashboard/Leads'));
+const Pipeline = lazy(() => import('./pages/dashboard/Pipeline'));
 const Clients = lazy(() => import('./pages/dashboard/Clients'));
 const OpenHouses = lazy(() => import('./pages/dashboard/OpenHouses'));
 const Profile = lazy(() => import('./pages/dashboard/Profile'));
@@ -129,6 +130,7 @@ const AdminDashboard = lazy(() =>
 const SEODashboard = lazy(() => import('./pages/SEODashboard'));
 const AuditLogPage = lazy(() => import('./pages/admin/AuditLogPage'));
 const HealthDashboard = lazy(() => import('./pages/admin/HealthDashboard'));
+const ActivationPage = lazy(() => import('./pages/admin/ActivationPage'));
 const SearchAnalyticsPage = lazy(() => import('./pages/admin/SearchAnalyticsPage'));
 
 /**
@@ -383,6 +385,7 @@ function App() {
                 <Route path="listings" element={<Listings />} />
                 <Route path="quick-actions" element={<QuickActionsDashboard />} />
                 <Route path="leads" element={<Leads />} />
+                <Route path="pipeline" element={<Pipeline />} />
                 <Route path="clients" element={<Clients />} />
                 <Route path="open-houses" element={<OpenHouses />} />
                 <Route path="page-builder" element={<PageBuilderEditor />} />
@@ -397,21 +400,8 @@ function App() {
                 <Route path="settings" element={<Settings />} />
                 <Route path="settings/delete-account" element={<DeleteAccount />} />
                 <Route path="workflows" element={<WorkflowsListPage />} />
+                <Route path="workflows/:workflowId" element={<WorkflowBuilderPage />} />
               </Route>
-
-              {/* Workflow Builder (full screen, outside dashboard layout) */}
-              <Route
-                path="/dashboard/workflows/:workflowId"
-                element={
-                  <RouteErrorBoundary
-                    section="Workflow Builder"
-                    backPath="/dashboard/workflows"
-                    backLabel="Back to Workflows"
-                  >
-                    <WorkflowBuilderPage />
-                  </RouteErrorBoundary>
-                }
-              />
             </Route>
 
             {/* Admin — the platform's own tooling, not the agent's. */}
@@ -461,6 +451,18 @@ function App() {
                     backLabel="Back to Admin"
                   >
                     <HealthDashboard />
+                  </RouteErrorBoundary>
+                }
+              />
+              <Route
+                path="/admin/activation"
+                element={
+                  <RouteErrorBoundary
+                    section="Activation"
+                    backPath="/admin"
+                    backLabel="Back to Admin"
+                  >
+                    <ActivationPage />
                   </RouteErrorBoundary>
                 }
               />

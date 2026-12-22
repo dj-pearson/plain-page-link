@@ -154,11 +154,13 @@ function everyFile(dir, prefix = '', out = new Set()) {
 
 /**
  * Paths the SPA still answers even though nothing was prerendered for them —
- * /dashboard, /admin, the OAuth callbacks, a tenant profile. These are the 200
- * rewrites in public/_redirects, and src/spa-routes.test.ts is what keeps that
- * file honest about them.
+ * /dashboard, /admin, the OAuth callback. These are the 200 rewrites in
+ * public/_redirects, and src/spa-routes.test.ts is what keeps that file honest
+ * about them. An agent's page has no rule: a Pages Function serves it (US-692),
+ * and a link to one (an article's byline) is a link to a page.
  */
-const spaRules = existsSync(join(process.cwd(), 'public', '_redirects'))
+const FUNCTION_ROUTES = ['/:username', '/:username/listing/:listingId'];
+const redirectRules = existsSync(join(process.cwd(), 'public', '_redirects'))
   ? readFileSync(join(process.cwd(), 'public', '_redirects'), 'utf8')
       .split('\n')
       .map((line) => line.trim())
@@ -167,6 +169,7 @@ const spaRules = existsSync(join(process.cwd(), 'public', '_redirects'))
       .filter(([, , status]) => status === '200')
       .map(([from]) => from)
   : [];
+const spaRules = [...redirectRules, ...FUNCTION_ROUTES];
 
 const servedBySpa = (path) =>
   spaRules.some((rule) => {

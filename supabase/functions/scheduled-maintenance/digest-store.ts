@@ -19,7 +19,10 @@ export function isMissingColumn(error: { code?: string | null }): boolean {
   return error.code === '42703' || error.code === 'PGRST204';
 }
 
-export function supabaseDigestStore(supabase: SupabaseClient): DigestStore {
+export function supabaseDigestStore(
+  supabase: SupabaseClient,
+  send: DigestStore['sendEmail'] = sendEmail
+): DigestStore {
   // Until migration 20261107000433 is applied there is no profiles.timezone
   // and no digest_runs.slot: everyone gets the UTC edition, as before, rather
   // than the task failing.
@@ -183,6 +186,6 @@ export function supabaseDigestStore(supabase: SupabaseClient): DigestStore {
       if (error) throw new Error(error.message);
     },
 
-    sendEmail: (mail) => sendEmail(mail),
+    sendEmail: (mail) => send(mail),
   };
 }

@@ -10779,6 +10779,411 @@
       "priority": 2,
       "passes": false,
       "notes": "This was carried over from round 19 findings. It is the same class of bug as US-650, and the guard test's vh/dvh pair convention applies. (follow-up from US-678)"
+    },
+    {
+      "id": "US-692",
+      "lane": "seo",
+      "round": 21,
+      "wave": 1,
+      "title": "Every one-segment URL redirects to the homepage in production: agent profiles, /pricing, /blog, /dashboard, /robots.txt, /sitemap.xml",
+      "description": "public/_redirects ends with `/:username /index.html 200`. Cloudflare Pages canonicalises /index.html to /, so the rewrite answers 308 Location: / instead of 200. Redirect rules also run before static assets, so /robots.txt and /sitemap.xml are caught too. Rules of the form `/x/* /index.html 200` are dropped as infinite loops, so /dashboard/leads and /auth/callback answer 404. Reproduced locally with wrangler 4.176.2 pages dev. Rewriting to `/` instead of `/index.html` fixes profiles and /dashboard/* but still shadows robots.txt and serves the homepage for /pricing, so the one-segment rule must go and functions/[username].ts must serve the app shell itself.",
+      "acceptanceCriteria": [
+        "Under wrangler pages dev against a real or representative dist: a profile URL, /dashboard, /dashboard/leads, /auth/callback, /open-house/x, /jane/review and /jane/listing/x answer 200 with the app and no redirect",
+        "/robots.txt, /sitemap.xml, /llms.txt, /version.json and /manifest.json answer their own file",
+        "/pricing and /blog reach their own prerendered page (200, or a redirect to the trailing-slash form), never the homepage",
+        "Unknown nested paths and reserved segments still answer 404; crawler profile tags and the per-agent manifest link still work",
+        "No rule in _redirects targets /index.html with status 200; a unit test fails if one returns"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "From the 2026-12-21 deep dive (production checked read-only). Verified live 2026-12-21: 11 of 11 sitemap profiles answered 308 to /, for people and for Googlebot and facebookexternalhit.\n\nThe /:username rule is gone; functions/[username].ts asks for a built file first, then serves the app itself. Rewrites target / and never /index.html. npm run verify:routing runs 192 requests through wrangler pages dev and is in ci.yml. VERIFIED: 0 of 192 failed, run by the lane and again by the integrator. /version.json is not in the build, so it answers 404; it is served when present. OWNER ACTIONS: deploy Cloudflare Pages. No migration or secret."
+    },
+    {
+      "id": "US-693",
+      "lane": "seo",
+      "round": 21,
+      "wave": 1,
+      "title": "A smoke check of the live URLs, so a broken deploy is noticed in an hour rather than in weeks",
+      "description": "Nothing requests the deployed site after a deploy; US-692 was live unnoticed. Add a dependency-free script that requests key production URLs without following redirects and checks status, content type and an identifying string, plus a scheduled and manually runnable workflow.",
+      "acceptanceCriteria": [
+        "scripts/smoke-live.mjs checks homepage, pricing, blog, robots.txt, sitemap.xml, sitemap-profiles.xml, one profile taken from that sitemap, dashboard and the functions health check, against a base URL argument",
+        "It makes only GET/HEAD requests and prints no agent's name or username",
+        "It exits non-zero with one plain line per failure; its judging logic is unit tested",
+        "A workflow runs it on a schedule and by hand"
+      ],
+      "priority": 1,
+      "passes": true,
+      "dependsOn": ["US-692"],
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nscripts/smoke-live.mjs and .github/workflows/smoke-live.yml (hourly at :37 and by hand, no secrets). VERIFIED: 10 of 10 on the fixed local server; against production on 2026-12-21 it reported the 7 broken URLs. The workflow stays red until US-692 is deployed."
+    },
+    {
+      "id": "US-694",
+      "lane": "leads",
+      "round": 21,
+      "wave": 1,
+      "title": "An enquiry must be stored even when the database is behind the code",
+      "description": "supabase/functions/submit-lead/index.ts reads and writes leads.email_hash and leads.phone_hash. Production has neither column (42703), so the repeat-enquiry read throws or the insert is refused and the visitor's enquiry is lost with a 500. An optional lookup column must never cost a lead.",
+      "acceptanceCriteria": [
+        "A missing optional column (42703 or PGRST204) on the repeat lookup is logged, reported and treated as no earlier enquiry",
+        "The insert retries without the optional columns that do not exist (email_hash, phone_hash, visitor_id and similar) and stores the lead; required columns and any other error still fail",
+        "The step-two token and the locked-lead check degrade the same way: a failure to determine whether a lead is locked never hands contact details on",
+        "The logic lives in _shared without Deno globals and is unit tested, including that a real error is not swallowed"
+      ],
+      "priority": 1,
+      "passes": true,
+      "parent": "US-146",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nNew supabase/functions/_shared/lead-storage.ts. Optional leads columns (email_hash, phone_hash, visitor_id, open_house_id, referrer_url, utm_*, device) are dropped only when the database names them as missing; any other error still fails. If locked_lead_ids cannot answer, Zapier gets nothing and the agent's email leaves out contact details. If check_rate_limit does not exist, limits are kept in process. VERIFIED: end to end by the lane with the functions server and PostgREST on a drifted scratch database (old code 500, new code stored and notified). REVIEW: integrator read the diff; production has locked_lead_ids and no longer has leads.email (read-only check 2026-12-21). OWNER ACTIONS: rebuild the functions app. Until the hash columns exist, a double submit makes two leads."
+    },
+    {
+      "id": "US-695",
+      "lane": "enterprise",
+      "round": 21,
+      "wave": 1,
+      "title": "Tell exactly how production's schema differs from the migrations, and give one safe route to catch up",
+      "description": "Production lacks tables (teams, team_members, notifications, invoices, digest_runs, email_suppressions, stripe_processed_events, account_deletion_log, rate_limits, lead_routing_rules), columns (leads.email_hash, phone_hash, visitor_id, update_token_hash; profiles.timezone; contacts.email_hash) and functions. docs/improvement-loops/DEPLOY.md assumes everything before 20261107 is applied; it is not, so following it fails part way.",
+      "acceptanceCriteria": [
+        "scripts/schema-drift.mjs compares a schema-only pg_dump of production with a database built from the migrations and lists missing tables, columns, functions, policies, triggers and indexes, and objects only production has",
+        "It never connects to production and never prints row data",
+        "It is tested against a scratch Postgres with a deliberately drifted schema",
+        "DEPLOY.md starts with the drift check, states that older migrations are missing too, and says how to take the dump, a backup and what to do with the report; no step tells the owner to apply migrations blind"
+      ],
+      "priority": 1,
+      "passes": true,
+      "parent": "US-146",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nscripts/schema-drift.mjs compares a schema-only dump with the migrations, names the migration behind each difference, and can rehearse the catch-up on a scratch copy. DEPLOY.md rewritten around it. Hostile dumps are refused. Also removed the production database password from five committed files; it remains in git history. OWNER ACTIONS: change that password; run the dump and hand it over."
+    },
+    {
+      "id": "US-696",
+      "lane": "enterprise",
+      "round": 21,
+      "wave": 1,
+      "title": "Checkout offers placeholder Stripe prices, so nobody can buy a plan",
+      "description": "subscription_plans in production holds the literals price_starter_monthly, price_professional_monthly and price_team_monthly, and no yearly prices. create-checkout-session accepts anything matching /^price_/, so Stripe refuses it and the agent sees a generic failure.",
+      "acceptanceCriteria": [
+        "A placeholder id is treated as not configured in the pricing page, the subscription page and create-checkout-session: the buyer gets a plain message and no Stripe call is made",
+        "A migration clears the placeholder values, touching no real id, and does not break the seed",
+        "create-checkout-session accepts only a price that belongs to a row in subscription_plans",
+        "One documented command or SQL snippet sets the six real ids; the admin or runbook says which are missing"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nPlaceholder ids count as no price in the pages and in create-checkout-session, which accepts only a price on an active plan. A missing yearly price is refused instead of billing monthly. Migration 20261222000696 clears the placeholders. OWNER ACTIONS: create six prices in Stripe and set them with docs/deploy/stripe-prices.md; apply the migration; rebuild the functions app."
+    },
+    {
+      "id": "US-697",
+      "lane": "enterprise",
+      "round": 21,
+      "wave": 1,
+      "title": "CI on main has been red since at least 2026-10-01, so it protects nothing",
+      "description": "Playwright cannot install Chromium on the runner image (ubuntu26.04 unsupported by the pinned version), deno check reports 29 type errors, and npm audit reports 1 critical and 4 high advisories.",
+      "acceptanceCriteria": [
+        "Jobs that install Playwright run on an image the pinned version supports",
+        "deno check over the edge functions reports no errors, by fixing the types, not by loosening the check",
+        "npm audit at the level CI uses passes without a breaking upgrade forced blindly; any advisory that cannot be fixed is listed with its reason",
+        "No test or check is skipped, disabled or weakened"
+      ],
+      "priority": 1,
+      "passes": true,
+      "parent": "US-090",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nRunner pinned to ubuntu-24.04; deno check 29 errors to 0; npm audit 0 advisories, which took react-router-dom 7, zod 4 and @hookform/resolvers 5. e2e and a11y mocks brought up to the profile RPCs. verify:seo accepts an author's profile URL only when the page links it as the byline. Overview back under its weight budget. VERIFIED on the integrated branch: vitest 3,766, e2e 28, a11y 44, security 162 with 3 existing skips, lint, deno check, build and every build check. NOT VERIFIED: a run on GitHub's own runners."
+    },
+    {
+      "id": "US-698",
+      "lane": "enterprise",
+      "round": 21,
+      "wave": 1,
+      "title": "A dry run for the hourly job, so its first ever run in production holds no surprises",
+      "description": "The Scheduled Maintenance workflow has failed 2,500 times and never succeeded because SUPABASE_FUNCTIONS_URL and SUPABASE_SERVICE_ROLE_KEY are not set. Its first success will send digests and carry out due account deletions that have been waiting for months.",
+      "acceptanceCriteria": [
+        "scheduled-maintenance accepts dry_run: true and reports counts per task (overdue leads, deletions due, exports queued, digests due) without writing, sending or deleting anything",
+        "The workflow_dispatch form offers the dry run and the output names no person",
+        "Tests prove a dry run performs no write, send or delete",
+        "DEPLOY.md gives the order: catch up the schema, set the secrets, dry run, then let the schedule run"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\ndry_run reports every task through a client that can only read. Scheduled runs stay dry, and red, until the repository variable SCHEDULED_MAINTENANCE_LIVE is true, so saving the secrets cannot start overdue account deletions. An unclear request body is now refused instead of starting a real run. OWNER ACTIONS: DEPLOY.md Part 3."
+    },
+    {
+      "id": "US-699",
+      "lane": "marketing",
+      "round": 21,
+      "wave": 1,
+      "title": "'Your own domain' is sold on Professional and nothing serves it",
+      "description": "src/lib/planCardCopy.ts prints 'Your own domain' and SubscriptionPage and UpgradeModal list custom domains, but no code routes or verifies one.",
+      "acceptanceCriteria": [
+        "No pricing card, upgrade dialog, subscription page or marketing copy claims a custom domain",
+        "A claims test fails if it returns before the feature ships",
+        "The database column, trigger and plan flag stay, so the feature can be built later without a migration"
+      ],
+      "priority": 2,
+      "passes": true,
+      "parent": "US-127",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nClaim removed from the plan cards, upgrade dialog, subscription page, landing, city pages and llms.txt, held by src/features-claims.test.ts. llms.txt also no longer lists market reports, virtual staging, video tours, CMA reports or plan emails."
+    },
+    {
+      "id": "US-700",
+      "lane": "leads",
+      "round": 21,
+      "wave": 1,
+      "title": "Import past clients from a spreadsheet",
+      "description": "Clients can be added only by hand or from a lead (src/pages/dashboard/Clients.tsx has no import), so an agent with years of clients starts from an empty page and birthday reminders have nothing to remind about.",
+      "acceptanceCriteria": [
+        "Upload a CSV, columns are matched automatically with a manual mapping step, and the first rows are previewed: name, first, last, email, phone, tags, birthday, closing date, address, notes",
+        "Rows are encrypted and written through an edge function in batches, never by a direct browser insert of plaintext; malformed rows go to a downloadable rejects file",
+        "People who already exist (same email or phone) are skipped, so importing the same file twice adds nobody",
+        "The plan's contact limit is respected and explained before the import starts",
+        "Birthdays and closing dates become contact_key_dates; a date without a year is stored with year_known false",
+        "A template CSV can be downloaded and the empty Clients page leads with the import"
+      ],
+      "priority": 2,
+      "passes": true,
+      "parent": "US-129",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only). Owns US-680's import half.\n\nClients page: upload a CSV, match columns, preview, import. import-contacts encrypts and hashes; import_contacts() skips people already there and holds the plan limit under a per-agent lock. A past closing date is stored as a yearly home anniversary. VERIFIED on the integrated branch: full vitest, both tsc, verify:schema, types check, build. NOT VERIFIED: the function against live Supabase auth and PostgREST. OWNER ACTIONS: apply 20261222000700_import_contacts.sql, rebuild the functions app, deploy the frontend, then try a 3-row file."
+    },
+    {
+      "id": "US-701",
+      "lane": "marketing",
+      "round": 21,
+      "wave": 2,
+      "title": "Measure where new agents stall between signup and first lead",
+      "description": "No signup, onboarding or first-listing event is recorded anywhere, so the drop-off between about 11 published profiles and 5 public listings cannot be explained.",
+      "acceptanceCriteria": [
+        "An activation_events table (or equivalent) records signed_up, onboarding_completed, profile_published, first_listing, first_link_copied and first_lead once per agent, written by triggers or a guarded function, with no contact details",
+        "Agents cannot write or read other agents' rows",
+        "Admins see the funnel by signup week, with counts and conversion between steps",
+        "Existing agents are backfilled from rows that already prove a step"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nactivation_events, one row per agent per step, written by triggers that swallow only their own insert's error, so measuring can never block a signup, listing or lead. /admin/activation reads activation_funnel() (admin only, counts only). Backfill uses the proving row's own time. VERIFIED on the integrated branch: vitest 3,859, e2e 30, a11y 45, verify:schema, types, build and every build check. OWNER ACTION: apply 20261222000701_activation_events.sql."
+    },
+    {
+      "id": "US-702",
+      "lane": "marketing",
+      "round": 21,
+      "wave": 2,
+      "title": "Nudge agents who sign up and stop",
+      "description": "There is no activation email. Default decision, open to the owner's change: at most two nudges, on day 3 and day 7, naming the agent's own next step; treated as marketing, so they carry an unsubscribe link and honour suppressions.",
+      "acceptanceCriteria": [
+        "The hourly job sends at most two nudges per agent, each at most once, choosing the next step from the same logic as profileCompletion.ts",
+        "Nothing is sent unless ACTIVATION_NUDGES_ENABLED is 'true' and COMPANY_POSTAL_ADDRESS is set",
+        "Agents older than 14 days when the feature starts are never nudged",
+        "Each email carries List-Unsubscribe and honours email_suppressions and a settings opt-out"
+      ],
+      "priority": 3,
+      "passes": true,
+      "dependsOn": ["US-701"],
+      "parent": "US-626",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nAt most two setup emails, days 3-6 and 7-14 after signup, claimed before sending so never twice; a failed send is not retried. Off unless ACTIVATION_NUDGES_ENABLED is 'true' with COMPANY_POSTAL_ADDRESS, PII_ENCRYPTION_KEY and RESEND_API_KEY set. No real email was sent in testing. OWNER DECISION BEFORE SWITCHING ON: the privacy policy (section 3.3) promises tips by email only to people who opted in, and these are opt-out. OWNER ACTIONS: apply 20261222000702_activation_nudges.sql after 701; rebuild the functions app."
+    },
+    {
+      "id": "US-703",
+      "lane": "leads",
+      "round": 21,
+      "wave": 2,
+      "title": "Email a client in the agent's name, with consent and an unsubscribe link",
+      "description": "Every sequence, listing match and review request needs one compliant way to email an agent's client. _shared/email.ts sends only as the platform.",
+      "acceptanceCriteria": [
+        "sendClientEmail sends as '<agent> via AgentBio' with Reply-To the agent, a footer with the agent's name, brokerage, licence, postal address and unsubscribe link, and List-Unsubscribe headers",
+        "Marketing email is refused without recorded consent, without the agent's postal address, or to a suppressed address; every refusal returns a reason",
+        "An unsubscribe applies to that agent and takes one confirmation; bounces and complaints suppress globally",
+        "Each send appears on the client's timeline and is charged through consume_plan_quota, refunded if the send fails",
+        "Public forms and the kiosk record consent with an unticked checkbox; settings let the agent enter a postal address"
+      ],
+      "priority": 2,
+      "passes": true,
+      "parent": "US-135",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nsendClientEmail() in _shared/client-email.ts is the only way to email a client. begin_client_email_send() decides lock, suppression, opt-out, consent, postal address and plan in one transaction, charges and records it; one key sends at most once. Consent: unticked box on the public forms and kiosk, exact wording stored; the agent can record consent or a stop, never undo an opt-out. An unsubscribe covers one agent and survives deleting the client or the account. MERGE NOTE: in email-unsubscribe the preview check runs before the setup-tips opt-out, so opening a page never unsubscribes. VERIFIED on the integrated branch: vitest 3,939, e2e 30, a11y 45, security 162 (3 existing skips), verify:schema, types, build and every build check. The provider was faked: no real email was sent. LIMITS: no double opt-in, so anyone can tick the box with another person's address; no way to resubscribe. OWNER ACTIONS: apply 20261222000703_client_email.sql; rebuild the functions app; confirm RESEND_API_KEY, RESEND_WEBHOOK_SECRET, FROM_EMAIL, PII_ENCRYPTION_KEY (replacing the last stops stored opt-outs matching); have a lawyer read the consent wording."
+    },
+    {
+      "id": "US-704",
+      "lane": "leads",
+      "round": 21,
+      "wave": 2,
+      "title": "A deal record with buyer and seller stages, and a pipeline page",
+      "description": "A lead marked converted is the end of the story: there is no side, stage, property, price or expected close.",
+      "acceptanceCriteria": [
+        "deals has owner-only RLS, a side (buy or sell), a stage restricted to that side's list, status, contact, optional lead and listing, prices, expected close and notes",
+        "/dashboard/pipeline has Buyers and Sellers tabs: columns on wide screens, a grouped list with a stage picker on phones, all usable by keyboard",
+        "A deal can be started from a lead or a client; starting from a lead creates or links the client and never duplicates one",
+        "Each stage change is recorded in the deal's history",
+        "Commission is never exposed publicly",
+        "GDPR export and account deletion include deals"
+      ],
+      "priority": 2,
+      "passes": true,
+      "parent": "US-131",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\ndeals and deal_stage_history, owner only; history written by trigger alone. /dashboard/pipeline with Buyers and Sellers. Starting from a lead links or creates the client through useLeadClient; contacts_one_per_lead stops a second client for the same lead. The lead's status is left alone. VERIFIED on the integrated branch: vitest 3,805, e2e 30, a11y 44, verify:schema, types, build and every build check. KNOWN GAP: two different enquiries from one person converted in two tabs at the same moment can still make two clients. OWNER ACTIONS: apply 20261222000704_deals.sql (it unlinks the newer of two clients sharing a lead; deletes nothing); rebuild the functions app; decide whether deals need a plan limit (none now)."
+    },
+    {
+      "id": "US-705",
+      "lane": "enterprise",
+      "round": 21,
+      "wave": 3,
+      "title": "Follow-up sequences run: a durable step queue behind the workflow builder",
+      "description": "start_workflow_execution only inserts a row, execute-workflow has no caller, its email step is skipped and its delay is an in-process timer.",
+      "acceptanceCriteria": [
+        "A new lead or a deal stage change queues each matching active workflow once",
+        "The hourly job claims due steps with FOR UPDATE SKIP LOCKED, runs them, and a delay step schedules the next one; two concurrent runs never run a step twice",
+        "Email steps send through sendClientEmail; a refusal is shown on the run as the reason, not as success",
+        "A failing step is retried up to three times and then stops the run",
+        "A sequence stops when the client unsubscribes, or the lead is closed or lost"
+      ],
+      "priority": 2,
+      "passes": true,
+      "dependsOn": ["US-703", "US-704"],
+      "parent": "US-136",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nOne run per lead, or per deal and stage, started by triggers that cannot fail an enquiry. The hourly job claims steps with SKIP LOCKED and a ten-minute lease; four tries; a step over 72 hours late sends nothing. A sale closed over 30 days ago starts nothing. Does not stop on a reply. The migration switches every existing workflow off once. VERIFIED on the integrated branch: vitest 4,167, e2e 30, a11y 45, security 162 (3 existing skips), verify:schema, types, build and every build check. No real email was sent. OWNER ACTION: apply 20261222000705 with the functions deploy; runs only once the hourly job is live."
+    },
+    {
+      "id": "US-706",
+      "lane": "enterprise",
+      "round": 21,
+      "wave": 3,
+      "title": "Ready-made follow-up sequences an agent can switch on",
+      "description": "workflow_templates is empty, so every agent faces a blank builder.",
+      "acceptanceCriteria": [
+        "Four templates ship: new buyer, new seller, open house follow-up and past-client check-in; each copy step is plain, editable and makes no invented claim",
+        "Workflows offers 'Start from a template', created switched off",
+        "Before switching on, the agent sees what will be sent and when, and any missing setup such as postal address",
+        "Pricing and feature copy may mention follow-up emails only once US-705 passes, and says no more than ships"
+      ],
+      "priority": 2,
+      "passes": true,
+      "dependsOn": ["US-705"],
+      "parent": "US-136",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nFour templates, copied switched off; every message is shown before a workflow is switched on. Pricing copy unchanged until the hourly job is live (planCardCopy.ts, planLimits.ts). VERIFIED on the integrated branch: vitest 4,167, e2e 30, a11y 45, security 162 (3 existing skips), verify:schema, types, build and every build check. OWNER ACTION: apply 20261222000706."
+    },
+    {
+      "id": "US-707",
+      "lane": "leads",
+      "round": 21,
+      "wave": 3,
+      "title": "Closing a deal makes a past client, a home anniversary and a review request",
+      "description": "Nothing happens after a deal closes, though the closing date and address drive every later touch.",
+      "acceptanceCriteria": [
+        "Mark closed collects closing date, price and property, in one transaction",
+        "The client becomes a past client and gets a home-anniversary key date; a sell-side close marks the linked listing sold with its date and price",
+        "A follow-up task to ask for a review, with the agent's review link, is created for 7 days later",
+        "Mark lost asks for a reason",
+        "Repeating the action creates nothing twice"
+      ],
+      "priority": 2,
+      "passes": true,
+      "dependsOn": ["US-704"],
+      "parent": "US-132",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nclose_deal() and reopen_deal() do all of it or none; unique keys stop a second anniversary or review task. The final price shows on the public page and the form says so. VERIFIED on the integrated branch: vitest 4,167, e2e 30, a11y 45, security 162 (3 existing skips), verify:schema, types, build and every build check. Screens not looked at by hand. OWNER ACTION: apply 20261222000707, redeploy scheduled-maintenance."
+    },
+    {
+      "id": "US-708",
+      "lane": "listings",
+      "round": 21,
+      "wave": 3,
+      "title": "'3 buyers match this listing'",
+      "description": "Buyer criteria are captured by the forms and used by nothing.",
+      "acceptanceCriteria": [
+        "A buy-side deal holds criteria (price range, minimum beds and baths, property types, areas), prefilled from the lead",
+        "A SQL function returns the agent's own open buyers a listing suits, with a one-line reason; blank criteria match anything; a price that cannot be read as a number never matches a price limit silently",
+        "A listing shows its match count after add or edit and on its card; a buyer's deal shows matching listings",
+        "Tests cover price boundaries, blank criteria, area by city and by zip, and that another agent's buyers never appear"
+      ],
+      "priority": 2,
+      "passes": true,
+      "dependsOn": ["US-704"],
+      "parent": "US-139",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nBuyer criteria are deals.criteria_* (buy side only), prefilled from a buyer lead; no form asks a buyer about area. listing_buyer_matches() answers both directions for the caller's own data and listing_buyer_match_counts() covers the page in one call. Anything that cannot be compared (unreadable price, missing beds, type or zip) is 'to check', never a match. Active listings only; one row per client. VERIFIED on the integrated branch: vitest 3,978, e2e 30, a11y 45, verify:schema, types, build and every build check. Screens not looked at by hand. OWNER ACTION: apply 20261222000708_listing_buyer_matches.sql after 704."
+    },
+    {
+      "id": "US-709",
+      "lane": "listings",
+      "round": 21,
+      "wave": 4,
+      "title": "Send a listing to the buyers it matches",
+      "description": "Once matches are known, the agent should be able to act on them in one step.",
+      "acceptanceCriteria": [
+        "The agent sees who will receive the email and who will not, with the reason, before sending",
+        "Sending goes through sendClientEmail as marketing, so consent, suppression and quota apply",
+        "The same listing is never sent to the same client twice, including under a double click"
+      ],
+      "priority": 3,
+      "passes": true,
+      "dependsOn": ["US-703", "US-708"],
+      "parent": "US-139",
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nOnly is_match buyers can be sent to and the server recomputes them; one listing goes to one address once. Also fixed: client-consent was called without the sign-in token (US-703). VERIFIED on the integrated branch: vitest 4,167, e2e 30, a11y 45, security 162 (3 existing skips), verify:schema, types, build and every build check. No real email was sent; screens not looked at by hand. OWNER ACTION: apply 20261222000709 before the functions deploy."
+    },
+    {
+      "id": "US-710",
+      "lane": "profile",
+      "round": 21,
+      "title": "Reserve usernames that collide with real pages",
+      "description": "Since US-692 a built page wins over an agent at the same path. src/lib/usernameValidation.ts does not reserve press, cookies, dmca, accessibility, acceptable-use, privacy-choices and other one-segment pages, so an agent could pick one and never have a public page.",
+      "acceptanceCriteria": [
+        "Every one-segment prerendered route and file is refused as a username in the browser and in the database",
+        "A test derives the list from the routes, so a new page cannot be forgotten",
+        "Any existing agent holding such a name is reported, not renamed"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Follow-up found in round 21."
+    },
+    {
+      "id": "US-711",
+      "lane": "mobile",
+      "round": 21,
+      "title": "The installed app may not open unvisited pages offline",
+      "description": "public/sw.js stores /index.html, which Pages answers with a redirect to /. Browsers can refuse a redirected response for a navigation. Read in the code, not yet reproduced.",
+      "acceptanceCriteria": [
+        "Reproduced or disproved in Chromium against wrangler pages dev",
+        "If real, the service worker stores / instead and an unvisited dashboard route opens offline"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Follow-up found in round 21."
+    },
+    {
+      "id": "US-712",
+      "lane": "marketing",
+      "round": 21,
+      "title": "Enterprise's Contact Sales button does nothing",
+      "description": "The Enterprise button on /pricing is permanently disabled, and the pricing structured data marks every plan as in stock whether or not it can be bought.",
+      "acceptanceCriteria": [
+        "The button opens a working contact route",
+        "Structured data marks a plan in stock only when it has a real price"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Follow-up found in round 21."
+    },
+    {
+      "id": "US-713",
+      "lane": "clients",
+      "round": 21,
+      "title": "The Clients page stops at 2,000 people",
+      "description": "The Clients list loads at most 2,000 rows while Professional allows 2,500 clients. Imports (US-700) make large lists likely, and the missing people are not mentioned.",
+      "acceptanceCriteria": [
+        "Every client the plan allows can be found by search and by scrolling",
+        "The count shown is the real total",
+        "The first load does not get slower for an agent with 50 clients"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Follow-up found in round 21."
+    },
+    {
+      "id": "US-714",
+      "lane": "listings",
+      "round": 21,
+      "title": "A price typed as $1.2M shows as $1",
+      "description": "listings.price is free text and the add form accepts anything. parsePrice in src/lib/format.ts strips every letter, so '$1.2M' becomes 1.2 and shows as $1 on the dashboard and on the agent's public page, and 'Call for price' shows as $0. Sorting and totals use the same number.",
+      "acceptanceCriteria": [
+        "$1.2M, 450k, 1,250,000 and ranges show the right amount on public pages and the dashboard, agreeing with parse_listing_price() in the database",
+        "A price that is not a number shows as the agent typed it, never as $0",
+        "Sorting puts unreadable prices last and totals leave them out"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "Follow-up found in round 21 by US-708."
     }
   ]
 }

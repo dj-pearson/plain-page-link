@@ -21,3 +21,6 @@ interface PagesContext {
  */
 export const onRequestGet = async ({ env }: PagesContext): Promise<Response> =>
   profileSitemapResponse(env, siteOrigin(env), (input, init) => fetch(input, init));
+
+/** A HEAD is not routed to onRequestGet; link checkers and some crawlers send one (US-692). */
+export const onRequestHead = onRequestGet;

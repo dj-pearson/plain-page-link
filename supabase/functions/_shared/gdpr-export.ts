@@ -60,6 +60,12 @@ export interface SectionSpec {
   columns: string;
   ownerColumn: string;
   single?: boolean;
+  /**
+   * The table is newer than some databases this runs against, where it cannot
+   * hold anything about the subject. Missing then reads as empty; any other
+   * error still fails the export.
+   */
+  mayNotExist?: boolean;
 }
 
 export const SECTIONS: readonly SectionSpec[] = [
@@ -72,11 +78,26 @@ export const SECTIONS: readonly SectionSpec[] = [
   { key: 'contacts', table: 'contacts', columns: '*', ownerColumn: 'user_id' },
   { key: 'contactKeyDates', table: 'contact_key_dates', columns: '*', ownerColumn: 'user_id' },
   { key: 'contactInteractions', table: 'contact_interactions', columns: '*', ownerColumn: 'user_id' },
+  { key: 'deals', table: 'deals', columns: '*', ownerColumn: 'user_id', mayNotExist: true },
+  { key: 'dealStageHistory', table: 'deal_stage_history', columns: '*', ownerColumn: 'user_id', mayNotExist: true },
+  // US-703. The keyed address hashes are left out: they mean nothing to the
+  // subject and are what the opt-outs are matched on.
+  { key: 'clientEmailSettings', table: 'client_email_settings', columns: '*', ownerColumn: 'user_id', single: true, mayNotExist: true },
+  { key: 'clientEmailConsents', table: 'client_email_consents',
+    columns: 'id, source, origin, wording_version, wording, agreed_at, recorded_at, lead_id, contact_id',
+    ownerColumn: 'user_id', mayNotExist: true },
+  { key: 'clientEmailOptOuts', table: 'client_email_optouts',
+    columns: 'id, method, created_at, lead_id, contact_id',
+    ownerColumn: 'user_id', mayNotExist: true },
+  { key: 'clientEmailSends', table: 'client_email_sends',
+    columns: 'id, contact_id, lead_id, category, purpose, subject, status, error_code, created_at, sent_at',
+    ownerColumn: 'user_id', mayNotExist: true },
   { key: 'testimonials', table: 'testimonials', columns: '*', ownerColumn: 'user_id' },
   { key: 'links', table: 'links', columns: '*', ownerColumn: 'user_id' },
   { key: 'customPages', table: 'custom_pages', columns: '*', ownerColumn: 'user_id' },
   { key: 'blogPosts', table: 'articles', columns: '*', ownerColumn: 'author_id' },
   { key: 'workflows', table: 'workflows', columns: '*', ownerColumn: 'user_id' },
+  { key: 'workflowRuns', table: 'workflow_executions', columns: '*', ownerColumn: 'user_id' },
   { key: 'notifications', table: 'notifications', columns: '*', ownerColumn: 'user_id' },
   { key: 'subscriptions', table: 'user_subscriptions', columns: '*', ownerColumn: 'user_id' },
   { key: 'invoices', table: 'invoices', columns: '*', ownerColumn: 'user_id' },
@@ -102,6 +123,8 @@ export const SECTIONS: readonly SectionSpec[] = [
   { key: 'gdprRequests', table: 'gdpr_data_requests',
     columns: 'id, request_type, status, created_at, processed_at, completed_at, scheduled_deletion_at, failed_reason, ip_address, user_agent',
     ownerColumn: 'user_id' },
+  { key: 'activationEvents', table: 'activation_events', columns: '*', ownerColumn: 'user_id', mayNotExist: true },
+  { key: 'activationNudges', table: 'activation_nudges', columns: '*', ownerColumn: 'user_id', mayNotExist: true },
 ];
 
 export interface CollectedSections {
@@ -219,22 +242,31 @@ export function maskLoginAttempt(attempt: Row): Row {
   return { ...attempt, device_fingerprint: attempt.device_fingerprint ? '[PRESENT]' : null };
 }
 
+/** PostgREST PGRST205 (not in the schema cache) or Postgres 42P01 (undefined_table). */
+function tableIsMissing(error: ReadError | null): boolean {
+  return error?.code === 'PGRST205' || error?.code === '42P01';
+}
+
 /** {@link ExportReader} over a service-role client. */
 export function supabaseExportReader(supabase: SupabaseClient): ExportReader {
   return {
-    page: (spec, userId, from, to) =>
-      supabase
+    async page(spec, userId, from, to) {
+      const { data, error } = (await supabase
         .from(spec.table)
         .select(spec.columns)
         .eq(spec.ownerColumn, userId)
         .order('id', { ascending: true })
-        .range(from, to) as unknown as PromiseLike<ReadResult<Row[]>>,
-    one: (spec, userId) =>
-      supabase
+        .range(from, to)) as unknown as ReadResult<Row[]>;
+      return spec.mayNotExist && tableIsMissing(error) ? { data: [], error: null } : { data, error };
+    },
+    async one(spec, userId) {
+      const { data, error } = (await supabase
         .from(spec.table)
         .select(spec.columns)
         .eq(spec.ownerColumn, userId)
-        .maybeSingle() as unknown as PromiseLike<ReadResult<Row>>,
+        .maybeSingle()) as unknown as ReadResult<Row>;
+      return spec.mayNotExist && tableIsMissing(error) ? { data: null, error: null } : { data, error };
+    },
   };
 }
 
@@ -301,11 +333,20 @@ export async function buildExportDocument(
     contacts,
     contactKeyDates: rows.contactKeyDates ?? [],
     contactInteractions: rows.contactInteractions ?? [],
+    deals: rows.deals ?? [],
+    dealStageHistory: rows.dealStageHistory ?? [],
+    clientEmail: {
+      settings: singles.clientEmailSettings ?? null,
+      consents: rows.clientEmailConsents ?? [],
+      optOuts: rows.clientEmailOptOuts ?? [],
+      sends: rows.clientEmailSends ?? [],
+    },
     testimonials: rows.testimonials ?? [],
     links: rows.links ?? [],
     customPages: rows.customPages ?? [],
     blogPosts: rows.blogPosts ?? [],
     workflows: rows.workflows ?? [],
+    workflowRuns: rows.workflowRuns ?? [],
     notifications: rows.notifications ?? [],
     billing: {
       subscriptions: rows.subscriptions ?? [],
@@ -327,6 +368,8 @@ export async function buildExportDocument(
       auditLogs: rows.auditLogs ?? [],
     },
     gdprRequests: rows.gdprRequests ?? [],
+    activationEvents: rows.activationEvents ?? [],
+    activationNudges: rows.activationNudges ?? [],
     meta: {
       counts: sectionCounts(collected),
       // Sections that hit the per-section ceiling. Named so a partial
@@ -340,7 +383,7 @@ export async function buildExportDocument(
  * Writing the export a page at a time (US-576, US-405 slice 1).
  *
  * buildExportDocument needs every section in memory at once: up to 100,000
- * rows in each of 27 sections, then a decrypted copy of leads and contacts,
+ * rows in each of some 30 sections, then a decrypted copy of leads and contacts,
  * then JSON.stringify of the whole document into one string. The queued job
  * held all three together, so the largest accounts were the ones whose export
  * could exhaust the function's memory.
@@ -354,7 +397,7 @@ export async function buildExportDocument(
  * Sections are read one after another rather than concurrently: concurrent
  * reads would hold a page of every section at once again. The immediate GET
  * download uses it too (US-584); for a small account that costs one round
- * trip per section (about 27) where collectSections overlapped them.
+ * trip per section (about 30) where collectSections overlapped them.
  */
 
 type LayoutNode =
@@ -378,11 +421,25 @@ const DOCUMENT_LAYOUT: LayoutNode = {
     ['contacts', section('contacts')],
     ['contactKeyDates', section('contactKeyDates')],
     ['contactInteractions', section('contactInteractions')],
+    ['deals', section('deals')],
+    ['dealStageHistory', section('dealStageHistory')],
+    [
+      'clientEmail',
+      {
+        group: [
+          ['settings', section('clientEmailSettings')],
+          ['consents', section('clientEmailConsents')],
+          ['optOuts', section('clientEmailOptOuts')],
+          ['sends', section('clientEmailSends')],
+        ],
+      },
+    ],
     ['testimonials', section('testimonials')],
     ['links', section('links')],
     ['customPages', section('customPages')],
     ['blogPosts', section('blogPosts')],
     ['workflows', section('workflows')],
+    ['workflowRuns', section('workflowRuns')],
     ['notifications', section('notifications')],
     ['billing', { group: [['subscriptions', section('subscriptions')], ['invoices', section('invoices')]] }],
     ['teams', { group: [['memberships', section('teamMemberships')], ['roles', section('roles')]] }],
@@ -400,6 +457,8 @@ const DOCUMENT_LAYOUT: LayoutNode = {
       },
     ],
     ['gdprRequests', section('gdprRequests')],
+    ['activationEvents', section('activationEvents')],
+    ['activationNudges', section('activationNudges')],
     ['meta', { computed: 'meta' }],
   ],
 };
@@ -603,7 +662,7 @@ export async function writeExportDocument(
   const it = exportDocumentChunks(reader, subject, decrypt, { now, pageSize, maxRows });
   for (;;) {
     const step = await it.next();
-    if (step.done) return { chunks, ...step.value };
+    if (step.done === true) return { chunks, ...step.value };
     chunks.push(step.value);
   }
 }
@@ -653,7 +712,7 @@ export async function startExportDownload(
   try {
     for (;;) {
       const step = await chunks.next();
-      if (step.done) return { kind: 'complete', body: held.join(''), summary: step.value };
+      if (step.done === true) return { kind: 'complete', body: held.join(''), summary: step.value };
       held.push(step.value);
       size += step.value.length;
       if (size >= limit) return { kind: 'streaming', head: held.join(''), rest: chunks };
@@ -707,7 +766,7 @@ export function exportDownloadStream(
       }
       try {
         const step = await rest.next();
-        if (step.done) {
+        if (step.done === true) {
           await report({ ok: true, summary: step.value });
           controller.close();
           return;

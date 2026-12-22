@@ -48,7 +48,7 @@ serve(async (req) => {
   try {
     const rawBody = await req.text();
     const verified = await verifyResendWebhook(req.headers, rawBody, webhookSecret.trim());
-    if (!verified.ok) {
+    if (verified.ok === false) {
       if (verified.reason === 'bad_secret') {
         console.error('[resend-webhook] RESEND_WEBHOOK_SECRET is not a valid whsec_ secret');
         return json(503, { error: 'Webhook not configured' });
@@ -75,10 +75,12 @@ serve(async (req) => {
     );
 
     const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-    // An address that already opted out keeps its original row.
+    // A bounce or complaint replaces an earlier opt-out (US-703). An opt-out
+    // stops marketing only; a bounce or complaint also stops an agent's reply
+    // to an enquiry, so it must not be lost behind the older row.
     const { error } = await supabase
       .from('email_suppressions')
-      .upsert(rows, { onConflict: 'email_hash', ignoreDuplicates: true });
+      .upsert(rows, { onConflict: 'email_hash' });
     if (error) throw error;
 
     return json(200, { received: true, suppressed: rows.length });

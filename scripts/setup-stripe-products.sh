@@ -158,34 +158,35 @@ create_product() {
     echo ""
 }
 
-# Create all products
+# Create all products. Amounts are in cents and must equal
+# src/config/pricing-plans.ts; pricing-plans.test.ts checks them.
 create_product \
     "AgentBio Starter" \
     "starter" \
     "Perfect for new agents. 10 listings, 15 links, 90-day analytics." \
-    1900 \
-    18900
+    2900 \
+    29000
 
 create_product \
     "AgentBio Professional" \
     "professional" \
-    "For growing agents. 25 listings, unlimited links, custom domain, 1-year analytics." \
-    3900 \
-    38900
+    "For growing agents. 25 listings, unlimited links, 1-year analytics." \
+    4900 \
+    49000
 
 create_product \
     "AgentBio Team" \
     "team" \
-    "For teams and brokerages. Unlimited everything, priority support. Per agent pricing." \
-    2900 \
-    28900
+    "For teams and brokerages. Unlimited listings and links, priority support." \
+    9900 \
+    99000
 
 create_product \
     "AgentBio Enterprise" \
     "enterprise" \
-    "For large brokerages. Custom solutions, dedicated support, API access." \
-    9900 \
-    98900
+    "For large brokerages. Unlimited listings, links and analytics history, priority support." \
+    29900 \
+    299000
 
 # Output results
 echo ""
@@ -239,8 +240,14 @@ echo -e "${YELLOW}============================================${NC}"
 echo -e "${YELLOW}  Next Steps${NC}"
 echo -e "${YELLOW}============================================${NC}"
 echo ""
-echo "1. Add the STRIPE_PRICE_* variables to Supabase Edge Function Secrets"
-echo "2. Update your subscription_plans table with the new price IDs"
+echo "1. Run this SQL. Checkout sells only the prices in subscription_plans"
+echo "   (docs/deploy/stripe-prices.md has the query that lists what is missing):"
+echo ""
+for plan in starter professional team enterprise; do
+    echo "   UPDATE public.subscription_plans SET stripe_price_id_monthly = NULLIF('${PRICES[${plan}_monthly]}', ''), stripe_price_id_yearly = NULLIF('${PRICES[${plan}_yearly]}', '') WHERE name = '$plan';"
+done
+echo ""
+echo "2. Optional: add the STRIPE_PRICE_* variables to the edge function secrets"
 echo "3. Configure your Stripe webhook endpoint"
 echo "4. Add STRIPE_WEBHOOK_SECRET to Supabase Edge Function Secrets"
 echo ""

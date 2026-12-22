@@ -117,7 +117,7 @@ Deno.serve(async (req: Request) => {
       return errorResponse('Request body must be JSON', 'REQUEST_VALIDATION_FAILED', req, 400);
     }
     const request = parseMarketingPostRequest(body);
-    if (!request.ok) {
+    if (request.ok === false) {
       return errorResponse(request.error, 'REQUEST_VALIDATION_FAILED', req, 400);
     }
 
@@ -235,7 +235,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const outcome = deliveryOutcome(result);
-    if (!outcome.delivered) {
+    if (outcome.delivered === false) {
       if (outcome.status !== null) {
         console.error(`[generate-marketing-post] webhook ${webhook.id} answered ${outcome.status}`);
       }

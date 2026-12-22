@@ -161,10 +161,14 @@ describe('Clients page', () => {
     window.history.pushState({}, '', '/');
   });
 
-  it('explains the page when there are no contacts yet', () => {
+  it('explains the page, import first, when there are no contacts yet', () => {
     contactsRef.current = [];
     renderWithProviders(<Clients />);
     expect(screen.getByText('Start your client sphere')).toBeInTheDocument();
+    const lead = screen.getByRole('button', { name: 'Import from a spreadsheet' });
+    const byHand = screen.getByRole('button', { name: /Add your first client/ });
+    expect(lead.compareDocumentPosition(byHand)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.queryByRole('button', { name: 'Import' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Add your first client/ })).toBeInTheDocument();
   });
 });

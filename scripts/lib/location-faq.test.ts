@@ -104,10 +104,10 @@ describe('buildLocationFaqs', () => {
     const pricing = faqs[3].answer;
     expect(pricing).toContain(`free plan with ${free.limits.listings} active listings`);
     expect(pricing).toContain(`$${cheapestPaid}/month`);
-    const domainPlan = [...PRICING_PLANS]
+    const brandingPlan = [...PRICING_PLANS]
       .sort((a, b) => a.price_monthly - b.price_monthly)
-      .find((p) => p.features.customDomain)!;
-    expect(pricing).toContain(`${domainPlan.name} plan adds a custom domain`);
+      .find((p) => p.features.removeBranding)!;
+    expect(pricing).toContain(`${brandingPlan.name} plan removes the AgentBio branding`);
   });
 
   it('names the city in every question', () => {

@@ -272,6 +272,7 @@ export function GDPRSettings() {
                 <li>Profile information</li>
                 <li>Property listings</li>
                 <li>Leads and contacts</li>
+                <li>Deals and their stage history</li>
                 <li>Testimonials</li>
                 <li>Links and social profiles</li>
                 <li>Blog posts</li>

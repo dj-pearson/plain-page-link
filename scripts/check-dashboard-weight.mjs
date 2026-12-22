@@ -68,6 +68,10 @@ const LAYOUT_SRC = 'src/components/layout/DashboardLayout.tsx';
  *   moved to dateFormat.ts / relativeTime.ts). OpenHouses had already stopped
  *   reaching date-vendor (its dialogs load on open). date-vendor's allow list
  *   is now empty, and the Clients budget lowered.
+ * US-705 (2026-12-22): WorkflowBuilder 16.8 -> 20.4, budget 20 -> 21. The old
+ *   canvas had an empty palette and could not edit a step. The page now holds the
+ *   step fields and the rules that check them, both on first paint; the run
+ *   history and the switch-on review load separately.
  */
 export const DASHBOARD_ROUTES = [
   // What every dashboard route pays first; measured beyond the entry only.
@@ -76,6 +80,7 @@ export const DASHBOARD_ROUTES = [
   { src: 'src/pages/dashboard/Listings.tsx', maxKb: 37 },
   { src: 'src/pages/dashboard/Leads.tsx', maxKb: 35 },
   { src: 'src/pages/dashboard/Clients.tsx', maxKb: 18 },
+  { src: 'src/pages/dashboard/Pipeline.tsx', maxKb: 13 },
   { src: 'src/pages/dashboard/OpenHouses.tsx', maxKb: 33 },
   { src: 'src/pages/dashboard/Profile.tsx', maxKb: 18 },
   { src: 'src/pages/dashboard/Theme.tsx', maxKb: 23 },
@@ -91,7 +96,7 @@ export const DASHBOARD_ROUTES = [
   { src: 'src/pages/dashboard/TeamPage.tsx', maxKb: 11 },
   { src: 'src/pages/dashboard/DeleteAccount.tsx', maxKb: 5 },
   { src: 'src/pages/dashboard/workflows/WorkflowsListPage.tsx', maxKb: 17 },
-  { src: 'src/pages/dashboard/workflows/WorkflowBuilderPage.tsx', maxKb: 20 },
+  { src: 'src/pages/dashboard/workflows/WorkflowBuilderPage.tsx', maxKb: 21 },
   {
     src: 'src/components/leads/LeadDetailModal.tsx',
     beyond: ['src/pages/dashboard/Leads.tsx'],

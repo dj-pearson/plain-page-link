@@ -12,6 +12,7 @@ import {
   readAllRows,
   sectionCounts,
   SECTIONS,
+  supabaseExportReader,
   startExportDownload,
   writeExportDocument,
   type CollectedSections,
@@ -132,6 +133,8 @@ describe('SECTIONS (US-269)', () => {
       'team_members',
       'api_keys',
       'analytics_events',
+      'deals',
+      'deal_stage_history',
     ]) {
       expect(tables).toContain(t);
     }
@@ -140,6 +143,32 @@ describe('SECTIONS (US-269)', () => {
   it('has unique keys', () => {
     const keys = SECTIONS.map((s) => s.key);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe('supabaseExportReader (US-704)', () => {
+  const answering = (error: { code: string; message: string }) => {
+    const chain = {
+      select: () => chain,
+      eq: () => chain,
+      order: () => chain,
+      range: async () => ({ data: null, error }),
+    };
+    return supabaseExportReader({ from: () => chain } as never);
+  };
+  const spec = (key: string) => SECTIONS.find((s) => s.key === key)!;
+  const missing = { code: 'PGRST205', message: 'Could not find the table' };
+
+  it('exports deals as empty while the database has no such table', async () => {
+    const reader = answering(missing);
+    for (const key of ['deals', 'dealStageHistory']) {
+      expect(await reader.page(spec(key), 'u', 0, 9)).toEqual({ data: [], error: null });
+    }
+  });
+
+  it('still fails on any other error, and for any other table', async () => {
+    expect((await answering({ code: '57014', message: 'timeout' }).page(spec('deals'), 'u', 0, 9)).error).toBeTruthy();
+    expect((await answering(missing).page(spec('leads'), 'u', 0, 9)).error).toBeTruthy();
   });
 });
 
@@ -476,5 +505,51 @@ describe('writeExportDocument (US-576)', () => {
       await expect(body.cancel()).resolves.toBeUndefined();
       expect(calls).toBe(1);
     });
+  });
+});
+
+describe('a table newer than the database (US-701)', () => {
+  const readerAnswering = (error: { code: string; message: string }) =>
+    supabaseExportReader({
+      from: () => ({ select: () => ({ eq: () => ({ order: () => ({ range: async () => ({ data: null, error }) }) }) }) }),
+    } as unknown as Parameters<typeof supabaseExportReader>[0]);
+  const spec = (table: string) => SECTIONS.find((s) => s.table === table)!;
+  const gone = { code: 'PGRST205', message: 'not in the schema cache' };
+
+  it('exports as empty, so a lagging database does not cost the agent their export', async () => {
+    expect(await readerAnswering(gone).page(spec('activation_events'), 'u', 0, 9)).toEqual({ data: [], error: null });
+  });
+
+  it('still fails for any other error, and for every other table', async () => {
+    const denied = { code: '42501', message: 'permission denied' };
+    expect((await readerAnswering(denied).page(spec('activation_events'), 'u', 0, 9)).error).toEqual(denied);
+    expect((await readerAnswering(gone).page(spec('leads'), 'u', 0, 9)).error).toEqual(gone);
+  });
+});
+
+describe('sections whose table may not exist yet (US-703)', () => {
+  const reader = (code: string) => {
+    const query: Record<string, unknown> = {};
+    const answer = Promise.resolve({ data: null, error: { code, message: 'no' } });
+    for (const step of ['select', 'eq', 'order']) query[step] = () => query;
+    query.range = query.maybeSingle = () => answer;
+    return supabaseExportReader({ from: () => query } as never);
+  };
+  const spec = (key: string) => SECTIONS.find((s) => s.key === key)!;
+
+  it('read a missing table as empty, and only there', async () => {
+    for (const code of ['PGRST205', '42P01']) {
+      expect(await reader(code).page(spec('clientEmailSends'), 'u', 0, 9)).toEqual({ data: [], error: null });
+      expect(await reader(code).one(spec('clientEmailSettings'), 'u')).toEqual({ data: null, error: null });
+      expect((await reader(code).page(spec('leads'), 'u', 0, 9)).error).toBeTruthy();
+    }
+    expect((await reader('57014').page(spec('clientEmailSends'), 'u', 0, 9)).error).toBeTruthy();
+  });
+
+  it('never hand out the keyed address hashes', () => {
+    for (const s of SECTIONS.filter((s) => s.table.startsWith('client_email_'))) {
+      expect(s.columns).not.toContain('hash');
+      if (s.key !== 'clientEmailSettings') expect(s.columns).not.toBe('*');
+    }
   });
 });

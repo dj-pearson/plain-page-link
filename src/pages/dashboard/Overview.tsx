@@ -8,31 +8,44 @@ import {
   AlertCircle,
   RefreshCw,
 } from 'lucide-react';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { useAnalytics } from '@/hooks/useAnalytics';
 import { useLinks } from '@/hooks/useLinks';
 import { useProfile } from '@/hooks/useProfile';
+import { useAgentTimeZone } from '@/hooks/useAgentTimeZone';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ProfileCompletionWidget } from '@/components/dashboard/ProfileCompletionWidget';
 import { QuickActionsWidget } from '@/components/dashboard/QuickActionsWidget';
-import { ConversionFunnel } from '@/components/dashboard/ConversionFunnel';
 import { DueFollowUps } from '@/components/dashboard/DueFollowUps';
 import { ComingUp } from '@/components/dashboard/ComingUp';
 import { PlanUsageCard } from '@/components/dashboard/PlanUsageCard';
-import { TimeZonePrompt } from '@/components/dashboard/TimeZonePrompt';
+import { LazyLoadErrorBoundary } from '@/components/LazyLoadErrorBoundary';
 import { SectionLoadError } from '@/components/dashboard/SectionLoadError';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { LeadStatusPill } from '@/components/leads/LeadStatusPill';
+import { recordFirstLinkCopied } from '@/lib/activation';
 import { topByClicks } from '@/lib/linkOrder';
 import { CHECKOUT_RETURN_PATH, CHECKOUT_STATUS_PARAM } from '@/lib/checkoutReturn';
+
+// Only an agent with no saved time zone ever sees this, so everyone else's first
+// screen does not carry it (US-697, the dashboard-weight budget).
+const TimeZonePrompt = lazy(() =>
+  import('@/components/dashboard/TimeZonePrompt').then((m) => ({ default: m.TimeZonePrompt }))
+);
+
+// Below the fold on every screen, and it brings the select menu with it.
+const ConversionFunnel = lazy(() =>
+  import('@/components/dashboard/ConversionFunnel').then((m) => ({ default: m.ConversionFunnel }))
+);
 
 export default function Overview() {
   const { stats, recentLeads, isLoading, isError, refetch } = useAnalytics();
   const { links, isError: linksFailed, refetch: refetchLinks } = useLinks();
   const { profile } = useProfile();
+  const { timeZone, isKnown: timeZoneKnown } = useAgentTimeZone();
   const { toast } = useToast();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -81,7 +94,13 @@ export default function Overview() {
       </div>
 
       {/* US-560: agents onboarded before US-537 have no saved time zone. */}
-      <TimeZonePrompt />
+      {timeZoneKnown && timeZone === null && (
+        <LazyLoadErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <TimeZonePrompt />
+          </Suspense>
+        </LazyLoadErrorBoundary>
+      )}
 
       {/* Profile Completion Widget */}
       <ProfileCompletionWidget />
@@ -152,7 +171,30 @@ export default function Overview() {
       <PlanUsageCard />
 
       {/* Conversion Funnel */}
-      <ConversionFunnel />
+      <LazyLoadErrorBoundary
+        fallback={
+          <Card>
+            <CardContent className="p-4 sm:p-6">
+              <SectionLoadError
+                message="Your funnel did not load."
+                onRetry={() => window.location.reload()}
+                retryLabel="Reload the page"
+              />
+            </CardContent>
+          </Card>
+        }
+      >
+        {/* About the funnel's own height, so what follows does not jump. */}
+        <Suspense
+          fallback={
+            <Card className="flex min-h-[340px] items-center justify-center">
+              <p className="text-sm text-muted-foreground">Loading funnel…</p>
+            </Card>
+          }
+        >
+          <ConversionFunnel />
+        </Suspense>
+      </LazyLoadErrorBoundary>
 
       {/* Recent Activity - Stacks on mobile */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
@@ -206,6 +248,7 @@ export default function Overview() {
                         await navigator.clipboard.writeText(
                           `${window.location.origin}/${profile.username}`
                         );
+                        recordFirstLinkCopied();
                         toast({
                           title: 'Copied!',
                           description: 'Profile link copied to clipboard',

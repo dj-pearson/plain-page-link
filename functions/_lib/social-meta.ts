@@ -196,9 +196,7 @@ export function isReservedSegment(segment: string): boolean {
  * segment: /auth and /onboarding are prefixes whose children are routes,
  * /assets and /icons are asset directories, /api holds only /api/sentry, and
  * /legal, /about, /contact, /help and /support have never been URLs here.
- * Being one segment, each matched the /:username rule and answered 200 with the
- * prerendered homepage — a soft 404. The profile route answers them with
- * dist/404.html instead.
+ * The profile route answers them with dist/404.html.
  *
  * Not here: segments that ARE routes (/dashboard, /admin, /blog, /tools,
  * /pricing) and the two prefixes _redirects sends to the homepage with a 301
@@ -416,8 +414,8 @@ export function buildListingTags(
  * FAQPage. Left in, that graph told Google every agent's URL was the
  * platform's homepage (US-242).
  *
- * Every application/ld+json block in the input is the homepage's: next() for
- * /:username is the _redirects rewrite to /index.html, never a document of the
+ * Every application/ld+json block in the input is the homepage's: the document
+ * behind /:username is the asset server's `/` (index.html), never one of the
  * agent's own. The agent's JSON-LD is added back below.
  */
 const STRIP_PATTERNS: RegExp[] = [

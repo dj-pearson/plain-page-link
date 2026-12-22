@@ -1,0 +1,45 @@
+name: Live smoke check
+
+# US-693. Requests the deployed site's key URLs every hour and fails, which
+# emails whoever watches the repository, when one is broken. US-692 was in
+# production for weeks because nothing did this.
+#
+# It needs no secrets: it reads public pages with GET and nothing else.
+
+on:
+  schedule:
+    # :37, clear of the top of the hour and of scheduled-maintenance's :17.
+    - cron: '37 * * * *'
+  workflow_dispatch:
+    inputs:
+      site:
+        description: Site to check
+        default: https://agentbio.net
+      functions:
+        description: Edge functions address (blank means functions.<site host>)
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-live
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Request the live URLs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the site
+        env:
+          SITE: ${{ inputs.site || 'https://agentbio.net' }}
+          FUNCTIONS: ${{ inputs.functions }}
+        run: node scripts/smoke-live.mjs "$SITE" ${FUNCTIONS:+"--functions=$FUNCTIONS"}

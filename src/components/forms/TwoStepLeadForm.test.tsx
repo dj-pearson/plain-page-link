@@ -15,10 +15,16 @@ vi.mock('@/hooks/useFormOpenTracking', () => ({ useFormOpenTracking: () => undef
 
 import { BuyerInquiryForm } from './BuyerInquiryForm';
 import { HomeValuationForm } from './HomeValuationForm';
+import {
+  FORM_CONSENT_VERSION,
+  formConsentWording,
+} from '../../../supabase/functions/_shared/email-consent';
 
 describe('two-step lead forms', () => {
   beforeEach(() => {
-    submitLead.mockReset().mockResolvedValue({ success: true, leadId: 'lead-1', updateToken: 'tok' });
+    submitLead
+      .mockReset()
+      .mockResolvedValue({ success: true, leadId: 'lead-1', updateToken: 'tok' });
     enrichLead.mockReset().mockResolvedValue({ success: true, leadId: 'lead-1' });
   });
 
@@ -42,7 +48,9 @@ describe('two-step lead forms', () => {
     // Step two: everything optional.
     await user.selectOptions(await screen.findByLabelText(/price range/i), '500k-750k');
     await user.click(screen.getByRole('button', { name: /add these details/i }));
-    await waitFor(() => expect(enrichLead).toHaveBeenCalledWith('lead-1', 'tok', { priceRange: '500k-750k' }));
+    await waitFor(() =>
+      expect(enrichLead).toHaveBeenCalledWith('lead-1', 'tok', { priceRange: '500k-750k' })
+    );
     expect(await screen.findByText(/inquiry received/i)).toBeInTheDocument();
   });
 
@@ -65,5 +73,33 @@ describe('two-step lead forms', () => {
     expect(await screen.findByText(/please give an email or a phone number/i)).toBeInTheDocument();
     expect(screen.getByText(/please enter the property address/i)).toBeInTheDocument();
     expect(submitLead).not.toHaveBeenCalled();
+  });
+
+  it('offers marketing email unticked, naming the agent, and sends it only when ticked (US-703)', async () => {
+    const user = userEvent.setup();
+    const fill = async () => {
+      await user.type(screen.getByLabelText(/your name/i), 'Dana Rivers');
+      await user.type(screen.getByLabelText(/^email/i), 'dana@example.com');
+    };
+    const first = render(<BuyerInquiryForm agentId="agent-1" agentName="Jane" />);
+    const box = screen.getByRole('checkbox', { name: /^jane may email me/i });
+    expect(box).not.toBeChecked();
+    expect(box).not.toBeRequired();
+    await fill();
+    await user.click(screen.getByRole('button', { name: /send to jane/i }));
+    await waitFor(() => expect(submitLead).toHaveBeenCalledTimes(1));
+    expect(submitLead.mock.calls[0][0].emailConsent).toBeUndefined();
+    first.unmount();
+
+    render(<BuyerInquiryForm agentId="agent-1" agentName="Jane" />);
+    await fill();
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: /send to jane/i }));
+    await waitFor(() => expect(submitLead).toHaveBeenCalledTimes(2));
+    expect(submitLead.mock.calls[1][0].emailConsent).toEqual({
+      form: 'profile_form',
+      version: FORM_CONSENT_VERSION,
+      wording: formConsentWording('Jane'),
+    });
   });
 });

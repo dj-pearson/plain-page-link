@@ -19,6 +19,7 @@
 import { test, expect, type Page, type Request } from '@playwright/test';
 
 import { TEST_PASSWORD } from '../support/credentials';
+import { mockOwnProfile } from '../support/profilePage';
 const TEST_USER = {
   id: '00000000-0000-4000-8000-000000000002',
   email: 'e2e-onboarding@example.com',
@@ -36,6 +37,8 @@ const REAL_PROFILE_COLUMNS = new Set([
   'theme',
   'service_cities',
   'license_state',
+  // US-446: the detected zone, in an update of its own.
+  'timezone',
   'onboarding_completed_at',
   'updated_at',
 ]);
@@ -106,6 +109,8 @@ async function setupMocks(page: Page, profilePatches: Request[]) {
     }
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify(stored) });
   });
+
+  await mockOwnProfile(page, () => stored);
 
   await page.route('**/rest/v1/user_roles**', (route) =>
     route.fulfill({ contentType: 'application/json', body: '[]' })
@@ -196,9 +201,10 @@ test.describe('Onboarding E2E', () => {
     await page.getByPlaceholder('Austin, TX').first().fill('Austin, TX');
     await page.getByRole('button', { name: /^Next/ }).click();
 
-    // Steps 3 and 4 are optional; walk through them to the last step.
+    // Step 3 (first listing) is optional. Step 4 previews the profile and is
+    // where it is saved (US-238).
     await page.getByRole('button', { name: /^Next/ }).click();
-    await page.getByRole('button', { name: /^Next/ }).click();
+    await page.getByRole('button', { name: 'Save & publish' }).click();
 
     await page.getByRole('button', { name: /Go to Dashboard/ }).click();
 

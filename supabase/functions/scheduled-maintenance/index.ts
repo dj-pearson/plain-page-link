@@ -3,17 +3,20 @@ import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supa
 import { isServiceRoleRequest } from '../_shared/service-auth.ts';
 import { getCorsHeaders } from '../_shared/cors.ts';
 import { sendEmail } from '../_shared/email.ts';
-import { getAgentContacts } from '../_shared/agent-contact.ts';
 import { successResponse, errorResponse, handleUnexpectedError } from '../_shared/response.ts';
-import { getSiteUrl } from '../_shared/env.ts';
+import { getFunctionsUrl, getSiteUrl } from '../_shared/env.ts';
+import { postalAddress, unsubscribeSecret } from '../_shared/marketing-unsubscribe.ts';
 import { digestSchedule, runDigests, summarizeDigestReport } from './digests.ts';
-import { isMissingColumn, supabaseDigestStore } from './digest-store.ts';
-import {
-  chaseOverdueLeads,
-  summarizeOverdueReport,
-  OVERDUE_NOTIFICATION_TYPE,
-  type OverdueStore,
-} from './overdue.ts';
+import { supabaseDigestStore } from './digest-store.ts';
+import { chaseOverdueLeads, summarizeOverdueReport } from './overdue.ts';
+import { supabaseOverdueStore } from './overdue-store.ts';
+import { nudgeReadiness, sendNudges, summarizeNudgeReport } from './nudges.ts';
+import { supabaseNudgeStore } from './nudge-store.ts';
+import { runDueWorkflowSteps, summarizeWorkflowReport } from './workflows.ts';
+import { supabaseWorkflowStore } from './workflow-store.ts';
+import { clientEmailDeps, sendClientEmail } from '../_shared/client-email.ts';
+import { CLEANUP_FUNCTIONS, parseMaintenanceRequest, type TaskResult } from './request.ts';
+import { dryRunReads, readOnlyFetch, runDryRun } from './dry-run.ts';
 import { processDueDeletions, supabaseDeletionStore } from '../_shared/account-deletion.ts';
 import { createSubscriptionApi } from '../_shared/stripe-subscriptions.ts';
 import { decryptSecret } from '../_shared/encryption.ts';
@@ -46,142 +49,11 @@ import {
  *
  * Service-role only. Every task is independent: one failing must not stop the
  * others, so each is caught and reported in the response rather than thrown.
+ *
+ * US-698: `{"dry_run": true}` (or GET ?dry_run=true) reports what a run would
+ * do and does none of it. It branches off before any client that can write
+ * exists; see dry-run.ts.
  */
-
-/** The overdue-lead chaser's reads and writes, over the service-role client. */
-function overdueStore(supabase: SupabaseClient): OverdueStore {
-  // Until migration 20261107000433 is applied there is no profiles.timezone:
-  // every agent is emailed at once, as before, rather than the task failing.
-  let hasTimezone = true;
-
-  async function readTimeZones(userIds: string[]): Promise<Map<string, string | null>> {
-    const zones = new Map<string, string | null>();
-    if (!hasTimezone || userIds.length === 0) return zones;
-    const { data, error } = await supabase.from('profiles').select('id, timezone').in('id', userIds);
-    if (error && isMissingColumn(error)) {
-      hasTimezone = false;
-      return zones;
-    }
-    if (error) throw new Error(`reading agent time zones: ${error.message}`);
-    for (const row of (data ?? []) as { id: string; timezone: string | null }[]) {
-      zones.set(row.id, row.timezone ?? null);
-    }
-    return zones;
-  }
-
-  return {
-    async listCandidates(from, to, offset, limit) {
-      const { data, error } = await supabase
-        .from('leads')
-        .select('id, user_id, name, created_at, lead_type')
-        .eq('status', 'new')
-        .is('first_responded_at', null)
-        .gte('created_at', from)
-        .lt('created_at', to)
-        .order('created_at', { ascending: true })
-        .order('id', { ascending: true })
-        .range(offset, offset + limit - 1);
-      if (error) throw new Error(`reading overdue leads: ${error.message}`);
-      return data ?? [];
-    },
-    async listChasedLeadIds(userIds, since) {
-      const ids = new Set<string>();
-      const pageSize = 1000;
-      for (let offset = 0; ; offset += pageSize) {
-        const { data, error } = await supabase
-          .from('notifications')
-          .select('id, data')
-          .eq('type', OVERDUE_NOTIFICATION_TYPE)
-          .in('user_id', userIds)
-          .gte('created_at', since)
-          .order('id', { ascending: true })
-          .range(offset, offset + pageSize - 1);
-        if (error) throw new Error(`reading chased leads: ${error.message}`);
-        for (const row of data ?? []) {
-          const leadId = (row.data as { lead_id?: unknown } | null)?.lead_id;
-          if (typeof leadId === 'string') ids.add(leadId);
-        }
-        if ((data ?? []).length < pageSize) break;
-      }
-      return ids;
-    },
-    async getAgents(userIds) {
-      const agents = new Map<
-        string,
-        { email: string | null; preferences: Record<string, unknown> | null; timeZone: string | null }
-      >();
-      // A failed zone read fails the chunk: emailing at 3am because the zone
-      // could not be read is the thing quiet hours exist to prevent.
-      const zones = await readTimeZones(userIds);
-      for (const [id, c] of await getAgentContacts(supabase, userIds)) {
-        agents.set(id, { email: c.email, preferences: c.notificationPreferences, timeZone: zones.get(id) ?? null });
-      }
-      return agents;
-    },
-    async listHeldChases(since) {
-      const held: Awaited<ReturnType<OverdueStore['listHeldChases']>> = [];
-      const pageSize = 1000;
-      for (let offset = 0; ; offset += pageSize) {
-        const { data, error } = await supabase
-          .from('notifications')
-          .select('id, user_id, data')
-          .eq('type', OVERDUE_NOTIFICATION_TYPE)
-          .eq('data->>email_pending', 'true')
-          .gte('created_at', since)
-          .order('id', { ascending: true })
-          .range(offset, offset + pageSize - 1);
-        if (error) throw new Error(`reading held chases: ${error.message}`);
-        for (const row of (data ?? []) as { id: string; user_id: string; data: unknown }[]) {
-          const payload = row.data as Record<string, unknown> | null;
-          if (payload && typeof payload.lead_id === 'string') {
-            held.push({ notificationId: row.id, user_id: row.user_id, lead_id: payload.lead_id, data: payload });
-          }
-        }
-        if ((data ?? []).length < pageSize) break;
-      }
-      return held;
-    },
-    async listStillWaiting(leadIds) {
-      if (leadIds.length === 0) return [];
-      const { data, error } = await supabase
-        .from('leads')
-        .select('id, user_id, name, created_at, lead_type')
-        .in('id', leadIds)
-        .eq('status', 'new')
-        .is('first_responded_at', null);
-      if (error) throw new Error(`reading held leads: ${error.message}`);
-      return data ?? [];
-    },
-    async releaseHeld(held) {
-      const rest = { ...held.data };
-      delete rest.email_pending;
-      // Conditional on email_pending still being set: two overlapping runs
-      // cannot both own the email.
-      const { data, error } = await supabase
-        .from('notifications')
-        .update({ data: rest })
-        .eq('id', held.notificationId)
-        .eq('data->>email_pending', 'true')
-        .select('id');
-      if (error) throw new Error(error.message);
-      return (data ?? []).length > 0;
-    },
-    async claim(notification) {
-      const { error } = await supabase.from('notifications').insert(notification);
-      if (!error) return 'claimed';
-      // idx_notifications_lead_overdue_once: someone already chased this lead.
-      if (error.code === '23505') return 'duplicate';
-      throw new Error(error.message);
-    },
-    sendEmail: (email) => sendEmail(email),
-  };
-}
-
-interface TaskResult {
-  task: string;
-  ok: boolean;
-  detail: string;
-}
 
 async function run(task: string, fn: () => Promise<string>): Promise<TaskResult> {
   try {
@@ -196,13 +68,51 @@ async function run(task: string, fn: () => Promise<string>): Promise<TaskResult>
 serve(async (req) => {
   const corsHeaders = getCorsHeaders(req.headers.get('origin'));
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  if (req.method !== 'POST') {
+  if (req.method !== 'POST' && req.method !== 'GET') {
     return errorResponse('Method not allowed', 'METHOD_NOT_ALLOWED', req, 405);
   }
 
   try {
     if (!isServiceRoleRequest(req)) {
       return errorResponse('Unauthorized', 'UNAUTHORIZED', req, 401);
+    }
+
+    // Anything unclear about what was asked for is refused, not run for real.
+    const asked = parseMaintenanceRequest(req.method, new URL(req.url), await req.text());
+    if ('error' in asked) return errorResponse(asked.error, asked.code, req, asked.status);
+
+    const digestTimes = {
+      hourUtc: Number.parseInt(Deno.env.get('DIGEST_HOUR_UTC') ?? '', 10),
+      localHour: Number.parseInt(Deno.env.get('DIGEST_LOCAL_HOUR') ?? '', 10),
+      catchUpHours: Number.parseInt(Deno.env.get('DIGEST_CATCHUP_HOURS') ?? '', 10),
+      force: asked.forceDigest,
+    };
+    const hashSecret = Deno.env.get('PII_ENCRYPTION_KEY') ?? Deno.env.get('ENCRYPTION_KEY');
+
+    const nudgeSecret = unsubscribeSecret();
+    const nudgeAddress = postalAddress();
+    const nudges = nudgeReadiness({
+      enabled: Deno.env.get('ACTIVATION_NUDGES_ENABLED'),
+      address: nudgeAddress,
+      secret: nudgeSecret,
+      resendKey: Deno.env.get('RESEND_API_KEY'),
+    });
+
+    if (asked.dryRun) {
+      const readOnly = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: { fetch: readOnlyFetch() },
+      });
+      const report = await runDryRun(dryRunReads(readOnly), {
+        now: new Date(),
+        siteUrl: getSiteUrl(),
+        digestTimes,
+        stripeConfigured: !!Deno.env.get('STRIPE_SECRET_KEY'),
+        hashKeyConfigured: !!hashSecret,
+        nudges,
+        clientEmailConfigured: !!hashSecret && !!Deno.env.get('RESEND_API_KEY'),
+      });
+      return successResponse(report, req, report.failed ? 207 : 200);
     }
 
     const supabase = createClient(
@@ -218,7 +128,7 @@ serve(async (req) => {
     // ---------------------------------------------------------------------
     results.push(
       await run('overdue_leads', async () => {
-        const report = await chaseOverdueLeads(overdueStore(supabase), {
+        const report = await chaseOverdueLeads(supabaseOverdueStore(supabase), {
           now: new Date(),
           siteUrl: getSiteUrl(),
         });
@@ -294,7 +204,6 @@ serve(async (req) => {
     // ---------------------------------------------------------------------
     results.push(
       await run('contact_lookup_hashes', async () => {
-        const hashSecret = Deno.env.get('PII_ENCRYPTION_KEY') ?? Deno.env.get('ENCRYPTION_KEY');
         if (!hashSecret) return 'skipped: PII_ENCRYPTION_KEY is not set';
         const report = await hashContactBacklog({
           hashSecret,
@@ -325,13 +234,7 @@ serve(async (req) => {
     //    cleanup_rate_limits in particular was also pointed at the wrong table
     //    until US-098, so rate_limit_entries only ever grew.
     // ---------------------------------------------------------------------
-    for (const fn of [
-      'cleanup_rate_limits',
-      'cleanup_expired_mfa_codes',
-      'cleanup_expired_sso_sessions',
-      'cleanup_query_metrics',
-      'cleanup_security_tables',
-    ]) {
+    for (const fn of CLEANUP_FUNCTIONS) {
       results.push(
         await run(fn, async () => {
           const { error } = await supabase.rpc(fn);
@@ -352,18 +255,11 @@ serve(async (req) => {
     //    the profiles. US-518: an agent may choose that hour (5 to 10) in
     //    notification_preferences.digest_hour.
     // ---------------------------------------------------------------------
-    const body = (await req.json().catch(() => ({}))) as { force_digest?: boolean };
     results.push(
       await run('digests', async () => {
         const now = new Date();
-        const force = body.force_digest === true;
-        const catchUpHours = Number.parseInt(Deno.env.get('DIGEST_CATCHUP_HOURS') ?? '', 10);
-        const localHour = Number.parseInt(Deno.env.get('DIGEST_LOCAL_HOUR') ?? '', 10);
-        const schedule = digestSchedule(now, {
-          hour: Number.parseInt(Deno.env.get('DIGEST_HOUR_UTC') ?? '', 10),
-          catchUpHours,
-          force,
-        });
+        const { hourUtc, localHour, catchUpHours, force } = digestTimes;
+        const schedule = digestSchedule(now, { hour: hourUtc, catchUpHours, force });
         // Editions an earlier clean pass completed today are skipped without
         // reading their agents' leads (digest_runs, US-354); a forced run
         // always does a full pass.
@@ -372,11 +268,59 @@ serve(async (req) => {
           scheduleFor: (timeZone, hour) =>
             digestSchedule(now, { hour: hour ?? localHour, catchUpHours, force, timeZone }),
           siteUrl: getSiteUrl(),
-          useRunMarker: body.force_digest !== true,
+          useRunMarker: !force,
         });
         const summary = summarizeDigestReport(report);
         // Agents still owed today's edition are retried by the next run in
         // the window, but the task is reported failed so the 207 says so.
+        if (report.errors.length > 0) {
+          throw new Error(`${summary}: ${report.errors.slice(0, 10).join('; ').slice(0, 500)}`);
+        }
+        return summary;
+      })
+    );
+
+    // ---------------------------------------------------------------------
+    // 5. Setup emails (US-702): at most two to an agent who signed up in the
+    //    last 14 days and stopped, naming their next step. Off unless
+    //    ACTIVATION_NUDGES_ENABLED is 'true'. See nudges.ts.
+    // ---------------------------------------------------------------------
+    results.push(
+      await run('activation_nudges', async () => {
+        if (!nudges.ready) {
+          if (nudges.switchedOff) return `skipped: ${nudges.reason}`;
+          throw new Error(`switched on, but nothing can be sent: ${nudges.reason}`);
+        }
+        const store = supabaseNudgeStore(supabase, {
+          siteUrl: getSiteUrl(),
+          functionsUrl: getFunctionsUrl(),
+          secret: nudgeSecret!,
+          address: nudgeAddress!,
+        });
+        const report = await sendNudges(store, { now: new Date() });
+        const summary = summarizeNudgeReport(report);
+        if (report.errors.length > 0) {
+          throw new Error(`${summary}: ${report.errors.slice(0, 10).join('; ').slice(0, 500)}`);
+        }
+        return summary;
+      })
+    );
+
+    // ---------------------------------------------------------------------
+    // 6. Follow-up workflows (US-705): the steps that have come due. Without
+    //    the two keys no email could go, and each step would use up its tries
+    //    finding that out, so nothing is claimed. See workflows.ts.
+    // ---------------------------------------------------------------------
+    results.push(
+      await run('workflow_steps', async () => {
+        const missing = [!hashSecret && 'PII_ENCRYPTION_KEY', !Deno.env.get('RESEND_API_KEY') && 'RESEND_API_KEY'].filter(Boolean);
+        if (missing.length > 0) throw new Error(`no step was run: ${missing.join(' and ')} not set`);
+        const deps = clientEmailDeps(supabase, 'scheduled-maintenance');
+        const report = await runDueWorkflowSteps(
+          supabaseWorkflowStore(supabase, (input) => sendClientEmail(deps, input)),
+          { now: () => new Date(), sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) }
+        );
+        const summary = summarizeWorkflowReport(report);
         if (report.errors.length > 0) {
           throw new Error(`${summary}: ${report.errors.slice(0, 10).join('; ').slice(0, 500)}`);
         }

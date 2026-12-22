@@ -1,9 +1,10 @@
-import { useState } from "react";
-import { ExternalLink, Copy, Check, Share2 } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { useToast } from "@/hooks/use-toast";
-import { logger } from "@/lib/logger";
+import { useState } from 'react';
+import { ExternalLink, Copy, Check, Share2 } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
+import { logger } from '@/lib/logger';
+import { recordFirstLinkCopied } from '@/lib/activation';
 
 interface ProfileURLCardProps {
   username: string;
@@ -17,17 +18,18 @@ export function ProfileURLCard({ username }: ProfileURLCardProps) {
   const copyToClipboard = async () => {
     try {
       await navigator.clipboard.writeText(profileURL);
+      recordFirstLinkCopied();
       setCopied(true);
       toast({
-        title: "Copied!",
-        description: "Profile URL copied to clipboard",
+        title: 'Copied!',
+        description: 'Profile URL copied to clipboard',
       });
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
       toast({
-        title: "Failed to copy",
-        description: "Please copy the URL manually",
-        variant: "destructive",
+        title: 'Failed to copy',
+        description: 'Please copy the URL manually',
+        variant: 'destructive',
       });
     }
   };
@@ -36,13 +38,14 @@ export function ProfileURLCard({ username }: ProfileURLCardProps) {
     if (navigator.share) {
       try {
         await navigator.share({
-          title: "My Real Estate Profile",
-          text: "Check out my professional real estate profile",
+          title: 'My Real Estate Profile',
+          text: 'Check out my professional real estate profile',
           url: profileURL,
         });
+        recordFirstLinkCopied();
       } catch (err) {
         // User cancelled share or error occurred
-        logger.debug("Share cancelled or failed");
+        logger.debug('Share cancelled or failed');
       }
     } else {
       // Fallback to copy
@@ -63,17 +66,11 @@ export function ProfileURLCard({ username }: ProfileURLCardProps) {
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex items-center gap-2 p-3 bg-white rounded-lg border border-gray-200">
-          <code className="flex-1 text-sm text-blue-600 font-mono truncate">
-            {profileURL}
-          </code>
+          <code className="flex-1 text-sm text-blue-600 font-mono truncate">{profileURL}</code>
         </div>
 
         <div className="flex gap-2">
-          <Button
-            onClick={copyToClipboard}
-            variant="outline"
-            className="flex-1"
-          >
+          <Button onClick={copyToClipboard} variant="outline" className="flex-1">
             {copied ? (
               <>
                 <Check className="h-4 w-4 mr-2" />
@@ -87,24 +84,13 @@ export function ProfileURLCard({ username }: ProfileURLCardProps) {
             )}
           </Button>
 
-          <Button
-            onClick={shareProfile}
-            variant="outline"
-            className="flex-1"
-          >
+          <Button onClick={shareProfile} variant="outline" className="flex-1">
             <Share2 className="h-4 w-4 mr-2" />
             Share
           </Button>
 
-          <Button
-            asChild
-            variant="default"
-          >
-            <a
-              href={`/${username}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+          <Button asChild variant="default">
+            <a href={`/${username}`} target="_blank" rel="noopener noreferrer">
               <ExternalLink className="h-4 w-4 mr-2" />
               View
             </a>
@@ -112,7 +98,9 @@ export function ProfileURLCard({ username }: ProfileURLCardProps) {
         </div>
 
         <div className="text-xs text-muted-foreground">
-          <p className="mb-2">💡 <strong>Pro tip:</strong> Share this link on:</p>
+          <p className="mb-2">
+            💡 <strong>Pro tip:</strong> Share this link on:
+          </p>
           <ul className="list-disc list-inside ml-2 space-y-1">
             <li>Your email signature</li>
             <li>Business cards and flyers</li>

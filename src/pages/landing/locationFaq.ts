@@ -38,7 +38,7 @@ function firstPaidPlan() {
   return paid[0];
 }
 
-function firstPlanWith(feature: 'customDomain' | 'customThemes') {
+function firstPlanWith(feature: 'removeBranding' | 'customThemes') {
   const plan = [...PRICING_PLANS]
     .sort((a, b) => a.price_monthly - b.price_monthly)
     .find((p) => p.features[feature] === true);
@@ -49,7 +49,7 @@ function firstPlanWith(feature: 'customDomain' | 'customThemes') {
 export function buildLocationFaqs(city: string): LocationFaq[] {
   const free = planNamed('free');
   const paid = firstPaidPlan();
-  const domainPlan = firstPlanWith('customDomain');
+  const brandingPlan = firstPlanWith('removeBranding');
   const themePlan = firstPlanWith('customThemes');
 
   return [
@@ -67,7 +67,7 @@ export function buildLocationFaqs(city: string): LocationFaq[] {
     },
     {
       question: `How much does AgentBio cost for ${city} agents?`,
-      answer: `AgentBio has a free plan with ${free.limits.listings} active listings, lead capture forms and analytics. Paid plans start at $${paid.price_monthly}/month and add more listings and a longer analytics history, and the ${domainPlan.name} plan adds a custom domain. That leaves room to grow for ${city} real estate businesses.`,
+      answer: `AgentBio has a free plan with ${free.limits.listings} active listings, lead capture forms and analytics. Paid plans start at $${paid.price_monthly}/month and add more listings and a longer analytics history, and the ${brandingPlan.name} plan removes the AgentBio branding. That leaves room to grow for ${city} real estate businesses.`,
     },
     {
       question: `Can I customize my AgentBio page for ${city} branding?`,

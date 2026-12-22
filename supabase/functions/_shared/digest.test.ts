@@ -37,6 +37,15 @@ describe('buildDigest (US-230)', () => {
     expect(mail.body).toContain('https://agentbio.test/dashboard/settings');
   });
 
+  it('links a task on a deal to the dashboard, which has no lead to open (US-707)', () => {
+    const mail = buildDigest({
+      ...base,
+      dueTasks: [{ lead_id: null, title: 'Ask for a review: 1 Oak', task_due_date: '2026-10-01T15:00:00Z' }],
+    })!;
+    expect(mail.body).toContain('Ask for a review: 1 Oak: https://agentbio.test/dashboard\n');
+    expect(mail.body).not.toContain('lead=null');
+  });
+
   it('the Monday edition leads with the week', () => {
     const mail = buildDigest({ ...base, weekly: { views: 120, leads: 4, linkClicks: 30 } })!;
     expect(mail.subject).toMatch(/your week/i);

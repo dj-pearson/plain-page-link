@@ -27,6 +27,8 @@ interface BlockRendererProps {
   isSelected?: boolean;
   onSelect?: () => void;
   userId?: string;
+  /** Named in a contact form's marketing email box (US-703). */
+  agentName?: string | null;
   /** Where a listing card opens on the public page; absent in the editor. */
   listingHref?: ListingsBlockHref;
 }
@@ -69,6 +71,7 @@ export function BlockRenderer({
   isSelected = false,
   onSelect,
   userId,
+  agentName,
   listingHref,
 }: BlockRendererProps) {
   const renderBlock = () => {
@@ -90,7 +93,14 @@ export function BlockRenderer({
       case 'link':
         return <LinkBlock config={config} isEditing={isEditing} />;
       case 'contact':
-        return <ContactBlock config={config} isEditing={isEditing} userId={userId} />;
+        return (
+          <ContactBlock
+            config={config}
+            isEditing={isEditing}
+            userId={userId}
+            agentName={agentName}
+          />
+        );
       case 'social':
         return <SocialBlock config={config} isEditing={isEditing} />;
       case 'video':

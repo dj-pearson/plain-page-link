@@ -111,7 +111,7 @@ serve(async (req: Request) => {
       );
       return new Response(
         JSON.stringify(
-          outcome.ok
+          outcome.ok === true
             ? {
                 success: true,
                 expiresAt: outcome.expiresAt,
@@ -121,7 +121,7 @@ serve(async (req: Request) => {
         ),
         {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          status: outcome.ok ? 200 : outcome.status,
+          status: outcome.ok === true ? 200 : outcome.status,
         }
       );
     }
@@ -245,7 +245,7 @@ serve(async (req: Request) => {
       // Larger than the buffer: streamed, one page held at a time. A section
       // that fails from here on aborts the body before the closing brace.
       const body = exportDownloadStream(start.head, start.rest, async (outcome) => {
-        if (outcome.ok) {
+        if (outcome.ok === true) {
           await auditSuccess(outcome.summary);
         } else if ('cancelled' in outcome) {
           // The client stopped reading (tab closed, the dashboard's timeout, a

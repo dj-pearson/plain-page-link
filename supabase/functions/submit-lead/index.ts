@@ -16,8 +16,16 @@ import {
 import { getCorsHeaders } from '../_shared/cors.ts'
 import { mergeRepeatEnquiry } from '../_shared/lead-repeat.ts'
 import { resolveOwnedListing, type OwnedListing } from '../_shared/lead-listing.ts'
-import { checkRateLimitDb, RATE_LIMITS } from '../_shared/rate-limiter.ts'
+import { RATE_LIMITS } from '../_shared/rate-limiter.ts'
+import {
+  checkLeadLock,
+  checkLeadRateLimit,
+  databaseError,
+  findEarlierLead,
+  insertLead,
+} from '../_shared/lead-storage.ts'
 import { validateLeadData, sanitizeString, getClientIP, isValidWebhookUrl, leadVisitorId } from '../_shared/validation.ts'
+import { readFormConsent } from '../_shared/email-consent.ts'
 import { safeFetch } from '../_shared/ssrf-guard.ts'
 import { getAgentContact } from '../_shared/agent-contact.ts'
 import { successResponse, validationError, rateLimitResponse, handleUnexpectedError } from '../_shared/response.ts'
@@ -76,6 +84,12 @@ function sanitizeFormData(raw: unknown): Record<string, unknown> | undefined {
   return Object.keys(out).length > 0 ? out : undefined
 }
 
+/** Something was worked round so the enquiry still goes through; say so (US-694). */
+function reportDegraded(error: Error): void {
+  console.error(`[submit-lead] ${error.message}`)
+  void reportError(error, { functionName: 'submit-lead' })
+}
+
 /**
  * A single-use token for step two of the form (US-228), valid for
  * ENRICH_TOKEN_TTL_MINUTES. Only its hash is stored. Best effort: a lead
@@ -92,11 +106,52 @@ async function issueEnrichToken(leadId: string): Promise<string | null> {
         update_token_expires_at: new Date(Date.now() + ENRICH_TOKEN_TTL_MINUTES * 60_000).toISOString(),
       })
       .eq('id', leadId)
-    if (error) throw error
+    if (error) throw databaseError(`could not issue a step-two token for ${leadId}`, error)
     return token
   } catch (e) {
-    console.error(`[submit-lead] could not issue a step-two token for ${leadId}:`, e)
+    reportDegraded(e instanceof Error ? e : new Error(String(e)))
     return null
+  }
+}
+
+/**
+ * The visitor ticked "may email me" (US-703): keep what they agreed to, against
+ * the keyed hash of their address. Best effort, and never the visitor's
+ * problem: the enquiry is stored either way, and consent that could not be
+ * kept means only that no marketing email goes to them.
+ */
+async function recordFormConsent(
+  raw: unknown,
+  lead: { id: string; userId: string; emailHash: string | null | undefined }
+): Promise<void> {
+  if (!raw || !lead.emailHash) return
+  try {
+    const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+    const { data: agent, error: agentError } = await supabase
+      .from('profiles')
+      .select('full_name, username')
+      .eq('id', lead.userId)
+      .maybeSingle()
+    if (agentError) throw databaseError('reading the agent named in a consent', agentError)
+    const consent = readFormConsent(raw, [agent?.full_name, agent?.username])
+    if (!consent) return
+    if (consent === 'invalid') {
+      console.warn(`[submit-lead] consent on lead ${lead.id} was not the wording shown; not recorded`)
+      return
+    }
+    const { error } = await supabase.from('client_email_consents').insert({
+      user_id: lead.userId,
+      email_hash: lead.emailHash,
+      source: 'form',
+      origin: consent.form,
+      wording_version: consent.version,
+      wording: consent.wording,
+      agreed_at: new Date().toISOString(),
+      lead_id: lead.id,
+    })
+    if (error) throw new Error(`could not record email consent on lead ${lead.id} (${error.code || 'no code'})`)
+  } catch (e) {
+    reportDegraded(e instanceof Error ? e : new Error(String(e)))
   }
 }
 
@@ -133,13 +188,17 @@ serve(async (req) => {
         ? rawData.open_house_id.slice(0, 36)
         : null;
     const rateLimit = kioskOpenHouseId
-      ? await checkRateLimitDb(
+      ? await checkLeadRateLimit(
           supabase,
           `${rateIdentifier}:open-house:${kioskOpenHouseId}`,
           'submit-lead-open-house',
           { ...RATE_LIMITS.submission, maxRequests: 20 }
         )
-      : await checkRateLimitDb(supabase, rateIdentifier, 'submit-lead', RATE_LIMITS.submission);
+      : await checkLeadRateLimit(supabase, rateIdentifier, 'submit-lead', RATE_LIMITS.submission);
+
+    if (rateLimit.functionMissing) {
+      reportDegraded(new Error('check_rate_limit does not exist; limiting enquiries in this process only'))
+    }
 
     if (!rateLimit.allowed) {
       console.warn(`Rate limit exceeded for identifier: ${rateIdentifier}`);
@@ -281,18 +340,25 @@ serve(async (req) => {
     // an enquiry that gives an email folds by email only.
     const hashSecret = Deno.env.get('PII_ENCRYPTION_KEY') ?? Deno.env.get('ENCRYPTION_KEY')
     const lookup = await leadLookupHashes({ email: leadData.email, phone: leadData.phone }, hashSecret)
-    if (lookup.fold) {
-      const { data: earlier, error: earlierError } = await supabase
-        .from('leads')
-        .select('id, form_data, message, listing_id')
-        .eq('user_id', leadData.user_id)
-        .eq('lead_type', leadData.lead_type)
-        .eq(lookup.fold.column, lookup.fold.value)
-        .gte('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
-      if (earlierError) throw earlierError
+    const fold = lookup.fold
+    if (fold) {
+      // US-694: a database without the lookup column has nothing to match on,
+      // so the enquiry is stored as a new lead rather than lost.
+      const { earlier, missing } = await findEarlierLead(fold.column, () =>
+        supabase
+          .from('leads')
+          .select('id, form_data, message, listing_id')
+          .eq('user_id', leadData.user_id)
+          .eq('lead_type', leadData.lead_type)
+          .eq(fold.column, fold.value)
+          .gte('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      )
+      if (missing) {
+        reportDegraded(new Error(`leads has no ${missing}; stored without looking for an earlier enquiry`))
+      }
       if (earlier) {
         // Only one of this agent's own listings may be attached to (or named
         // on) their lead; ownedListing was resolved above (US-555).
@@ -318,7 +384,7 @@ serve(async (req) => {
           .from('leads')
           .update({ ...merge.update, updated_at: new Date().toISOString() })
           .eq('id', earlier.id)
-        if (mergeError) throw mergeError
+        if (mergeError) throw databaseError('adding to the earlier enquiry', mergeError)
 
         if (merge.activity) {
           // Best effort: the enquiry is already stored on the lead.
@@ -331,27 +397,41 @@ serve(async (req) => {
             console.error(`[submit-lead] could not log the repeat enquiry on ${earlier.id}: ${activityError.message}`)
           }
         }
+        await recordFormConsent(rawData.email_consent, {
+          id: earlier.id,
+          userId: leadData.user_id,
+          emailHash: lookup.email_hash,
+        })
         return successResponse({ lead_id: earlier.id, update_token: await issueEnrichToken(earlier.id) }, req)
       }
     }
 
-    // Insert lead into database
-    const { data: lead, error: insertError } = await supabase
+    // Insert lead into database. US-694: a column on OPTIONAL_LEAD_COLUMNS that
+    // this database does not have is left off; any other error is thrown.
+    const insertRow = (row: Record<string, unknown>) => supabase
       .from('leads')
-      .insert({
+      .insert(row)
+      .select('id, created_at')
+      .single()
+    const { lead, dropped } = await insertLead<{ id: string; created_at: string }>(
+      {
         ...storedLead,
         encrypted_email: encryptedEmail,
         encrypted_phone: encryptedPhone,
         email_hash: lookup.email_hash,
         phone_hash: lookup.phone_hash,
-      })
-      .select()
-      .single()
-
-    if (insertError) {
-      console.error('Error inserting lead:', insertError)
-      throw insertError
+      },
+      insertRow
+    )
+    if (dropped.length > 0) {
+      reportDegraded(new Error(`leads has no ${dropped.join(', ')}; lead ${lead.id} stored without it`))
     }
+
+    await recordFormConsent(rawData.email_consent, {
+      id: lead.id,
+      userId: leadData.user_id,
+      emailHash: lookup.email_hash,
+    })
 
     // Get agent contact details for the personalised email and the Zapier
     // webhook. The account address lives in auth.users, not on the profile —
@@ -372,14 +452,13 @@ serve(async (req) => {
     // A lead past the agent's monthly allowance is stored but its contact
     // details are not handed on (20260923000003). Zapier would otherwise be a
     // way round the lock — it receives the plaintext.
-    const { data: lockedIds } = await supabase.rpc('locked_lead_ids', {
-      _user_id: leadData.user_id,
-      _lead_ids: [lead.id],
-    })
-    const leadLocked = Array.isArray(lockedIds) && lockedIds.includes(lead.id)
+    // US-694: nor are they when the check fails, which used to read as "not
+    // locked".
+    const lock = await checkLeadLock(supabase, leadData.user_id, lead.id)
+    if (lock.state === 'unknown') reportDegraded(lock.error)
 
     // Send lead to Zapier webhook if configured
-    if (zapierWebhookUrl && !leadLocked) {
+    if (zapierWebhookUrl && lock.state === 'unlocked') {
       try {
         const zapierPayload = {
           lead_id: lead.id,
@@ -438,7 +517,7 @@ serve(async (req) => {
     // US-220: however many leads arrive, one agent's form sends at most this
     // many auto-replies a day — the cap on how much mail a flood through this
     // endpoint can put in strangers' inboxes. The leads themselves are kept.
-    const autoReplyBudget = await checkRateLimitDb(
+    const autoReplyBudget = await checkLeadRateLimit(
       supabase,
       `autoreply:${leadData.user_id}`,
       'submit-lead-autoreply',

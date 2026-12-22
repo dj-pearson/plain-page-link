@@ -56,6 +56,19 @@ describe('Unsubscribe page', () => {
     expect(await screen.findByText(/unsubscribed/i)).toBeInTheDocument();
   });
 
+  it('tells an agent what stops and what does not (US-702)', async () => {
+    callMock.mockResolvedValue({ success: true });
+    renderAt(`?l=activation&c=${CAPTURE}&t=${TOKEN}`);
+    expect(
+      screen.getByText(/Emails about your leads and your account continue/)
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Unsubscribe' }));
+    expect(callMock).toHaveBeenCalledWith('email-unsubscribe', {
+      body: { list: 'activation', captureId: CAPTURE, token: TOKEN },
+      auth: false,
+    });
+  });
+
   it('says the link is not valid when parameters are missing, without calling anything', () => {
     renderAt('');
     expect(screen.getByText('This unsubscribe link is not valid')).toBeInTheDocument();
@@ -86,5 +99,30 @@ describe('Unsubscribe page', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(callMock).toHaveBeenCalledTimes(2));
     expect(await screen.findByText(/unsubscribed/i)).toBeInTheDocument();
+  });
+
+  it('names the agent, opts nobody out on load, and posts once on the click (US-703)', async () => {
+    callMock
+      .mockResolvedValueOnce({ agentName: 'Alex Agent' })
+      .mockResolvedValueOnce({ success: true });
+    renderAt(`?l=client&c=${CAPTURE}&t=${TOKEN}`);
+
+    expect(await screen.findByText("Unsubscribe from Alex Agent's emails")).toBeInTheDocument();
+    expect(callMock).toHaveBeenCalledTimes(1);
+    expect(callMock.mock.calls[0][1].body).toMatchObject({ action: 'preview' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Unsubscribe' }));
+    expect(callMock).toHaveBeenLastCalledWith('email-unsubscribe', {
+      body: { list: 'client', captureId: CAPTURE, token: TOKEN },
+      auth: false,
+    });
+    expect(await screen.findByText(/no more marketing email from Alex Agent/)).toBeInTheDocument();
+  });
+
+  it('still unsubscribes when the agent cannot be named', async () => {
+    callMock.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ success: true });
+    renderAt(`?l=client&c=${CAPTURE}&t=${TOKEN}`);
+    await userEvent.click(screen.getByRole('button', { name: 'Unsubscribe' }));
+    expect(await screen.findByText(/no more marketing email from this agent/)).toBeInTheDocument();
   });
 });

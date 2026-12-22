@@ -10,10 +10,14 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# US-697: pinned, not ubuntu-latest. When GitHub moved ubuntu-latest to 26.04,
+# `playwright install` refused the image ("does not support chromium on
+# ubuntu26.04-x64") and every browser job failed before running a test. Move
+# this only together with a Playwright version that supports the new image.
 jobs:
   typecheck:
     name: Type Check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -51,7 +55,7 @@ jobs:
   test:
     name: Test
     needs: typecheck
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -83,7 +87,7 @@ jobs:
 
   build:
     name: Build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -138,6 +142,13 @@ jobs:
         # allowed, and fails on a repeated URL.
         run: npm run route-weight
 
+      - name: Ask Cloudflare's asset server what each URL answers
+        # US-692. Every agent's page, /dashboard, /robots.txt and /pricing
+        # redirected to the homepage in production while the tests that read
+        # public/_redirects passed. This runs `wrangler pages dev` over the
+        # dist/ built above, with a local stand-in for the database.
+        run: npm run verify:routing
+
       - name: Verify prerendered pages
         # 44 URLs shipped for a year sharing one <title> because nothing
         # compared them. This is what compares them (US-150), and it has grown:
@@ -152,7 +163,7 @@ jobs:
   bundle-size:
     name: Bundle Size
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -221,7 +232,7 @@ jobs:
 
   lint:
     name: Lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -247,7 +258,7 @@ jobs:
 
   security:
     name: Security Audit
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -274,7 +285,7 @@ jobs:
 
   e2e:
     name: End-to-End (Playwright)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # US-205: tests/e2e has six specs and 22 tests covering auth, onboarding,
     # public profile visibility, listing deep links, analytics and the page
     # builder — and no workflow had ever run them. They are hermetic (every
@@ -315,7 +326,7 @@ jobs:
 
   security-tests:
     name: Security (Playwright)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # US-205: tests/security has 113 tests across auth, XSS, security headers
     # and edge-function authorization, and had never been run by CI either.
     # Slower than the other browser suites — a few minutes, single-worker by
@@ -360,7 +371,7 @@ jobs:
 
   accessibility:
     name: Accessibility (axe-core)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # US-205: this was continue-on-error, "warn-only initially". It has been
     # passing 6/6 against an explicit baseline in tests/a11y, and a job that
     # cannot fail is a job nobody reads. Blocking now; the baseline is what

@@ -9,7 +9,6 @@
  *
  *   - src/lib/security/ownership.ts   generic IDOR-prevention helpers
  *   - src/lib/security/secureQuery.ts generic owner-scoped query builder
- *   - src/stores/useWorkflowBuilderStore.ts  user-configured workflow steps
  *
  * `supabase.from(someString)` does not type-check against a precise schema, so
  * before US-056 these produced ~43 of the repo's tsc errors.
@@ -20,9 +19,7 @@
  *     principle, but `from()` over a 134-member union makes the compiler expand
  *     every overload against every member — ownership.ts was already emitting
  *     TS2589 "type instantiation is excessively deep" at one such site before
- *     any narrowing. It also does not help useWorkflowBuilderStore, whose table
- *     names come from user-authored workflow config at run time and are
- *     genuinely not known to the type system.
+ *     any narrowing.
  *
  *  2. One narrow, documented, *shared* hatch. That is this file.
  *

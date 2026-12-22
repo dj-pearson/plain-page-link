@@ -3,6 +3,9 @@
 /dist
 /coverage
 
+# wrangler pages dev (scripts/verify-routing.mjs)
+/.wrangler
+
 # Environment
 .env
 .env.local

@@ -17,6 +17,7 @@
  */
 
 import { test, expect, type Page, type Request } from '@playwright/test';
+import { mockPublicProfilePage } from '../support/profilePage';
 
 const AGENT = {
   id: '00000000-0000-4000-8000-000000000005',
@@ -68,62 +69,59 @@ async function setupMocks(page: Page, recorded: Recorded, customPageSlug: string
     return route.fulfill({ contentType: 'application/json', body: '[]' });
   });
 
+  const profile = {
+    id: AGENT.id,
+    username: AGENT.username,
+    full_name: AGENT.fullName,
+    is_published: true,
+    theme: 'modern',
+    phone: '5550142000',
+    email_display: 'tracking@example.test',
+    sms_enabled: true,
+  };
   await page.route('**/rest/v1/profiles**', (route) =>
-    route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({
-        id: AGENT.id,
-        username: AGENT.username,
-        full_name: AGENT.fullName,
-        is_published: true,
-        theme: 'modern',
-        phone: '5550142000',
-        email_display: 'tracking@example.test',
-        sms_enabled: true,
-      }),
-    })
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify(profile) })
   );
 
+  const customPage = customPageSlug
+    ? {
+        id: '00000000-0000-4000-8000-0000000000c1',
+        user_id: AGENT.id,
+        slug: customPageSlug,
+        title: 'My Custom Page',
+        description: 'Built with the page builder',
+        blocks: [],
+        // A full theme: PublicPage reads theme.colors.primary directly, so
+        // an empty object crashes it into the error boundary.
+        theme: {
+          name: 'Default',
+          preset: 'modern',
+          colors: {
+            primary: '#2563eb',
+            secondary: '#10b981',
+            background: '#ffffff',
+            text: '#1f2937',
+            accent: '#f59e0b',
+          },
+          fonts: { heading: 'Inter', body: 'Inter' },
+          borderRadius: 'medium',
+          spacing: 'normal',
+        },
+        seo: {},
+        published: true,
+        is_active: true,
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      }
+    : null;
   await page.route('**/rest/v1/custom_pages**', (route) =>
-    route.fulfill({
-      contentType: 'application/json',
-      body: customPageSlug
-        ? JSON.stringify({
-            id: '00000000-0000-4000-8000-0000000000c1',
-            user_id: AGENT.id,
-            slug: customPageSlug,
-            title: 'My Custom Page',
-            description: 'Built with the page builder',
-            blocks: [],
-            // A full theme: PublicPage reads theme.colors.primary directly, so
-            // an empty object crashes it into the error boundary.
-            theme: {
-              name: 'Default',
-              preset: 'modern',
-              colors: {
-                primary: '#2563eb',
-                secondary: '#10b981',
-                background: '#ffffff',
-                text: '#1f2937',
-                accent: '#f59e0b',
-              },
-              fonts: { heading: 'Inter', body: 'Inter' },
-              borderRadius: 'medium',
-              spacing: 'normal',
-            },
-            seo: {},
-            published: true,
-            is_active: true,
-            created_at: '2026-01-01T00:00:00Z',
-            updated_at: '2026-01-01T00:00:00Z',
-          })
-        : 'null',
-    })
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify(customPage) })
   );
 
   await page.route('**/rest/v1/user_settings**', (route) =>
     route.fulfill({ contentType: 'application/json', body: 'null' })
   );
+  await mockPublicProfilePage(page, { profile, customPage });
   await page.route('**/functions/v1/**', (route) =>
     route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true }) })
   );

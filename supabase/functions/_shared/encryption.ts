@@ -79,8 +79,25 @@ export async function encryptSecret(plaintext: string | null | undefined): Promi
   if (plaintext === null || plaintext === undefined || plaintext === '') return plaintext;
 
   const salt = crypto.getRandomValues(new Uint8Array(SALT_LENGTH));
-  const iv = crypto.getRandomValues(new Uint8Array(IV_LENGTH));
+  return sealWith(await deriveKey(getMasterKey(), salt), salt, plaintext);
+}
+
+/**
+ * Encrypts many values with one key derivation (US-700): encryptSecret spends
+ * 100k PBKDF2 iterations per value, which is most of the time a 1,000-row
+ * import takes. The values share a random salt, and so a key; each has its own
+ * random IV, which is what AES-GCM needs. The envelope is the same, so
+ * decryptSecret opens them like any other. Empty values come back as null.
+ */
+export async function encryptSecretBatch(values: (string | null)[]): Promise<(string | null)[]> {
+  if (!values.some(Boolean)) return values.map(() => null);
+  const salt = crypto.getRandomValues(new Uint8Array(SALT_LENGTH));
   const key = await deriveKey(getMasterKey(), salt);
+  return await Promise.all(values.map((v) => (v ? sealWith(key, salt, v) : null)));
+}
+
+async function sealWith(key: CryptoKey, salt: Uint8Array, plaintext: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(IV_LENGTH));
 
   const encrypted = new Uint8Array(
     await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(plaintext))
@@ -105,7 +122,30 @@ export async function encryptSecret(plaintext: string | null | undefined): Promi
  * Decrypts a value produced by encryptSecret. Legacy plaintext (no prefix)
  * is returned unchanged so reads work transparently during migration.
  */
-export async function decryptSecret(value: string | null | undefined): Promise<string | null | undefined> {
+export function decryptSecret(value: string | null | undefined): Promise<string | null | undefined> {
+  return openWith(value, (salt) => deriveKey(getMasterKey(), salt));
+}
+
+/**
+ * decryptSecret for many values in one request: the key for a salt is derived
+ * once, so clients imported together (encryptSecretBatch) open at the cost of
+ * one. Make one per request; it holds keys in memory for as long as it lives.
+ */
+export function secretOpener(): typeof decryptSecret {
+  const keys = new Map<string, Promise<CryptoKey>>();
+  return (value) =>
+    openWith(value, (salt) => {
+      const id = bytesToBase64(salt);
+      const key = keys.get(id) ?? deriveKey(getMasterKey(), salt);
+      keys.set(id, key);
+      return key;
+    });
+}
+
+async function openWith(
+  value: string | null | undefined,
+  keyFor: (salt: Uint8Array) => Promise<CryptoKey>
+): Promise<string | null | undefined> {
   if (value === null || value === undefined || value === '') return value;
   if (!value.startsWith(PREFIX)) return value; // legacy plaintext
 
@@ -115,7 +155,7 @@ export async function decryptSecret(value: string | null | undefined): Promise<s
   const combinedIV = base64ToBytes(envelope.iv);
   const salt = combinedIV.slice(0, SALT_LENGTH);
   const iv = combinedIV.slice(SALT_LENGTH);
-  const key = await deriveKey(getMasterKey(), salt);
+  const key = await keyFor(salt);
 
   const ciphertext = base64ToBytes(envelope.ciphertext);
   const tag = base64ToBytes(envelope.tag);

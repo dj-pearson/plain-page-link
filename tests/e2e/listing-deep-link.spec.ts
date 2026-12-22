@@ -13,6 +13,7 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
+import { mockPublicProfilePage } from '../support/profilePage';
 
 const AGENT = {
   id: '00000000-0000-4000-8000-000000000004',
@@ -71,28 +72,25 @@ async function setupMocks(page: Page) {
   await page.route('**/rest/v1/**', (route) =>
     route.fulfill({ contentType: 'application/json', body: '[]' })
   );
+  const profile = {
+    id: AGENT.id,
+    username: AGENT.username,
+    full_name: AGENT.fullName,
+    is_published: true,
+    theme: 'modern',
+    bio: 'Selling homes in Townsville.',
+  };
   await page.route('**/rest/v1/profiles**', (route) =>
-    route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({
-        id: AGENT.id,
-        username: AGENT.username,
-        full_name: AGENT.fullName,
-        is_published: true,
-        theme: 'modern',
-        bio: 'Selling homes in Townsville.',
-      }),
-    })
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify(profile) })
   );
+  const listings = [listing(FIRST.id, FIRST.address), listing(SECOND.id, SECOND.address)];
   await page.route('**/rest/v1/listings**', (route) =>
-    route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify([listing(FIRST.id, FIRST.address), listing(SECOND.id, SECOND.address)]),
-    })
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify(listings) })
   );
   await page.route('**/rest/v1/user_settings**', (route) =>
     route.fulfill({ contentType: 'application/json', body: 'null' })
   );
+  await mockPublicProfilePage(page, { profile, listings });
   await page.route('**/functions/v1/**', (route) =>
     route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true }) })
   );
@@ -110,7 +108,7 @@ test.describe('Listing page (US-275)', () => {
 
     await expect(heading(page)).toContainText(SECOND.address);
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByText('Equal Housing Opportunity')).toBeVisible();
+    await expect(page.getByText('Equal Housing Opportunity', { exact: true })).toBeVisible();
   });
 
   test('an old ?listing=<id> link redirects to the listing page', async ({ page }) => {

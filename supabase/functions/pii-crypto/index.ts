@@ -229,7 +229,7 @@ export default async (req: Request) => {
     // ---------------------------------------------------------------------
     if (op === 'match_contacts_for_details') {
       const parsed = parseDetailsBody(body);
-      if (!parsed.ok) {
+      if (parsed.ok === false) {
         return errorResponse(parsed.message, 'REQUEST_VALIDATION_FAILED', req, 400);
       }
       if (!hashSecret) {

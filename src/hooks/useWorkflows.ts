@@ -13,15 +13,37 @@ import { supabase } from '@/integrations/supabase/client';
 import { logger } from '@/lib/logger';
 import { toastSaveError } from '@/lib/planLimitToast';
 import { useAuthStore } from '@/stores/useAuthStore';
-import { rowToWorkflow } from '@/stores/useWorkflowBuilderStore';
 import { PLAN_USAGE_QUERY_KEY } from '@/hooks/usePlanUsage';
 import type { Database } from '@/integrations/supabase/types';
 import type { Workflow } from '@/types/workflow';
+import { readEdges, readNodes } from '../../supabase/functions/_shared/workflow-definition';
 
 type WorkflowRow = Database['public']['Tables']['workflows']['Row'];
 type WorkflowInsert = Database['public']['Tables']['workflows']['Insert'];
 
 export const WORKFLOWS_QUERY_KEY = ['workflows'] as const;
+
+/** `nodes` and `edges` are jsonb, so they are read defensively. */
+export function rowToWorkflow(row: WorkflowRow): Workflow {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description ?? '',
+    nodes: readNodes(row.nodes),
+    edges: readEdges(row.edges),
+    isActive: row.is_active ?? false,
+    version: row.version ?? 1,
+    updatedAt: row.updated_at ?? '',
+  };
+}
+
+/** How each workflow is doing, from workflow_run_counts(). */
+export interface WorkflowRunCounts {
+  in_progress: number;
+  finished: number;
+  stopped: number;
+  needs_attention: number;
+}
 
 /**
  * The insert for a copy of a workflow.
@@ -65,6 +87,18 @@ export function useWorkflows() {
         throw error;
       }
       return (data ?? []).map(rowToWorkflow);
+    },
+  });
+
+  // The list is useful without the numbers, so a failure here only hides them.
+  const counts = useQuery({
+    queryKey: [...WORKFLOWS_QUERY_KEY, userId, 'run-counts'],
+    enabled: !!userId,
+    queryFn: async (): Promise<Record<string, WorkflowRunCounts>> => {
+      const { data, error } = await supabase.rpc('workflow_run_counts');
+      if (error) throw error;
+      const rows = data as unknown as (WorkflowRunCounts & { workflow_id: string })[];
+      return Object.fromEntries(rows.map((row) => [row.workflow_id, row]));
     },
   });
 
@@ -114,7 +148,7 @@ export function useWorkflows() {
     },
     onSuccess: () => {
       invalidate();
-      toast.success('Copy created as a draft');
+      toast.success('Copy created, switched off');
     },
     onError: (error) => {
       logger.error('Failed to duplicate workflow', error);
@@ -124,6 +158,8 @@ export function useWorkflows() {
 
   return {
     workflows: query.data ?? [],
+    /** Undefined while loading or when they could not be read. */
+    runCounts: counts.data,
     isLoading: query.isLoading,
     error: query.error,
     refetch: query.refetch,

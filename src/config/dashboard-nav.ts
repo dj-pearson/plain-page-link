@@ -7,9 +7,10 @@
  * own billing. The sidebar carried fifteen entries for a link-in-bio product
  * aimed at people who are not technical.
  *
- * Nine primary destinations, and everything else reachable from Settings.
+ * Ten primary destinations, and everything else reachable from Settings.
  * Open Houses and Clients joined the original seven when the product grew from
- * a link-in-bio page into the thing a solo agent runs their business from.
+ * a link-in-bio page into the thing a solo agent runs their business from, and
+ * Pipeline when a lead stopped being the end of the story (US-704).
  * Both navs render from this file, and a test asserts they cover the same set.
  */
 import {
@@ -24,6 +25,7 @@ import {
   Link as LinkIcon,
   Palette,
   Settings,
+  SquareKanban,
   Star,
   Trash2,
   User,
@@ -44,7 +46,7 @@ export interface NavDestination {
 /**
  * The dashboard's own navigation, in the order an agent works: see the day,
  * edit who they are, then the things on their page and the events around
- * them, then the people — new leads, and the clients they became.
+ * them, then the people — new leads, the deals under way, and the clients.
  */
 export const PRIMARY_NAV: NavDestination[] = [
   { label: 'Overview', href: '/dashboard', icon: LayoutDashboard },
@@ -53,6 +55,7 @@ export const PRIMARY_NAV: NavDestination[] = [
   { label: 'Listings', href: '/dashboard/listings', icon: Building2 },
   { label: 'Open Houses', href: '/dashboard/open-houses', icon: DoorOpen },
   { label: 'Leads', href: '/dashboard/leads', icon: Users },
+  { label: 'Pipeline', href: '/dashboard/pipeline', icon: SquareKanban },
   { label: 'Clients', href: '/dashboard/clients', icon: HeartHandshake },
   { label: 'Analytics', href: '/dashboard/analytics', icon: BarChart3 },
   { label: 'Settings', href: '/dashboard/settings', icon: Settings },
@@ -94,8 +97,7 @@ export const SETTINGS_TOOLS: NavDestination[] = [
     label: 'Workflows',
     href: '/dashboard/workflows',
     icon: Workflow,
-    // US-224: workflows do not run on their own yet (US-136).
-    description: 'Design follow-up steps (beta — manual runs only)',
+    description: 'Follow-up emails and reminders that run on their own',
   },
   {
     label: 'Subscription',

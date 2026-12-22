@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import type { TablesInsert } from '@/integrations/supabase/types';
+import { recordFirstLinkCopied } from '@/lib/activation';
 import {
   detectBrowserTimeZone,
   isValidTimeZone,
@@ -307,8 +308,8 @@ export function OnboardingWizard({
                   step.number === currentStep
                     ? 'text-blue-600 font-semibold'
                     : step.number < currentStep
-                      ? 'text-green-600'
-                      : 'text-gray-400'
+                      ? 'text-green-700'
+                      : 'text-gray-600'
                 }`}
               >
                 {step.number < currentStep ? (
@@ -320,7 +321,7 @@ export function OnboardingWizard({
                     className={`w-8 h-8 rounded-full flex items-center justify-center ${
                       step.number === currentStep
                         ? 'bg-blue-600 text-white'
-                        : 'bg-gray-200 text-gray-500'
+                        : 'bg-gray-200 text-gray-700'
                     }`}
                   >
                     {step.number}
@@ -894,7 +895,10 @@ function StepShare({ username, saved }: { username: string; saved: boolean }) {
 
   const handleCopy = () => {
     if (!saved) return;
-    navigator.clipboard.writeText(`https://${profileUrl}`);
+    void navigator.clipboard
+      .writeText(`https://${profileUrl}`)
+      .then(recordFirstLinkCopied)
+      .catch(() => undefined);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

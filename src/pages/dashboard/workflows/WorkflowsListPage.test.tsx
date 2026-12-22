@@ -37,21 +37,12 @@ import WorkflowsListPage from './WorkflowsListPage';
 function workflow(overrides: Partial<Workflow>): Workflow {
   return {
     id: 'wf-1',
-    userId: 'user-1',
     name: 'New buyer follow-up',
     description: '',
-    category: 'lead_management',
     nodes: [],
     edges: [],
-    viewport: { x: 0, y: 0, zoom: 1 },
-    isPublished: false,
     isActive: false,
     version: 1,
-    executionCount: 0,
-    successCount: 0,
-    failureCount: 0,
-    tags: [],
-    createdAt: '2026-10-01T00:00:00Z',
     updatedAt: '2026-10-01T00:00:00Z',
     ...overrides,
   };

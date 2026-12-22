@@ -23,7 +23,8 @@ import {
   summarizeLeadStatuses,
 } from './leadStatus';
 import { LEAD_STATUS_VALUES as EDGE_LEAD_STATUS_VALUES } from '../../supabase/functions/_shared/lead-status';
-import { NODE_CONFIG_SCHEMAS } from '@/types/workflow';
+import { newStep, toGraph, blankDraft } from '@/lib/workflowDraft';
+import { validateWorkflow } from '../../supabase/functions/_shared/workflow-definition';
 import { makeLead } from '@/test/fixtures/lead';
 
 const NOW = new Date('2026-09-02T12:00:00.000Z');
@@ -169,8 +170,15 @@ describe('the lead status vocabulary', () => {
     expect([...EDGE_LEAD_STATUS_VALUES]).toEqual([...LEAD_STATUS_VALUES]);
   });
 
-  it('is what the workflow builder offers for update_lead', () => {
-    expect(NODE_CONFIG_SCHEMAS.update_lead.status.options).toEqual([...LEAD_STATUS_VALUES]);
+  it('is what a workflow can set a lead to, and nothing else is', () => {
+    const problems = (status: string) => {
+      const step = { ...newStep('update_lead'), config: { status } };
+      const { nodes, edges } = toGraph({ ...blankDraft(), steps: [step] });
+      return validateWorkflow(nodes, edges);
+    };
+    // The builder's list is LEAD_STATUSES itself (StepFields.tsx).
+    for (const status of LEAD_STATUS_VALUES) expect(problems(status), status).toEqual([]);
+    expect(problems('hot')).not.toEqual([]);
   });
 
   it('classifies every status as closed, contacted or new', () => {

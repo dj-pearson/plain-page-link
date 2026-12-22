@@ -63,7 +63,8 @@ export class LazyLoadErrorBoundary extends Component<Props, State> {
 
   public render() {
     if (this.state.hasError) {
-      if (this.props.fallback) {
+      // `fallback={null}` means "show nothing", not "show the full-page default".
+      if (this.props.fallback !== undefined) {
         return this.props.fallback;
       }
 

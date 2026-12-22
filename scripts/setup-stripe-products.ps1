@@ -136,13 +136,14 @@ $results = @{
 # PRODUCT DEFINITIONS
 # ============================================================================
 
+# Amounts must equal src/config/pricing-plans.ts; pricing-plans.test.ts checks them.
 $products = @(
     @{
         name = "AgentBio Starter"
         internal_name = "starter"
         description = "Perfect for new agents. 10 listings, 15 links, 90-day analytics."
-        monthly_price = 1900  # $19.00 in cents
-        yearly_price = 18900  # $189.00 in cents (17% off)
+        monthly_price = 2900  # $29.00 in cents
+        yearly_price = 29000  # $290.00 in cents (17% off)
         metadata = @{
             plan_name = "starter"
             listings = "10"
@@ -154,54 +155,48 @@ $products = @(
     @{
         name = "AgentBio Professional"
         internal_name = "professional"
-        description = "For growing agents. 25 listings, unlimited links, custom domain, 1-year analytics."
-        monthly_price = 3900  # $39.00 in cents
-        yearly_price = 38900  # $389.00 in cents (17% off)
+        description = "For growing agents. 25 listings, unlimited links, 1-year analytics."
+        monthly_price = 4900  # $49.00 in cents
+        yearly_price = 49000  # $490.00 in cents (17% off)
         metadata = @{
             plan_name = "professional"
             listings = "25"
             links = "unlimited"
             testimonials = "25"
             analytics_days = "365"
-            custom_domain = "true"
             remove_branding = "true"
         }
     },
     @{
         name = "AgentBio Team"
         internal_name = "team"
-        description = "For teams and brokerages. Unlimited everything, priority support. Per agent pricing (5 minimum)."
-        monthly_price = 2900  # $29.00 per agent in cents
-        yearly_price = 28900  # $289.00 per agent in cents (17% off)
+        description = "For teams and brokerages. Unlimited listings and links, priority support."
+        monthly_price = 9900  # $99.00 in cents
+        yearly_price = 99000  # $990.00 in cents (17% off)
         metadata = @{
             plan_name = "team"
             listings = "unlimited"
             links = "unlimited"
             testimonials = "unlimited"
             analytics_days = "730"
-            custom_domain = "true"
             remove_branding = "true"
             priority_support = "true"
-            per_agent = "true"
         }
     },
     @{
         name = "AgentBio Enterprise"
         internal_name = "enterprise"
-        description = "For large brokerages. Custom solutions, dedicated support, API access."
-        monthly_price = 9900  # $99.00 in cents
-        yearly_price = 98900  # $989.00 in cents (17% off)
+        description = "For large brokerages. Unlimited listings, links and analytics history, priority support."
+        monthly_price = 29900  # $299.00 in cents
+        yearly_price = 299000  # $2990.00 in cents (17% off)
         metadata = @{
             plan_name = "enterprise"
             listings = "unlimited"
             links = "unlimited"
             testimonials = "unlimited"
             analytics_days = "unlimited"
-            custom_domain = "true"
             remove_branding = "true"
             priority_support = "true"
-            api_access = "true"
-            dedicated_support = "true"
         }
     }
 )
@@ -359,8 +354,14 @@ Write-Host "============================================" -ForegroundColor Yello
 Write-Host "  Next Steps" -ForegroundColor Yellow
 Write-Host "============================================" -ForegroundColor Yellow
 Write-Host ""
-Write-Host "1. Add the STRIPE_PRICE_* variables to Supabase Edge Function Secrets"
-Write-Host "2. Update your subscription_plans table with the new price IDs"
+Write-Host "1. Run this SQL. Checkout sells only the prices in subscription_plans"
+Write-Host "   (docs/deploy/stripe-prices.md has the query that lists what is missing):"
+Write-Host ""
+foreach ($plan in @('starter', 'professional', 'team', 'enterprise')) {
+    Write-Host "   UPDATE public.subscription_plans SET stripe_price_id_monthly = NULLIF('$($results.prices["${plan}_monthly"])', ''), stripe_price_id_yearly = NULLIF('$($results.prices["${plan}_yearly"])', '') WHERE name = '$plan';"
+}
+Write-Host ""
+Write-Host "2. Optional: add the STRIPE_PRICE_* variables to the edge function secrets"
 Write-Host "3. Configure your Stripe webhook endpoint:"
 Write-Host "   URL: https://your-project.supabase.co/functions/v1/stripe-webhook"
 Write-Host "   Events: checkout.session.completed, customer.subscription.*, invoice.*"
