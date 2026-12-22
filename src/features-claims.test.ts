@@ -207,6 +207,55 @@ describe('/features/* pages claim only what ships', () => {
     });
   }
 
+  // US-699: Professional, the upgrade dialog, the landing FAQ, 26 city pages and
+  // llms.txt all sold a custom domain, and nothing routes or verifies one. Drop
+  // this only in the change that serves an agent's page from their own domain.
+  describe('nothing sells a custom domain before one is served', () => {
+    const CLAIM = /custom[- ]domains?\b|\bown (web )?domain\b|white[- ]?label/i;
+    // General advice about bio links, not something AgentBio offers.
+    const ADVICE = ['src/lib/instagram-bio-analyzer/link-strategy.ts'];
+
+    const sources = (dir: string): string[] =>
+      readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((entry) => {
+        const path = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) return entry.name === 'node_modules' ? [] : sources(path);
+        return /\.tsx?$/.test(entry.name) && !/\.test\./.test(entry.name) ? [path] : [];
+      });
+
+    it('in the app, the emails, or anything Stripe or a crawler reads', () => {
+      const code = [...sources('src'), ...sources('supabase/functions'), ...sources('functions')];
+      expect(code.length).toBeGreaterThan(300);
+      const claims = [
+        ...code
+          .filter((file) => !ADVICE.includes(file))
+          .map((file) => [file, visibleText(readFileSync(join(ROOT, file), 'utf8'))]),
+        // Not TypeScript: every line counts.
+        ...[
+          'public/llms.txt',
+          'index.html',
+          'scripts/setup-stripe-products.sh',
+          'scripts/setup-stripe-products.ps1',
+        ].map((file) => [file, readFileSync(join(ROOT, file), 'utf8')]),
+      ]
+        .filter(([, text]) => CLAIM.test(text))
+        .map(([file, text]) => `${file}: ${CLAIM.exec(text)?.[0]}`);
+      expect(claims).toEqual([]);
+    });
+
+    it('recognises the copy that was removed', () => {
+      for (const copy of ['Your own domain', 'Custom domain', 'custom domains, advanced themes']) {
+        expect(copy).toMatch(CLAIM);
+      }
+    });
+  });
+
+  // Professional's line sold four features nobody has built, and Starter's sold
+  // emails that nothing sends (US-136), to every AI assistant that reads it.
+  it('llms.txt lists no plan feature that is not built', () => {
+    const text = readFileSync(join(ROOT, 'public/llms.txt'), 'utf8');
+    expect(text).not.toMatch(/market reports?|virtual staging|video tours?|\bCMA\b|\d+ emails/i);
+  });
+
   it('strips comments but keeps copy JSX wrapped across lines', () => {
     const src = `{/* SMS was here */}\n// SMS too\n<p>Buyer gets email and\n  SMS reminder</p> https://x.test`;
     const text = visibleText(src);

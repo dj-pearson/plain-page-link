@@ -27,7 +27,7 @@
   X-Robots-Tag: noindex, follow
 
 # The signed-in app, and the invite links into it (US-242). _redirects answers
-# each of these with index.html under a 200 — which since US-147 is the
+# each of these with the app under a 200 — which since US-147 is the
 # prerendered homepage — so without a header every /dashboard/* or /team/<token>
 # URL a crawler found was one more copy of the homepage. Bare /dashboard and
 # /admin are listed separately rather than as /dashboard*, which would also
@@ -52,7 +52,7 @@
   X-Robots-Tag: noindex, nofollow
 
 # An agent's review form (US-262). _redirects answers /:username/review with
-# index.html — the prerendered homepage — and functions/[username].ts only
+# the app — the prerendered homepage — and functions/[username].ts only
 # handles one segment, so a crawler fetching this URL read the homepage's title
 # and a canonical pointing at /. SubmitReview now sets its own noindex once the
 # bundle runs; this says it before any script does. "follow", because the page

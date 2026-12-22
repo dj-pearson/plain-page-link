@@ -459,7 +459,8 @@ describe('scheduled-maintenance wiring (US-331)', () => {
   });
 
   it('hourly runs use the run marker and forced runs do not (US-354)', () => {
-    expect(index).toMatch(/useRunMarker: body\.force_digest !== true/);
+    expect(index).toMatch(/force: asked\.forceDigest,/);
+    expect(index).toMatch(/useRunMarker: !force,/);
     expect(store).toMatch(/from\('digest_runs'\)/);
   });
 

@@ -48,6 +48,11 @@ export interface RateLimitResult {
   remaining: number;
   resetAt: string;
   retryAfterSeconds: number;
+  /**
+   * Set when this database has no check_rate_limit function, as opposed to one
+   * that failed. See checkLeadRateLimit in lead-storage.ts (US-694).
+   */
+  functionMissing?: true;
 }
 
 /**
@@ -95,7 +100,10 @@ export async function checkRateLimitDb(
       p_window_seconds: config.windowSeconds,
     });
 
-    if (error) return onError(error.message);
+    if (error) {
+      const refused = onError(error.message);
+      return error.code === 'PGRST202' ? { ...refused, functionMissing: true } : refused;
+    }
     if (!data || !data[0]) return onError('no row returned');
 
     const row = data[0] as {

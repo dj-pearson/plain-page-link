@@ -6,7 +6,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderWithProviders, screen, userEvent, waitFor, within } from '@/test/test-utils';
 
-const { sub, invokeMock, usage } = vi.hoisted(() => ({
+const { sub, invokeMock, toastMock, usage } = vi.hoisted(() => ({
+  toastMock: vi.fn(),
   sub: { current: {} as Record<string, unknown> },
   invokeMock: vi.fn(),
   usage: { current: {} as Record<string, number> },
@@ -28,8 +29,8 @@ const plans = [
     price_monthly: 29,
     price_yearly: 290,
     stripe_price_id: null,
-    stripe_price_id_monthly: 'price_starter_m',
-    stripe_price_id_yearly: 'price_starter_y',
+    stripe_price_id_monthly: 'price_1QstarterMonth',
+    stripe_price_id_yearly: 'price_1QstarterYearly',
     features: {},
     limits: { listings: 10, links: 15, contacts: 100 },
   },
@@ -38,8 +39,8 @@ const plans = [
     price_monthly: 49,
     price_yearly: 490,
     stripe_price_id: null,
-    stripe_price_id_monthly: 'price_pro_m',
-    stripe_price_id_yearly: 'price_pro_y',
+    stripe_price_id_monthly: 'price_1QproMonthlyAB',
+    stripe_price_id_yearly: 'price_1QproYearlyABC',
     features: {},
     limits: { listings: -1, links: -1, contacts: -1 },
   },
@@ -54,7 +55,7 @@ vi.mock('@/hooks/usePlanUsage', async (orig) => {
   return { ...actual, usePlanUsage: () => ({ plan: { usage: usage.current } }) };
 });
 vi.mock('@/stores/useAuthStore', () => ({ useAuthStore: () => ({ user: { id: 'u1' } }) }));
-vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
+vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: toastMock }) }));
 vi.mock('@/lib/edgeFunctions', () => ({ edgeFunctions: { invoke: invokeMock } }));
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
@@ -109,7 +110,7 @@ describe('SubscriptionPage plan changes', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: /downgrade to starter/i }));
     await waitFor(() => expect(invokeMock).toHaveBeenCalledTimes(1));
     expect(invokeMock.mock.calls[0][0]).toBe('create-checkout-session');
-    expect(invokeMock.mock.calls[0][1].body.priceId).toBe('price_starter_m');
+    expect(invokeMock.mock.calls[0][1].body.priceId).toBe('price_1QstarterMonth');
   });
 
   it('does nothing when the paying agent backs out of the dialog', async () => {
@@ -151,6 +152,63 @@ describe('SubscriptionPage plan changes', () => {
     on('starter');
     renderWithProviders(<SubscriptionPage />);
     expect(screen.getByText('Renews')).toBeInTheDocument();
+  });
+});
+
+describe('SubscriptionPage plans without a Stripe price (US-696)', () => {
+  const withStarterPrice = (monthly: string | null, yearly: string | null) => {
+    sub.current = {
+      ...sub.current,
+      plans: plans.map((p) =>
+        p.name === 'starter'
+          ? { ...p, stripe_price_id_monthly: monthly, stripe_price_id_yearly: yearly }
+          : p
+      ),
+    };
+  };
+
+  beforeEach(() => {
+    invokeMock.mockReset();
+    toastMock.mockReset();
+    window.history.pushState({}, '', '/dashboard/subscription');
+  });
+
+  it('disables a placeholder price and says how to get the plan', () => {
+    on('free');
+    withStarterPrice('price_starter_monthly', null);
+    renderWithProviders(<SubscriptionPage />);
+
+    const [starter, professional] = screen.getAllByRole('button', { name: 'Upgrade' });
+    expect(starter).toBeDisabled();
+    expect(starter).toHaveAccessibleDescription('Not on sale yet');
+    expect(professional).toBeEnabled();
+    expect(screen.getByText(/can't be bought online yet/i)).toBeInTheDocument();
+  });
+
+  it('explains instead of calling checkout when arriving from sign-up with that plan', async () => {
+    on('free');
+    withStarterPrice('price_starter_monthly', null);
+    window.history.pushState({}, '', '/dashboard/subscription?checkout=starter');
+    renderWithProviders(<SubscriptionPage />);
+
+    await waitFor(() => expect(toastMock).toHaveBeenCalledTimes(1));
+    expect(toastMock.mock.calls[0][0].description).toMatch(/can't buy Starter online yet/);
+    expect(invokeMock).not.toHaveBeenCalled();
+  });
+
+  it("shows checkout's own words when it refuses the price", async () => {
+    on('free');
+    invokeMock.mockResolvedValue({
+      data: null,
+      error: Object.assign(new Error('Not on sale.'), { code: 'PLAN_NOT_ON_SALE' }),
+    });
+    renderWithProviders(<SubscriptionPage />);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Upgrade' })[0]);
+    await waitFor(() =>
+      expect(toastMock).toHaveBeenCalledWith(
+        expect.objectContaining({ description: 'Not on sale.' })
+      )
+    );
   });
 });
 

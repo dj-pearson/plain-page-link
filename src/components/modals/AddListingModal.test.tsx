@@ -61,7 +61,9 @@ async function fillToLastStep() {
   await screen.findByRole('button', { name: /add listing/i });
 }
 
-describe('AddListingModal save in flight (US-570)', () => {
+// Each test walks all six steps: about a second when idle, past the default 5s
+// limit on a busy machine.
+describe('AddListingModal save in flight (US-570)', { timeout: 20_000 }, () => {
   it('a double submit calls onSave once and the button reads Saving…', async () => {
     const { onSave, pending } = setup();
     await fillToLastStep();

@@ -10795,8 +10795,8 @@
         "No rule in _redirects targets /index.html with status 200; a unit test fails if one returns"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "From the 2026-12-21 deep dive (production checked read-only). Verified live 2026-12-21: 11 of 11 sitemap profiles answered 308 to /, for people and for Googlebot and facebookexternalhit."
+      "passes": true,
+      "notes": "From the 2026-12-21 deep dive (production checked read-only). Verified live 2026-12-21: 11 of 11 sitemap profiles answered 308 to /, for people and for Googlebot and facebookexternalhit.\n\nThe /:username rule is gone; functions/[username].ts asks for a built file first, then serves the app itself. Rewrites target / and never /index.html. npm run verify:routing runs 192 requests through wrangler pages dev and is in ci.yml. VERIFIED: 0 of 192 failed, run by the lane and again by the integrator. /version.json is not in the build, so it answers 404; it is served when present. OWNER ACTIONS: deploy Cloudflare Pages. No migration or secret."
     },
     {
       "id": "US-693",
@@ -10812,9 +10812,9 @@
         "A workflow runs it on a schedule and by hand"
       ],
       "priority": 1,
-      "passes": false,
+      "passes": true,
       "dependsOn": ["US-692"],
-      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nscripts/smoke-live.mjs and .github/workflows/smoke-live.yml (hourly at :37 and by hand, no secrets). VERIFIED: 10 of 10 on the fixed local server; against production on 2026-12-21 it reported the 7 broken URLs. The workflow stays red until US-692 is deployed."
     },
     {
       "id": "US-694",
@@ -10830,9 +10830,9 @@
         "The logic lives in _shared without Deno globals and is unit tested, including that a real error is not swallowed"
       ],
       "priority": 1,
-      "passes": false,
+      "passes": true,
       "parent": "US-146",
-      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nNew supabase/functions/_shared/lead-storage.ts. Optional leads columns (email_hash, phone_hash, visitor_id, open_house_id, referrer_url, utm_*, device) are dropped only when the database names them as missing; any other error still fails. If locked_lead_ids cannot answer, Zapier gets nothing and the agent's email leaves out contact details. If check_rate_limit does not exist, limits are kept in process. VERIFIED: end to end by the lane with the functions server and PostgREST on a drifted scratch database (old code 500, new code stored and notified). REVIEW: integrator read the diff; production has locked_lead_ids and no longer has leads.email (read-only check 2026-12-21). OWNER ACTIONS: rebuild the functions app. Until the hash columns exist, a double submit makes two leads."
     },
     {
       "id": "US-695",
@@ -10848,9 +10848,9 @@
         "DEPLOY.md starts with the drift check, states that older migrations are missing too, and says how to take the dump, a backup and what to do with the report; no step tells the owner to apply migrations blind"
       ],
       "priority": 1,
-      "passes": false,
+      "passes": true,
       "parent": "US-146",
-      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nscripts/schema-drift.mjs compares a schema-only dump with the migrations, names the migration behind each difference, and can rehearse the catch-up on a scratch copy. DEPLOY.md rewritten around it. Hostile dumps are refused. Also removed the production database password from five committed files; it remains in git history. OWNER ACTIONS: change that password; run the dump and hand it over."
     },
     {
       "id": "US-696",
@@ -10866,8 +10866,8 @@
         "One documented command or SQL snippet sets the six real ids; the admin or runbook says which are missing"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+      "passes": true,
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nPlaceholder ids count as no price in the pages and in create-checkout-session, which accepts only a price on an active plan. A missing yearly price is refused instead of billing monthly. Migration 20261222000696 clears the placeholders. OWNER ACTIONS: create six prices in Stripe and set them with docs/deploy/stripe-prices.md; apply the migration; rebuild the functions app."
     },
     {
       "id": "US-697",
@@ -10901,8 +10901,8 @@
         "DEPLOY.md gives the order: catch up the schema, set the secrets, dry run, then let the schedule run"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+      "passes": true,
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\ndry_run reports every task through a client that can only read. Scheduled runs stay dry, and red, until the repository variable SCHEDULED_MAINTENANCE_LIVE is true, so saving the secrets cannot start overdue account deletions. An unclear request body is now refused instead of starting a real run. OWNER ACTIONS: DEPLOY.md Part 3."
     },
     {
       "id": "US-699",
@@ -10917,9 +10917,9 @@
         "The database column, trigger and plan flag stay, so the feature can be built later without a migration"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "parent": "US-127",
-      "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+      "notes": "From the 2026-12-21 deep dive (production checked read-only).\n\nClaim removed from the plan cards, upgrade dialog, subscription page, landing, city pages and llms.txt, held by src/features-claims.test.ts. llms.txt also no longer lists market reports, virtual staging, video tours, CMA reports or plan emails."
     },
     {
       "id": "US-700",
@@ -11111,6 +11111,49 @@
       "dependsOn": ["US-703", "US-708"],
       "parent": "US-139",
       "notes": "From the 2026-12-21 deep dive (production checked read-only)."
+    },
+    {
+      "id": "US-710",
+      "lane": "profile",
+      "round": 21,
+      "title": "Reserve usernames that collide with real pages",
+      "description": "Since US-692 a built page wins over an agent at the same path. src/lib/usernameValidation.ts does not reserve press, cookies, dmca, accessibility, acceptable-use, privacy-choices and other one-segment pages, so an agent could pick one and never have a public page.",
+      "acceptanceCriteria": [
+        "Every one-segment prerendered route and file is refused as a username in the browser and in the database",
+        "A test derives the list from the routes, so a new page cannot be forgotten",
+        "Any existing agent holding such a name is reported, not renamed"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Follow-up found in round 21."
+    },
+    {
+      "id": "US-711",
+      "lane": "mobile",
+      "round": 21,
+      "title": "The installed app may not open unvisited pages offline",
+      "description": "public/sw.js stores /index.html, which Pages answers with a redirect to /. Browsers can refuse a redirected response for a navigation. Read in the code, not yet reproduced.",
+      "acceptanceCriteria": [
+        "Reproduced or disproved in Chromium against wrangler pages dev",
+        "If real, the service worker stores / instead and an unvisited dashboard route opens offline"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Follow-up found in round 21."
+    },
+    {
+      "id": "US-712",
+      "lane": "marketing",
+      "round": 21,
+      "title": "Enterprise's Contact Sales button does nothing",
+      "description": "The Enterprise button on /pricing is permanently disabled, and the pricing structured data marks every plan as in stock whether or not it can be bought.",
+      "acceptanceCriteria": [
+        "The button opens a working contact route",
+        "Structured data marks a plan in stock only when it has a real price"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "Follow-up found in round 21."
     }
   ]
 }

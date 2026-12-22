@@ -21,6 +21,7 @@ const DELIBERATELY_OMITTED = [
   'openHouseManagement',
   'leadScoring',
   'aiListingDescriptions',
+  'customDomain',
 ];
 
 /** Every camelCase key written into a subscription_plans features object. */
@@ -121,7 +122,6 @@ describe('planCardLines', () => {
       '365-day analytics',
       '25 AI listing descriptions a month',
       'Premium themes',
-      'Your own domain',
       'No AgentBio branding',
     ]);
   });
@@ -146,6 +146,7 @@ describe('planCardLines', () => {
       'staging',
       'video',
       'market report',
+      'domain',
     ]) {
       expect(text, word).not.toContain(word);
     }

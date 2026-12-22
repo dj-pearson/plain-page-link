@@ -155,6 +155,22 @@ describe('createLeadNotificationEmail (US-409)', () => {
     expect(mail.body).toContain('$750k - $1M');
   });
 
+  it('leaves the same details out, without asking for an upgrade, when the lock is unknown (US-694)', () => {
+    const mail = createLeadNotificationEmail({ ...base, contactWithheld: true });
+    expect(mail.replyTo).toBeUndefined();
+    for (const text of [mail.subject, mail.body, mail.html ?? '']) {
+      expect(text).not.toContain('dana@example.com');
+      expect(text).not.toContain('555');
+      expect(text).not.toContain('Saturday');
+      expect(text).not.toMatch(/upgrade|allowance/i);
+    }
+    for (const text of [mail.body, mail.html ?? '']) {
+      expect(text).toContain('12 Maple Ave, Austin');
+      expect(text).toContain('Open the lead in AgentBio to see them.');
+      expect(text).toContain(`${SITE}/dashboard/leads?lead=lead-1`);
+    }
+  });
+
   it('escapes visitor text and drops the purple gradient', () => {
     const mail = createLeadNotificationEmail({
       ...base,

@@ -11,7 +11,8 @@
  * Security:
  * - Requires authentication
  * - Rate limited (5 requests per minute)
- * - Validates price IDs against allowed patterns
+ * - Accepts only a price that belongs to an active subscription_plans row
+ *   (US-696, plan-price.ts), checked before any call to Stripe
  * - User ID stored in session metadata for webhook correlation
  */
 
@@ -22,6 +23,7 @@ import { checkRateLimitDb, getRateLimitHeaders, RATE_LIMITS } from "../_shared/r
 import { getCorsHeaders } from '../_shared/cors.ts';
 import { getClientIP } from '../_shared/client-ip.ts';
 import { changePlanIfSubscribed, type StripeSubscriptionsApi } from './plan-change.ts';
+import { NOT_ON_SALE_MESSAGE, PLAN_NOT_ON_SALE, planForPrice } from './plan-price.ts';
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') as string, {
   apiVersion: '2023-10-16',
@@ -30,22 +32,10 @@ const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') as string, {
 const supabaseUrl = Deno.env.get('SUPABASE_URL') as string;
 const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') as string;
 
-// Allowed price ID patterns for security validation
-const ALLOWED_PRICE_PATTERNS = [
-  /^price_/,  // All Stripe price IDs start with price_
-];
-
 const subscriptionsApi: StripeSubscriptionsApi = {
   list: (params) => stripe.subscriptions.list(params),
   update: (id, params) => stripe.subscriptions.update(id, params),
 };
-
-/**
- * Validate that the price ID is allowed
- */
-function isValidPriceId(priceId: string): boolean {
-  return ALLOWED_PRICE_PATTERNS.some(pattern => pattern.test(priceId));
-}
 
 serve(async (req) => {
   const corsHeaders = getCorsHeaders(req.headers.get('origin'));
@@ -102,14 +92,6 @@ serve(async (req) => {
       );
     }
 
-    // Validate price ID format
-    if (!isValidPriceId(priceId)) {
-      return new Response(
-        JSON.stringify({ error: 'Invalid price ID format' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
-
     // Get auth header
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
@@ -137,15 +119,25 @@ serve(async (req) => {
       user_id: user.id,
     };
 
-    // Check for existing Stripe customer
     const supabaseService = createClient(
       supabaseUrl,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') as string
     );
 
+    const planName = await planForPrice(supabaseService, priceId);
+    if (!planName) {
+      console.error(
+        `[create-checkout-session] refused price ${JSON.stringify(priceId).slice(0, 80)}: not in subscription_plans`
+      );
+      return new Response(
+        JSON.stringify({ error: { code: PLAN_NOT_ON_SALE, message: NOT_ON_SALE_MESSAGE } }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     let customerId: string | undefined;
 
-    // Try to find existing customer
+    // Check for an existing Stripe customer
     const { data: stripeCustomer } = await supabaseService
       .from('stripe_customers')
       .select('stripe_customer_id')

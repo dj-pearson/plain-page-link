@@ -5,7 +5,7 @@ $DB_HOST = "supabasekong-rwwccs4k8o8kog4s0w4ggggg.209.145.59.219.sslip.io"
 $DB_PORT = "5432"
 $DB_NAME = "postgres"
 $DB_USER = "postgres"
-$DB_PASSWORD = "C2o2aHEhDjLf5R6Q5mKnD7O1FTSR0s24"
+$DB_PASSWORD = $env:PGPASSWORD
 
 Write-Host "=== PostgreSQL Connection Diagnostics ===" -ForegroundColor Cyan
 Write-Host ""

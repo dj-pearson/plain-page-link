@@ -662,6 +662,9 @@ household (jsonb array of {name, relation, notes}), interests / tags (text[]), n
 touch_frequency_days (int), last_contacted_at, next_touch_at (trigger-derived; do not write)
 created_at, updated_at
 ```
+Spreadsheet imports go through the `import-contacts` edge function and
+`import_contacts()` (US-700), which skips people already there and applies the
+plan limit itself: the contacts limit trigger does not meter the service role.
 **contact_key_dates** — birthdays, anniversaries, closing/move-in dates, parties.
 `event_date` is a `date`; when `year_known` is false its year is a placeholder
 (2000). Upcoming dates are computed client-side by `src/lib/keyDates.ts`.
