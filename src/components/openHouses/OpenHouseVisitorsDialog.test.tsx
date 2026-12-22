@@ -3,6 +3,8 @@
  * dialog downloaded for four patterns. What an agent sees and exports stays the
  * same, to the character.
  */
+process.env.TZ = 'UTC';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, renderWithProviders, screen, userEvent } from '@/test/test-utils';
 import type { OpenHouse } from '@/hooks/useOpenHouses';
@@ -42,15 +44,28 @@ vi.mock('@/hooks/useOpenHouses', async () => {
   };
 });
 
+const zone = vi.hoisted(() => ({ saved: null as string | null }));
+vi.mock('@/hooks/useAgentTimeZone', () => ({
+  useAgentTimeZone: () => ({ timeZone: zone.saved }),
+}));
+
 const recordContact = vi.hoisted(() => vi.fn());
 vi.mock('@/hooks/useLeadContactAction', () => ({ useLeadContactAction: () => recordContact }));
 
 import { OpenHouseVisitorsDialog } from './OpenHouseVisitorsDialog';
 
 describe('OpenHouseVisitorsDialog', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    zone.saved = null;
+    vi.restoreAllMocks();
+  });
 
-  it('shows the day and times, and exports the same CSV and file name as before', async () => {
+  // Kiritimati is 14 hours ahead of UTC: Mar 7 at 13:00 UTC is the 8th there.
+  it.each([
+    [null, 'Sat, Mar 7, 2026', '2:05 PM', '2026-03-07 14:05', '2026-03-07'],
+    ['Pacific/Kiritimati', 'Sun, Mar 8, 2026', '4:05 AM', '2026-03-08 04:05', '2026-03-08'],
+  ])('shows and exports the times in the saved zone (%s)', async (saved, day, time, row, file) => {
+    zone.saved = saved;
     let blob: Blob | undefined;
     let fileName = '';
     URL.createObjectURL = vi.fn((b: Blob | MediaSource) => {
@@ -70,17 +85,17 @@ describe('OpenHouseVisitorsDialog', () => {
     } as unknown as OpenHouse;
     renderWithProviders(<OpenHouseVisitorsDialog openHouse={openHouse} onOpenChange={vi.fn()} />);
 
-    expect(screen.getByText(/Sat, Mar 7, 2026/)).toBeInTheDocument();
-    expect(screen.getByText(/2:05 PM/)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(day))).toBeInTheDocument();
+    expect(screen.getByText(time)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: /csv|export|download/i }));
-    expect(fileName).toBe('open-house-visitors-2026-03-07.csv');
+    expect(fileName).toBe(`open-house-visitors-${file}.csv`);
     const csv = await new Promise<string>((resolve) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result));
       reader.readAsText(blob!);
     });
-    expect(csv).toContain('2026-03-07 14:05');
+    expect(csv).toContain(row);
     expect(csv).toContain('Yard sign');
   });
 

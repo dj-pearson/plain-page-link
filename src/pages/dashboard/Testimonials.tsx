@@ -116,10 +116,6 @@ export default function Testimonials() {
       await dropPhoto(photo);
       throw error;
     }
-    toast({
-      title: 'Testimonial added!',
-      description: 'Client review has been added successfully.',
-    });
     setIsAddModalOpen(false);
   };
 
@@ -154,17 +150,9 @@ export default function Testimonials() {
 
     try {
       await deleteTestimonial.mutateAsync(testimonial.id);
-      toast({
-        title: 'Testimonial deleted',
-        description: 'Client review has been removed.',
-      });
       await dropPhoto(testimonial.client_photo);
-    } catch (error) {
-      toast({
-        title: 'Error',
-        description: 'Failed to delete testimonial.',
-        variant: 'destructive',
-      });
+    } catch {
+      // useTestimonials has said so.
     }
   };
 

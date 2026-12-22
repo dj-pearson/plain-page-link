@@ -63,3 +63,14 @@ export function agentTaskDueAt(
 export function agentDay(at: Date, timeZone: string | null): Date {
   return (timeZone && parseCalendarDate(isoToWallTime(at.toISOString(), timeZone).date)) || at;
 }
+
+/**
+ * An instant's date and time where the agent is, for formatDate, which reads a
+ * Date by this device's clock. For showing only: it is another instant. (The
+ * hour this device's clocks skip in spring reads as the next one.)
+ */
+export function agentClock(iso: string, timeZone: string | null): Date {
+  if (!timeZone) return new Date(iso);
+  const { date, time } = isoToWallTime(iso, timeZone);
+  return new Date(`${date}T${time}:00`);
+}

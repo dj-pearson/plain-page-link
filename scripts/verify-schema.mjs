@@ -7114,6 +7114,79 @@ check("US-716: being in touch about an enquiry moves its client's last contact",
 });
 
 // ---------------------------------------------------------------------------
+// US-743: unlink_client_enquiry() (20261223000743).
+//
+//     Asserted: only the enquiry named leaves; contacts.lead_id moves to the
+//     earliest other one or to nothing; last contact goes back only when the
+//     enquiry set it; its appointments and the meeting one logged go with it,
+//     but not a deal's; nobody unlinks another agent's.
+// ---------------------------------------------------------------------------
+check('US-743: an enquiry linked to the wrong client can be unlinked', () => {
+  const out = [];
+  const id = (n) => `00000000-0000-4000-8000-0000007430${n}`;
+  const [a, b, client, first, second, deal] = ['0a', '0b', 'c1', 'd1', 'd2', 'e1'].map(id);
+  const day = (n) => `2026-05-${String(n).padStart(2, '0')} 12:00+00`;
+  const as = (user) => `SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub = '${user}';`;
+  const setup = `
+    INSERT INTO auth.users (id, email) VALUES ('${a}', 'unl-a@example.test'), ('${b}', 'unl-b@example.test');
+    SET LOCAL session_replication_role = replica;
+    INSERT INTO public.leads (id, user_id, name, lead_type) VALUES
+      ('${first}', '${a}', 'Ann', 'buyer'), ('${second}', '${a}', 'Bea', 'seller');
+    SET LOCAL session_replication_role = origin;
+    INSERT INTO public.contacts (id, user_id, first_name, lead_id, last_contacted_at) VALUES
+      ('${client}', '${a}', 'Ann', '${first}', '${day(2)}');
+    INSERT INTO public.deals (id, user_id, side, stage, contact_id) VALUES
+      ('${deal}', '${a}', 'buy', 'touring', '${client}');
+    ${as(a)}
+    INSERT INTO public.contact_leads (user_id, contact_id, lead_id) VALUES ('${a}', '${client}', '${second}');`;
+  const call = (lead, at) =>
+    `INSERT INTO public.lead_activities (lead_id, user_id, activity_type, activity_at) VALUES ('${lead}', '${a}', 'call', '${day(at)}');`;
+  const touch = (at) =>
+    `INSERT INTO public.contact_interactions (user_id, contact_id, kind, occurred_at) VALUES ('${a}', '${client}', 'call', '${day(at)}');`;
+  const showing = (lead, onDeal = 'NULL') =>
+    `INSERT INTO public.appointments (user_id, lead_id, contact_id, deal_id, kind, starts_at, ends_at, status)
+     VALUES ('${a}', '${lead}', '${client}', ${onDeal}, 'showing', '${day(20)}', '2026-05-20 13:00+00', 'completed');`;
+  const unlink = (lead) => `SELECT public.unlink_client_enquiry('${client}', '${lead}');`;
+  // links | lead_id | last contact | client's meetings | leads' meetings | client's appointments
+  const expect = (what, sql, want) => {
+    let got;
+    try {
+      got = q(`BEGIN; ${setup} ${sql} RESET ROLE;
+        SELECT 'got:' || concat_ws('|',
+          (SELECT string_agg(right(lead_id::text, 2), ',' ORDER BY lead_id) FROM public.contact_leads WHERE contact_id = c.id),
+          coalesce(right(c.lead_id::text, 2), '-'),
+          coalesce(extract(day FROM c.last_contacted_at AT TIME ZONE 'UTC')::int::text, 'none'),
+          (SELECT count(*) FROM public.contact_interactions WHERE contact_id = c.id AND kind = 'meeting'),
+          (SELECT count(*) FROM public.lead_activities WHERE lead_id IN ('${first}', '${second}') AND activity_type = 'meeting'),
+          (SELECT count(*) FROM public.appointments WHERE contact_id = c.id))
+          FROM public.contacts c WHERE c.id = '${client}'; ROLLBACK;`)
+        .find((line) => line.startsWith('got:'))
+        ?.slice(4);
+    } catch (e) {
+      got = String(e.stderr || e.message);
+    }
+    if (got !== want) out.push(`${what}: got "${got}", expected "${want}"`);
+  };
+  expect('the later enquiry', unlink(second), 'd1|d1|2|0|0|0');
+  expect('the first enquiry', unlink(first), 'd2|d2|2|0|0|0');
+  expect('both', unlink(first) + unlink(second), '-|2|0|0|0');
+  expect('one that set last contact', call(second, 20) + touch(10) + unlink(second), 'd1|d1|10|0|0|0');
+  expect('one called before a later touch', call(second, 10) + touch(20) + unlink(second), 'd1|d1|20|0|0|0');
+  expect('a completed showing on it', touch(10) + showing(second) + unlink(second), 'd1|d1|10|0|1|0');
+  expect('a completed showing on the other enquiry', showing(first) + unlink(second), 'd1|d1|20|1|0|1');
+  expect("a deal's appointment", showing(second, `'${deal}'`) + unlink(second), 'd1|d1|20|1|0|1');
+  expect(
+    'the showing linked again',
+    `${showing(second)} ${unlink(second)} INSERT INTO public.contact_leads (user_id, contact_id, lead_id) VALUES ('${a}', '${client}', '${second}');`,
+    'd1,d2|d1|20|0|1|1'
+  );
+  expect("another agent's", `RESET ROLE; ${as(b)} ${unlink(second)} DELETE FROM public.contact_leads;`, 'd1,d2|d1|2|0|0|0');
+  const [anon] = q("SELECT has_function_privilege('anon', 'public.unlink_client_enquiry(uuid, uuid)', 'EXECUTE')::text;");
+  if (anon !== 'false') out.push('anon can call unlink_client_enquiry');
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // 13. Every bucket named in storage.from() must be created by a migration.
 //     There are no storage.buckets rows and no storage.objects policies in the
 //     applied schema at all — bucket creation lives only in the unapplied

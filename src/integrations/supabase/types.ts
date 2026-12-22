@@ -10563,6 +10563,10 @@ export type Database = {
         Returns: Record<string, unknown>[];
       };
       turn_off_setup_tips: { Args: { p_user_id: string }; Returns: undefined };
+      unlink_client_enquiry: {
+        Args: { p_contact_id: string; p_lead_id: string };
+        Returns: boolean;
+      };
       update_autofix_rule_stats: {
         Args: { p_rule_id: string; p_success: boolean };
         Returns: undefined;

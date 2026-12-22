@@ -37,6 +37,7 @@ const lead = (over: Partial<Row>): Row => ({
 
 /** One PostgREST condition; anything not modelled fails the test loudly. */
 function matches(row: Row, column: string, condition: string): boolean {
+  if (condition === 'is.null') return row[column] === null;
   const [, op, value] = /^(eq|in)\.(.*)$/.exec(condition) ?? [];
   if (op === 'eq') return String(row[column]) === value;
   if (op === 'in') {
@@ -208,3 +209,24 @@ test('a teammate’s bulk status change saves on the lead assigned to them', asy
   await expect(pill('Theo Handed-Over')).toHaveText('Contacted');
   await expect(pill('Olive Own')).toHaveText('New');
 });
+
+// US-743: the follow-up row was wider than the dialog, which then scrolled.
+for (const width of [1280, 390]) {
+  test(`a lead's details do not scroll sideways at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await setUp(page, twoLeads());
+    await page.goto('/dashboard/leads?lead=mine');
+    const dialog = page.getByRole('dialog', { name: 'Olive Own' });
+    await expect(dialog.getByLabel('Add a follow-up')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Log a meeting' }).click();
+
+    const sizes = await dialog.evaluate((el) => {
+      const right = el.getBoundingClientRect().right;
+      const outside = [...el.querySelectorAll('button, input, select, textarea, a')]
+        .filter((control) => control.getBoundingClientRect().right > right + 0.5)
+        .map((control) => control.getAttribute('aria-label') ?? control.textContent);
+      return { extra: el.scrollWidth - el.clientWidth, outside };
+    });
+    expect(sizes).toEqual({ extra: 0, outside: [] });
+  });
+}

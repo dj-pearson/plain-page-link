@@ -433,7 +433,7 @@ function ContactBody({
 
         <TabsContent value="activity" className="mt-4">
           <TabPanel>
-            <ActivityPanel contactId={contact.id} />
+            <ActivityPanel contactId={contact.id} firstLeadId={contact.lead_id} />
           </TabPanel>
         </TabsContent>
 

@@ -1,18 +1,32 @@
 /** US-715: a client's record lists every enquiry and deal, each opening the real one. */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderWithProviders, screen, waitFor } from '@/test/test-utils';
+import { renderWithProviders, screen, userEvent, waitFor } from '@/test/test-utils';
 import { createQueryBuilder, type MockQueryResult } from '@/test/mocks/supabase';
 
-const { tables } = vi.hoisted(() => ({ tables: {} as Record<string, unknown> }));
+const { tables, rpc, written } = vi.hoisted(() => ({
+  tables: {} as Record<string, unknown>,
+  rpc: vi.fn(),
+  written: [] as unknown[],
+}));
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
-    from: (table: string) => createQueryBuilder(tables[table] as MockQueryResult),
+    rpc,
+    from: (table: string) => {
+      const builder = createQueryBuilder(tables[table] as MockQueryResult);
+      builder.update = (values: unknown) => {
+        written.push([table, values]);
+        return builder;
+      };
+      return builder;
+    },
   },
 }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/stores/useAuthStore', () => ({
   useAuthStore: <T,>(select: (s: { user: { id: string } }) => T) => select({ user: { id: 'u-1' } }),
 }));
 
+import { toast } from 'sonner';
 import { ClientHistoryLists } from './ClientHistoryLists';
 
 const lead = (id: string, over: Record<string, unknown> = {}) => ({
@@ -38,6 +52,10 @@ const show = (lead_id: string | null = 'l-1') =>
 const hrefs = () => screen.getAllByRole('link').map((a) => a.getAttribute('href'));
 
 beforeEach(() => {
+  vi.clearAllMocks();
+  written.length = 0;
+  rpc.mockResolvedValue({ data: true, error: null });
+  tables.contacts = { data: [{ id: 'c-1' }], error: null };
   tables.contact_leads = { data: [], error: null };
   tables.leads = { data: null, error: null };
   tables.deals = { data: [], error: null };
@@ -89,5 +107,55 @@ describe('ClientHistoryLists', () => {
     tables.contact_leads = { data: null, error: { message: 'down', code: '500' } };
     show();
     expect(await screen.findByRole('alert')).toHaveTextContent('enquiries did not load');
+  });
+});
+
+describe('unlinking an enquiry (US-743)', () => {
+  const startUnlink = async () => {
+    show('l-1');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Unlink enquiry: Looking to buy, Mar 2, 2026' })
+    );
+  };
+  const confirm = () => userEvent.click(screen.getByRole('button', { name: 'Unlink' }));
+
+  beforeEach(() => {
+    tables.contact_leads = { data: [{ leads: lead('l-1') }], error: null };
+  });
+
+  it('asks first, and does nothing when the agent keeps it', async () => {
+    await startUnlink();
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('It stays in your leads');
+    await userEvent.click(screen.getByRole('button', { name: 'Keep it linked' }));
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('unlinks the one chosen', async () => {
+    await startUnlink();
+    await confirm();
+    expect(rpc).toHaveBeenCalledWith('unlink_client_enquiry', {
+      p_contact_id: 'c-1',
+      p_lead_id: 'l-1',
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(written).toEqual([]);
+  });
+
+  it('clears the one link there is on a database without contact_leads', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: '', code: 'PGRST202' } });
+    tables.contact_leads = { data: null, error: { message: '', code: 'PGRST205' } };
+    tables.leads = { data: lead('l-1'), error: null };
+    await startUnlink();
+    await confirm();
+    await waitFor(() => expect(written).toEqual([['contacts', { lead_id: null }]]));
+    expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('says so, and changes nothing, when the table is there but the function is not', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: '', code: 'PGRST202' } });
+    await startUnlink();
+    await confirm();
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(written).toEqual([]);
   });
 });

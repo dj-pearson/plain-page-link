@@ -25,6 +25,8 @@ import {
   useOpenHouseVisitors,
   type OpenHouse,
 } from '@/hooks/useOpenHouses';
+import { useAgentTimeZone } from '@/hooks/useAgentTimeZone';
+import { agentClock } from '@/lib/agentDate';
 import { useLeadContactAction } from '@/hooks/useLeadContactAction';
 import { CONTACTED_STATUSES } from '@/lib/leadStatus';
 import type { Lead } from '@/types/lead';
@@ -51,9 +53,9 @@ function answersOf(lead: Lead): VisitorAnswers {
 }
 
 /** Whether the agent has been in touch since they signed in, and when (US-716). */
-function contactedText(lead: Lead): string {
+function contactedText(lead: Lead, timeZone: string | null): string {
   if (lead.contacted_at) {
-    return `Contacted ${formatDate(new Date(lead.contacted_at), 'MMM d, h:mm a')}`;
+    return `Contacted ${formatDate(agentClock(lead.contacted_at, timeZone), 'MMM d, h:mm a')}`;
   }
   return CONTACTED_STATUSES.has(lead.status ?? 'new') ? 'Contacted' : 'Not contacted yet';
 }
@@ -61,7 +63,7 @@ function contactedText(lead: Lead): string {
 const yesNo = (v: boolean | null | undefined): string =>
   v === true ? 'Yes' : v === false ? 'No' : '';
 
-function exportVisitorsCsv(openHouse: OpenHouse, visitors: Lead[]): void {
+function exportVisitorsCsv(openHouse: OpenHouse, visitors: Lead[], timeZone: string | null): void {
   const headers = [
     'Name',
     'Email',
@@ -78,7 +80,7 @@ function exportVisitorsCsv(openHouse: OpenHouse, visitors: Lead[]): void {
       v.name ?? '',
       v.email ?? '',
       v.phone ?? '',
-      v.created_at ? formatDate(new Date(v.created_at), 'yyyy-MM-dd HH:mm') : '',
+      v.created_at ? formatDate(agentClock(v.created_at, timeZone), 'yyyy-MM-dd HH:mm') : '',
       v.timeline ?? '',
       yesNo(v.preapproved),
       yesNo(a.hasAgent),
@@ -91,7 +93,7 @@ function exportVisitorsCsv(openHouse: OpenHouse, visitors: Lead[]): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `open-house-visitors-${formatDate(new Date(openHouse.starts_at), 'yyyy-MM-dd')}.csv`;
+  a.download = `open-house-visitors-${formatDate(agentClock(openHouse.starts_at, timeZone), 'yyyy-MM-dd')}.csv`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -100,6 +102,7 @@ function exportVisitorsCsv(openHouse: OpenHouse, visitors: Lead[]): void {
 
 export function OpenHouseVisitorsDialog({ openHouse, onOpenChange }: OpenHouseVisitorsDialogProps) {
   const { data: visitors = [], isLoading, isError, refetch } = useOpenHouseVisitors(openHouse?.id);
+  const { timeZone } = useAgentTimeZone();
   const recordContact = useLeadContactAction();
   const address = openHouse?.listings ? formatOpenHouseAddress(openHouse.listings) : 'Open house';
 
@@ -110,7 +113,8 @@ export function OpenHouseVisitorsDialog({ openHouse, onOpenChange }: OpenHouseVi
           <DialogTitle>Visitors</DialogTitle>
           <DialogDescription>
             {address}
-            {openHouse && ` · ${formatDate(new Date(openHouse.starts_at), 'EEE, MMM d, yyyy')}`}
+            {openHouse &&
+              ` · ${formatDate(agentClock(openHouse.starts_at, timeZone), 'EEE, MMM d, yyyy')}`}
           </DialogDescription>
         </DialogHeader>
 
@@ -133,7 +137,7 @@ export function OpenHouseVisitorsDialog({ openHouse, onOpenChange }: OpenHouseVi
             variant="outline"
             className="gap-2"
             disabled={!openHouse || visitors.length === 0}
-            onClick={() => openHouse && exportVisitorsCsv(openHouse, visitors)}
+            onClick={() => openHouse && exportVisitorsCsv(openHouse, visitors, timeZone)}
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             Export CSV
@@ -182,7 +186,7 @@ export function OpenHouseVisitorsDialog({ openHouse, onOpenChange }: OpenHouseVi
                     </Link>
                     {v.created_at && (
                       <time dateTime={v.created_at} className="shrink-0 text-sm text-gray-600">
-                        {formatDate(new Date(v.created_at), 'h:mm a')}
+                        {formatDate(agentClock(v.created_at, timeZone), 'h:mm a')}
                       </time>
                     )}
                   </div>
@@ -219,7 +223,7 @@ export function OpenHouseVisitorsDialog({ openHouse, onOpenChange }: OpenHouseVi
                       </a>
                     )}
                   </div>
-                  <p className="text-sm text-gray-600">{contactedText(v)}</p>
+                  <p className="text-sm text-gray-600">{contactedText(v, timeZone)}</p>
                   {details.length > 0 && (
                     <p className="text-sm text-gray-600">{details.join(' · ')}</p>
                   )}

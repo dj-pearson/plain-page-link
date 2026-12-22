@@ -7,6 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { DEALS_LIMIT, isDealsUnavailable } from '@/hooks/useDeals';
 import { hasNoDealTasks } from '@/lib/dealTaskSupport';
+import { LEAD_TOUCH_TYPES, NOT_A_TOUCH_SOURCE } from '@/lib/leadTouch';
 import {
   QUIET_DAYS,
   dealStanding,
@@ -18,6 +19,7 @@ import {
 /** One year of closings. Past it the count and the total would be wrong. */
 const CLOSED_LIMIT = 1000;
 const ACTIVITY_LIMIT = 1000;
+const ACTIVITY_COLUMNS = 'lead_id, activity_at, task_completed_at, source:metadata->>source';
 
 /** Finished tasks and logged contact since the cutoff, on deals and on leads. */
 async function recentActivity(userId: string, since: string): Promise<DealActivity[]> {
@@ -28,24 +30,30 @@ async function recentActivity(userId: string, since: string): Promise<DealActivi
       .eq('user_id', userId)
       .or(
         `task_completed_at.gte.${since},` +
-          `and(activity_type.in.(call,email,sms,meeting),activity_at.gte.${since})`
+          `and(activity_type.in.(${LEAD_TOUCH_TYPES.join(',')}),activity_at.gte.${since})`
       )
       .order('activity_at', { ascending: false })
       .limit(ACTIVITY_LIMIT);
-  let { data, error } = await read('lead_id, activity_at, task_completed_at, deal_id');
+  let { data, error } = await read(`${ACTIVITY_COLUMNS}, deal_id`);
   if (hasNoDealTasks(error)) {
-    ({ data, error } = await read('lead_id, activity_at, task_completed_at'));
+    ({ data, error } = await read(ACTIVITY_COLUMNS));
   }
   if (error) throw error;
   const rows = (data ?? []) as unknown as (Omit<DealActivity, 'at'> & {
     activity_at: string;
     task_completed_at: string | null;
+    source: string | null;
   })[];
-  return rows.map((r) => ({
-    deal_id: r.deal_id,
-    lead_id: r.lead_id,
-    at: r.task_completed_at ?? r.activity_at,
-  }));
+  return (
+    rows
+      // The email that told the agent about the lead is not contact with them.
+      .filter((r) => r.source !== NOT_A_TOUCH_SOURCE)
+      .map((r) => ({
+        deal_id: r.deal_id,
+        lead_id: r.lead_id,
+        at: r.task_completed_at ?? r.activity_at,
+      }))
+  );
 }
 
 export type DealStandingResult = DealStanding & { hasMore: boolean };

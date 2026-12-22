@@ -693,6 +693,8 @@ API returns at most 1,000 rows per request and does not say there were more.
 client, one client to a lead for each agent (an owner and the teammate a lead is
 assigned to may each have their own). Read this, not `contacts.lead_id`, to ask
 which client a lead is; writing `contacts.lead_id` links the lead by trigger.
+Unlink only through `unlink_client_enquiry()` (US-743), which also takes back the
+appointments and last contact the link brought.
 Never link by guess: `useLeadClient` asks the agent.
 **contact_key_dates** — birthdays, anniversaries, closing/move-in dates, parties.
 `event_date` is a `date`; when `year_known` is false its year is a placeholder
