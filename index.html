@@ -32,8 +32,6 @@
 
     <!-- DNS prefetch for third-party domains (Core Web Vitals optimization) -->
     <link rel="dns-prefetch" href="https://images.unsplash.com">
-    <link rel="dns-prefetch" href="https://fonts.googleapis.com">
-    <link rel="dns-prefetch" href="https://fonts.gstatic.com">
     <link rel="dns-prefetch" href="https://www.googletagmanager.com">
     <link rel="dns-prefetch" href="https://www.google-analytics.com">
     <link rel="dns-prefetch" href="https://static.cloudflareinsights.com">
@@ -69,6 +67,11 @@
     <meta name="ga-measurement-id" content="" />
     <script src="/scripts/analytics.js" defer></script>
 
+    <!-- Overpass, the one font every page of ours sets its first words in (US-161).
+         functions/_lib/profile-route.ts takes this line out of an agent's page,
+         which may be on a theme that does not use it. -->
+    <link rel="preload" href="/src/assets/fonts/overpass-latin.woff2" as="font" type="font/woff2" crossorigin />
+
     <link rel="icon" type="image/png" href="/Icon.png" />
     <link rel="apple-touch-icon" href="/Icon.png" />
     <link rel="manifest" href="/manifest.json" />
@@ -79,7 +82,7 @@
          reads truthfully and dev serves the right thing, but that file is the
          source — editing them here alone will be silently overwritten. -->
     <meta name="description" content="The link in bio built for real estate agents and realtors. Show your listings, capture buyer and seller leads, and take bookings straight from Instagram." />
-    <meta name="theme-color" content="#2563eb" />
+    <meta name="theme-color" content="#0b5a3c" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />

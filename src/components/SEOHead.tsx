@@ -18,6 +18,8 @@ interface SEOHeadProps {
   siteName?: string;
   locale?: string;
   twitterHandle?: string;
+  /** The browser bar. An agent's page on an older theme keeps its blue (US-161). */
+  themeColor?: string;
   noindex?: boolean;
   nofollow?: boolean;
   // AI Search Optimization props
@@ -63,6 +65,7 @@ export const SEOHead = ({
   // twitter:site and twitter:creator named a stranger on every page that
   // did not pass one (US-178).
   twitterHandle = X_HANDLE,
+  themeColor = SEO_CONFIG.themeColor,
   noindex = false,
   nofollow = false,
   // AI Search Optimization
@@ -168,7 +171,7 @@ export const SEOHead = ({
       <meta name="twitter:image:alt" content={fullTitle} />
 
       {/* Additional SEO Tags */}
-      <meta name="theme-color" content={SEO_CONFIG.themeColor} />
+      <meta name="theme-color" content={themeColor} />
       <meta name="apple-mobile-web-app-capable" content="yes" />
       <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
@@ -178,10 +181,6 @@ export const SEOHead = ({
 
       {/* Performance and Core Web Vitals Optimization */}
       <meta httpEquiv="x-dns-prefetch-control" content="on" />
-
-      {/* Preconnect for performance */}
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
 
       {/* Structured Data (combines page schema with speakable if provided) */}
       {combinedSchema && (

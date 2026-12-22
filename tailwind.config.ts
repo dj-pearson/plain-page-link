@@ -1,11 +1,39 @@
 import type { Config } from 'tailwindcss';
 
+const STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+
+/**
+ * A colour family that reads CSS variables (US-161). `name` is what the class
+ * says (bg-blue-600), `scale` the Street Sign scale it draws from; the values
+ * are in src/index.css. A page on one of the older agent themes sets
+ * --${name}-600 itself (src/styles/classic-look.css), which wins.
+ */
+const family = (name: string, scale: string) =>
+  Object.fromEntries(
+    STEPS.map((step) => [
+      step,
+      name === scale
+        ? `rgb(var(--${scale}-${step}) / <alpha-value>)`
+        : `rgb(var(--${name}-${step}, var(--${scale}-${step})) / <alpha-value>)`,
+    ])
+  );
+const families = (scale: string, ...names: string[]) =>
+  Object.fromEntries(names.map((name) => [name, family(name, scale)]));
+
 export default {
   darkMode: ['class'],
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
       colors: {
+        ...families('neutral', 'gray', 'slate'),
+        ...families('brand', 'brand', 'green', 'emerald'),
+        ...families('warn', 'amber', 'yellow', 'orange'),
+        ...families('bad', 'red'),
+        // Only for components that also draw an agent's own page, where an older
+        // theme needs its blue and purple back. Everywhere else use brand-*;
+        // scripts/check-look.mjs holds that line.
+        ...families('brand', 'blue', 'indigo', 'sky', 'purple', 'pink'),
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {
@@ -44,6 +72,21 @@ export default {
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
+      },
+      fontWeight: {
+        light: 'var(--weight-light, 400)',
+        semibold: 'var(--weight-semibold, 700)',
+        bold: 'var(--weight-bold, 800)',
+      },
+      // A card has a border, so it needs no shadow as well. Shadows are for what
+      // floats: menus, dialogs, a card under the pointer.
+      boxShadow: {
+        sm: 'var(--shadow-sm, 0 0 #0000)',
+        DEFAULT: 'var(--shadow, 0 0 #0000)',
+        md: 'var(--shadow-md, 0 2px 6px -2px rgb(20 30 25 / 0.18))',
+        lg: 'var(--shadow-lg, 0 6px 16px -6px rgb(20 30 25 / 0.24))',
+        xl: 'var(--shadow-xl, 0 12px 28px -10px rgb(20 30 25 / 0.28))',
+        '2xl': 'var(--shadow-2xl, 0 20px 44px -14px rgb(20 30 25 / 0.35))',
       },
       borderRadius: {
         lg: 'var(--radius)',
