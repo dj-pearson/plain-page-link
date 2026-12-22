@@ -3,7 +3,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import type { PublicTestimonial } from '@/types/testimonial';
-import { formatRelativeTime } from '@/lib/format';
+import { formatRelativeTime } from '@/lib/relativeTime';
 import { transactionTypeLabel } from '@/lib/testimonialLabels';
 
 interface TestimonialCardProps {

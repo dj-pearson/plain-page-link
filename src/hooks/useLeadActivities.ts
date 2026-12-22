@@ -8,6 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { toast } from 'sonner';
 import { logger } from '@/lib/logger';
+import { hasNoDealTasks } from '@/lib/dealTaskSupport';
 import type { Json } from '@/integrations/supabase/types';
 import type { ActivityType, AgentAuthoredActivityType } from '@/lib/leadActivityTypes';
 
@@ -364,13 +365,16 @@ export function useLeadActivities(leadId?: string) {
       if (error) throw error;
       if (!data) throw new Error('This follow-up has been replaced or removed');
     },
-    onSuccess: () => toast.success('Follow-up completed'),
+    onSuccess: () => toast.success('Task completed'),
     onError: (error) => {
       logger.error('Failed to complete deal task', error as Error);
-      toast.error('Failed to complete the follow-up');
+      toast.error('The task was not marked done. Please try again.');
     },
     // On a failure too: a corrected closing replaces the task shown.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['lead-tasks'] }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['deal-standing'] });
+      return queryClient.invalidateQueries({ queryKey: ['lead-tasks'] });
+    },
   });
 
   // Delete an activity
@@ -479,7 +483,7 @@ export function useDueLeadTasks(dueBefore?: Date) {
       let { data, error } = await read(`${LEAD_TASK_COLUMNS}, ${DEAL_TASK_COLUMNS}`);
       // The app can go out before the migration that gives a task a deal
       // (20261222000707). An agent's lead follow-ups must not vanish meanwhile.
-      if (error && NO_DEAL_TASKS_CODES.has(error.code)) {
+      if (hasNoDealTasks(error)) {
         ({ data, error } = await read(LEAD_TASK_COLUMNS));
       }
       if (error) throw error;
@@ -489,17 +493,18 @@ export function useDueLeadTasks(dueBefore?: Date) {
 }
 
 const LEAD_TASK_COLUMNS = 'id, lead_id, title, content, task_due_date, task_priority, leads(name)';
-const DEAL_TASK_COLUMNS = 'deal_id, deal_task, deals(contact_id, contacts(first_name, last_name))';
-/** Unknown column, unknown relationship: the database has no deal tasks yet. */
-const NO_DEAL_TASKS_CODES = new Set(['42703', 'PGRST200', 'PGRST204']);
+const DEAL_TASK_COLUMNS =
+  'deal_id, deal_task, deals(side, status, contact_id, contacts(first_name, last_name))';
 
-/** A follow-up on a lead or, since US-707, on a deal. */
+/** A follow-up on a lead or, since US-707, a task on a deal. */
 export interface DueLeadTask {
   id: string;
   lead_id: string | null;
   deal_id?: string | null;
   deal_task?: string | null;
   deals?: {
+    side: string;
+    status: string;
     /** Null once the client has been deleted. */
     contact_id: string | null;
     contacts: { first_name: string; last_name: string | null } | null;

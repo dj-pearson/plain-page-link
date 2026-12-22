@@ -59,6 +59,17 @@ export function describeDealChange(
   return `Moved to ${dealStageLabel(side, h.to_stage)}`;
 }
 
+/** Whole days since `iso`. A clock a little behind the server's is not -1 days. */
+export function daysSince(iso: string, now: Date = new Date()): number {
+  return Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 86_400_000));
+}
+
+export function describeDaysInStage(stageChangedAt: string, now: Date = new Date()): string {
+  const days = daysSince(stageChangedAt, now);
+  if (days === 0) return 'Less than a day in this stage';
+  return `${days} ${days === 1 ? 'day' : 'days'} in this stage`;
+}
+
 /** What a lead's form says about the side. Anything unclear is a buyer. */
 export function sideForLead(leadType: string): DealSide {
   return leadType === 'seller' || leadType === 'valuation' ? 'sell' : 'buy';

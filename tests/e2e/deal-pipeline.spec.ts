@@ -38,7 +38,13 @@ const deal = (over: Partial<Row>): Row => ({
 });
 
 async function setUp(page: Page, deals: Row[]) {
-  const state = { deals, history: [] as Row[], failUpdates: false, inserted: [] as Row[] };
+  const state = {
+    deals,
+    history: [] as Row[],
+    failUpdates: false,
+    inserted: [] as Row[],
+    tasks: [] as Row[],
+  };
   const user = {
     id: USER.id,
     aud: 'authenticated',
@@ -91,6 +97,35 @@ async function setUp(page: Page, deals: Row[]) {
     onboarding_completed_at: new Date(0).toISOString(),
   }));
   await page.route('**/rest/v1/contacts?**', (route) => route.fulfill(json(CONTACTS)));
+  await page.route('**/rest/v1/lead_activities?**', (route) => {
+    const { searchParams } = new URL(route.request().url());
+    const id = searchParams.get('id')?.replace('eq.', '');
+    if (route.request().method() === 'DELETE') {
+      state.tasks = state.tasks.filter((t) => t.id !== id);
+      return route.fulfill({ status: 204, body: '' });
+    }
+    const open = searchParams.get('task_completed_at') === 'is.null';
+    return route.fulfill(json(state.tasks.filter((t) => !open || !t.task_completed_at)));
+  });
+  await page.route('**/rest/v1/rpc/add_deal_task', (route) => {
+    const sent = route.request().postDataJSON() as Record<string, string>;
+    const task = {
+      id: crypto.randomUUID(),
+      deal_id: sent.p_deal_id,
+      deal_task: null,
+      title: sent.p_title,
+      task_due_date: sent.p_due_at,
+      task_completed_at: null,
+    };
+    state.tasks.push(task);
+    return route.fulfill(json(task.id));
+  });
+  await page.route('**/rest/v1/rpc/complete_deal_task', (route) => {
+    const { p_task_id } = route.request().postDataJSON() as { p_task_id: string };
+    const task = state.tasks.find((t) => t.id === p_task_id);
+    if (task) task.task_completed_at = new Date().toISOString();
+    return route.fulfill(json(!!task));
+  });
   await page.route('**/rest/v1/deal_stage_history?**', (route) =>
     route.fulfill(json([...state.history].reverse()))
   );
@@ -124,9 +159,12 @@ async function setUp(page: Page, deals: Row[]) {
       if (row.stage !== from) record(row, from);
       return route.fulfill(json([{ id }]));
     }
+    const status = new URL(request.url()).searchParams.get('status') ?? 'eq.open';
     return route.fulfill(
       json(
-        state.deals.map((d) => ({ ...d, contacts: CONTACTS.find((c) => c.id === d.contact_id) }))
+        state.deals
+          .filter((d) => status.includes(d.status as string))
+          .map((d) => ({ ...d, contacts: CONTACTS.find((c) => c.id === d.contact_id) }))
       )
     );
   });
@@ -203,6 +241,54 @@ test.describe('on a phone', () => {
     await expect(detail.getByText('Moved to Touring homes')).toBeVisible();
     await expect(detail.getByText('Started in Getting started')).toBeVisible();
     await shot(page, testInfo.outputPath('4-detail.png'));
+  });
+});
+
+test.describe('where the deals stand (US-718)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('from the dashboard to a quiet deal, and a task on it', async ({ page }, testInfo) => {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    await setUp(page, [
+      deal({ side: 'sell', stage: 'on_market', contact_id: 'c-2' }),
+      deal({
+        stage: 'under_contract',
+        expected_close_date: today,
+        stage_changed_at: now.toISOString(),
+      }),
+      deal({ status: 'won', final_price: 512000, actual_close_date: today }),
+    ]);
+    await page.goto('/dashboard');
+    await expect(page.getByRole('link', { name: '$512,000 in sales' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Dana Lee Under contract/ })).toBeVisible();
+    const quiet = page.getByRole('link', { name: /Sam Poe On the market/ });
+    await quiet.scrollIntoViewIfNeeded();
+    await shot(page, testInfo.outputPath('1-overview.png'));
+
+    await page.getByRole('link', { name: '$512,000 in sales' }).tap();
+    await expect(page.getByText(/^Bought .* for \$512,000$/)).toBeVisible();
+    await page.goBack();
+
+    await quiet.tap();
+    const dialog = page.getByRole('dialog', { name: 'Sam Poe' });
+    await dialog.getByLabel('New task').fill('Order the appraisal');
+    await dialog.getByRole('button', { name: 'Add task' }).tap();
+    await expect(dialog.getByText('Order the appraisal')).toBeVisible();
+    await shot(page, testInfo.outputPath('2-task.png'));
+    await dialog.getByRole('button', { name: 'Close', exact: true }).tap();
+    await expect(page.getByText(/Next: Order the appraisal, due/)).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Sellers (1)' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+    await shot(page, testInfo.outputPath('3-card.png'));
+
+    await page.getByRole('button', { name: 'Open deal with Sam Poe' }).tap();
+    await dialog.getByRole('button', { name: 'Mark "Order the appraisal" done' }).tap();
+    await expect(dialog.getByText(/^Done /)).toBeVisible();
+    await dialog.getByRole('button', { name: 'Remove "Order the appraisal"' }).tap();
+    await expect(dialog.getByText('Order the appraisal')).toBeHidden();
   });
 });
 

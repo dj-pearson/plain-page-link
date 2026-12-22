@@ -36,6 +36,11 @@ const TimeZonePrompt = lazy(() =>
   import('@/components/dashboard/TimeZonePrompt').then((m) => ({ default: m.TimeZonePrompt }))
 );
 
+// Only an agent with deals sees this, and it brings the stage names with it.
+const DealsStrip = lazy(() =>
+  import('@/components/dashboard/DealsStrip').then((m) => ({ default: m.DealsStrip }))
+);
+
 // Below the fold on every screen, and it brings the select menu with it.
 const ConversionFunnel = lazy(() =>
   import('@/components/dashboard/ConversionFunnel').then((m) => ({ default: m.ConversionFunnel }))
@@ -165,6 +170,12 @@ export default function Overview() {
 
       {/* What needs doing today, before anything that only reports numbers. */}
       <DueFollowUps />
+
+      <LazyLoadErrorBoundary fallback={null}>
+        <Suspense fallback={null}>
+          <DealsStrip />
+        </Suspense>
+      </LazyLoadErrorBoundary>
 
       <ComingUp />
 

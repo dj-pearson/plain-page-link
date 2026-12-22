@@ -20,6 +20,8 @@ vi.mock('@/hooks/useDeals', () => ({
   useDealHistory: () => ({ data: [], isError: false }),
   useDeals: () => ({ updateDeal: { mutateAsync: h.updateDeal }, deleteDeal: {} }),
 }));
+// Has its own test.
+vi.mock('./DealTasks', () => ({ DealTasks: () => null }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { DealDetailDialog } from './DealDetailDialog';

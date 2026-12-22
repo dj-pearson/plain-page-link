@@ -2082,6 +2082,93 @@ check('closing a deal is all or nothing, once, and can be corrected and reopened
 });
 
 // ---------------------------------------------------------------------------
+// 7c-3. An agent's own tasks on a deal (US-718, 20261223000718).
+//
+//     Asserted: any number per deal; closing, correcting and reopening leave
+//     them alone; another agent, and a teammate the deal's lead is assigned to,
+//     can neither add, read, finish nor remove one; and a deal task still
+//     cannot be inserted directly.
+// ---------------------------------------------------------------------------
+check("US-718: an agent's own deal tasks are theirs alone and survive a close and a reopen", () => {
+  const out = [];
+  const id = (n) => `00000000-dead-beef-0000-0000000718${n}`;
+  const [a, b, contact, lead, deal] = [id('a1'), id('b1'), id('c1'), id('e1'), id('d1')];
+  const as = (who, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${who}'; ${sql}`);
+  const error = (who, sql) => {
+    try {
+      as(who, sql);
+      return '';
+    } catch (e) {
+      return String(e.stderr || e.message);
+    }
+  };
+  const expect = (what, got, want) => {
+    if (got !== want) out.push(`${what}: got "${got}", expected "${want}"`);
+  };
+  const tasks = () =>
+    q(`SELECT string_agg(title || ',' || (task_completed_at IS NOT NULL)::text, ';' ORDER BY title)
+         FROM public.lead_activities WHERE deal_id = '${deal}' AND deal_task IS NULL;`)[0] ?? '';
+  const add = (title, due = "'2026-03-04T23:59:59Z'") => `SELECT public.add_deal_task('${deal}', '${title}', ${due});`;
+  const cleanUp = `RESET ROLE; DELETE FROM auth.users WHERE id IN ('${a}', '${b}');`;
+  try {
+    q(cleanUp);
+    q(`
+      INSERT INTO auth.users (id, email) VALUES ('${a}', 'dealtask-a@example.test'), ('${b}', 'dealtask-b@example.test');
+      INSERT INTO public.profiles (id, username) VALUES ('${a}', 'verifydealtask-a'), ('${b}', 'verifydealtask-b')
+        ON CONFLICT (id) DO UPDATE SET username = excluded.username;
+      INSERT INTO public.contacts (id, user_id, first_name, relationship) VALUES ('${contact}', '${a}', 'Pat', 'active_buyer');
+      INSERT INTO public.leads (id, user_id, lead_type, name) VALUES ('${lead}', '${a}', 'buyer', 'Pat');
+      INSERT INTO public.deals (id, user_id, contact_id, lead_id, side, stage)
+        VALUES ('${deal}', '${a}', '${contact}', '${lead}', 'buy', 'touring');
+      SET session_replication_role = replica;
+      UPDATE public.leads SET assigned_to = '${b}' WHERE id = '${lead}';
+      SET session_replication_role = origin;`);
+    expect('the lead is readable by its assignee', as(b, `SELECT count(*) FROM public.leads WHERE id = '${lead}';`)[0], '1');
+
+    as(a, add('Appraisal'));
+    as(a, add('Inspection'));
+    as(a, `SELECT public.complete_deal_task(id) FROM public.lead_activities WHERE deal_id = '${deal}' AND title = 'Inspection';`);
+    const mine = 'Appraisal,false;Inspection,true';
+    expect('two tasks, one done', tasks(), mine);
+
+    if (!/what needs doing/.test(error(a, add('  ')))) out.push('a task with no words was accepted');
+    if (!/day it is due/.test(error(a, add('x', 'NULL')))) out.push('a task with no due day was accepted');
+    if (!/no longer exists/.test(error(b, add('Theirs')))) out.push("another agent could add a task to this agent's deal");
+    for (const who of [a, b]) {
+      if (!error(who, `INSERT INTO public.lead_activities (user_id, deal_id, activity_type, title) VALUES ('${who}', '${deal}', 'task', 'x');`)) {
+        out.push('a deal task could be inserted directly');
+      }
+    }
+    expect('tasks the assignee can read', as(b, `SELECT count(*) FROM public.lead_activities WHERE deal_id = '${deal}';`)[0], '0');
+    as(b, `SELECT public.complete_deal_task(id) FROM (SELECT '${q(`SELECT id FROM public.lead_activities WHERE deal_id = '${deal}' AND title = 'Appraisal';`)[0]}'::uuid AS id) t;
+           DELETE FROM public.lead_activities WHERE deal_id = '${deal}';`);
+    expect('after another agent tried', tasks(), mine);
+
+    const close = (price) => `SELECT public.close_deal('${deal}', '2026-03-05', ${price}, '1 Task Way');`;
+    as(a, close(500000));
+    expect('after the close', tasks(), mine);
+    as(a, close(510000));
+    expect('after a correction', tasks(), mine);
+    expect('review tasks', q(`SELECT count(*) FROM public.lead_activities WHERE deal_id = '${deal}' AND deal_task = 'review_request';`)[0], '1');
+    as(a, `SELECT public.reopen_deal('${deal}');`);
+    expect('after reopening', tasks(), mine);
+
+    as(a, `DELETE FROM public.lead_activities WHERE deal_id = '${deal}' AND title = 'Appraisal';`);
+    expect('after the agent removed one', tasks(), 'Inspection,true');
+    expect('anon may add one', q(`SELECT has_function_privilege('anon', 'public.add_deal_task(uuid,text,timestamptz)', 'EXECUTE')::text;`)[0], 'false');
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').filter((l) => l.includes('ERROR')).join('; ') || String(e.message));
+  } finally {
+    try {
+      q(cleanUp);
+    } catch {
+      /* cleanup is best effort */
+    }
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // 7d. Matching buyers to listings (US-708, 20261222000708).
 //
 //     One matcher read both ways. Asserted: the price reader; each criterion at
@@ -2922,6 +3009,7 @@ const DEFINER_CALLABLE = new Map([
   ['get_system_health_summary', { why: 'assert_caller_is_admin' }],
   ['activation_funnel', { why: 'assert_caller_is_admin; counts only (US-701)' }],
   ['add_deal_review_task', { why: 'own won deal only (auth.uid()); one task per deal, all values from the deal (US-707)' }],
+  ['add_deal_task', { why: 'own deal only (auth.uid()); adds one task to it (US-718)' }],
   ['complete_deal_task', { why: 'own deal task only (auth.uid()); sets the completion time (US-707)' }],
   ['record_first_link_copied', { why: 'no argument; one fixed step for auth.uid() (US-701)' }],
 ]);

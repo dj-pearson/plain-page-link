@@ -700,8 +700,12 @@ Close and reopen a deal only through `close_deal()` / `reopen_deal()` (US-707,
 `home_anniversary` key date (`contact_key_dates.deal_id`), the sold listing
 (sell side only) and the review task. Calling `close_deal` on a closed deal
 corrects it and adds nothing. `before_close` is what reopening restores.
-**lead_activities** holds tasks for deals too: such a row has `deal_id` and
-`deal_task` and a NULL `lead_id`, and only the deal's owner sees it.
+**lead_activities** holds tasks for deals too: such a row has `deal_id` and a
+NULL `lead_id`, and only the deal's owner sees it. `deal_task` names an automatic
+one (`review_request`, one per deal, replaced or removed by a correction or a
+reopen) and is NULL on a task the agent added with `add_deal_task()` (US-718),
+which closing and reopening never touch. Finish either with
+`complete_deal_task()`.
 
 **open_houses** — per listing: `starts_at`, `ends_at`, `status`
 ('scheduled' | 'completed' | 'cancelled'), `is_public`, `public_notes`,

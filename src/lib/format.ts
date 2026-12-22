@@ -1,4 +1,8 @@
-import { formatDistanceWithSuffix } from './relativeTime';
+/**
+ * Imports nothing: every route that shows a price loads this module, so what it
+ * imports they all pay for (US-558, US-718). Dates are in dateFormat.ts,
+ * relativeTime.ts and localDate.ts.
+ */
 
 /**
  * Format currency (USD)
@@ -60,17 +64,6 @@ export function formatPhone(phone: string): string {
   }
 
   return phone;
-}
-
-/**
- * Format relative time (e.g., "2 days ago").
- *
- * No date-fns here (US-558): this module is shared by every route that shows a
- * price, and a date-fns import put date-vendor on all of them. The unused
- * formatDate went with it; format dates with Intl or src/lib/localDate.ts.
- */
-export function formatRelativeTime(date: string | Date): string {
-  return formatDistanceWithSuffix(new Date(date), new Date());
 }
 
 /**

@@ -5,8 +5,8 @@ import {
   formatDistanceWords,
   formatDistanceToNowWords,
   differenceInMonths,
+  formatRelativeTime,
 } from './relativeTime';
-import { formatRelativeTime } from './format';
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;

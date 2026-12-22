@@ -125,3 +125,8 @@ export function formatDistanceToNowWithSuffix(date: Date | number): string {
 export function formatDistanceToNowWords(date: Date | number): string {
   return formatDistanceWords(date instanceof Date ? date : new Date(date), new Date());
 }
+
+/** Relative time from a stored timestamp, e.g. "2 days ago". */
+export function formatRelativeTime(date: string | Date): string {
+  return formatDistanceWithSuffix(new Date(date), new Date());
+}
