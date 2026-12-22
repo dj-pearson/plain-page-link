@@ -894,3 +894,39 @@ describe('Convenience Functions', () => {
     expect(scorer1).toBe(scorer2);
   });
 });
+
+// US-541: the score shown on a lead counts the homes they opened first.
+describe('listing views in the score', () => {
+  const views = (listingViews?: number) =>
+    createMockFeatures({ hasPhone: false, hasTimeline: false, messageLength: 20, listingViews });
+
+  it('raises the score at 1, 3 and 5 views and leaves it alone at 0 or unknown', () => {
+    const score = (n?: number) => new UnifiedLeadScorer().scoreLead('l', views(n)).score;
+    expect(score(0)).toBe(score(undefined));
+    expect(score(1)).toBeGreaterThan(score(0));
+    expect(score(3)).toBeGreaterThan(score(1));
+    expect(score(5)).toBeGreaterThan(score(3));
+    expect(score(50)).toBe(score(5));
+    // About what the rules give, so neither path turns browsing alone into Hot.
+    expect(score(5) - score(0)).toBeLessThanOrEqual(15);
+  });
+
+  it('counts them for a model saved before the feature existed', () => {
+    const scorer = new UnifiedLeadScorer();
+    const saved = scorer.exportModel();
+    delete saved.weights.listing_views;
+    scorer.importModel(saved);
+    expect(scorer.scoreLead('l', views(5)).score).toBeGreaterThan(
+      scorer.scoreLead('l', views(0)).score
+    );
+  });
+
+  it('counts them on the rules side of an A/B test too', () => {
+    const scorer = new UnifiedLeadScorer();
+    scorer.startABTest(0);
+    const none = scorer.scoreLead('l', views(0));
+    const three = scorer.scoreLead('l', views(3));
+    expect(three.variant).toBe('rules');
+    expect(three.score - none.score).toBe(10);
+  });
+});

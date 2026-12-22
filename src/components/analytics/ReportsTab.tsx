@@ -6,6 +6,7 @@
 import { ReportBuilder, type ReportConfig } from '@/components/analytics/ReportBuilder';
 import { TabLoading } from '@/components/analytics/TabLoading';
 import type { useAnalytics } from '@/hooks/useAnalytics';
+import { useLeadListingViews } from '@/hooks/useLeadListingViews';
 import { useLeads } from '@/hooks/useLeads';
 import { useMLLeadScoring } from '@/hooks/useMLLeadScoring';
 
@@ -18,6 +19,7 @@ interface ReportsTabProps {
 export function ReportsTab({ stats, totalContactTaps, totalLinkClicks }: ReportsTabProps) {
   const { leads, isLoading } = useLeads();
   const { scoreLeadObject } = useMLLeadScoring();
+  const listingViews = useLeadListingViews(leads);
 
   /** Rows for the report the agent builds. Real lead data, not a sample. */
   const handleGenerateReport = async (config: ReportConfig): Promise<Record<string, unknown>[]> => {
@@ -39,7 +41,7 @@ export function ReportsTab({ stats, totalContactTaps, totalLinkClicks }: Reports
       // There is no `score` column on `leads`; the ML score is computed.
       let score = 0;
       try {
-        score = scoreLeadObject(lead).score;
+        score = scoreLeadObject(lead, listingViews[lead.id]).score;
       } catch {
         // Scoring is best-effort here; an unscoreable lead exports as 0.
       }

@@ -161,6 +161,8 @@ export interface ContactInput {
   /** Never remind. Left out unless the database has the column. */
   touch_never?: boolean;
   lead_id?: string | null;
+  /** When the agent last spoke to them, if that is known as they are added. */
+  last_contacted_at?: string | null;
 }
 
 export interface KeyDateInput {

@@ -21,6 +21,7 @@ import {
   FeatureContribution,
   getUnifiedScorer,
 } from '@/lib/ml-lead-scoring';
+import { useLeadListingViews } from '@/hooks/useLeadListingViews';
 import type { Lead } from '@/types/lead';
 import { logger } from '@/lib/logger';
 import type { Json } from '@/integrations/supabase/types';
@@ -235,14 +236,11 @@ export function useMLLeadScoring(options: UseMLLeadScoringOptions = {}) {
   // Lead Scoring Functions
   // ============================================================================
 
-  /**
-   * Score a single lead
-   */
-  const scoreLead = useCallback(
+  /** Works a score out and stores nothing, so it is safe while rendering. */
+  const computeScore = useCallback(
     (leadId: string, features: LeadFeatures): LeadScore => {
       const result = scorer.scoreLead(leadId, features);
-
-      const leadScore: LeadScore = {
+      return {
         leadId,
         score: result.score,
         priority: result.priority,
@@ -252,13 +250,22 @@ export function useMLLeadScoring(options: UseMLLeadScoringOptions = {}) {
         mlPrediction: result.mlPrediction,
         scoredAt: new Date(),
       };
+    },
+    [scorer]
+  );
 
-      // Cache the score
+  /**
+   * Score a single lead and keep the result in the cache. Not while rendering:
+   * it sets state.
+   */
+  const scoreLead = useCallback(
+    (leadId: string, features: LeadFeatures): LeadScore => {
+      const leadScore = computeScore(leadId, features);
       setScoredLeads((prev) => new Map(prev).set(leadId, leadScore));
 
       return leadScore;
     },
-    [scorer]
+    [computeScore]
   );
 
   /**
@@ -274,7 +281,7 @@ export function useMLLeadScoring(options: UseMLLeadScoringOptions = {}) {
   /**
    * Extract features from a Lead object
    */
-  const extractFeaturesFromLead = useCallback((lead: Lead): LeadFeatures => {
+  const extractFeaturesFromLead = useCallback((lead: Lead, listingViews = 0): LeadFeatures => {
     // created_at is nullable; new Date(null) is the epoch, which would put
     // every undated lead at hour 0 on a Thursday and skew the time features.
     const createdAt = lead.created_at ? new Date(lead.created_at) : null;
@@ -301,18 +308,25 @@ export function useMLLeadScoring(options: UseMLLeadScoringOptions = {}) {
       deviceType: normaliseDevice(lead.device),
       utmSource: lead.utm_source ?? undefined,
       utmMedium: lead.utm_medium ?? undefined,
+      // Without a visitor id nothing was measured, whatever the caller passes.
+      listingViews: lead.visitor_id ? listingViews : 0,
     };
   }, []);
 
   /**
-   * Score a Lead object directly
+   * Score a Lead object directly. `listingViews` is how many homes they opened
+   * before the enquiry (useLeadListingViews).
+   *
+   * Does not touch the cache: the Leads page calls this for every row while
+   * rendering, and setting state there re-rendered it until React gave up, so
+   * the page crashed for anyone who had a lead (US-599).
    */
   const scoreLeadObject = useCallback(
-    (lead: Lead): LeadScore => {
-      const features = extractFeaturesFromLead(lead);
-      return scoreLead(lead.id, features);
+    (lead: Lead, listingViews = 0): LeadScore => {
+      const features = extractFeaturesFromLead(lead, listingViews);
+      return computeScore(lead.id, features);
     },
-    [scoreLead, extractFeaturesFromLead]
+    [computeScore, extractFeaturesFromLead]
   );
 
   /**
@@ -523,18 +537,15 @@ export function useMLLeadScoring(options: UseMLLeadScoringOptions = {}) {
  * Hook for scoring a single lead with automatic feature extraction
  */
 export function useLeadScore(lead: Lead | null) {
-  const { scoreLeadObject, getCachedScore } = useMLLeadScoring();
+  const { scoreLeadObject } = useMLLeadScoring();
+  const forCount = useMemo(() => (lead ? [lead] : []), [lead]);
+  const listingViews = useLeadListingViews(forCount)[lead?.id ?? ''] ?? 0;
 
-  const score = useMemo(() => {
-    if (!lead) return null;
-
-    const cached = getCachedScore(lead.id);
-    if (cached) return cached;
-
-    return scoreLeadObject(lead);
-  }, [lead, scoreLeadObject, getCachedScore]);
-
-  return score;
+  // Not the cached score: that one is from before the listing count arrived.
+  return useMemo(
+    () => (lead ? scoreLeadObject(lead, listingViews) : null),
+    [lead, listingViews, scoreLeadObject]
+  );
 }
 
 /**

@@ -790,14 +790,14 @@ export default function Profile() {
                 {formData.specialties.map((specialty, index) => (
                   <span
                     key={index}
-                    className="inline-flex items-center gap-2 px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm"
+                    className="inline-flex items-center gap-2 px-3 py-1 bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200 rounded-full text-sm"
                   >
                     {specialty}
                     <button
                       type="button"
                       onClick={() => removeSpecialty(index)}
                       aria-label={`Remove ${specialty}`}
-                      className="hover:text-blue-900"
+                      className="hover:text-blue-900 dark:hover:text-blue-50"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -833,14 +833,14 @@ export default function Profile() {
                 {formData.certifications.map((cert, index) => (
                   <span
                     key={index}
-                    className="inline-flex items-center gap-2 px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm"
+                    className="inline-flex items-center gap-2 px-3 py-1 bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200 rounded-full text-sm"
                   >
                     {cert}
                     <button
                       type="button"
                       onClick={() => removeCertification(index)}
                       aria-label={`Remove ${cert}`}
-                      className="hover:text-green-900"
+                      className="hover:text-green-900 dark:hover:text-green-50"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -967,14 +967,14 @@ export default function Profile() {
                 {formData.service_cities.map((city, index) => (
                   <span
                     key={index}
-                    className="inline-flex items-center gap-2 px-3 py-1 bg-purple-100 text-purple-800 rounded-full text-sm"
+                    className="inline-flex items-center gap-2 px-3 py-1 bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-200 rounded-full text-sm"
                   >
                     {city}
                     <button
                       type="button"
                       onClick={() => removeCity(index)}
                       aria-label={`Remove ${city}`}
-                      className="hover:text-purple-900"
+                      className="hover:text-purple-900 dark:hover:text-purple-50"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -1010,14 +1010,14 @@ export default function Profile() {
                 {formData.service_zip_codes.map((zip, index) => (
                   <span
                     key={index}
-                    className="inline-flex items-center gap-2 px-3 py-1 bg-orange-100 text-orange-800 rounded-full text-sm"
+                    className="inline-flex items-center gap-2 px-3 py-1 bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200 rounded-full text-sm"
                   >
                     {zip}
                     <button
                       type="button"
                       onClick={() => removeZip(index)}
                       aria-label={`Remove ${zip}`}
-                      className="hover:text-orange-900"
+                      className="hover:text-orange-900 dark:hover:text-orange-50"
                     >
                       <X className="h-3 w-3" />
                     </button>

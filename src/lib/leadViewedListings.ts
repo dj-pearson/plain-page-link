@@ -16,11 +16,17 @@ export interface ViewedListing {
   listingId: string;
   /** The address recorded with the view (listings can be renamed or removed since). */
   address: string | null;
-  /** The most recent time this visitor opened it before the lead was created. */
+  /** The most recent time this visitor opened it on that side of the enquiry. */
   lastViewedAt: string;
 }
 
-/** The most rows the lead detail asks for; a visitor who opened more is still counted up to this. */
+/** What a lead looked at, either side of their enquiry (US-542). */
+export interface LeadBrowsing {
+  before: ViewedListing[];
+  after: ViewedListing[];
+}
+
+/** The most rows the lead detail asks for on each side; a visitor who opened more is still counted up to this. */
 export const VIEWED_LISTINGS_FETCH_LIMIT = 200;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -65,6 +71,12 @@ export function toViewedListings(rows: unknown, before?: string | null): ViewedL
   return [...byListing.values()].sort(
     (a, b) => Date.parse(b.lastViewedAt) - Date.parse(a.lastViewedAt)
   );
+}
+
+/** "Opened 2 listings since contacting you", or null when they have not been back. */
+export function laterListingsHeadline(count: number): string | null {
+  if (count <= 0) return null;
+  return `Opened ${count.toLocaleString('en-US')} ${count === 1 ? 'listing' : 'listings'} since contacting you`;
 }
 
 /** "Viewed 3 listings before contacting you", or null when there is nothing to say. */

@@ -5,9 +5,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Lead } from '@/types/lead';
 import { makeLead } from '@/test/fixtures/lead';
 
+const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
+
 // Mock Supabase
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
+    rpc,
     from: vi.fn((table: string) => {
       // Return different mock based on table
       const limitResult =
@@ -286,6 +289,19 @@ describe('useMLLeadScoring', () => {
       expect(score!).toBeDefined();
       expect(score!.leadId).toBe('lead-123');
     });
+
+    // The Leads page does this for each row; setting state here crashed it.
+    it('can be called while rendering', () => {
+      const { result } = renderHook(
+        () => {
+          const { scoreLeadObject, getAllCachedScores } = useMLLeadScoring();
+          return { score: scoreLeadObject(createMockLead()), cached: getAllCachedScores() };
+        },
+        { wrapper: createWrapper() }
+      );
+      expect(result.current.score.leadId).toBe('lead-123');
+      expect(result.current.cached).toEqual([]);
+    });
   });
 
   describe('recordConversion', () => {
@@ -473,6 +489,45 @@ describe('useLeadScore', () => {
 
     expect(result.current).toBeDefined();
     expect(result.current?.leadId).toBe('lead-123');
+  });
+
+  // US-541
+  const render = (lead: Lead) =>
+    renderHook(() => useLeadScore(lead), { wrapper: createWrapper() }).result;
+  const visitor = '33333333-3333-4333-8333-333333333333';
+
+  it('adds the listings the lead opened once they are counted', async () => {
+    // A thin enquiry, so the score has room to move.
+    const lead = createMockLead({
+      visitor_id: visitor,
+      phone: null,
+      message: null,
+      timeline: null,
+      preapproved: null,
+    });
+    rpc.mockResolvedValue({ data: [{ lead_id: lead.id, listing_views: 3 }], error: null });
+    const result = render(lead);
+    const before = result.current!.score;
+    await waitFor(() => expect(result.current!.score).toBeGreaterThan(before));
+    expect(rpc).toHaveBeenCalledWith('lead_listing_view_counts', { p_lead_ids: [lead.id] });
+  });
+
+  it('asks nothing and adds nothing for a lead with no visitor id', async () => {
+    const { result } = renderHook(() => useMLLeadScoring(), { wrapper: createWrapper() });
+    const lead = createMockLead({ visitor_id: null, phone: null });
+    render(lead);
+    await act(async () => {});
+    expect(rpc).not.toHaveBeenCalled();
+    expect(result.current.extractFeaturesFromLead(lead, 5).listingViews).toBe(0);
+  });
+
+  it('scores as before while the database has no such function', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: 'PGRST202', message: 'no function' } });
+    const result = render(createMockLead({ visitor_id: visitor }));
+    const before = result.current!.score;
+    await waitFor(() => expect(rpc).toHaveBeenCalled());
+    await act(async () => {});
+    expect(result.current!.score).toBe(before);
   });
 });
 

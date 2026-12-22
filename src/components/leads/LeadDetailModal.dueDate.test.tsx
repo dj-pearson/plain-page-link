@@ -47,7 +47,12 @@ vi.mock('@/lib/leadNextStep', () => ({
   }),
 }));
 
-const { createTaskMock } = vi.hoisted(() => ({ createTaskMock: vi.fn() }));
+const { createTaskMock, saved } = vi.hoisted(() => ({
+  createTaskMock: vi.fn(),
+  saved: { timeZone: null as string | null },
+}));
+
+vi.mock('@/hooks/useAgentTimeZone', () => ({ useAgentTimeZone: () => saved }));
 
 vi.mock('@/hooks/useLeadActivities', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
@@ -78,6 +83,7 @@ const lead = makeLead({ id: 'lead-1', name: 'Cleo Due', status: 'contacted' });
 afterEach(() => {
   vi.useRealTimers();
   createTaskMock.mockReset();
+  saved.timeZone = null;
 });
 
 describe('LeadDetailModal follow-up due date (US-240)', () => {
@@ -111,5 +117,43 @@ describe('LeadDetailModal follow-up due date (US-240)', () => {
     await waitFor(() =>
       expect(screen.getByLabelText('Follow-up due date')).toHaveValue('2026-10-28')
     );
+  });
+
+  // US-549: this device is in Los Angeles; the agent, and their morning email,
+  // are in New York, where it is already past 9pm and the day ends sooner.
+  it('uses the saved time zone and says so when this device is in another', async () => {
+    saved.timeZone = 'America/New_York';
+    renderWithProviders(<LeadDetailModal lead={lead} open onOpenChange={() => undefined} />);
+
+    fireEvent.change(await screen.findByPlaceholderText(/call back about/i), {
+      target: { value: 'Send comps' },
+    });
+    const due = screen.getByLabelText('Follow-up due date');
+    expect(due).toHaveAccessibleDescription(
+      /Due dates use your saved time zone, America \/ New York/
+    );
+    fireEvent.change(due, { target: { value: '2026-10-29' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(createTaskMock.mock.calls[0][0].dueDate).toBe('2026-10-30T03:59:59.999Z');
+  });
+
+  it('prefills the saved zone’s today', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // 10pm on the 28th here; 1am on the 29th in New York.
+    vi.setSystemTime(new Date('2026-10-29T05:00:00.000Z'));
+    saved.timeZone = 'America/New_York';
+    renderWithProviders(<LeadDetailModal lead={lead} open onOpenChange={() => undefined} />);
+    const [nextStepButton] = await screen.findAllByRole('button', { name: 'Check in today' });
+    fireEvent.click(nextStepButton);
+    await waitFor(() =>
+      expect(screen.getByLabelText('Follow-up due date')).toHaveValue('2026-10-29')
+    );
+  });
+
+  it('says nothing about zones when this device is in the saved one', async () => {
+    saved.timeZone = 'America/Los_Angeles';
+    renderWithProviders(<LeadDetailModal lead={lead} open onOpenChange={() => undefined} />);
+    await screen.findByLabelText('Follow-up due date');
+    expect(screen.queryByText(/saved time zone/)).toBeNull();
   });
 });

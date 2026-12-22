@@ -3663,6 +3663,14 @@ check('lead_stats counts every lead the caller owns, and only those', () => {
     );
     const assigned = JSON.parse(assignedRaw);
     if (assigned.total !== 10) out.push(`an assignee's "assigned to me" counted ${assigned.total}, expected 10`);
+    // US-546: unfiltered, a teammate's list is their 7 plus the 10 they hold,
+    // but only when asked: Analytics counts their own.
+    const asOther = (args) =>
+      JSON.parse(q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${other}'; SELECT public.lead_stats(${args})::text;`)[0]);
+    if (asOther('').total !== 7) out.push(`a teammate's own count is ${asOther('').total}, expected 7`);
+    const listed = asOther('p_include_assigned => true');
+    if (listed.total !== 17) out.push(`p_include_assigned counted ${listed.total}, expected 17`);
+    if (asMe('p_include_assigned => true').total !== 120) out.push('p_include_assigned changed the owner\'s own count');
     // US-557: the type filter and the name search narrow the counts too.
     // Names run L1..L120, so 'l11' (case-insensitive) matches L11 and L110-L119.
     q(`UPDATE public.leads SET lead_type = 'seller'
@@ -3686,6 +3694,52 @@ check('lead_stats counts every lead the caller owns, and only those', () => {
   } finally {
     try {
       q(`DELETE FROM public.leads WHERE user_id IN ('${me}', '${other}');
+         DELETE FROM public.profiles WHERE id IN ('${me}', '${other}');
+         DELETE FROM auth.users WHERE id IN ('${me}', '${other}');`);
+    } catch {
+      /* best effort */
+    }
+  }
+  return out;
+});
+
+check('lead_listing_view_counts counts what the lead opened before asking (US-541)', () => {
+  const out = [];
+  const me = '00000000-dead-beef-0000-000000541001';
+  const other = '00000000-dead-beef-0000-000000541002';
+  const visitor = '00000000-dead-beef-0000-000000541003';
+  const lead = '00000000-dead-beef-0000-000000541004';
+  const noVisitor = '00000000-dead-beef-0000-000000541005';
+  try {
+    q(`INSERT INTO auth.users (id, email) VALUES ('${me}', 'views1@example.test'), ('${other}', 'views2@example.test')
+         ON CONFLICT (id) DO NOTHING;
+       INSERT INTO public.leads (id, user_id, lead_type, name, encrypted_email, visitor_id, created_at) VALUES
+         ('${lead}', '${me}', 'buyer', 'Looked', 'enc', '${visitor}', now() - interval '1 hour'),
+         ('${noVisitor}', '${me}', 'buyer', 'Unknown', 'enc', NULL, now());
+       INSERT INTO public.analytics_events (user_id, visitor_id, event_type, target_id, occurred_at) VALUES
+         ('${me}', '${visitor}', 'listing_view', '00000000-dead-beef-0000-000000541101', now() - interval '3 hours'),
+         ('${me}', '${visitor}', 'listing_view', '00000000-dead-beef-0000-000000541101', now() - interval '2 hours'),
+         ('${me}', '${visitor}', 'listing_view', '00000000-dead-beef-0000-000000541102', now() - interval '2 hours'),
+         ('${me}', '${visitor}', 'listing_view', '00000000-dead-beef-0000-000000541103', now()),
+         ('${other}', '${visitor}', 'listing_view', '00000000-dead-beef-0000-000000541104', now() - interval '2 hours');`);
+    const ask = (who) =>
+      q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${who}';
+         SELECT lead_id || '=' || listing_views FROM public.lead_listing_view_counts(ARRAY['${lead}', '${noVisitor}']::uuid[]);`);
+    const mine = ask(me).join(',');
+    if (mine !== `${lead}=2`) out.push(`the owner got '${mine}', expected one row of 2`);
+    if (ask(other).length > 0) out.push('another agent can count this lead\'s views');
+    try {
+      q(`SET ROLE anon; SELECT * FROM public.lead_listing_view_counts(ARRAY['${lead}']::uuid[]);`);
+      out.push('anon can call lead_listing_view_counts');
+    } catch {
+      /* expected */
+    }
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+  } finally {
+    try {
+      q(`DELETE FROM public.analytics_events WHERE user_id IN ('${me}', '${other}');
+         DELETE FROM public.leads WHERE user_id IN ('${me}', '${other}');
          DELETE FROM public.profiles WHERE id IN ('${me}', '${other}');
          DELETE FROM auth.users WHERE id IN ('${me}', '${other}');`);
     } catch {

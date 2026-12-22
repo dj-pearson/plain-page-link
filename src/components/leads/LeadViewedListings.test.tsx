@@ -3,36 +3,35 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-const { fromMock, calls } = vi.hoisted(() => {
+type Result = { data: unknown; error: unknown };
+const { fromMock, calls, results } = vi.hoisted(() => {
   const calls: Array<[string, unknown[]]> = [];
-  let result: { data: unknown; error: unknown } = { data: [], error: null };
-  const builder: Record<string, unknown> = {};
-  for (const method of ['select', 'eq', 'lte', 'order']) {
-    builder[method] = (...args: unknown[]) => {
-      calls.push([method, args]);
-      return builder;
-    };
-  }
-  builder.limit = (...args: unknown[]) => {
-    calls.push(['limit', args]);
-    return Promise.resolve(result);
-  };
+  const results = {} as Record<'before' | 'after' | 'listings' | 'profiles', Result>;
   const fromMock = vi.fn((table: string) => {
     calls.push(['from', [table]]);
+    let answer = table === 'analytics_events' ? 'before' : table;
+    const builder: Record<string, unknown> = {};
+    for (const method of ['select', 'eq', 'lte', 'gt', 'in', 'order', 'limit', 'maybeSingle']) {
+      builder[method] = (...args: unknown[]) => {
+        calls.push([method, args]);
+        if (method === 'gt') answer = 'after';
+        return builder;
+      };
+    }
+    builder.then = (resolve: (r: Result) => unknown) =>
+      Promise.resolve(results[answer as keyof typeof results]).then(resolve);
     return builder;
   });
-  (fromMock as unknown as { setResult: (r: typeof result) => void }).setResult = (r) => {
-    result = r;
-  };
-  return { fromMock, calls };
+  return { fromMock, calls, results };
 });
 
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: fromMock } }));
 
 import { LeadViewedListings, VIEWED_LISTINGS_SHOWN } from './LeadViewedListings';
 
-const setResult = (r: { data: unknown; error: unknown }) =>
-  (fromMock as unknown as { setResult: (x: typeof r) => void }).setResult(r);
+const setResult = (r: Result) => {
+  results.before = r;
+};
 
 function wrap(children: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -47,6 +46,9 @@ describe('LeadViewedListings (US-531)', () => {
     calls.length = 0;
     fromMock.mockClear();
     setResult({ data: [], error: null });
+    results.after = { data: [], error: null };
+    results.listings = { data: [], error: null };
+    results.profiles = { data: { username: 'jane' }, error: null };
   });
 
   it("lists the listings this lead's browser opened before getting in touch", async () => {
@@ -100,5 +102,36 @@ describe('LeadViewedListings (US-531)', () => {
     const { container } = render(wrap(<LeadViewedListings lead={lead} />));
     await waitFor(() => expect(fromMock).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();
+  });
+
+  // US-542
+  it('links each row to its listing, but not one that has been removed', async () => {
+    setResult({
+      data: [
+        { target_id: 'l1', target_label: '12 Main St', occurred_at: '2026-11-07T10:00:00Z' },
+        { target_id: 'l2', target_label: '40 Oak Ave', occurred_at: '2026-11-06T10:00:00Z' },
+      ],
+      error: null,
+    });
+    results.listings = { data: [{ id: 'l1' }], error: null };
+    render(wrap(<LeadViewedListings lead={lead} />));
+
+    const link = await screen.findByRole('link', { name: /12 Main St/ });
+    expect(link).toHaveAttribute('href', `${window.location.origin}/jane/listing/l1`);
+    expect(screen.getByText('40 Oak Ave').closest('a')).toBeNull();
+    expect(calls).toContainEqual(['in', ['id', ['l1', 'l2']]]);
+  });
+
+  it('shows what they opened after getting in touch on its own', async () => {
+    results.after = {
+      data: [{ target_id: 'l3', target_label: '9 Elm St', occurred_at: '2026-11-09T10:00:00Z' }],
+      error: null,
+    };
+    render(wrap(<LeadViewedListings lead={lead} />));
+
+    expect(await screen.findByText('Opened 1 listing since contacting you')).toBeInTheDocument();
+    expect(screen.getByText('9 Elm St')).toBeInTheDocument();
+    expect(screen.queryByText(/before contacting you/)).toBeNull();
+    expect(calls).toContainEqual(['gt', ['occurred_at', lead.created_at]]);
   });
 });

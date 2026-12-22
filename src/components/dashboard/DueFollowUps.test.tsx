@@ -17,13 +17,15 @@ const { tasksMock, failState, completeState } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('@/hooks/useLeadActivities', () => ({
+vi.mock('@/hooks/useDueLeadTasks', () => ({
   useDueLeadTasks: () => ({
     data: tasksMock.current,
     isLoading: false,
     isError: failState.isError,
     refetch: failState.refetch,
   }),
+}));
+vi.mock('@/hooks/useLeadActivities', () => ({
   useLeadActivities: () => ({
     completeTask: completeState.completeTask,
     completeDealTask: completeState.completeDealTask,
@@ -31,6 +33,7 @@ vi.mock('@/hooks/useLeadActivities', () => ({
   }),
 }));
 
+vi.mock('@/hooks/useAgentTimeZone', () => ({ useAgentTimeZone: () => ({ timeZone: null }) }));
 vi.mock('@/hooks/useProfile', () => ({ useProfile: () => ({ profile: { username: 'janedoe' } }) }));
 
 import { DueFollowUps } from './DueFollowUps';

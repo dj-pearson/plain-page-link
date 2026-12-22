@@ -14,7 +14,7 @@ import {
   ENRICH_TOKEN_TTL_MINUTES,
 } from '../_shared/lead-enrichment.ts'
 import { getCorsHeaders } from '../_shared/cors.ts'
-import { mergeRepeatEnquiry } from '../_shared/lead-repeat.ts'
+import { fillVisitorId, mergeRepeatEnquiry } from '../_shared/lead-repeat.ts'
 import { resolveOwnedListing, type OwnedListing } from '../_shared/lead-listing.ts'
 import { openHouseSignInRefusal } from '../_shared/open-house-sign-in.ts'
 import { RATE_LIMITS } from '../_shared/rate-limiter.ts'
@@ -385,6 +385,11 @@ serve(async (req) => {
           .update({ ...merge.update, updated_at: new Date().toISOString() })
           .eq('id', earlier.id)
         if (mergeError) throw databaseError('adding to the earlier enquiry', mergeError)
+
+        const visitorError = await fillVisitorId(supabase, earlier.id, leadData.visitor_id)
+        if (visitorError) {
+          console.error(`[submit-lead] could not set the visitor id on ${earlier.id}: ${visitorError}`)
+        }
 
         if (merge.activity) {
           // Best effort: the enquiry is already stored on the lead.

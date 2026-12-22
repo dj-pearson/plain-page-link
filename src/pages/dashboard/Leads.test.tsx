@@ -295,7 +295,11 @@ describe('Leads page', () => {
       await screen.findByText(mockLead.name);
 
       await waitFor(() => expect(statsArgs().length).toBeGreaterThan(0));
-      for (const args of statsArgs()) expect(args.p_assignee).toBeUndefined();
+      for (const args of statsArgs()) {
+        expect(args.p_assignee).toBeUndefined();
+        // US-546: the list below holds the leads assigned to me as well.
+        expect(args.p_include_assigned).toBe(true);
+      }
     });
 
     it('counts the chips over the teammate the list is filtered to', async () => {
