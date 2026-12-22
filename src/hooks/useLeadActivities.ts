@@ -130,6 +130,16 @@ export function useLeadActivities(leadId?: string) {
     queryClient.invalidateQueries({ queryKey: ['lead-activity-summaries'] });
   };
 
+  /**
+   * Being in touch about a lead moves the last contact of the client it is
+   * linked to (US-716), and marks an open house visitor as contacted.
+   */
+  const invalidateContacted = () => {
+    for (const key of ['contacts', 'contact', 'contacts-due', 'open-house-visitors']) {
+      queryClient.invalidateQueries({ queryKey: [key] });
+    }
+  };
+
   // Fetch activities for a specific lead
   const activitiesQuery = useQuery({
     queryKey: ['lead-activities', leadId],
@@ -186,6 +196,7 @@ export function useLeadActivities(leadId?: string) {
       // sms (and call/email/meeting) set contacted_at server-side.
       if (CONTACT_ACTIVITY_TYPES.has(params.activityType)) {
         queryClient.invalidateQueries({ queryKey: ['leads'] });
+        invalidateContacted();
       }
     },
     onError: (error) => {
@@ -234,6 +245,7 @@ export function useLeadActivities(leadId?: string) {
     onSuccess: (_data, params) => {
       invalidateTimeline(params.leadId);
       queryClient.invalidateQueries({ queryKey: ['leads'] }); // Update last_contacted_at
+      invalidateContacted();
       toast.success('Email logged');
     },
     onError: (error) => {
@@ -258,6 +270,7 @@ export function useLeadActivities(leadId?: string) {
     onSuccess: (_data, params) => {
       invalidateTimeline(params.leadId);
       queryClient.invalidateQueries({ queryKey: ['leads'] }); // Update last_contacted_at
+      invalidateContacted();
       toast.success('Call logged');
     },
     onError: (error) => {
@@ -285,6 +298,7 @@ export function useLeadActivities(leadId?: string) {
     onSuccess: (_data, params) => {
       invalidateTimeline(params.leadId);
       queryClient.invalidateQueries({ queryKey: ['leads'] }); // Update contacted_at
+      invalidateContacted();
       toast.success('Meeting logged');
     },
     onError: (error) => {
@@ -384,6 +398,7 @@ export function useLeadActivities(leadId?: string) {
     },
     onSuccess: () => {
       invalidateTimeline(leadId);
+      invalidateContacted();
       toast.success('Activity deleted');
     },
     onError: (error) => {

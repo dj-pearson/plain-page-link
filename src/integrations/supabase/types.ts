@@ -1334,6 +1334,52 @@ export type Database = {
           },
         ];
       };
+      contact_leads: {
+        Row: {
+          contact_id: string;
+          created_at: string;
+          id: string;
+          lead_id: string;
+          user_id: string;
+        };
+        Insert: {
+          contact_id: string;
+          created_at?: string;
+          id?: string;
+          lead_id: string;
+          user_id: string;
+        };
+        Update: {
+          contact_id?: string;
+          created_at?: string;
+          id?: string;
+          lead_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'contact_leads_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'contact_leads_lead_id_fkey';
+            columns: ['lead_id'];
+            isOneToOne: false;
+            referencedRelation: 'leads';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'contact_leads_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       contact_touch_defaults: {
         Row: {
           created_at: string;
@@ -10123,6 +10169,11 @@ export type Database = {
       };
       is_team_member: {
         Args: { p_team_id: string; p_user_id: string };
+        Returns: boolean;
+      };
+      latest_contact_touch: { Args: { _contact_id: string }; Returns: string };
+      lead_activity_is_touch: {
+        Args: { _activity_type: string; _metadata: Json };
         Returns: boolean;
       };
       lead_listing_view_counts: {

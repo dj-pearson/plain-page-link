@@ -13,6 +13,7 @@ const { state } = vi.hoisted(() => ({
   state: {
     keyDatesError: false,
     interactionsError: false,
+    enquiries: [] as unknown[],
     refetchKeyDates: vi.fn(),
     refetchInteractions: vi.fn(),
   },
@@ -78,6 +79,11 @@ vi.mock('@/hooks/useContacts', async () => {
   };
 });
 
+vi.mock('@/hooks/useClientHistory', () => ({
+  useClientEnquiries: () => ({ data: state.enquiries, isError: false, refetch: vi.fn() }),
+  useClientDeals: () => ({ data: [], isError: false, refetch: vi.fn() }),
+}));
+
 import { ContactDetail } from './ContactDetail';
 
 const renderDetail = () =>
@@ -110,13 +116,25 @@ describe('ContactDetail failed loads (US-612)', () => {
     state.interactionsError = true;
     renderDetail();
     await userEvent.click(screen.getByRole('tab', { name: 'Activity' }));
-    expect(screen.getByRole('alert')).toHaveTextContent("This client's activity did not load.");
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "This client's activity did not load."
+    );
     expect(screen.queryByText('Nothing logged yet.')).toBeNull();
     // Logging a new touch still works while the history is unavailable.
     expect(screen.getByRole('form', { name: 'Log an interaction' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry loading activity' }));
     expect(state.refetchInteractions).toHaveBeenCalledTimes(1);
   });
+});
+
+it('shows the enquiries of the client (US-715)', async () => {
+  state.enquiries = [{ id: 'l-1', lead_type: 'buyer', status: 'new', created_at: null }];
+  renderDetail();
+  expect(await screen.findByRole('link', { name: /Looking to buy/ })).toHaveAttribute(
+    'href',
+    '/dashboard/leads?lead=l-1'
+  );
+  state.enquiries = [];
 });
 
 describe('ContactDetail edit form (US-665)', () => {

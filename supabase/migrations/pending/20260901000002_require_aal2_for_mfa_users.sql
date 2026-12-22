@@ -69,7 +69,7 @@ BEGIN
     -- Leads, and what is recorded about them.
     'leads', 'lead_activities', 'lead_scores', 'ml_training_examples',
     -- Clients.
-    'contacts', 'contact_key_dates', 'contact_interactions',
+    'contacts', 'contact_key_dates', 'contact_interactions', 'contact_leads',
     -- Deals.
     'deals', 'deal_stage_history',
     -- Email to clients, and the sequences that send it.

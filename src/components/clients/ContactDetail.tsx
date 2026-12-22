@@ -1,8 +1,8 @@
-import { lazy, useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { MarketingEmailConsent } from '@/components/clients/MarketingEmailConsent';
 import { formatDate } from '@/lib/dateFormat';
-import { formatDistanceToNowWithSuffix, formatDistanceToNowWords } from '@/lib/relativeTime';
+import { formatDistanceToNowWords } from '@/lib/relativeTime';
 import {
   Calendar,
   Mail,
@@ -13,7 +13,6 @@ import {
   Plus,
   SquareKanban,
   Trash2,
-  ExternalLink,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -35,29 +34,18 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { LazyLoadErrorBoundary } from '@/components/LazyLoadErrorBoundary';
 import { SectionLoadError } from '@/components/dashboard/SectionLoadError';
 import {
-  INTERACTION_KINDS,
   contactName,
   relationshipLabel,
   useContact,
-  useContactInteractions,
   useContacts,
   useKeyDates,
   type Contact,
-  type InteractionKind,
   type KeyDateRow,
 } from '@/hooks/useContacts';
 import {
@@ -68,15 +56,17 @@ import {
   isTouchDue,
   keyDateKindLabel,
   parseCalendarDate,
-  toCalendarDate,
   upcomingKeyDates,
 } from '@/lib/keyDates';
 import { HOUSEHOLD_RELATIONS } from '@/lib/householdRelations';
 import { useTouchDefaults } from '@/hooks/useTouchDefaults';
 import { touchFrequencyLabel, type TouchDefaults } from '@/lib/touchDefaults';
 import { cn } from '@/lib/utils';
+import { ClientHistory } from './ClientHistory';
 import { KeyDateForm } from './KeyDateForm';
 import { ReferredBy, ReferredClients } from './Referrals';
+import { TouchLink } from './TouchLink';
+import { keepOpenForToast } from '@/lib/keepOpenForToast';
 import { LazyModal } from '@/components/profile/LazyModal';
 import { useMountOnFirstOpen } from '@/hooks/useMountOnFirstOpen';
 
@@ -91,6 +81,10 @@ const ContactFormDialog = lazy(() =>
 );
 /** A failed prefetch is retried by the click that needs the chunk. */
 const preloadContactForm = () => void loadContactForm().catch(() => undefined);
+/** Behind a closed tab, so it loads when the tab is opened. */
+const ActivityPanel = lazy(() =>
+  import('./ActivityPanel').then((m) => ({ default: m.ActivityPanel }))
+);
 const MergeClientsDialog = lazy(() =>
   import('./MergeClientsDialog').then((m) => ({ default: m.MergeClientsDialog }))
 );
@@ -99,19 +93,6 @@ export interface ContactDetailProps {
   contactId: string;
   open: boolean;
   onOpenChange(open: boolean): void;
-}
-
-const QUICK_LOG: { kind: InteractionKind; label: string }[] = [
-  { kind: 'call', label: 'Call' },
-  { kind: 'text', label: 'Text' },
-  { kind: 'email', label: 'Email' },
-  { kind: 'meeting', label: 'Met' },
-  { kind: 'gift', label: 'Gift' },
-  { kind: 'card', label: 'Card' },
-];
-
-function interactionLabel(kind: string): string {
-  return INTERACTION_KINDS.find((k) => k.value === kind)?.label ?? kind;
 }
 
 function householdRelationLabel(relation: string): string {
@@ -166,7 +147,10 @@ export function ContactDetail({ contactId, open, onOpenChange }: ContactDetailPr
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="overflow-y-auto sm:max-w-3xl">
+        <DialogContent
+          className="overflow-y-auto sm:max-w-3xl"
+          onInteractOutside={keepOpenForToast}
+        >
           {isLoading ? (
             <div className="flex justify-center py-12">
               <DialogTitle className="sr-only">Loading client</DialogTitle>
@@ -294,21 +278,21 @@ function ContactBody({
       <div className="flex flex-wrap gap-2">
         {contact.phone && (
           <>
-            <a href={`tel:${contact.phone}`} className={actionLinkClass}>
+            <TouchLink contact={contact} kind="call" className={actionLinkClass}>
               <Phone className="h-4 w-4" aria-hidden="true" />
               Call
-            </a>
-            <a href={`sms:${contact.phone}`} className={actionLinkClass}>
+            </TouchLink>
+            <TouchLink contact={contact} kind="text" className={actionLinkClass}>
               <MessageSquare className="h-4 w-4" aria-hidden="true" />
               Text
-            </a>
+            </TouchLink>
           </>
         )}
         {contact.email && (
-          <a href={`mailto:${contact.email}`} className={actionLinkClass}>
+          <TouchLink contact={contact} kind="email" className={actionLinkClass}>
             <Mail className="h-4 w-4" aria-hidden="true" />
             Email
-          </a>
+          </TouchLink>
         )}
         <Link to={`/dashboard/pipeline?new=1&client=${contact.id}`} className={actionLinkClass}>
           <SquareKanban className="h-4 w-4" aria-hidden="true" />
@@ -399,6 +383,8 @@ function ContactBody({
 
       <Separator />
 
+      <ClientHistory contact={contact} />
+
       <Tabs defaultValue="dates">
         <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="dates" className="min-h-[44px]">
@@ -417,7 +403,23 @@ function ContactBody({
         </TabsContent>
 
         <TabsContent value="activity" className="mt-4">
-          <ActivityPanel contactId={contact.id} />
+          <LazyLoadErrorBoundary
+            fallback={
+              <p role="alert" className="text-sm text-muted-foreground">
+                Their activity did not load. Close this and open it again.
+              </p>
+            }
+          >
+            <Suspense
+              fallback={
+                <div className="flex justify-center py-6">
+                  <LoadingSpinner />
+                </div>
+              }
+            >
+              <ActivityPanel contactId={contact.id} />
+            </Suspense>
+          </LazyLoadErrorBoundary>
         </TabsContent>
 
         <TabsContent value="details" className="mt-4">
@@ -575,169 +577,6 @@ function KeyDatesPanel({
 }
 
 // ---------------------------------------------------------------------------
-// Activity
-// ---------------------------------------------------------------------------
-
-/** A picked calendar day as a timestamp: now if it is today, else midday that day. */
-function occurredAt(day: string): string | undefined {
-  const date = parseCalendarDate(day);
-  if (!date) return undefined;
-  if (day === toCalendarDate(new Date())) return new Date().toISOString();
-  date.setHours(12, 0, 0, 0);
-  return date.toISOString();
-}
-
-function ActivityPanel({ contactId }: { contactId: string }) {
-  const { interactions, isLoading, isError, refetch, logInteraction, deleteInteraction } =
-    useContactInteractions(contactId);
-  const [kind, setKind] = useState<InteractionKind>('call');
-  const [summary, setSummary] = useState('');
-  const [day, setDay] = useState(() => toCalendarDate(new Date()));
-
-  const log = async (input: { kind: InteractionKind; summary?: string; occurred_at?: string }) => {
-    try {
-      await logInteraction.mutateAsync({ contact_id: contactId, ...input });
-      toast.success(`${interactionLabel(input.kind)} logged`);
-      return true;
-    } catch {
-      toast.error('Could not log that. Please try again.');
-      return false;
-    }
-  };
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const ok = await log({
-      kind,
-      summary: summary.trim() || undefined,
-      occurred_at: occurredAt(day),
-    });
-    if (ok) {
-      setSummary('');
-      setDay(toCalendarDate(new Date()));
-    }
-  };
-
-  const handleDelete = async (id: string) => {
-    try {
-      await deleteInteraction.mutateAsync(id);
-    } catch {
-      toast.error('Could not delete. Please try again.');
-    }
-  };
-
-  return (
-    <div className="space-y-5">
-      <div className="space-y-2">
-        <p className="text-sm text-muted-foreground" id="quick-log-label">
-          Just reached out? Log it in one tap.
-        </p>
-        <div className="flex flex-wrap gap-2" role="group" aria-labelledby="quick-log-label">
-          {QUICK_LOG.map((q) => (
-            <Button
-              key={q.kind}
-              variant="outline"
-              disabled={logInteraction.isPending}
-              onClick={() => void log({ kind: q.kind })}
-            >
-              {q.label}
-            </Button>
-          ))}
-        </div>
-      </div>
-
-      <form
-        onSubmit={handleSubmit}
-        className="grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-[10rem_1fr_10rem_auto] sm:items-end"
-        aria-label="Log an interaction"
-      >
-        <div className="space-y-1.5">
-          <Label htmlFor={`interaction-kind-${contactId}`}>Kind</Label>
-          <Select value={kind} onValueChange={(v) => setKind(v as InteractionKind)}>
-            <SelectTrigger id={`interaction-kind-${contactId}`} className="h-11">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {INTERACTION_KINDS.map((k) => (
-                <SelectItem key={k.value} value={k.value}>
-                  {k.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={`interaction-summary-${contactId}`}>What happened</Label>
-          <Input
-            id={`interaction-summary-${contactId}`}
-            value={summary}
-            onChange={(e) => setSummary(e.target.value)}
-            placeholder="Caught up about Emma's recital"
-            className="h-11"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={`interaction-date-${contactId}`}>Date</Label>
-          <Input
-            id={`interaction-date-${contactId}`}
-            type="date"
-            value={day}
-            max={toCalendarDate(new Date())}
-            onChange={(e) => setDay(e.target.value)}
-            className="h-11"
-          />
-        </div>
-        <Button type="submit" disabled={logInteraction.isPending}>
-          Log
-        </Button>
-      </form>
-
-      {isLoading ? (
-        <div className="flex justify-center py-6">
-          <LoadingSpinner />
-        </div>
-      ) : isError ? (
-        // US-612: not "Nothing logged yet" when the history failed to load.
-        <SectionLoadError
-          message="This client's activity did not load."
-          onRetry={() => void refetch()}
-          retryLabel="Retry loading activity"
-        />
-      ) : interactions.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nothing logged yet.</p>
-      ) : (
-        <ol
-          className="divide-y divide-border rounded-xl border border-border"
-          aria-label="Activity"
-        >
-          {interactions.map((item) => (
-            <li key={item.id} className="flex items-start gap-3 px-4 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-foreground">{interactionLabel(item.kind)}</p>
-                {item.summary && <p className="text-sm text-muted-foreground">{item.summary}</p>}
-                <p className="text-xs text-muted-foreground">
-                  <time dateTime={item.occurred_at}>
-                    {formatDistanceToNowWithSuffix(new Date(item.occurred_at))}
-                  </time>
-                </p>
-              </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => void handleDelete(item.id)}
-                aria-label={`Delete ${interactionLabel(item.kind).toLowerCase()} entry`}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </li>
-          ))}
-        </ol>
-      )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Details
 // ---------------------------------------------------------------------------
 
@@ -756,21 +595,22 @@ function DetailsPanel({ contact }: { contact: Contact }) {
       <dl className="grid gap-4 sm:grid-cols-2">
         <Fact label="Email">
           {contact.email ? (
-            <a
-              href={`mailto:${contact.email}`}
+            <TouchLink
+              contact={contact}
+              kind="email"
               className="break-all underline-offset-4 hover:underline"
             >
               {contact.email}
-            </a>
+            </TouchLink>
           ) : (
             '—'
           )}
         </Fact>
         <Fact label="Phone">
           {contact.phone ? (
-            <a href={`tel:${contact.phone}`} className="underline-offset-4 hover:underline">
+            <TouchLink contact={contact} kind="call" className="underline-offset-4 hover:underline">
               {contact.phone}
-            </a>
+            </TouchLink>
           ) : (
             '—'
           )}
@@ -800,16 +640,6 @@ function DetailsPanel({ contact }: { contact: Contact }) {
       )}
 
       {contact.email && <MarketingEmailConsent contactId={contact.id} />}
-
-      {contact.lead_id && (
-        <Link
-          to={`/dashboard/leads?lead=${encodeURIComponent(contact.lead_id)}`}
-          className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
-        >
-          <ExternalLink className="h-4 w-4" aria-hidden="true" />
-          View original lead
-        </Link>
-      )}
     </div>
   );
 }

@@ -4,8 +4,8 @@
  * A lead is somebody who filled in a form; a client is somebody whose kids'
  * names the agent should know. This is the one-tap bridge: it creates the
  * contact with the lead's name, email and phone (encrypted, as on the lead),
- * links it back through contacts.lead_id, and from then on shows "View client"
- * instead — one lead, one contact.
+ * links the two, and from then on shows "View client" instead. A lead is one
+ * client; a client can have several leads (US-715).
  *
  * US-629: before creating, it asks pii-crypto whether the person is already a
  * client (same email or phone, by keyed fingerprint). A past client's new
@@ -89,7 +89,7 @@ export function AddLeadToClientsButton({ lead }: { lead: Lead }) {
       setMatches(null);
       await existing.refetch();
       toast.success(`Linked to ${matchName(match)}`, {
-        description: 'This enquiry now opens their client record.',
+        description: 'Their client record now shows this enquiry.',
       });
     } catch (error) {
       toastSaveError(error, 'Could not link to the client. Please try again.', planName);
@@ -138,9 +138,9 @@ export function AddLeadToClientsButton({ lead }: { lead: Lead }) {
                       ({MATCHED_ON_LABEL[m.matched_on]})
                     </span>
                   </span>
-                  {m.lead_id ? (
-                    // Already linked to another enquiry; contacts.lead_id holds
-                    // one, so open the client rather than move the link.
+                  {m.lead_id && !client.canLinkMore ? (
+                    // This database holds one link per client, so open the
+                    // client rather than take it from their earlier enquiry.
                     <Button asChild variant="outline" size="sm" className="min-h-[44px] sm:min-h-0">
                       <Link to={`/dashboard/clients?client=${m.id}`}>Open client</Link>
                     </Button>

@@ -500,7 +500,13 @@ function App() {
         </Suspense>
       </LazyLoadErrorBoundary>
 
-      <Toaster position="top-right" richColors />
+      {/* A dialog switches off taps on everything outside it, which would leave a
+          toast's Undo dead while one is open (US-716). */}
+      <Toaster
+        position="top-right"
+        richColors
+        toastOptions={{ className: 'pointer-events-auto' }}
+      />
 
       {/* Accessibility widget for user preferences (WCAG 1.4.4, 1.4.3, 2.3.3) */}
       <AccessibilityWidget />

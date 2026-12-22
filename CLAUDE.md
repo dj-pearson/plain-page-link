@@ -663,7 +663,7 @@ profile's link targets. Do not add one back.
 referral partners). Email and phone are ciphertext, like `leads`; decrypt with
 pii-crypto's `decrypt_contacts` op (`decryptContactDetails` in `src/lib/pii.ts`).
 ```
-id, user_id (NOT NULL), lead_id (the lead it came from), first_name (NOT NULL), last_name
+id, user_id (NOT NULL), lead_id (the FIRST lead; all of them are in contact_leads), first_name (NOT NULL), last_name
 encrypted_email, encrypted_phone, relationship (NOT NULL, checked list), preferred_contact
 address, city, state, zip_code, occupation, employer, referred_by, source
 referred_by_contact_id (another of the agent's own contacts, US-724; referred_by text is kept)
@@ -689,11 +689,21 @@ the address kept. A new table that references `contacts` must be moved there;
 `verify:schema` fails until it is.
 Read a whole list with `readAllRows()` (`src/lib/readAllRows.ts`, US-713): the
 API returns at most 1,000 rows per request and does not say there were more.
+**contact_leads** — every enquiry of every client (US-715): many leads to a
+client, one client to a lead for each agent (an owner and the teammate a lead is
+assigned to may each have their own). Read this, not `contacts.lead_id`, to ask
+which client a lead is; writing `contacts.lead_id` links the lead by trigger.
+Never link by guess: `useLeadClient` asks the agent.
 **contact_key_dates** — birthdays, anniversaries, closing/move-in dates, parties.
 `event_date` is a `date`; when `year_known` is false its year is a placeholder
 (2000). Upcoming dates are computed client-side by `src/lib/keyDates.ts`.
 **contact_interactions** — the touch log. An insert (any kind but `note`)
-moves `contacts.last_contacted_at` forward via trigger.
+moves `contacts.last_contacted_at` forward via trigger. So does a call, text,
+email or meeting logged on a linked enquiry (US-716, `lead_activity_is_touch()`):
+the agent's own, never a note, what the visitor sent or notify-lead's email.
+Deleting the entry goes back to `latest_contact_touch()`. A new way to log being
+in touch must land in one of those two logs. Links to a client's phone or email
+in the dashboard are `TouchLink`, which logs the tap and offers Undo.
 
 **deals** — one buyer or seller an agent is working with (US-704). Private to
 its owner: no `anon` grant, no team policy. Prices and commission are `numeric`.
@@ -717,7 +727,7 @@ buyers with a client, `active` non-sample listings, one row per client.
 `parse_listing_price` cannot read, or a fact never filled in); `reason` says
 what. Never count or email those rows as matches.
 **deal_stage_history** is written only by trigger and is read-only to its owner.
-A lead has at most one contact per agent (`contacts_one_per_lead`); make a
+A lead has at most one contact per agent (`contact_leads`, US-715); make a
 client from a lead through `useLeadClient`, which handles that collision.
 Close and reopen a deal only through `close_deal()` / `reopen_deal()` (US-707,
 `useCloseDeal`): one transaction that also writes the past client, the

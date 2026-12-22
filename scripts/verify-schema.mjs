@@ -2367,6 +2367,7 @@ check('merging two client records loses nothing and never an opt-out', () => {
       ['contact_key_dates', '2'], // the birthday on both is one
       ['contact_interactions', '2'],
       ['deals', '1'],
+      ['contact_leads', '1'], // the enquiry the removed record was made from (US-715)
       ['client_email_consents', '1'],
       ['client_email_sends', '1'],
       ['client_email_optouts', '2'],
@@ -2400,6 +2401,7 @@ check('merging two client records loses nothing and never an opt-out', () => {
       q(`SELECT concat_ws('|', first_name, last_name, encrypted_email, coalesce(email_hash, 'none'), address, city, lead_id) FROM public.contacts WHERE id = '${keep}';`)[0],
       `Dee|cipher-new|none|9 New Rd|Waco|${leadA}`
     );
+    expect('enquiries after merging two records that each had one', count('contact_leads', keep), '2');
     expect('the new address is opted out too', q(`SELECT count(*) FROM public.client_email_optouts WHERE user_id = '${a}' AND email_hash = 'm681-new';`)[0], '1');
     // "Never remind me" and a number are one choice (US-717).
     for (const [what, kept, removed, take, want] of [
@@ -6712,6 +6714,166 @@ check('US-724: a client can only be referred by another client of the same agent
   expectLinks('each sent the other', refer(ann, bob) + refer(bob, ann) + merge(ann, bob), '');
   const text = run(`${refer(ann, cat)} SELECT 'got:' || referred_by FROM public.contacts WHERE id = '${ann}';`);
   if (!text.includes('got:met at church')) out.push('linking a client lost what was typed under referred by');
+  return out;
+});
+
+// ---------------------------------------------------------------------------
+// US-715: contact_leads (20261223000715).
+//
+//     Asserted: linking a second enquiry detaches nothing, by the new table or
+//     by contacts.lead_id as an older app writes it; one client per lead for
+//     each agent, so an owner and their teammate may each have one; nobody
+//     links a lead or a client that is not theirs; deleting a lead takes only
+//     its own link; and linking copies nothing from the lead, so a locked one
+//     stays sealed.
+// ---------------------------------------------------------------------------
+check('US-715: a client keeps every enquiry linked to them, and a link opens nothing', () => {
+  const out = [];
+  const id = (n) => `00000000-0000-4000-8000-0000007150${n}`;
+  const [a, b] = [id('0a'), id('0b')];
+  const [first, second, third, routed, theirs] = ['d1', 'd2', 'd3', 'd4', 'd5'].map(id);
+  const [ann, bob, other] = ['c1', 'c2', 'c3'].map(id);
+  const setup = `
+    INSERT INTO auth.users (id, email) VALUES ('${a}', 'enq-a@example.test'), ('${b}', 'enq-b@example.test');
+    SET LOCAL session_replication_role = replica;
+    INSERT INTO public.leads (id, user_id, assigned_to, name, lead_type, encrypted_email) VALUES
+      ('${first}', '${a}', NULL, 'Ann', 'buyer', 'sealed-1'), ('${second}', '${a}', NULL, 'Ann', 'seller', 'sealed-2'),
+      ('${third}', '${a}', NULL, 'Ann', 'contact', 'sealed-3'), ('${routed}', '${b}', '${a}', 'Rob', 'buyer', NULL),
+      ('${theirs}', '${b}', NULL, 'Not yours', 'buyer', NULL);
+    SET LOCAL session_replication_role = origin;
+    INSERT INTO public.contacts (id, user_id, first_name, lead_id) VALUES
+      ('${ann}', '${a}', 'Ann', '${first}'), ('${bob}', '${a}', 'Bob', NULL), ('${other}', '${b}', 'Rob', '${routed}');
+    SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub = '${a}';`;
+  const link = (contact, lead) =>
+    `INSERT INTO public.contact_leads (user_id, contact_id, lead_id) VALUES ('${a}', '${contact}', '${lead}');`;
+  const column = (contact, lead) => `UPDATE public.contacts SET lead_id = '${lead}' WHERE id = '${contact}';`;
+  const run = (sql) => q(`BEGIN; ${setup} ${sql} ROLLBACK;`);
+  const links = `SELECT 'got:' || coalesce(string_agg(right(c.id::text, 2) || right(l.lead_id::text, 2), ',' ORDER BY l.lead_id), '')
+      || '|' || (SELECT coalesce(right(lead_id::text, 2), '-') FROM public.contacts WHERE id = '${ann}')
+      || '|' || coalesce((SELECT coalesce(right(lead_id::text, 2), '-') FROM public.contacts WHERE id = '${bob}'), 'gone')
+    FROM public.contact_leads l JOIN public.contacts c ON c.id = l.contact_id;`;
+  const expectLinks = (what, sql, want) => {
+    let got;
+    try {
+      got = run(sql + links).find((line) => line.startsWith('got:'))?.slice(4);
+    } catch (e) {
+      got = String(e.stderr || e.message);
+    }
+    if (got !== want) out.push(`${what}: got "${got}", expected "${want}"`);
+  };
+  expectLinks('a client made from a lead', '', 'c1d1|d1|-');
+  expectLinks('three enquiries on one client', link(ann, second) + link(ann, third), 'c1d1,c1d2,c1d3|d1|-');
+  expectLinks('an older app linking the second', column(ann, second), 'c1d1,c1d2|d2|-');
+  expectLinks('the first enquiry of a client typed in by hand', link(bob, second), 'c1d1,c2d2|d1|d2');
+  expectLinks("a teammate's own client from a lead assigned to them", link(bob, routed), 'c1d1,c2d4|d1|d4');
+  expectLinks(
+    'one enquiry deleted',
+    `${link(ann, second)} DELETE FROM public.leads WHERE id = '${first}';`,
+    'c1d2|-|-'
+  );
+  expectLinks(
+    'a client merged after their lead was handed to someone else',
+    `${link(bob, routed)} RESET ROLE; UPDATE public.leads SET assigned_to = NULL WHERE id = '${routed}';
+     SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub = '${a}';
+     SELECT public.merge_contacts('${ann}', '${bob}', '{}');`,
+    'c1d1,c1d4|d1|gone'
+  );
+
+  for (const [what, sql] of [
+    ['a lead was linked to two clients of one agent', link(bob, first)],
+    ['an older app linked a lead to a second client', column(bob, first)],
+    ["another agent's lead was linked", link(ann, theirs)],
+    ["another agent's client was linked", link(other, second)],
+    ['a link was written in another name', link(ann, second).replace(`('${a}'`, `('${b}'`)],
+    ['the lead of a link was changed', `UPDATE public.contact_leads SET lead_id = '${second}';`],
+    ["a link was moved to another agent's client", `UPDATE public.contact_leads SET contact_id = '${other}';`],
+  ]) {
+    try {
+      run(sql);
+      out.push(what);
+    } catch {
+      // Refused, as it should be.
+    }
+  }
+  const copied = run(`${link(bob, second)} SELECT 'got:' || count(*) FROM public.contacts WHERE encrypted_email IS NOT NULL OR encrypted_phone IS NOT NULL;`);
+  if (!copied.includes('got:0')) out.push("linking a lead copied its contact details to the client");
+  const [anon] = q("SELECT has_table_privilege('anon', 'public.contact_leads', 'SELECT')::text;");
+  if (anon !== 'false') out.push('anon can read contact_leads');
+  return out;
+});
+
+// ---------------------------------------------------------------------------
+// US-716: enquiry touches move the client (20261223000716).
+//
+//     Asserted: a call, text, email or meeting the agent logs on a linked
+//     enquiry moves last_contacted_at forward and never back; a note, what the
+//     visitor sent, the "new lead" email to the agent and a teammate's call do
+//     not; an error in it never costs the activity; taking an entry back takes
+//     the date back, whichever log it is in, but deleting the lead does not;
+//     and linking an enquiry already called brings that call with it.
+// ---------------------------------------------------------------------------
+check("US-716: being in touch about an enquiry moves its client's last contact", () => {
+  const out = [];
+  const id = (n) => `00000000-0000-4000-8000-0000007160${n}`;
+  const [a, b, client, lead, spare] = ['0a', '0b', 'c1', 'd1', 'd2'].map(id);
+  const day = (n) => `2026-05-${String(n).padStart(2, '0')} 12:00+00`;
+  const setup = `
+    INSERT INTO auth.users (id, email) VALUES ('${a}', 'tch-a@example.test'), ('${b}', 'tch-b@example.test');
+    SET LOCAL session_replication_role = replica;
+    INSERT INTO public.leads (id, user_id, assigned_to, name, lead_type) VALUES
+      ('${lead}', '${a}', '${b}', 'Ann', 'buyer'), ('${spare}', '${a}', NULL, 'Ann', 'seller');
+    SET LOCAL session_replication_role = origin;
+    INSERT INTO public.contacts (id, user_id, first_name, lead_id, last_contacted_at) VALUES
+      ('${client}', '${a}', 'Ann', '${lead}', '${day(10)}');`;
+  const as = (user) => `SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub = '${user}';`;
+  const log = (type, at, { on = lead, by = a, metadata = '{}' } = {}) =>
+    `INSERT INTO public.lead_activities (lead_id, user_id, activity_type, activity_at, metadata)
+     VALUES ('${on}', '${by}', '${type}', '${day(at)}', '${metadata}');`;
+  const touch = (at) =>
+    `INSERT INTO public.contact_interactions (user_id, contact_id, kind, occurred_at) VALUES ('${a}', '${client}', 'call', '${day(at)}');`;
+  const expect = (what, sql, want) => {
+    let got;
+    try {
+      got = q(`BEGIN; ${setup} ${sql} RESET ROLE;
+        SELECT 'got:' || coalesce(extract(day FROM last_contacted_at AT TIME ZONE 'UTC')::int::text, 'none')
+          || '/' || (SELECT count(*) FROM public.lead_activities WHERE lead_id IN ('${lead}', '${spare}') AND activity_at >= '${day(1)}' AND activity_at < '${day(31)}')
+          FROM public.contacts WHERE id = '${client}'; ROLLBACK;`)
+        .find((line) => line.startsWith('got:'))
+        ?.slice(4);
+    } catch (e) {
+      got = String(e.stderr || e.message);
+    }
+    if (got !== want) out.push(`${what}: got "${got}", expected "${want}"`);
+  };
+  for (const type of ['call', 'sms', 'email', 'meeting']) expect(`a ${type}`, as(a) + log(type, 20), '20/1');
+  expect('an earlier call', as(a) + log('call', 5), '10/1');
+  expect('a note', as(a) + log('note', 20), '10/1');
+  expect('what the visitor sent', log('form_submission', 20), '10/1');
+  expect('the email that told the agent about the lead', log('email', 20, { metadata: '{"source":"notify-lead"}' }), '10/1');
+  expect("a teammate's call", log('call', 20, { by: b }), '10/1');
+  expect('a call undone', `${as(a)} ${log('call', 20)} DELETE FROM public.lead_activities WHERE activity_at = '${day(20)}';`, 'none/0');
+  expect(
+    'a call undone, with an earlier one in each log',
+    `${as(a)} ${log('call', 12)} ${touch(14)} ${log('call', 20)} DELETE FROM public.lead_activities WHERE activity_at = '${day(20)}';`,
+    '14/1'
+  );
+  expect(
+    'a touch undone, with an earlier call on the enquiry',
+    `${as(a)} ${log('call', 12)} ${touch(14)} DELETE FROM public.contact_interactions WHERE contact_id = '${client}';`,
+    '12/1'
+  );
+  expect('an entry that did not set the date undone', `${as(a)} ${log('call', 5)} DELETE FROM public.lead_activities;`, '10/0');
+  expect('the enquiry deleted', `${as(a)} ${log('call', 20)} DELETE FROM public.leads WHERE id = '${lead}';`, '20/0');
+  expect(
+    'an enquiry linked after a call on it',
+    `${as(a)} ${log('call', 20, { on: spare })} INSERT INTO public.contact_leads (user_id, contact_id, lead_id) VALUES ('${a}', '${client}', '${spare}');`,
+    '20/1'
+  );
+  expect(
+    'a client whose record cannot be updated',
+    `ALTER TABLE public.contacts ADD CONSTRAINT us716_stuck CHECK (last_contacted_at < '${day(15)}'); ${as(a)} ${log('call', 20)}`,
+    '10/1'
+  );
   return out;
 });
 

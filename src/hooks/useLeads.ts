@@ -116,6 +116,16 @@ export async function fetchOwnLead(userId: string, leadId: string): Promise<Lead
   };
 }
 
+/**
+ * One lead to look at: the agent's own or one assigned to them, or null. For a
+ * link to a lead the list has not loaded.
+ */
+export async function fetchVisibleLead(userId: string, leadId: string): Promise<Lead | null> {
+  const { data, error } = await leadsQuery(userId, {}).eq('id', leadId).maybeSingle();
+  if (error) throw error;
+  return data ? (await decryptLeadRows([data]))[0] : null;
+}
+
 /** pii-crypto decrypts at most 100 rows per call (MAX_ROWS). */
 const EXPORT_BATCH = 100;
 /** A ceiling so a runaway export cannot loop forever. */
