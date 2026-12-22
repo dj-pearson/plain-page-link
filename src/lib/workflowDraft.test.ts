@@ -6,6 +6,7 @@ import {
   describeTrigger,
   newStep,
   newTrigger,
+  schedule,
   stageOptions,
   STEP_KINDS,
   toDraft,
@@ -67,4 +68,19 @@ it('reads as a sentence', () => {
     'Wait 1 day'
   );
   expect(describeStep(newStep('update_lead'))).toBe('Mark the lead contacted');
+});
+
+it('adds the waits up for the agent to read (US-706)', () => {
+  const wait = (duration: number, unit: string) => ({
+    ...newStep('wait'),
+    config: { duration, unit },
+  });
+  const task = newStep('create_task');
+  const steps = [task, wait(3, 'hours'), task, wait(1, 'days'), task, wait(90, 'minutes'), task];
+  expect(schedule(steps).map((s) => s.when)).toEqual([
+    'Within about an hour',
+    'After 3 hours',
+    'After 1 day 3 hours',
+    'After 1 day 4 hours',
+  ]);
 });

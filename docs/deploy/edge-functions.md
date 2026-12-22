@@ -72,6 +72,8 @@ key it runs no step and reports the task failed.
   wait is counted from when the step before it ran, and a step more than 72
   hours late ends its run with "The next step was more than three days late, so
   it was not sent".
+- `20261222000706` adds the four templates. Until it is applied "Start from a
+  template" says there are none.
 - To stop every sequence at once: `UPDATE workflows SET is_active = false;`
 
 ## What US-122 identified, and what US-199 did about it

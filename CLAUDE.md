@@ -716,6 +716,10 @@ The hourly job (`scheduled-maintenance/workflows.ts`) takes a step with
 row the run-and-step key. A step tried four times, or more than 72 hours late,
 ends its run. Edits apply to steps not reached yet; switching off stops every
 run and switching on enrols nobody.
+**workflow_templates** — the four ready-made ones (US-706), seeded by migration
+`20261222000706`; an agent gets a copy, switched off. The emails go to real
+clients in the agent's name: `workflow-templates.test.ts` reads the migration
+and holds the copy to that. Add a placeholder only with words to fall back on.
 
 **activation_events** — one row per agent per step (`signed_up`,
 `onboarding_completed`, `profile_published`, `first_listing`,

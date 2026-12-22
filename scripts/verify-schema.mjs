@@ -2068,6 +2068,14 @@ check('workflow runs start once, are claimed once, and stop when they should', (
   return out;
 });
 
+// 7e. The four ready-made workflows (US-706). Their words are checked by
+//     workflow-templates.test.ts; here, that an agent can read them.
+check('the workflow templates are there for an agent to copy', () => {
+  const names = q(`SET ROLE authenticated; SELECT name FROM public.workflow_templates WHERE is_public ORDER BY id;`);
+  const want = ['New buyer', 'New seller', 'Open house follow-up', 'Past client check-in'];
+  return want.filter((name) => !names.includes(name)).map((name) => `missing: ${name}`);
+});
+
 // ---------------------------------------------------------------------------
 // 7b2. Unpublishing a page hides everything on it (US-308).
 //

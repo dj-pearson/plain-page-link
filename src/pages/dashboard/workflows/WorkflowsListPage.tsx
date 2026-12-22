@@ -1,5 +1,5 @@
 import { PlanLimitNotice } from '@/components/PlanLimitNotice';
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useWorkflows } from '@/hooks/useWorkflows';
 import { Button } from '@/components/ui/button';
@@ -44,6 +44,8 @@ import {
 import { describeTrigger } from '@/lib/workflowDraft';
 import type { Workflow as WorkflowType } from '@/types/workflow';
 
+const TemplatePicker = lazy(() => import('@/components/workflows/TemplatePicker'));
+
 export const WorkflowsListPage = () => {
   const navigate = useNavigate();
   const {
@@ -59,6 +61,7 @@ export const WorkflowsListPage = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [isPicking, setIsPicking] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<WorkflowType | null>(null);
 
   const filteredWorkflows = workflows.filter((workflow) => {
@@ -139,10 +142,14 @@ export const WorkflowsListPage = () => {
               : 'Try adjusting your filters.'}
           </p>
           {workflows.length === 0 && (
-            <Button onClick={handleCreateNew}>
-              <Plus aria-hidden="true" className="mr-2 h-4 w-4" />
-              Create your first workflow
-            </Button>
+            <div className="flex flex-col justify-center gap-3 sm:flex-row">
+              <Button className="min-h-[44px]" onClick={() => setIsPicking(true)}>
+                Start from a template
+              </Button>
+              <Button variant="outline" className="min-h-[44px]" onClick={handleCreateNew}>
+                Create your own
+              </Button>
+            </div>
           )}
         </div>
       );
@@ -160,7 +167,7 @@ export const WorkflowsListPage = () => {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <h2 className="font-semibold text-foreground">
+                    <h2 className="text-lg font-semibold text-foreground">
                       {/* The whole card opens the builder through this link's
                         stretched hit area, so it is reachable by keyboard and
                         announced as a link, not a clickable div. */}
@@ -278,10 +285,22 @@ export const WorkflowsListPage = () => {
             hour, and only people who agreed to your emails are emailed.
           </p>
         </div>
-        <Button onClick={handleCreateNew} className="w-full sm:w-auto">
-          <Plus aria-hidden="true" className="mr-2 h-4 w-4" />
-          New workflow
-        </Button>
+        {/* With no workflows yet, the empty list offers both of these. */}
+        {(workflows.length > 0 || isLoading || error) && (
+          <div className="flex flex-col gap-3 sm:shrink-0 sm:flex-row">
+            <Button
+              variant="outline"
+              className="min-h-[44px] w-full sm:w-auto"
+              onClick={() => setIsPicking(true)}
+            >
+              Start from a template
+            </Button>
+            <Button onClick={handleCreateNew} className="min-h-[44px] w-full sm:w-auto">
+              <Plus aria-hidden="true" className="mr-2 h-4 w-4" />
+              New workflow
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Drafts are free; switching one on counts against the plan's
@@ -319,6 +338,12 @@ export const WorkflowsListPage = () => {
       </div>
 
       {renderList()}
+
+      {isPicking && (
+        <Suspense fallback={null}>
+          <TemplatePicker onClose={() => setIsPicking(false)} />
+        </Suspense>
+      )}
 
       <AlertDialog
         open={!!pendingDelete}

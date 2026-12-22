@@ -22,6 +22,13 @@ vi.mock('react-router-dom', async (original) => ({
   useNavigate: () => navigate,
 }));
 
+// The review has tests of its own; here it only has to be asked.
+vi.mock('@/components/workflows/SwitchOnReview', () => ({
+  default: ({ onConfirm }: { onConfirm: () => void }) => (
+    <button onClick={onConfirm}>Confirm the review</button>
+  ),
+}));
+
 import WorkflowBuilderPage from './WorkflowBuilderPage';
 
 const workflow = (over: Partial<Workflow> = {}): Workflow => ({
@@ -135,7 +142,7 @@ describe('WorkflowBuilderPage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Not saved yet');
   });
 
-  it('saves unsaved changes before switching on, and stays off if that fails', async () => {
+  it('saves, then shows the review, before switching on, and stops if saving fails', async () => {
     open(workflow());
     await userEvent.type(screen.getByLabelText('Subject'), ' there');
     save.mockRejectedValueOnce(new Error('offline'));
@@ -144,6 +151,10 @@ describe('WorkflowBuilderPage', () => {
     expect(setActive).not.toHaveBeenCalled();
 
     await click('Switch on');
+    const confirm = await screen.findByRole('button', { name: 'Confirm the review' });
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(setActive).not.toHaveBeenCalled();
+    await userEvent.click(confirm);
     await waitFor(() => expect(setActive).toHaveBeenCalledWith(true));
   });
 

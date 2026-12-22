@@ -6,7 +6,7 @@
  * needed a mouse and a wide screen. A workflow runs as a straight line, so it is
  * edited as a list.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -36,6 +36,8 @@ import {
   validateWorkflow,
   type StepKind,
 } from '../../../../supabase/functions/_shared/workflow-definition';
+
+const SwitchOnReview = lazy(() => import('@/components/workflows/SwitchOnReview'));
 
 function BackLink() {
   return (
@@ -103,6 +105,7 @@ function Editor({
   // What the draft is compared with to know whether there is anything to save.
   const [base, setBase] = useState(draft);
   const [showProblems, setShowProblems] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   const problemsRef = useRef<HTMLDivElement>(null);
@@ -159,12 +162,22 @@ function Editor({
         return;
       }
       if (nameMissing || problems.length > 0) return complain();
+      // What is reviewed is what is stored, so it is saved first.
       if (isDirty && !(await store())) return;
-      await setActive.mutateAsync(true);
       setShowProblems(false);
-      toast.success('Switched on');
+      setReviewing(true);
     } catch (error) {
       toastSaveError(error, 'That did not work. Check your connection and try again.');
+    }
+  };
+
+  const onConfirm = async () => {
+    try {
+      await setActive.mutateAsync(true);
+      setReviewing(false);
+      toast.success('Switched on');
+    } catch (error) {
+      toastSaveError(error, 'It was not switched on. Check your connection and try again.');
     }
   };
 
@@ -292,7 +305,7 @@ function Editor({
                   <h3
                     id={`step-${step.id}`}
                     tabIndex={-1}
-                    className="font-medium outline-none focus-visible:underline"
+                    className="text-base font-medium outline-none focus-visible:underline"
                   >
                     {i + 1}. {title}
                   </h3>
@@ -355,6 +368,17 @@ function Editor({
           </div>
         )}
       </section>
+
+      {reviewing && (
+        <Suspense fallback={null}>
+          <SwitchOnReview
+            draft={draft}
+            isBusy={setActive.isPending}
+            onConfirm={() => void onConfirm()}
+            onClose={() => setReviewing(false)}
+          />
+        </Suspense>
+      )}
 
       {saved && (
         <section aria-labelledby="people-heading">

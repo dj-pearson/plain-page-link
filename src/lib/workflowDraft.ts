@@ -6,8 +6,11 @@
  * written from its order.
  */
 import {
+  PLACEHOLDERS,
   orderedSteps,
   readNodes,
+  renderMessage,
+  waitSeconds,
   type StepKind,
   type WorkflowEdge,
   type WorkflowNode,
@@ -67,7 +70,7 @@ export function blankDraft(): WorkflowDraft {
   return { name: '', trigger: newTrigger('lead_created'), steps: [] };
 }
 
-export function toDraft(workflow: Workflow): WorkflowDraft {
+export function toDraft(workflow: Pick<Workflow, 'name' | 'nodes' | 'edges'>): WorkflowDraft {
   const nodes = readNodes(workflow.nodes);
   const trigger = nodes.find((n) => n.type === 'trigger');
   const inOrder = orderedSteps(nodes, workflow.edges);
@@ -149,4 +152,42 @@ export function describeStep({ subtype, config }: WorkflowNode): string {
     default:
       return 'A step that no longer runs';
   }
+}
+
+function describeAfter(seconds: number): string {
+  if (seconds === 0) return 'Within about an hour';
+  const days = Math.floor(seconds / 86_400);
+  const hours = Math.floor((seconds % 86_400) / 3600);
+  const minutes = Math.round((seconds % 3600) / 60);
+  const parts = [
+    days && plural(days, 'day'),
+    hours && plural(hours, 'hour'),
+    // Beside a number of days, minutes are noise in an hourly job.
+    !days && minutes && plural(minutes, 'minute'),
+  ].filter(Boolean);
+  return `After ${parts.join(' ')}`;
+}
+
+/** Every step that does something, with the time since the start that it is due. */
+export function schedule(steps: WorkflowNode[]): { step: WorkflowNode; when: string }[] {
+  let seconds = 0;
+  const rows: { step: WorkflowNode; when: string }[] = [];
+  for (const step of steps) {
+    if (step.subtype === 'wait') seconds += waitSeconds(step.config) ?? 0;
+    else rows.push({ step, when: describeAfter(seconds) });
+  }
+  return rows;
+}
+
+/** A message as a client would read it, with the example details filled in. */
+export function previewText(message: unknown, agentName: string | null | undefined): string {
+  const words = text(message);
+  return (
+    renderMessage(words, {
+      clientName: PLACEHOLDERS.first_name.example,
+      agentName,
+      listingAddress: PLACEHOLDERS.listing_address.example,
+      openHouseAddress: PLACEHOLDERS.open_house_address.example,
+    }) ?? words
+  );
 }
