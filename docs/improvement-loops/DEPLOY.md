@@ -132,6 +132,8 @@ deletion came due months ago**. Do these in order:
      job sends three an hour.
    - `activation_nudges`: how many setup emails new agents would get. Nothing is
      sent while `ACTIVATION_NUDGES_ENABLED` is unset.
+   - `workflow_steps`: how many follow-up steps are due and how many client
+     emails that could be. Zero until agents switch a workflow on.
    - Anything marked CHECK could not be worked out, usually because a table or
      column is still missing. Go back to Part 1.
    - The dry run reads; it does not prove the writes will work. That is what
@@ -261,6 +263,10 @@ drift report (Part 1), not from here.
 
 ## What changes for users the moment it ships
 
+- Follow-up workflows start working (US-705). `20261222000705` switches every
+  existing workflow off once, because it was switched on while the app said its
+  emails do not send. From then on, one an agent switches on emails real clients
+  when the hourly job runs. See `docs/deploy/edge-functions.md`.
 - Free-tool drip emails that used to go to an empty address, while being
   logged as sent, will really send once a cron schedules them.
 - Installed apps update without asking (silent updates are the owner's

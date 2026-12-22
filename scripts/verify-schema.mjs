@@ -2266,6 +2266,203 @@ check("US-708: buyers and listings match by one rule, and never across agents", 
 });
 
 // ---------------------------------------------------------------------------
+// 7e. Follow-up workflows (US-705, 20261222000705).
+//
+//     A run emails a client, so what is asserted is who gets one and that no
+//     step is handed out twice: one run per lead and per deal stage; none for a
+//     sample, a locked lead, an opted-out person, an old lead or another
+//     agent's lead; a broken workflow never costs the lead; eight claimers at
+//     once share the steps without overlap; a lost lease records nothing; the
+//     fourth failure ends the run; and closing, opting out, switching off and a
+//     long delay each end it with their reason.
+// ---------------------------------------------------------------------------
+check('workflow runs start once, are claimed once, and stop when they should', () => {
+  const out = [];
+  const id = (n) => `00000000-dead-beef-0000-0000000705${n}`;
+  const [a, b] = [id('a1'), id('b1')];
+  const wf = { leads: id('a2'), deals: id('a3'), broken: id('a4'), theirs: id('b2') };
+  const expect = (what, got, want) => {
+    if (String(got) !== String(want)) out.push(`${what}: got ${got}, expected ${want}`);
+  };
+  const one = (sql) => q(sql)[0] ?? '';
+  const as = (who, sql) => q(`SET ROLE authenticated; SET request.jwt.claim.sub = '${who}'; ${sql}`);
+  const refused = (fn) => {
+    try {
+      fn();
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  const node = (nid, type, subtype, config = {}) => ({ id: nid, type, subtype, label: nid, config });
+  const graph = (...nodes) =>
+    `'${JSON.stringify(nodes)}', '${JSON.stringify(nodes.slice(1).map((n, i) => ({ source: nodes[i].id, target: n.id })))}'`;
+  const email = node('mail', 'action', 'send_email', { subject: 'S', body: 'B' });
+  const lead = (n, cols = {}) => {
+    const row = { id: id(n), user_id: a, lead_type: 'buyer', name: 'Pat Smith', email_hash: `h-${n}`, ...cols };
+    q(`INSERT INTO public.leads (${Object.keys(row).join(', ')})
+         VALUES (${Object.values(row).map((v) => (/^now\(\)/.test(v) ? v : `'${v}'`)).join(', ')});`);
+    return row.id;
+  };
+  const runs = (where) => one(`SELECT count(*) FROM public.workflow_executions WHERE ${where};`);
+  const due = (where) => q(`UPDATE public.workflow_execution_queue SET scheduled_for = now() - interval '1 minute',
+                              locked_at = NULL WHERE execution_id IN (SELECT id FROM public.workflow_executions WHERE ${where});`);
+  const claim = () => JSON.parse(one('SET ROLE service_role; SELECT public.claim_workflow_step();'));
+  const finish = (step, result, extra = '') =>
+    one(`SET ROLE service_role; SELECT public.finish_workflow_step('${step.queue_id}', '${step.lease}', '${result}', 'action', 'x'${extra});`);
+  const ended = (leadId) =>
+    one(`SELECT status || ' ' || coalesce(stop_reason, '-') FROM public.workflow_executions WHERE lead_id = '${leadId}';`);
+  const cleanUp = `RESET ROLE; DELETE FROM auth.users WHERE id IN ('${a}', '${b}');
+                   DELETE FROM public.email_suppressions WHERE email_hash LIKE 'h-c%';`;
+  try {
+    q(cleanUp);
+    const [others] = q(`SELECT count(*) FROM public.workflow_execution_queue;`);
+    if (others !== '0') return [`${others} queued steps from elsewhere would be claimed; run this on a scratch database`];
+    q(`INSERT INTO auth.users (id, email) VALUES ('${a}', 'us705a@example.test'), ('${b}', 'us705b@example.test');
+       INSERT INTO public.profiles (id, username) VALUES ('${a}', 'verifyflow-a'), ('${b}', 'verifyflow-b') ON CONFLICT (id) DO NOTHING;
+       INSERT INTO public.user_subscriptions (user_id, plan_id, status, current_period_end)
+         SELECT '${a}', id, 'active', now() + interval '20 days' FROM public.subscription_plans WHERE name = 'professional';`);
+    const early = lead('c0');
+    q(`INSERT INTO public.workflows (id, user_id, name, is_active, nodes, edges) VALUES
+         ('${wf.leads}', '${a}', 'Buyers', true, ${graph(node('t', 'trigger', 'lead_created', { leadTypes: ['buyer'] }), email)}),
+         ('${wf.deals}', '${a}', 'Closed', true, ${graph(node('t', 'trigger', 'deal_stage_changed', { side: 'any', stage: 'won' }), email)}),
+         ('${wf.theirs}', '${b}', 'Not yours', true, ${graph(node('t', 'trigger', 'lead_created'), email)});
+       INSERT INTO public.workflows (id, user_id, name, is_active, nodes) VALUES
+         ('${wf.broken}', '${a}', 'Broken', true, '{"not": "a list"}');`);
+    expect('switching a workflow on enrolled an existing lead', runs(`lead_id = '${early}'`), 0);
+
+    // Who is enrolled. The broken workflow is active throughout: no insert below may fail.
+    const first = lead('c1');
+    expect("a new buyer's runs", one(`SELECT string_agg(workflow_id || ' ' || user_id, ',') FROM public.workflow_executions WHERE lead_id = '${first}';`), `${wf.leads} ${a}`);
+    expect('a seller joined a buyers workflow', runs(`lead_id = '${lead('c2', { lead_type: 'seller' })}'`), 0);
+    expect('a sample lead was enrolled', runs(`lead_id = '${lead('c3', { is_sample: 'true' })}'`), 0);
+    expect('an old lead was enrolled', runs(`lead_id = '${lead('c4', { created_at: "now() - interval '3 days'" })}'`), 0);
+    expect('the same person was enrolled twice at once', runs(`lead_id = '${lead('c5', { email_hash: 'h-c1' })}'`), 0);
+    q(`INSERT INTO public.client_email_optouts (user_id, email_hash, agent_email_hash, method) VALUES ('${a}', 'h-c6', 'x', 'link');`);
+    expect('an opted-out person was enrolled', runs(`lead_id = '${lead('c6')}'`), 0);
+
+    // A deal: once for the stage, however often it is reopened and won.
+    q(`INSERT INTO public.contacts (id, user_id, first_name) VALUES ('${id('d1')}', '${a}', 'Pat');
+       INSERT INTO public.deals (id, user_id, contact_id, side, stage) VALUES ('${id('d2')}', '${a}', '${id('d1')}', 'buy', 'consultation');`);
+    expect('a deal that is not won was enrolled', runs(`deal_id = '${id('d2')}'`), 0);
+    q(`UPDATE public.deals SET status = 'won', actual_close_date = current_date, final_price = 500000 WHERE id = '${id('d2')}';`);
+    expect('a won deal', runs(`deal_id = '${id('d2')}'`), 1);
+    q(`UPDATE public.deals SET status = 'open', actual_close_date = NULL, final_price = NULL WHERE id = '${id('d2')}';`);
+    q(`SET ROLE service_role; SELECT public.stop_ended_workflow_runs();`);
+    expect('a reopened deal', one(`SELECT stop_reason FROM public.workflow_executions WHERE deal_id = '${id('d2')}';`), 'deal_moved_on');
+    q(`UPDATE public.deals SET status = 'won', actual_close_date = current_date, final_price = 500000 WHERE id = '${id('d2')}';`);
+    expect('a deal won twice', runs(`deal_id = '${id('d2')}'`), 1);
+    // An old sale typed in now is a record, not a client who has just closed.
+    q(`INSERT INTO public.contacts (id, user_id, first_name, relationship) VALUES ('${id('d8')}', '${a}', 'Old', 'active_buyer');
+       INSERT INTO public.deals (id, user_id, contact_id, side, stage) VALUES ('${id('d9')}', '${a}', '${id('d8')}', 'buy', 'consultation');
+       UPDATE public.deals SET status = 'won', actual_close_date = current_date - 31, final_price = 500000 WHERE id = '${id('d9')}';`);
+    expect('a sale that closed over 30 days ago was enrolled', runs(`deal_id = '${id('d9')}'`), 0);
+
+    // The browser: reads its own, stops its own, and nothing else.
+    expect("another agent sees this agent's runs", as(b, 'SELECT count(*) FROM public.workflow_executions;')[0], 0);
+    expect("another agent stopped this agent's run", as(b, `SELECT public.stop_workflow_run(id) FROM public.workflow_executions;`).length, 0);
+    const run = one(`SELECT id FROM public.workflow_executions WHERE lead_id = '${first}';`);
+    expect("another agent stopped this agent's run by id", as(b, `SELECT public.stop_workflow_run('${run}');`)[0], 'f');
+    for (const [what, sql] of [
+      ['claim a step', 'SELECT public.claim_workflow_step();'],
+      ['add a run', `INSERT INTO public.workflow_executions (workflow_id, user_id, workflow_version, trigger_type) VALUES ('${wf.leads}', '${a}', 1, 'lead_created');`],
+      ['change a run', `UPDATE public.workflow_executions SET next_step_at = now();`],
+      ['read the queue', 'SELECT * FROM public.workflow_execution_queue;'],
+    ]) {
+      if (!refused(() => as(a, sql))) out.push(`an agent could ${what}`);
+    }
+
+    // Eight connections at once, each claiming until nothing is left. Read from
+    // stdin, so that every claim is its own transaction, as it is for the job.
+    // They wait for the same moment, or the first is done before the last connects.
+    q(`DELETE FROM public.workflow_executions;`);
+    const many = Array.from({ length: 40 }, (_, i) => lead(String(i + 10)));
+    due(`user_id = '${a}'`);
+    const [start] = q(`SELECT clock_timestamp() + interval '1.5 seconds';`);
+    const claimLoop = `SET ROLE service_role; SELECT pg_sleep(extract(epoch FROM '${start}'::timestamptz - clock_timestamp()));\n` +
+      Array.from({ length: 40 }, () => 'SELECT public.claim_workflow_step();').join('\n');
+    const claims = execFileSync(
+      'bash',
+      ['-c', 'for i in 1 2 3 4 5 6 7 8; do psql "$0" -tAq -v ON_ERROR_STOP=1 <<< "$1" & done; for p in $(jobs -p); do wait "$p" || exit 1; done', DB_URL, claimLoop],
+      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
+    ).split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((c) => c.state === 'run');
+    expect('steps handed to eight claimers', claims.length, many.length);
+    expect('different steps handed out', new Set(claims.map((c) => c.run_id)).size, many.length);
+    expect('a leased step was claimed again', claim().state, 'none');
+
+    // A lease that ran out: the step goes to someone else, and the first holder's answer is dropped.
+    const [slow] = claims;
+    q(`UPDATE public.workflow_execution_queue SET locked_at = now() - interval '11 minutes' WHERE id = '${slow.queue_id}';`);
+    let held = claim();
+    expect('the step of a crashed runner', held.run_id, slow.run_id);
+    expect('the try after a crash', held.attempt, 2);
+    expect('the crashed runner recorded a result', finish(slow, 'done'), 'lost');
+    expect('a failed step', finish(held, 'retry', ", _delay_seconds => 0"), 'recorded');
+    held = claim();
+    finish(held, 'retry', ", _delay_seconds => 0");
+    held = claim();
+    expect('the last try', held.attempt, 4);
+    finish(held, 'retry', ", _delay_seconds => 0, _message => 'no'");
+    expect('after four failures', one(`SELECT status || ' ' || stop_reason || ' ' || error_message FROM public.workflow_executions WHERE id = '${held.run_id}';`), 'failed step_failed no');
+
+    // A step moves the run on once its wait is over, and not back to a step it has taken.
+    const next = claims[1];
+    finish(next, 'done', ", _next_node => 'mail', _delay_seconds => 86400");
+    expect('a delayed step was handed out early', claim().state, 'none');
+    due(`id = '${next.run_id}'`);
+    held = claim();
+    expect('the step after a wait', `${held.node_id} ${held.attempt}`, 'mail 1');
+    finish(held, 'done', ", _next_node => 't'");
+    expect('a run at its end', one(`SELECT status FROM public.workflow_executions WHERE id = '${next.run_id}';`), 'completed');
+
+    // What ends a run.
+    q(`DELETE FROM public.workflow_executions;`);
+    const [closed, gone, bounced, late, stopped] = ['f1', 'f2', 'f3', 'f4', 'f5'].map((n) => lead(n, { email_hash: `h-c${n}` }));
+    due(`user_id = '${a}'`);
+    q(`UPDATE public.leads SET status = 'lost' WHERE id = '${closed}';
+       INSERT INTO public.client_email_optouts (user_id, email_hash, agent_email_hash, method) VALUES ('${a}', 'h-cf2', 'x', 'link');
+       INSERT INTO public.email_suppressions (email_hash, source, method) VALUES ('h-cf3', 'resend', 'bounce');
+       UPDATE public.workflow_execution_queue SET scheduled_for = now() - interval '73 hours'
+        WHERE execution_id = (SELECT id FROM public.workflow_executions WHERE lead_id = '${late}');`);
+    expect('stopping a run', as(a, `SELECT public.stop_workflow_run(id) FROM public.workflow_executions WHERE lead_id = '${stopped}';`)[0], 't');
+    while (claim().state === 'stopped');
+    expect('a lost lead', ended(closed), 'cancelled lead_closed');
+    expect('an unsubscribed client', ended(gone), 'cancelled unsubscribed');
+    expect('a bounced address', ended(bounced), 'cancelled suppressed');
+    expect('a step three days late', ended(late), 'cancelled too_late');
+    expect('a run the agent stopped', ended(stopped), 'cancelled stopped_by_agent');
+
+    const last = lead('f6');
+    q(`UPDATE public.workflows SET is_active = false WHERE id = '${wf.leads}';`);
+    expect('switching off', ended(last), 'cancelled switched_off');
+    q(`UPDATE public.workflows SET is_active = true WHERE id = '${wf.leads}';`);
+    due(`lead_id = '${last}'`);
+    expect('switching back on restarted a run', claim().state, 'none');
+
+    // Over the plan's monthly allowance: stored, locked, not enrolled.
+    q(`DELETE FROM public.user_subscriptions WHERE user_id = '${a}';`);
+    const [limit] = q(`SELECT public.plan_limit('${a}', 'leads_per_month');`);
+    if (Number(limit) >= 0) {
+      q(`INSERT INTO public.leads (user_id, lead_type, name) SELECT '${a}', 'seller', 'Filler' FROM generate_series(1, ${Number(limit)});`);
+      expect('a locked lead was enrolled', runs(`lead_id = '${lead('f7')}'`), 0);
+    }
+  } catch (e) {
+    out.push(String(e.stderr || e.message).split('\n').filter((l) => l.includes('ERROR')).join('; ') || String(e.message));
+  } finally {
+    q(cleanUp);
+  }
+  return out;
+});
+
+// 7e. The four ready-made workflows (US-706). Their words are checked by
+//     workflow-templates.test.ts; here, that an agent can read them.
+check('the workflow templates are there for an agent to copy', () => {
+  const names = q(`SET ROLE authenticated; SELECT name FROM public.workflow_templates WHERE is_public ORDER BY id;`);
+  const want = ['New buyer', 'New seller', 'Open house follow-up', 'Past client check-in'];
+  return want.filter((name) => !names.includes(name)).map((name) => `missing: ${name}`);
+});
+
+// ---------------------------------------------------------------------------
 // 7b2. Unpublishing a page hides everything on it (US-308).
 //
 //      The profile row has been gated on is_published since 20260808000002,
@@ -2718,7 +2915,7 @@ const DEFINER_CALLABLE = new Map([
   ['log_lead_call', { why: 'checks the caller owns or is assigned the lead (auth.uid())' }],
   ['log_lead_email', { why: 'checks the caller owns or is assigned the lead (auth.uid())' }],
   ['log_lead_meeting', { why: 'checks the caller owns or is assigned the lead (auth.uid())' }],
-  ['start_workflow_execution', { why: 'assert_caller_is on the workflow owner' }],
+  ['stop_workflow_run', { why: 'only a run WHERE user_id = auth.uid() (US-705)' }],
   ['get_user_statistics', { why: 'assert_caller_is_admin' }],
   ['log_admin_action', { why: 'assert_caller_is_admin + assert_caller_is' }],
   ['top_slow_queries', { why: 'assert_caller_is_admin' }],

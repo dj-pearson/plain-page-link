@@ -12,6 +12,9 @@ import { chaseOverdueLeads, summarizeOverdueReport } from './overdue.ts';
 import { supabaseOverdueStore } from './overdue-store.ts';
 import { nudgeReadiness, sendNudges, summarizeNudgeReport } from './nudges.ts';
 import { supabaseNudgeStore } from './nudge-store.ts';
+import { runDueWorkflowSteps, summarizeWorkflowReport } from './workflows.ts';
+import { supabaseWorkflowStore } from './workflow-store.ts';
+import { clientEmailDeps, sendClientEmail } from '../_shared/client-email.ts';
 import { CLEANUP_FUNCTIONS, parseMaintenanceRequest, type TaskResult } from './request.ts';
 import { dryRunReads, readOnlyFetch, runDryRun } from './dry-run.ts';
 import { processDueDeletions, supabaseDeletionStore } from '../_shared/account-deletion.ts';
@@ -107,6 +110,7 @@ serve(async (req) => {
         stripeConfigured: !!Deno.env.get('STRIPE_SECRET_KEY'),
         hashKeyConfigured: !!hashSecret,
         nudges,
+        clientEmailConfigured: !!hashSecret && !!Deno.env.get('RESEND_API_KEY'),
       });
       return successResponse(report, req, report.failed ? 207 : 200);
     }
@@ -295,6 +299,28 @@ serve(async (req) => {
         });
         const report = await sendNudges(store, { now: new Date() });
         const summary = summarizeNudgeReport(report);
+        if (report.errors.length > 0) {
+          throw new Error(`${summary}: ${report.errors.slice(0, 10).join('; ').slice(0, 500)}`);
+        }
+        return summary;
+      })
+    );
+
+    // ---------------------------------------------------------------------
+    // 6. Follow-up workflows (US-705): the steps that have come due. Without
+    //    the two keys no email could go, and each step would use up its tries
+    //    finding that out, so nothing is claimed. See workflows.ts.
+    // ---------------------------------------------------------------------
+    results.push(
+      await run('workflow_steps', async () => {
+        const missing = [!hashSecret && 'PII_ENCRYPTION_KEY', !Deno.env.get('RESEND_API_KEY') && 'RESEND_API_KEY'].filter(Boolean);
+        if (missing.length > 0) throw new Error(`no step was run: ${missing.join(' and ')} not set`);
+        const deps = clientEmailDeps(supabase, 'scheduled-maintenance');
+        const report = await runDueWorkflowSteps(
+          supabaseWorkflowStore(supabase, (input) => sendClientEmail(deps, input)),
+          { now: () => new Date(), sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) }
+        );
+        const summary = summarizeWorkflowReport(report);
         if (report.errors.length > 0) {
           throw new Error(`${summary}: ${report.errors.slice(0, 10).join('; ').slice(0, 500)}`);
         }

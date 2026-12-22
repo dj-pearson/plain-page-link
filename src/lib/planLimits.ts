@@ -102,10 +102,10 @@ export const LIMIT_META: Record<PlanLimitKey, LimitMeta> = {
     configKey: 'aiListingDescriptions',
   },
   // The quotas below are metered by consume_plan_quota so the features cannot
-  // ship unmetered, not because any of them is sold: workflow email steps do
-  // not send (US-224, US-136), there is no SMS provider (US-103), and the
-  // reports, staging and video tours are not built. planCardCopy.ts keeps
-  // them off the pricing cards for the same reason.
+  // ship unmetered, not because any of them is sold: follow-up emails send
+  // (US-705) but only once the hourly job runs in production, there is no SMS
+  // provider (US-103), and the reports, staging and video tours are not built.
+  // planCardCopy.ts keeps them off the pricing cards for the same reason.
   emails_per_month: {
     label: 'automated emails',
     singular: 'automated email',

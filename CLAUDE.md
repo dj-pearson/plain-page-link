@@ -712,6 +712,30 @@ Kiosk sign-ins are leads (`lead_type = 'open_house'`, `leads.open_house_id`)
 submitted through `submit-lead`. `listings.open_house_date` /
 `open_house_end_date` are superseded and no longer written.
 
+**workflows** — follow-up sequences (US-705). `nodes` / `edges` (jsonb) hold one
+trigger and a straight line of steps; what may be in them, the words a message
+can fill in and whether it can run are
+`supabase/functions/_shared/workflow-definition.ts`, shared by the dashboard,
+the hourly job and the tests. Triggers: `lead_created`, `deal_stage_changed`.
+Steps: email, wait, task, change the lead. There are no conditions, webhooks,
+texts or manual runs.
+**workflow_executions** — one run per lead, or per deal and stage, ever
+(`trigger_key`). Started only by triggers on `leads` and `deals`, which swallow
+their own errors: they must never cost an enquiry. Read-only to the owner, who
+stops one with `stop_workflow_run()`. `stop_reason` is worded by `STOP_REASONS`,
+or for a refused email by the refusal itself. `workflow_execution_queue` holds a
+run's one waiting step, service role only.
+The hourly job (`scheduled-maintenance/workflows.ts`) takes a step with
+`claim_workflow_step()` (SKIP LOCKED plus a ten-minute lease) and answers with
+`finish_workflow_step()`. A step must be harmless to repeat: give its email or
+row the run-and-step key. A step tried four times, or more than 72 hours late,
+ends its run. Edits apply to steps not reached yet; switching off stops every
+run and switching on enrols nobody.
+**workflow_templates** — the four ready-made ones (US-706), seeded by migration
+`20261222000706`; an agent gets a copy, switched off. The emails go to real
+clients in the agent's name: `workflow-templates.test.ts` reads the migration
+and holds the copy to that. Add a placeholder only with words to fall back on.
+
 **activation_events** — one row per agent per step (`signed_up`,
 `onboarding_completed`, `profile_published`, `first_listing`,
 `first_link_copied`, `first_lead`), for the funnel at `/admin/activation`
@@ -819,7 +843,7 @@ the free tools (`instagram_bio_*`, `listing_*`).
   negative `n` refunds. Wired: AI listing descriptions (signed-in callers of
   generate-listing-description). Client email (`emails_per_month`, charged
   inside `begin_client_email_send`, so a caller must not charge it again).
-  Workflow email steps do NOT send yet (US-224). The quotas for market
+  Workflow email steps go through it. The quotas for market
   reports, CMA reports, virtual staging, video tours and SMS exist; those
   features do not yet — a new one must call `consume_plan_quota` before doing
   the work.

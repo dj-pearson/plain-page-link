@@ -31,7 +31,7 @@ export async function assertLeadOwnedBy(db: LeadReader, leadId: string, ownerId:
   const { data, error } = await db.from('leads').select('user_id, assigned_to').eq('id', leadId).maybeSingle();
   if (error) throw new Error(`Lead lookup failed: ${error.message}`);
   if (!data || data.user_id !== ownerId) {
-    if (data) console.warn(`[execute-workflow] owner ${ownerId} named lead ${leadId}, owned by ${data.user_id}`);
+    if (data) console.warn(`[workflows] owner ${ownerId} named lead ${leadId}, owned by ${data.user_id}`);
     throw new Error('Lead not found');
   }
   return data;

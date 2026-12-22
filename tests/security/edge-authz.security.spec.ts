@@ -15,7 +15,7 @@
  */
 
 import { test, expect } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const FUNCTIONS = join(process.cwd(), 'supabase/functions');
@@ -80,12 +80,19 @@ test.describe('Edge function authorization (US-119)', () => {
     );
   });
 
-  test('execute-workflow: refuses an execution the caller does not own', () => {
-    const source = read('execute-workflow');
-
-    // It loaded workflow_executions with the service-role client and never
-    // compared user.id, so any authenticated user could run anyone's workflow.
-    expect(source).toContain('workflow.user_id !== user.id');
+  test('workflow runs: no caller can name the run or the lead', () => {
+    // execute-workflow loaded a workflow_executions row with the service-role
+    // client and had to compare its owner with the caller. US-705 removed it:
+    // steps are claimed by the hourly job, and the one thing a browser may do
+    // to a run is stop its own.
+    expect(existsSync(join(FUNCTIONS, 'execute-workflow'))).toBe(false);
+    const store = readFileSync(join(FUNCTIONS, 'scheduled-maintenance/workflow-store.ts'), 'utf8');
+    expect(store.match(/assertLeadOwnedBy\(/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    const sql = readFileSync(
+      join(process.cwd(), 'supabase/migrations/20261222000705_workflow_step_queue.sql'),
+      'utf8'
+    );
+    expect(sql).toContain('WHERE id = p_run_id AND user_id = auth.uid()');
   });
 
   test('submit-lead: guards the agent-controlled Zapier URL', () => {
