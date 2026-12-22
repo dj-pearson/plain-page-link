@@ -97,14 +97,13 @@ describe('Profile editor', () => {
       expect(fullNameInput(container).value).toBe('Typed Before Upload');
 
       // The upload saved avatar_url itself; the typed name is still unsaved,
-      // and a save sends it along with the new avatar.
+      // and a save sends it without the avatar: the form's copy can be a photo
+      // that has been replaced and deleted since (US-603).
       expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
       fireEvent.submit(container.querySelector('form') as HTMLFormElement);
       await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
-      expect(mutateAsync.mock.calls[0][0]).toMatchObject({
-        full_name: 'Typed Before Upload',
-        avatar_url: NEW_AVATAR,
-      });
+      expect(mutateAsync.mock.calls[0][0]).toMatchObject({ full_name: 'Typed Before Upload' });
+      expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('avatar_url');
     });
   });
 
