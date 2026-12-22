@@ -14,9 +14,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('replies to the free-tool emails', () => {
   it.each([
     'send-bio-analyzer-email',
-    'send-scheduled-bio-emails',
     'send-listing-generator-email',
-    'send-scheduled-listing-emails',
   ])('%s sends them to support', (name) => {
     const calls = [...read(`supabase/functions/${name}/index.ts`).matchAll(/await sendEmail\(\{([\s\S]*?)\n\s*\}\)/g)];
     expect(calls.length).toBeGreaterThan(0);

@@ -39,7 +39,7 @@ How each was shown to have no caller, inside or outside the repository:
 - No `invoke`, `fetch`, migration, workflow or script names it, and the places
   that build a function's name from a variable (`useSearchAnalytics.ts`,
   `generate-article`) can only produce other names.
-- Each one began with `requireAdmin` or `requireAuth`, which accept a signed-in
+- Each one called `requireAdmin` or `requireAuth`, which accept a signed-in
   person's session token and nothing else. A cron job with the service-role key,
   or Make.com with an API key, was always refused.
 - `gsc-oauth` was not a sign-in redirect: it took a JSON POST with a session
@@ -52,3 +52,10 @@ feature is under development".
 
 The tables these functions wrote (`seo_*`, `gsc_*`) are untouched. The code is in
 git before the commit that added this file.
+
+## The free tools' follow-up emails
+
+`send-scheduled-bio-emails` and `send-scheduled-listing-emails` were meant for a
+daily cron job that never existed. The hourly `scheduled-maintenance` job now
+does their work (`drips.ts`), so they were deleted too: two doors to the same
+emails, one without a claim or a cap, could have sent one twice.

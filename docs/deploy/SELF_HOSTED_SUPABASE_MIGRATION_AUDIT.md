@@ -154,8 +154,6 @@ if (url.includes('/storage')) return true;
 
 **Functions using RESEND_API_KEY:**
 - `send-welcome-email`
-- `send-scheduled-listing-emails`
-- `send-scheduled-bio-emails`
 - `send-listing-generator-email`
 - `send-bio-analyzer-email`
 

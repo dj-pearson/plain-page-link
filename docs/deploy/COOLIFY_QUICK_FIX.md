@@ -130,8 +130,6 @@ Your server hosts these functions:
 - generate-listing-description
 - send-listing-generator-email
 - send-bio-analyzer-email
-- send-scheduled-listing-emails
-- send-scheduled-bio-emails
 - submit-lead
 - submit-contact
 - stripe-webhook

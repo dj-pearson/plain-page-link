@@ -26,9 +26,8 @@ const read = (rel: string) => readFileSync(join(process.cwd(), rel), 'utf8');
 /** Everything that sends marketing email, and where its message is built. */
 const SENDERS = [
   'supabase/functions/send-listing-generator-email/index.ts',
-  'supabase/functions/send-scheduled-listing-emails/index.ts',
   'supabase/functions/send-bio-analyzer-email/index.ts',
-  'supabase/functions/send-scheduled-bio-emails/index.ts',
+  'supabase/functions/_shared/free-tool-drip.ts',
   'supabase/functions/_shared/activation-email.ts',
 ];
 
@@ -72,7 +71,10 @@ const INCLUDES: Record<string, () => void> = {
 const OPT_OUTS: Record<string, () => void> = {
   'Clicking the "Unsubscribe" link in any marketing email': () => {
     expect(read('src/App.tsx')).toContain('path="/unsubscribe"');
-    for (const sender of SENDERS.slice(0, 4)) {
+    for (const sender of [
+      ...SENDERS.slice(0, 2),
+      'supabase/functions/scheduled-maintenance/drip-store.ts',
+    ]) {
       expect(read(sender), sender).toContain('await isSuppressed(');
     }
     expect(read('supabase/functions/scheduled-maintenance/nudges.ts')).toContain(

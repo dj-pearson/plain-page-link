@@ -19,6 +19,7 @@ import {
   unsubscribeLinks,
   unsubscribeSecret,
 } from '../_shared/marketing-unsubscribe.ts';
+import { DRIPS } from '../_shared/free-tool-drip.ts';
 import { LISTING_UNSUBSCRIBE_REASON } from '../_shared/listing-drip.ts';
 import { listingEmailText, listingWelcomeEmail } from '../_shared/listing-drip-emails.ts';
 
@@ -148,6 +149,16 @@ serve(async (req) => {
       await supabase.from('listing_email_captures').update({ last_email_sent_at: null }).eq('id', captureId);
       throw new Error('Failed to send email via Resend');
     }
+
+    // The follow-ups (scheduled-maintenance/drips.ts) go only to a capture whose
+    // first email is recorded here, where a visitor cannot write.
+    const { error: recordError } = await supabase.from('listing_email_sequences').insert({
+      email_capture_id: captureId,
+      sequence_number: DRIPS.listing.firstEmail,
+      email_subject: welcome.subject,
+      sent_at: new Date().toISOString(),
+    });
+    if (recordError) console.error('[send-listing-generator-email] first email not recorded:', recordError.message);
 
     return json(200, { success: true });
   } catch (error) {

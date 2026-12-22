@@ -134,9 +134,8 @@ describe('postal address in the drip footer (US-447, CAN-SPAM)', () => {
 describe('free-tool drip senders (US-447)', () => {
   const SENDERS = [
     'send-listing-generator-email/index.ts',
-    'send-scheduled-listing-emails/index.ts',
     'send-bio-analyzer-email/index.ts',
-    'send-scheduled-bio-emails/index.ts',
+    '_shared/free-tool-drip.ts',
   ];
   const read = (rel: string) => readFileSync(join(process.cwd(), 'supabase/functions', rel), 'utf-8');
 
@@ -235,9 +234,7 @@ describe('isSuppressed', () => {
 describe('every free-tool drip sender checks for an opt-out and links one', () => {
   const senders = [
     'send-listing-generator-email',
-    'send-scheduled-listing-emails',
     'send-bio-analyzer-email',
-    'send-scheduled-bio-emails',
   ];
   for (const name of senders) {
     it(name, () => {
