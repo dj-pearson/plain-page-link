@@ -29,8 +29,11 @@ interface ListingContactBarProps {
   hasCalendly?: boolean;
 }
 
-/** The height the page reserves below its content so the bar hides nothing. */
-export const LISTING_CONTACT_BAR_SPACER = 'pb-24 sm:pb-8';
+/**
+ * The height the page reserves below its content so the bar hides nothing. The
+ * bar grows by the home-indicator inset, so this does too.
+ */
+export const LISTING_CONTACT_BAR_SPACER = 'pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-8';
 
 // The profile theme's own colours (useProfileTheme), not the dashboard's
 // --background/--border tokens, so the bar matches a dark or tinted theme.

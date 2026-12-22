@@ -367,35 +367,40 @@ test.describe('Accessibility (axe-core)', () => {
     });
   }
 
-  test('public profile listing page stays at/below baseline', async ({ page }) => {
+  // The contact bar is shown on a phone only (US-437), in the theme's colours.
+  for (const viewport of [null, { width: 390, height: 844 }]) {
     const name = 'public profile listing page';
-    await setupMocks(page);
-    await page.goto('/demo', { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(1500);
-    await assertAppRendered(page, '/demo');
+    test(`${name}${viewport ? ' on a phone' : ''} stays at/below baseline`, async ({ page }) => {
+      if (viewport) await page.setViewportSize(viewport);
+      await setupMocks(page);
+      await page.goto('/demo', { waitUntil: 'domcontentloaded' });
+      await page.waitForTimeout(1500);
+      await assertAppRendered(page, '/demo');
 
-    // The card's address is the interactive element (US-113 unnested the two
-    // buttons that used to sit inside a role=button container), and a real
-    // link to the listing page since US-408.
-    await page
-      .getByRole('link', { name: /View listing:/ })
-      .first()
-      .click();
-    // A listing opens its own page (US-275), with the address as its h1.
-    await expect(page).toHaveURL(/\/demo\/listing\/[^/]+$/);
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      // The card's address is the interactive element (US-113 unnested the two
+      // buttons that used to sit inside a role=button container), and a real
+      // link to the listing page since US-408.
+      await page
+        .getByRole('link', { name: /View listing:/ })
+        .first()
+        .click();
+      // A listing opens its own page (US-275), with the address as its h1.
+      await expect(page).toHaveURL(/\/demo\/listing\/[^/]+$/);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      if (viewport) await expect(page.getByTestId('listing-contact-bar')).toBeVisible();
 
-    const { blocking, total } = await analyze(page);
-    if (blocking.length > 0) {
-      console.log(
-        `[a11y] ${name}: ${blocking.length} critical/serious of ${total} total →`,
-        describe(blocking)
-      );
-    }
-    const baseline = BASELINE[name] ?? 0;
-    expect(
-      blocking.length,
-      `New critical/serious a11y violations on ${name} (baseline ${baseline}):\n${describe(blocking)}`
-    ).toBeLessThanOrEqual(baseline);
-  });
+      const { blocking, total } = await analyze(page);
+      if (blocking.length > 0) {
+        console.log(
+          `[a11y] ${name}: ${blocking.length} critical/serious of ${total} total →`,
+          describe(blocking)
+        );
+      }
+      const baseline = BASELINE[name] ?? 0;
+      expect(
+        blocking.length,
+        `New critical/serious a11y violations on ${name} (baseline ${baseline}):\n${describe(blocking)}`
+      ).toBeLessThanOrEqual(baseline);
+    });
+  }
 });

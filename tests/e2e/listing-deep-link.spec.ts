@@ -177,6 +177,35 @@ test.describe('Listing page (US-275)', () => {
   });
 });
 
+test.describe('Listing page on a phone (US-437)', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('the contact bar stays in view and does not cover the compliance footer', async ({
+    page,
+  }) => {
+    await setupMocks(page);
+    await page.goto(`/${AGENT.username}/listing/${FIRST.id}`);
+    await expect(heading(page)).toContainText(FIRST.address);
+
+    const bar = page.getByTestId('listing-contact-bar');
+    await expect(bar).toBeInViewport({ ratio: 1 });
+
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const footer = page.locator('footer').last();
+    await expect(footer).toContainText('Equal Housing Opportunity');
+    await expect(footer).toBeInViewport();
+    await expect(bar).toBeInViewport({ ratio: 1 });
+
+    // At the very end of the page the last line of the footer sits above the bar.
+    await expect
+      .poll(async () => {
+        const [f, b] = [await footer.boundingBox(), await bar.boundingBox()];
+        return b!.y - (f!.y + f!.height);
+      })
+      .toBeGreaterThanOrEqual(0);
+  });
+});
+
 test.describe('Quick actions on a landscape phone (US-691)', () => {
   test.use({ viewport: { width: 667, height: 375 } });
 
