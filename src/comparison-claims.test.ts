@@ -21,6 +21,7 @@ import {
   COMPETITORS,
   NOT_REAL_ESTATE,
   competitorCell,
+  competitorVerifiedLabel,
   type ComparisonFeature,
   type CompetitorId,
 } from '@/config/competitors';
@@ -158,17 +159,40 @@ describe('comparison pages', () => {
         expect(rendered, `${id}.${feature}`).toBe(cell === 'offered' ? true : NOT_REAL_ESTATE);
       }
     }
-    // Nothing is recorded about Linktree's testimonials or Later's branding.
-    expect(competitorCell('linktree', 'testimonials')).toBe(CHECK_THEIR_SITE);
-    expect(competitorCell('later', 'customBranding')).toBe(CHECK_THEIR_SITE);
+    // Nothing is recorded about Linktree's virtual tours or Beacons' testimonials.
+    expect(competitorCell('linktree', 'virtualTours')).toBe(CHECK_THEIR_SITE);
+    expect(competitorCell('beacons', 'testimonials')).toBe(CHECK_THEIR_SITE);
+    // Read on linktr.ee/features and later.com/link-in-bio (US-647).
+    expect(competitorCell('linktree', 'calendarBooking')).toBe(true);
+    expect(competitorCell('linktree', 'testimonials')).toBe(true);
+    expect(competitorCell('later', 'customBranding')).toBe(true);
     expect(competitorCell('beacons', 'listingGalleries')).toBe(NOT_REAL_ESTATE);
     expect(competitorCell('later', 'socialScheduling')).toBe(true);
   });
 
-  it('every page that names a competitor shows when its facts were checked', () => {
+  it('every page shows when each vendor it compares was checked, and what was (US-647)', () => {
     for (const page of COMPARISON_PAGES) {
-      expect(read(page), page).toMatch(/COMPETITORS_VERIFIED_LABEL/);
+      const text = read(page);
+      const vendors = (Object.keys(COMPETITORS) as CompetitorId[]).filter((id) =>
+        text.includes(`COMPETITORS.${id}.homepage`)
+      );
+      expect(vendors.length, page).toBeGreaterThan(0);
+      for (const id of vendors) {
+        expect(text, page).toContain(`competitorVerifiedLabel('${id}')`);
+        expect(text, page).toContain(`COMPETITORS.${id}.verifiedScope`);
+      }
     }
+  });
+
+  it('dates each vendor by its own check (US-577, US-647)', () => {
+    // Beacons was not re-read on 22 December, so it keeps its older date and
+    // does not claim its features were checked.
+    expect(competitorVerifiedLabel('linktree')).toBe('22 December 2026');
+    expect(competitorVerifiedLabel('later')).toBe('22 December 2026');
+    expect(competitorVerifiedLabel('beacons')).toBe('8 September 2026');
+    expect(COMPETITORS.linktree.verifiedScope).toBe('plans and features');
+    expect(COMPETITORS.later.verifiedScope).toBe('plans and features');
+    expect(COMPETITORS.beacons.verifiedScope).toBe('plans');
   });
 
   it('/vs/later builds its head through SEOHead and its FAQ from one array (US-519)', () => {

@@ -10,9 +10,9 @@ import { PRICING_PLANS, linkAllowanceSummary } from '@/config/pricing-plans';
 import { publisherOrganization } from '@/config/site-entities';
 import {
   COMPETITORS,
-  COMPETITORS_VERIFIED_LABEL,
   COMPETITOR_CELLS_NOTE,
   competitorCell,
+  competitorVerifiedLabel,
 } from '@/config/competitors';
 import { FaqSection, faqPageSchema, type FaqEntry } from '@/components/seo/FaqSection';
 
@@ -282,7 +282,7 @@ export default function VsLater() {
               See exactly what you get with each platform
             </p>
             <p className="text-center text-sm text-muted-foreground mb-12 max-w-3xl mx-auto">
-              Later&rsquo;s plans checked against{' '}
+              Later&rsquo;s {COMPETITORS.later.verifiedScope} checked against{' '}
               <a
                 href={COMPETITORS.later.homepage}
                 className="underline underline-offset-2"
@@ -291,8 +291,8 @@ export default function VsLater() {
               >
                 later.com
               </a>{' '}
-              on {COMPETITORS_VERIFIED_LABEL}. We do not quote their prices, which change and vary
-              by region. {COMPETITOR_CELLS_NOTE}
+              on {competitorVerifiedLabel('later')}. We do not quote their prices, which change and
+              vary by region. {COMPETITOR_CELLS_NOTE}
             </p>
 
             <div className="glass-panel overflow-hidden">

@@ -15,7 +15,6 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { COMPETITORS_VERIFIED_LABEL, COMPETITORS_VERIFIED_ON } from '@/config/competitors';
 
 const ROOT = join(__dirname, '..');
 
@@ -119,17 +118,6 @@ describe('marketing-claim modules carry no dead exports', () => {
       expect(existsSync(join(ROOT, file))).toBe(false);
     });
   }
-
-  it('the comparison pages show the date in COMPETITORS_VERIFIED_ON', () => {
-    const [y, m, d] = COMPETITORS_VERIFIED_ON.split('-').map(Number);
-    const month = new Date(Date.UTC(2000, m - 1, 1)).toLocaleString('en-GB', {
-      month: 'long',
-      timeZone: 'UTC',
-    });
-    expect(COMPETITORS_VERIFIED_LABEL).toBe(`${d} ${month} ${y}`);
-    expect(COMPETITORS_VERIFIED_ON).toBe('2026-09-08');
-    expect(COMPETITORS_VERIFIED_LABEL).toBe('8 September 2026');
-  });
 
   it('detects an unused export', () => {
     expect(valueExports('export const A = 1;\nexport function b() {}\nconst c = 2;')).toEqual([

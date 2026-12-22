@@ -13,8 +13,8 @@ import {
   CHECK_THEIR_SITE,
   COMPETITORS,
   COMPETITOR_CELLS_NOTE,
-  COMPETITORS_VERIFIED_LABEL,
   competitorCell,
+  competitorVerifiedLabel,
   type ComparisonFeature,
 } from '@/config/competitors';
 
@@ -351,7 +351,7 @@ export default function ForRealEstateAgents() {
                 </tbody>
               </table>
               <p className="mt-4 text-sm text-muted-foreground">
-                Linktree&rsquo;s and Beacons&rsquo; plans checked against{' '}
+                Linktree&rsquo;s {COMPETITORS.linktree.verifiedScope} checked against{' '}
                 <a
                   href={COMPETITORS.linktree.homepage}
                   className="underline underline-offset-2"
@@ -360,7 +360,8 @@ export default function ForRealEstateAgents() {
                 >
                   linktr.ee
                 </a>{' '}
-                and{' '}
+                on {competitorVerifiedLabel('linktree')}, Beacons&rsquo;{' '}
+                {COMPETITORS.beacons.verifiedScope} against{' '}
                 <a
                   href={COMPETITORS.beacons.homepage}
                   className="underline underline-offset-2"
@@ -369,8 +370,8 @@ export default function ForRealEstateAgents() {
                 >
                   beacons.ai
                 </a>{' '}
-                on {COMPETITORS_VERIFIED_LABEL}. We do not quote their prices, which change and vary
-                by region. {COMPETITOR_CELLS_NOTE}
+                on {competitorVerifiedLabel('beacons')}. We do not quote their prices, which change
+                and vary by region. {COMPETITOR_CELLS_NOTE}
               </p>
             </div>
           </div>

@@ -10,9 +10,9 @@ import { getBaseUrl, getCanonicalUrl } from '@/config/seo.config';
 import { PRICING_PLANS } from '@/config/pricing-plans';
 import {
   COMPETITORS,
-  COMPETITORS_VERIFIED_LABEL,
   COMPETITOR_CELLS_NOTE,
   competitorCell,
+  competitorVerifiedLabel,
 } from '@/config/competitors';
 import { FaqSection, faqPageSchema, type FaqEntry } from '@/components/seo/FaqSection';
 
@@ -20,7 +20,7 @@ const FAQ_ENTRIES: FaqEntry[] = [
   {
     question: "What's the difference between AgentBio and Linktree for real estate agents?",
     answer:
-      'AgentBio includes property listing galleries with photos and pricing, real estate-specific lead capture forms, calendar booking for showings, testimonials display, and the Equal Housing logo with your license number and the MLS number on each listing. Linktree is a general-purpose link page for anyone with an audience; it is not built around listings or real estate enquiries, so compare its features on linktr.ee against what you need.',
+      'AgentBio includes property listing galleries with photos and pricing, separate buyer and seller lead forms, a sold properties showcase, and the Equal Housing logo with your license number and the MLS number on each listing. Linktree is a general-purpose link page for anyone with an audience. It has forms, bookings and reviews too, but it is not built around listings or real estate enquiries, so compare its features on linktr.ee against what you need.',
   },
   {
     question: 'Is AgentBio better than Linktree for realtors?',
@@ -86,11 +86,10 @@ export default function VsLinktree() {
               <p className="text-base md:text-lg glass-body leading-relaxed">
                 <strong>AgentBio is better than Linktree for real estate agents</strong> because it
                 includes property listing galleries with photos and pricing, real estate-specific
-                lead capture forms, calendar booking for showing appointments, testimonials display,
-                and the Equal Housing logo with your license number, all built around how agents get
-                enquiries. Linktree is built for general link organization, and AgentBio is
-                purpose-built for converting Instagram followers into qualified buyer and seller
-                leads.
+                buyer and seller lead forms, a sold properties showcase, and the Equal Housing logo
+                with your license number, all built around how agents get enquiries. Linktree is
+                built for general link organization, and AgentBio is purpose-built for converting
+                Instagram followers into qualified buyer and seller leads.
               </p>
             </div>
           </div>
@@ -129,7 +128,7 @@ export default function VsLinktree() {
                 Side-by-side comparison of features that matter to real estate professionals
               </p>
               <p className="mt-4 text-sm text-muted-foreground max-w-3xl mx-auto">
-                Linktree&rsquo;s tiers checked against{' '}
+                Linktree&rsquo;s {COMPETITORS.linktree.verifiedScope} checked against{' '}
                 <a
                   href={COMPETITORS.linktree.homepage}
                   className="underline underline-offset-2"
@@ -138,9 +137,9 @@ export default function VsLinktree() {
                 >
                   linktr.ee
                 </a>{' '}
-                on {COMPETITORS_VERIFIED_LABEL}. We do not quote their prices: they are shown in
-                local currency and vary by region, so check theirs against ours rather than taking a
-                number from us. {COMPETITOR_CELLS_NOTE}
+                on {competitorVerifiedLabel('linktree')}. We do not quote their prices: they are
+                shown in local currency and vary by region, so check theirs against ours rather than
+                taking a number from us. {COMPETITOR_CELLS_NOTE}
               </p>
             </header>
 
@@ -348,7 +347,7 @@ export default function VsLinktree() {
               <ReasonCard
                 icon={<DollarSign />}
                 title="Price, honestly"
-                description="Linktree has a free tier that covers a lot of people, and for them it is the right call. What you are paying us for is the property gallery, the lead forms and the booking — the things you would otherwise pay a web developer to build. If you are not capturing leads from Instagram, do not pay us for the ability to."
+                description="Linktree has a free tier that covers a lot of people, and for them it is the right call. What you are paying us for is the property gallery, the buyer and seller forms and the sold showcase — the things you would otherwise pay a web developer to build. If you are not capturing leads from Instagram, do not pay us for the ability to."
               />
             </div>
           </div>
