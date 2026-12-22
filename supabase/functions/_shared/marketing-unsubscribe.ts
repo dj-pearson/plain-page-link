@@ -203,7 +203,7 @@ export function unsubscribeFooterHtml(
 ): string {
   const href = links.pageUrl.replace(/&/g, '&amp;');
   const addressLine = address ? `<br>AgentBio, ${escapeHtml(address)}` : '';
-  return `<p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e5e7eb;color:#52606d;font-size:12px;line-height:1.5;">${reason} <a href="${href}" style="color:#52606d;">Unsubscribe</a> ${promise}${addressLine}</p>`;
+  return `<p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #d3dcd7;color:#495850;font-size:12px;line-height:1.5;">${reason} <a href="${href}" style="color:#495850;">Unsubscribe</a> ${promise}${addressLine}</p>`;
 }
 
 export function unsubscribeFooterText(

@@ -137,13 +137,13 @@ export async function buildNudgeEmail(input: NudgeEmailInput, config: NudgeEmail
 
   const p = (text: string) => `<p style="margin:0 0 20px;font-size:16px;line-height:1.6;">${text}</p>`;
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:24px;background:#f6f5f2;font-family:Georgia,'Times New Roman',serif;color:#1f2933;">
+<body style="margin:0;padding:24px;background:#f3f6f4;font-family:Arial,Helvetica,sans-serif;color:#141e19;">
 <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px 28px;">
 ${p(e(hello))}
 ${p(e(words.line))}
-<p style="margin:0 0 28px;"><a href="${e(url)}" style="display:inline-block;background:#1f2933;color:#ffffff;padding:12px 24px;border-radius:8px;font-size:15px;font-weight:700;text-decoration:none;">${e(words.button)}</a></p>
+<p style="margin:0 0 28px;"><a href="${e(url)}" style="display:inline-block;background:#0b5a3c;color:#ffffff;padding:12px 24px;border-radius:8px;font-size:15px;font-weight:700;text-decoration:none;">${e(words.button)}</a></p>
 ${last ? p(e(last)) : ''}
-${p('Questions? Email <a href="mailto:support@agentbio.net" style="color:#1d4ed8;">support@agentbio.net</a>.')}
+${p('Questions? Email <a href="mailto:support@agentbio.net" style="color:#0b5a3c;">support@agentbio.net</a>.')}
 <p style="margin:0;font-size:16px;line-height:1.6;">The AgentBio team</p>
 ${unsubscribeFooterHtml(links, REASON, config.address, PROMISE)}
 </div>
