@@ -14,7 +14,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Star, Upload, X } from 'lucide-react';
+import { Star } from 'lucide-react';
+import { ClientPhotoField } from '@/components/testimonials/ClientPhotoField';
 import { logger } from '@/lib/logger';
 
 const testimonialSchema = z.object({
@@ -34,17 +35,17 @@ export type TestimonialFormData = z.infer<typeof testimonialSchema>;
 interface AddTestimonialModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSave?: (data: TestimonialFormData) => void;
+  /** Rejects when it was not saved: the form then stays open as typed. */
+  onSave?: (data: TestimonialFormData) => void | Promise<void>;
 }
 
 export function AddTestimonialModal({ open, onOpenChange, onSave }: AddTestimonialModalProps) {
   const [error, setError] = useState<string | null>(null);
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
 
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isSubmitting },
     reset,
     setValue,
     watch,
@@ -62,24 +63,7 @@ export function AddTestimonialModal({ open, onOpenChange, onSave }: AddTestimoni
   const rating = watch('rating');
   const review = watch('review');
   const featured = watch('featured');
-
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setValue('clientPhoto', file);
-
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setPhotoPreview(reader.result as string);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const removePhoto = () => {
-    setValue('clientPhoto', undefined);
-    setPhotoPreview(null);
-  };
+  const clientPhoto = watch('clientPhoto');
 
   const onSubmit = async (data: TestimonialFormData) => {
     try {
@@ -87,7 +71,6 @@ export function AddTestimonialModal({ open, onOpenChange, onSave }: AddTestimoni
       await onSave?.(data);
       onOpenChange(false);
       reset();
-      setPhotoPreview(null);
     } catch (err) {
       logger.error('Failed to add testimonial', err);
       setError('Failed to add testimonial. Please try again.');
@@ -182,41 +165,10 @@ export function AddTestimonialModal({ open, onOpenChange, onSave }: AddTestimoni
             </p>
           </div>
 
-          {/* Client Photo */}
-          <div className="space-y-3">
-            <Label>Client Photo (Optional)</Label>
-            {!photoPreview ? (
-              <div className="border-2 border-dashed border-border rounded-lg p-6 text-center hover:bg-accent/50 transition-colors cursor-pointer">
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePhotoUpload}
-                  className="hidden"
-                  id="photo-upload"
-                />
-                <label htmlFor="photo-upload" className="cursor-pointer">
-                  <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
-                  <p className="text-sm text-muted-foreground">Upload client photo</p>
-                  <p className="text-xs text-muted-foreground mt-1">PNG, JPG up to 2MB</p>
-                </label>
-              </div>
-            ) : (
-              <div className="relative inline-block">
-                <img
-                  src={photoPreview}
-                  alt="Client preview"
-                  className="w-24 h-24 rounded-full object-cover"
-                />
-                <button
-                  type="button"
-                  onClick={removePhoto}
-                  className="absolute top-0 right-0 p-1 bg-red-500 text-white rounded-full"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </div>
-            )}
-          </div>
+          <ClientPhotoField
+            value={clientPhoto ?? null}
+            onChange={(file) => setValue('clientPhoto', file ?? undefined)}
+          />
 
           {/* Featured Toggle */}
           <div className="flex items-center gap-2">
@@ -236,7 +188,9 @@ export function AddTestimonialModal({ open, onOpenChange, onSave }: AddTestimoni
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit">Add Testimonial</Button>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? 'Adding…' : 'Add Testimonial'}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

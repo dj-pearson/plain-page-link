@@ -34,6 +34,8 @@ const testimonialData = (): EditTestimonialFormData => ({
   client_name: 'Pat Client',
   review: 'Great agent',
   rating: 5,
+  is_featured: false,
+  client_photo: null,
 });
 
 describe('EditListingModal (US-257)', () => {
