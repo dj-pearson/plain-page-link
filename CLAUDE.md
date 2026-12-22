@@ -694,7 +694,12 @@ Never link by guess: `useLeadClient` asks the agent.
 `event_date` is a `date`; when `year_known` is false its year is a placeholder
 (2000). Upcoming dates are computed client-side by `src/lib/keyDates.ts`.
 **contact_interactions** — the touch log. An insert (any kind but `note`)
-moves `contacts.last_contacted_at` forward via trigger.
+moves `contacts.last_contacted_at` forward via trigger. So does a call, text,
+email or meeting logged on a linked enquiry (US-716, `lead_activity_is_touch()`):
+the agent's own, never a note, what the visitor sent or notify-lead's email.
+Deleting the entry goes back to `latest_contact_touch()`. A new way to log being
+in touch must land in one of those two logs. Links to a client's phone or email
+in the dashboard are `TouchLink`, which logs the tap and offers Undo.
 
 **deals** — one buyer or seller an agent is working with (US-704). Private to
 its owner: no `anon` grant, no team policy. Prices and commission are `numeric`.

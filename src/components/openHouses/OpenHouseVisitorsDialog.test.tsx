@@ -4,7 +4,7 @@
  * same, to the character.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { renderWithProviders, screen, userEvent } from '@/test/test-utils';
+import { fireEvent, renderWithProviders, screen, userEvent } from '@/test/test-utils';
 import type { OpenHouse } from '@/hooks/useOpenHouses';
 
 vi.mock('@/hooks/useOpenHouses', async () => {
@@ -24,6 +24,16 @@ vi.mock('@/hooks/useOpenHouses', async () => {
           preapproved: true,
           form_data: { hasAgent: false, heardFrom: 'Yard sign' },
         },
+        {
+          id: 'l-2',
+          name: 'Sam Ortiz',
+          email: null,
+          phone: null,
+          status: 'contacted',
+          contacted_at: new Date(2026, 2, 8, 9, 30).toISOString(),
+          created_at: new Date(2026, 2, 7, 14, 10).toISOString(),
+          form_data: null,
+        },
       ],
       isLoading: false,
       isError: false,
@@ -31,6 +41,9 @@ vi.mock('@/hooks/useOpenHouses', async () => {
     }),
   };
 });
+
+const recordContact = vi.hoisted(() => vi.fn());
+vi.mock('@/hooks/useLeadContactAction', () => ({ useLeadContactAction: () => recordContact }));
 
 import { OpenHouseVisitorsDialog } from './OpenHouseVisitorsDialog';
 
@@ -69,5 +82,27 @@ describe('OpenHouseVisitorsDialog', () => {
     });
     expect(csv).toContain('2026-03-07 14:05');
     expect(csv).toContain('Yard sign');
+  });
+
+  it('logs a call, text or email to a visitor, and says who has been contacted (US-716)', () => {
+    const openHouse = { id: 'o-1', starts_at: new Date(2026, 2, 7).toISOString(), listings: null };
+    renderWithProviders(
+      <OpenHouseVisitorsDialog
+        openHouse={openHouse as unknown as OpenHouse}
+        onOpenChange={vi.fn()}
+      />
+    );
+    const text = screen.getByRole('link', { name: 'Text' });
+    expect(text).toHaveAttribute('href', 'sms:5125550142');
+    fireEvent.click(text);
+    fireEvent.click(screen.getByRole('link', { name: '5125550142' }));
+    fireEvent.click(screen.getByRole('link', { name: 'dana@example.com' }));
+    expect(recordContact.mock.calls.map(([lead, channel]) => [lead.id, channel])).toEqual([
+      ['l-1', 'sms'],
+      ['l-1', 'call'],
+      ['l-1', 'email'],
+    ]);
+    expect(screen.getByText('Not contacted yet')).toBeInTheDocument();
+    expect(screen.getByText('Contacted Mar 8, 9:30 AM')).toBeInTheDocument();
   });
 });

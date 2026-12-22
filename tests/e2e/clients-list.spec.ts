@@ -212,3 +212,25 @@ test('merges two records of one person on a phone', async ({ page }, testInfo) =
   await expect(dialog).toBeHidden();
   expect(merges).toEqual([{ p_keep_id: id(0), p_remove_id: id(2499), p_take: ['email'] }]);
 });
+
+// US-716: a dialog switches off everything outside it and closes when that is
+// tapped, so the Undo of a toast shown over it needs both let through.
+test('logs an email to a client from their record, and undoes it there', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await setUp(page, []);
+  const writes: string[] = [];
+  await page.route('**/rest/v1/contact_interactions?**', (route) => {
+    const method = route.request().method();
+    if (method === 'GET') return route.fulfill(json([]));
+    writes.push(method);
+    return route.fulfill(json({ id: id(1), occurred_at: '2026-06-01T10:00:00+00:00' }));
+  });
+  await page.goto(`/dashboard/clients?client=${id(0)}`);
+  const dialog = page.getByRole('dialog', { name: 'Client Number0000' });
+  await dialog.getByRole('link', { name: 'Email', exact: true }).click();
+  await expect(page.getByText('Email logged for Client Number0000')).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText("Removed from Client Number0000's activity")).toBeVisible();
+  await expect(dialog).toBeVisible();
+  expect(writes).toEqual(['POST', 'DELETE']);
+});

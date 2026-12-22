@@ -9,7 +9,7 @@
  */
 import { LockedLeadDetails } from '@/components/leads/LockedLeadDetails';
 import { Link } from 'react-router-dom';
-import { Download, Loader2, Mail, Phone } from 'lucide-react';
+import { Download, Loader2, Mail, MessageSquare, Phone } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -25,6 +25,8 @@ import {
   useOpenHouseVisitors,
   type OpenHouse,
 } from '@/hooks/useOpenHouses';
+import { useLeadContactAction } from '@/hooks/useLeadContactAction';
+import { CONTACTED_STATUSES } from '@/lib/leadStatus';
 import type { Lead } from '@/types/lead';
 
 interface OpenHouseVisitorsDialogProps {
@@ -46,6 +48,14 @@ function answersOf(lead: Lead): VisitorAnswers {
     hasAgent: typeof bag.hasAgent === 'boolean' ? bag.hasAgent : null,
     heardFrom: typeof bag.heardFrom === 'string' && bag.heardFrom ? bag.heardFrom : null,
   };
+}
+
+/** Whether the agent has been in touch since they signed in, and when (US-716). */
+function contactedText(lead: Lead): string {
+  if (lead.contacted_at) {
+    return `Contacted ${formatDate(new Date(lead.contacted_at), 'MMM d, h:mm a')}`;
+  }
+  return CONTACTED_STATUSES.has(lead.status ?? 'new') ? 'Contacted' : 'Not contacted yet';
 }
 
 const yesNo = (v: boolean | null | undefined): string =>
@@ -90,6 +100,7 @@ function exportVisitorsCsv(openHouse: OpenHouse, visitors: Lead[]): void {
 
 export function OpenHouseVisitorsDialog({ openHouse, onOpenChange }: OpenHouseVisitorsDialogProps) {
   const { data: visitors = [], isLoading, isError, refetch } = useOpenHouseVisitors(openHouse?.id);
+  const recordContact = useLeadContactAction();
   const address = openHouse?.listings ? formatOpenHouseAddress(openHouse.listings) : 'Open house';
 
   return (
@@ -180,6 +191,7 @@ export function OpenHouseVisitorsDialog({ openHouse, onOpenChange }: OpenHouseVi
                     {v.email && (
                       <a
                         href={`mailto:${v.email}`}
+                        onClick={() => void recordContact(v, 'email')}
                         className="inline-flex min-h-[44px] items-center gap-1.5 text-blue-700 hover:underline"
                       >
                         <Mail className="h-4 w-4" aria-hidden="true" />
@@ -189,13 +201,25 @@ export function OpenHouseVisitorsDialog({ openHouse, onOpenChange }: OpenHouseVi
                     {v.phone && (
                       <a
                         href={`tel:${v.phone.replace(/[^\d+]/g, '')}`}
+                        onClick={() => void recordContact(v, 'call')}
                         className="inline-flex min-h-[44px] items-center gap-1.5 text-blue-700 hover:underline"
                       >
                         <Phone className="h-4 w-4" aria-hidden="true" />
                         {v.phone}
                       </a>
                     )}
+                    {v.phone && (
+                      <a
+                        href={`sms:${v.phone.replace(/[^\d+]/g, '')}`}
+                        onClick={() => void recordContact(v, 'sms')}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 text-blue-700 hover:underline"
+                      >
+                        <MessageSquare className="h-4 w-4" aria-hidden="true" />
+                        Text
+                      </a>
+                    )}
                   </div>
+                  <p className="text-sm text-gray-600">{contactedText(v)}</p>
                   {details.length > 0 && (
                     <p className="text-sm text-gray-600">{details.join(' · ')}</p>
                   )}

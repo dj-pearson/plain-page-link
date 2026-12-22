@@ -6733,6 +6733,81 @@ check('US-715: a client keeps every enquiry linked to them, and a link opens not
 });
 
 // ---------------------------------------------------------------------------
+// US-716: enquiry touches move the client (20261223000716).
+//
+//     Asserted: a call, text, email or meeting the agent logs on a linked
+//     enquiry moves last_contacted_at forward and never back; a note, what the
+//     visitor sent, the "new lead" email to the agent and a teammate's call do
+//     not; an error in it never costs the activity; taking an entry back takes
+//     the date back, whichever log it is in, but deleting the lead does not;
+//     and linking an enquiry already called brings that call with it.
+// ---------------------------------------------------------------------------
+check("US-716: being in touch about an enquiry moves its client's last contact", () => {
+  const out = [];
+  const id = (n) => `00000000-0000-4000-8000-0000007160${n}`;
+  const [a, b, client, lead, spare] = ['0a', '0b', 'c1', 'd1', 'd2'].map(id);
+  const day = (n) => `2026-05-${String(n).padStart(2, '0')} 12:00+00`;
+  const setup = `
+    INSERT INTO auth.users (id, email) VALUES ('${a}', 'tch-a@example.test'), ('${b}', 'tch-b@example.test');
+    SET LOCAL session_replication_role = replica;
+    INSERT INTO public.leads (id, user_id, assigned_to, name, lead_type) VALUES
+      ('${lead}', '${a}', '${b}', 'Ann', 'buyer'), ('${spare}', '${a}', NULL, 'Ann', 'seller');
+    SET LOCAL session_replication_role = origin;
+    INSERT INTO public.contacts (id, user_id, first_name, lead_id, last_contacted_at) VALUES
+      ('${client}', '${a}', 'Ann', '${lead}', '${day(10)}');`;
+  const as = (user) => `SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub = '${user}';`;
+  const log = (type, at, { on = lead, by = a, metadata = '{}' } = {}) =>
+    `INSERT INTO public.lead_activities (lead_id, user_id, activity_type, activity_at, metadata)
+     VALUES ('${on}', '${by}', '${type}', '${day(at)}', '${metadata}');`;
+  const touch = (at) =>
+    `INSERT INTO public.contact_interactions (user_id, contact_id, kind, occurred_at) VALUES ('${a}', '${client}', 'call', '${day(at)}');`;
+  const expect = (what, sql, want) => {
+    let got;
+    try {
+      got = q(`BEGIN; ${setup} ${sql} RESET ROLE;
+        SELECT 'got:' || coalesce(extract(day FROM last_contacted_at AT TIME ZONE 'UTC')::int::text, 'none')
+          || '/' || (SELECT count(*) FROM public.lead_activities WHERE lead_id IN ('${lead}', '${spare}') AND activity_at >= '${day(1)}' AND activity_at < '${day(31)}')
+          FROM public.contacts WHERE id = '${client}'; ROLLBACK;`)
+        .find((line) => line.startsWith('got:'))
+        ?.slice(4);
+    } catch (e) {
+      got = String(e.stderr || e.message);
+    }
+    if (got !== want) out.push(`${what}: got "${got}", expected "${want}"`);
+  };
+  for (const type of ['call', 'sms', 'email', 'meeting']) expect(`a ${type}`, as(a) + log(type, 20), '20/1');
+  expect('an earlier call', as(a) + log('call', 5), '10/1');
+  expect('a note', as(a) + log('note', 20), '10/1');
+  expect('what the visitor sent', log('form_submission', 20), '10/1');
+  expect('the email that told the agent about the lead', log('email', 20, { metadata: '{"source":"notify-lead"}' }), '10/1');
+  expect("a teammate's call", log('call', 20, { by: b }), '10/1');
+  expect('a call undone', `${as(a)} ${log('call', 20)} DELETE FROM public.lead_activities WHERE activity_at = '${day(20)}';`, 'none/0');
+  expect(
+    'a call undone, with an earlier one in each log',
+    `${as(a)} ${log('call', 12)} ${touch(14)} ${log('call', 20)} DELETE FROM public.lead_activities WHERE activity_at = '${day(20)}';`,
+    '14/1'
+  );
+  expect(
+    'a touch undone, with an earlier call on the enquiry',
+    `${as(a)} ${log('call', 12)} ${touch(14)} DELETE FROM public.contact_interactions WHERE contact_id = '${client}';`,
+    '12/1'
+  );
+  expect('an entry that did not set the date undone', `${as(a)} ${log('call', 5)} DELETE FROM public.lead_activities;`, '10/0');
+  expect('the enquiry deleted', `${as(a)} ${log('call', 20)} DELETE FROM public.leads WHERE id = '${lead}';`, '20/0');
+  expect(
+    'an enquiry linked after a call on it',
+    `${as(a)} ${log('call', 20, { on: spare })} INSERT INTO public.contact_leads (user_id, contact_id, lead_id) VALUES ('${a}', '${client}', '${spare}');`,
+    '20/1'
+  );
+  expect(
+    'a client whose record cannot be updated',
+    `ALTER TABLE public.contacts ADD CONSTRAINT us716_stuck CHECK (last_contacted_at < '${day(15)}'); ${as(a)} ${log('call', 20)}`,
+    '10/1'
+  );
+  return out;
+});
+
+// ---------------------------------------------------------------------------
 // 13. Every bucket named in storage.from() must be created by a migration.
 //     There are no storage.buckets rows and no storage.objects policies in the
 //     applied schema at all — bucket creation lives only in the unapplied

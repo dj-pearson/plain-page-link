@@ -547,10 +547,13 @@ export function useContactInteractions(contactId: string | null | undefined) {
       occurred_at?: string;
     }) => {
       if (!user?.id) throw new Error('User not authenticated');
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('contact_interactions')
-        .insert({ ...blankToNull(input), user_id: user.id });
+        .insert({ ...blankToNull(input), user_id: user.id })
+        .select('id, occurred_at')
+        .single();
       if (error) throw error;
+      return data;
     },
     onSuccess: () => {
       // The insert trigger moves last_contacted_at and next_touch_at, so the

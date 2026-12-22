@@ -187,7 +187,8 @@ describe('LeadDetailModal', () => {
     // 'initiated', not 'answered': the browser knows the dialer opened, not
     // that anyone picked up (US-101).
     expect(logCallMock).toHaveBeenCalledWith(
-      expect.objectContaining({ leadId: fresh.id, outcome: 'initiated' })
+      expect.objectContaining({ leadId: fresh.id, outcome: 'initiated' }),
+      expect.anything()
     );
   });
 
@@ -476,7 +477,8 @@ describe('LeadDetailModal — responding and keeping the timeline', () => {
         recipient: 'bram@example.com',
         subject: 'Homes that match what you are looking for',
         body: expect.stringMatching(/^Hi Bram, I have some great properties/),
-      })
+      }),
+      expect.anything()
     );
     // Same first-response handling as tapping the address.
     expect(updates[0]).toMatchObject({ status: 'contacted' });
@@ -500,7 +502,8 @@ describe('LeadDetailModal — responding and keeping the timeline', () => {
     );
     await waitFor(() => expect(logActivityMock).toHaveBeenCalled());
     expect(logActivityMock).toHaveBeenCalledWith(
-      expect.objectContaining({ activityType: 'sms', content: 'Hi Bram, free Saturday?' })
+      expect.objectContaining({ activityType: 'sms', content: 'Hi Bram, free Saturday?' }),
+      expect.anything()
     );
   });
 

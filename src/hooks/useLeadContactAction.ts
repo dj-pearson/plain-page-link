@@ -13,11 +13,12 @@
  * alongside. A failure to record is surfaced but never blocks the agent from
  * making the call.
  */
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useLeadActivities } from '@/hooks/useLeadActivities';
 import { buildContactPatch } from '@/lib/leadStatus';
 import { logger } from '@/lib/logger';
+import { createTapGuard } from '@/lib/tapGuard';
 import type { Lead } from '@/types/lead';
 
 export type ContactChannel = 'call' | 'email' | 'sms';
@@ -34,9 +35,14 @@ export interface ContactMessage {
 
 export function useLeadContactAction(onRecorded?: (patchedStatus: string) => void) {
   const { logCall, logEmail, logActivity } = useLeadActivities(undefined);
+  const taps = useRef(createTapGuard()).current;
 
   return useCallback(
     async (lead: Lead, channel: ContactChannel, message?: ContactMessage) => {
+      // A message is sent once; a link can be tapped twice (US-716).
+      const key = `${lead.id}:${channel}`;
+      if (!message && !taps.claim(key)) return;
+      const notLogged = { onError: () => taps.release(key) };
       try {
         const patch = buildContactPatch(lead);
         if (patch) {
@@ -49,26 +55,36 @@ export function useLeadContactAction(onRecorded?: (patchedStatus: string) => voi
         // (US-100). Outcome 'initiated', not 'connected': the browser can
         // establish that the dialer opened, not that anyone answered.
         if (channel === 'call') {
-          logCall({ leadId: lead.id, outcome: 'initiated', notes: 'Called from the CRM' });
+          logCall(
+            { leadId: lead.id, outcome: 'initiated', notes: 'Called from the CRM' },
+            notLogged
+          );
         } else if (channel === 'email') {
-          logEmail({
-            leadId: lead.id,
-            subject: message?.subject || `Reply to ${lead.name}`,
-            recipient: lead.email ?? '',
-            body: message?.body ?? 'Opened from the CRM',
-          });
+          logEmail(
+            {
+              leadId: lead.id,
+              subject: message?.subject || `Reply to ${lead.name}`,
+              recipient: lead.email ?? '',
+              body: message?.body ?? 'Opened from the CRM',
+            },
+            notLogged
+          );
         } else {
-          logActivity({
-            leadId: lead.id,
-            activityType: 'sms',
-            title: 'Text message',
-            content: message?.body ?? 'Opened the SMS app from the CRM',
-          });
+          logActivity(
+            {
+              leadId: lead.id,
+              activityType: 'sms',
+              title: 'Text message',
+              content: message?.body ?? 'Opened the SMS app from the CRM',
+            },
+            notLogged
+          );
         }
       } catch (error) {
+        taps.release(key);
         logger.error('Failed to record a contact action', error as Error);
       }
     },
-    [logCall, logEmail, logActivity, onRecorded]
+    [logCall, logEmail, logActivity, onRecorded, taps]
   );
 }

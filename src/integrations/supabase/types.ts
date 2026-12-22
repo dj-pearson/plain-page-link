@@ -10161,6 +10161,11 @@ export type Database = {
         Args: { p_team_id: string; p_user_id: string };
         Returns: boolean;
       };
+      latest_contact_touch: { Args: { _contact_id: string }; Returns: string };
+      lead_activity_is_touch: {
+        Args: { _activity_type: string; _metadata: Json };
+        Returns: boolean;
+      };
       lead_listing_view_counts: {
         Args: { p_lead_ids: string[] };
         Returns: Record<string, unknown>[];

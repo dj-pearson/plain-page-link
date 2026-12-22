@@ -76,6 +76,8 @@ import { touchFrequencyLabel, type TouchDefaults } from '@/lib/touchDefaults';
 import { cn } from '@/lib/utils';
 import { ClientHistory } from './ClientHistory';
 import { KeyDateForm } from './KeyDateForm';
+import { TouchLink } from './TouchLink';
+import { keepOpenForToast } from '@/lib/keepOpenForToast';
 import { LazyModal } from '@/components/profile/LazyModal';
 import { useMountOnFirstOpen } from '@/hooks/useMountOnFirstOpen';
 
@@ -165,7 +167,10 @@ export function ContactDetail({ contactId, open, onOpenChange }: ContactDetailPr
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="overflow-y-auto sm:max-w-3xl">
+        <DialogContent
+          className="overflow-y-auto sm:max-w-3xl"
+          onInteractOutside={keepOpenForToast}
+        >
           {isLoading ? (
             <div className="flex justify-center py-12">
               <DialogTitle className="sr-only">Loading client</DialogTitle>
@@ -293,21 +298,21 @@ function ContactBody({
       <div className="flex flex-wrap gap-2">
         {contact.phone && (
           <>
-            <a href={`tel:${contact.phone}`} className={actionLinkClass}>
+            <TouchLink contact={contact} kind="call" className={actionLinkClass}>
               <Phone className="h-4 w-4" aria-hidden="true" />
               Call
-            </a>
-            <a href={`sms:${contact.phone}`} className={actionLinkClass}>
+            </TouchLink>
+            <TouchLink contact={contact} kind="text" className={actionLinkClass}>
               <MessageSquare className="h-4 w-4" aria-hidden="true" />
               Text
-            </a>
+            </TouchLink>
           </>
         )}
         {contact.email && (
-          <a href={`mailto:${contact.email}`} className={actionLinkClass}>
+          <TouchLink contact={contact} kind="email" className={actionLinkClass}>
             <Mail className="h-4 w-4" aria-hidden="true" />
             Email
-          </a>
+          </TouchLink>
         )}
         <Link to={`/dashboard/pipeline?new=1&client=${contact.id}`} className={actionLinkClass}>
           <SquareKanban className="h-4 w-4" aria-hidden="true" />
@@ -755,21 +760,22 @@ function DetailsPanel({ contact }: { contact: Contact }) {
       <dl className="grid gap-4 sm:grid-cols-2">
         <Fact label="Email">
           {contact.email ? (
-            <a
-              href={`mailto:${contact.email}`}
+            <TouchLink
+              contact={contact}
+              kind="email"
               className="break-all underline-offset-4 hover:underline"
             >
               {contact.email}
-            </a>
+            </TouchLink>
           ) : (
             '—'
           )}
         </Fact>
         <Fact label="Phone">
           {contact.phone ? (
-            <a href={`tel:${contact.phone}`} className="underline-offset-4 hover:underline">
+            <TouchLink contact={contact} kind="call" className="underline-offset-4 hover:underline">
               {contact.phone}
-            </a>
+            </TouchLink>
           ) : (
             '—'
           )}
