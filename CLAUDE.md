@@ -557,7 +557,7 @@ try {
 
 ### `src/integrations/supabase/types.ts` is authoritative
 
-The `public` schema has **134 tables**. Do not guess a table or column name from
+The `public` schema has **over 150 tables**. Do not guess a table or column name from
 this document, from a table's name, or from what a feature "should" have — read
 `src/integrations/supabase/types.ts`, which is generated from the applied
 schema and covers all of them.
@@ -852,7 +852,7 @@ generated_from_suggestion_id, keyword_id
 id, user_id (NOT NULL), role (app_role enum, NOT NULL)
 ```
 
-The other ~128 tables cluster into: SEO tooling (`seo_*`, ~40 tables), search
+The other tables cluster into: SEO tooling (`seo_*`, ~40 tables), search
 console integrations (`gsc_*`, `ga4_*`, `bing_*`, `yandex_*`), billing
 (`subscriptions`, `user_subscriptions`, `invoices`, `stripe_*`, `feature_*`),
 auth and security (`mfa_*`, `sso_*`, `login_attempts`, `user_sessions`,
