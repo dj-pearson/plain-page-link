@@ -1,6 +1,6 @@
 import { Helmet } from 'react-helmet-async';
 import { X_HANDLE } from '@/config/social-profiles';
-import { DEFAULT_SOCIAL_IMAGE, isDefaultSocialImage } from '@/config/og-image';
+import { isOwnSocialImage, socialImageFor } from '@/config/og-image';
 import { getBaseUrl, SEO_CONFIG } from '@/config/seo.config';
 import { buildStructuredData } from '@/lib/structured-data-graph';
 
@@ -86,9 +86,10 @@ export const SEOHead = ({
   // (US-172).
   const origin = getBaseUrl();
 
-  // Default OG image if not provided
-  const defaultOgImage = `${origin}/Cover.png`;
-  const imageUrl = ogImage || defaultOgImage;
+  // The page's own picture unless the caller gives one (an agent's page does).
+  const ownImage = socialImageFor(canonicalUrl, title);
+  const imageUrl = ogImage || `${origin}${ownImage.path}`;
+  const imageAlt = isOwnSocialImage(imageUrl) ? ownImage.alt : fullTitle;
 
   // Generate robots meta tag
   const robotsContent = [noindex ? 'noindex' : 'index', nofollow ? 'nofollow' : 'follow'].join(
@@ -139,16 +140,13 @@ export const SEOHead = ({
       {/* Width and height only for the image whose size is known. A caller's
           own image is one this code has never seen, and a wrong number breaks
           the card the tag exists to build (US-174). */}
-      {isDefaultSocialImage(imageUrl) && (
-        <meta property="og:image:width" content={String(DEFAULT_SOCIAL_IMAGE.width)} />
+      {isOwnSocialImage(imageUrl) && (
+        <meta property="og:image:width" content={String(ownImage.width)} />
       )}
-      {isDefaultSocialImage(imageUrl) && (
-        <meta property="og:image:height" content={String(DEFAULT_SOCIAL_IMAGE.height)} />
+      {isOwnSocialImage(imageUrl) && (
+        <meta property="og:image:height" content={String(ownImage.height)} />
       )}
-      <meta
-        property="og:image:alt"
-        content={isDefaultSocialImage(imageUrl) ? DEFAULT_SOCIAL_IMAGE.alt : fullTitle}
-      />
+      <meta property="og:image:alt" content={imageAlt} />
       {canonicalUrl && <meta property="og:url" content={canonicalUrl} />}
       <meta property="og:locale" content={locale} />
 
@@ -168,7 +166,7 @@ export const SEOHead = ({
       <meta name="twitter:title" content={fullTitle} />
       <meta name="twitter:description" content={metaDescription} />
       <meta name="twitter:image" content={imageUrl} />
-      <meta name="twitter:image:alt" content={fullTitle} />
+      <meta name="twitter:image:alt" content={imageAlt} />
 
       {/* Additional SEO Tags */}
       <meta name="theme-color" content={themeColor} />

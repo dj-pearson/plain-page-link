@@ -46,6 +46,10 @@ Until the font arrives, "Overpass Fallback" shows the reader's own Arial, stretc
 
 Corners are 6 px on buttons and fields and 12 px on large blocks. The white line inside the edge is the signature. It is used on the opening section, the sign-in panel, share images, and each listing's address on an agent's page. Do not put it anywhere else, or it stops meaning anything.
 
+## Share images
+
+Each marketing page has a 1200 x 630 picture for when its link is posted: its own title on the sign (`npm run social-images`, US-175). PNG, because LinkedIn's help page lists JPG, PNG and GIF for link previews and not WebP, and because lettering on one flat color is 25 KB or less as a PNG and blurs as a JPEG. An agent's page keeps showing the agent's own picture.
+
 ## Agents' own pages
 
 An agent who was here before this look keeps the page they had, exactly. Only a new agent starts with the `street-sign` theme.

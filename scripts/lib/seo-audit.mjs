@@ -168,13 +168,13 @@ const DELIBERATE_NON_PATH_PARENTS = [
 /**
  * Images whose intrinsic size this repo actually knows, and what it is.
  *
- * Mirrors DEFAULT_SOCIAL_IMAGE in src/config/og-image.ts, which is itself
+ * Mirrors DEFAULT_SOCIAL_IMAGE and the /social/ images in src/config/og-image.ts, which is itself
  * checked against the bytes on disk by src/config/og-image.test.ts. Two
  * declarations rather than an import because this module is plain node with no
  * bundler, and the test on the other side is what keeps them honest.
  */
 const KNOWN_IMAGE_SIZES = new Map([
-  ['/Cover.png', { width: 1536, height: 1024 }],
+  ['/Cover.png', { width: 1200, height: 630 }],
   ['/logo.png', { width: 946, height: 436 }],
 ]);
 
@@ -192,7 +192,7 @@ export const GENERIC_AUTHOR_NAMES = [
 ];
 
 /** Images that are social banners, which no logo field may name. */
-const SOCIAL_BANNERS = new Set(['/Cover.png', '/Cover.webp']);
+const SOCIAL_BANNERS = new Set(['/Cover.png']);
 
 function pathOfAsset(url) {
   try {
@@ -204,6 +204,8 @@ function pathOfAsset(url) {
 
 function knownSizeFor(url) {
   if (!url || typeof url !== 'string') return null;
+  // US-175: a page's own share image. og-image.test.ts measures each file.
+  if (/^\/social\/[a-z-]+\.png$/.test(pathOfAsset(url))) return { width: 1200, height: 630 };
   try {
     return KNOWN_IMAGE_SIZES.get(new URL(url, 'https://agentbio.net').pathname) ?? null;
   } catch {
@@ -216,7 +218,8 @@ function isKnownImage(url) {
 }
 
 /** YYYY-MM-DD, optionally followed by a time and zone (schema.org Date / DateTime). */
-export const ISO_8601_DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+export const ISO_8601_DATE =
+  /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
 
 export function auditStructuredData(route, html) {
   const problems = [];
@@ -320,7 +323,10 @@ export function auditStructuredData(route, html) {
       // publisher.logo as the publisher's logo; the social image never is one.
       if (node.logo) {
         const logoUrl = typeof node.logo === 'string' ? node.logo : node.logo && node.logo.url;
-        if (typeof logoUrl === 'string' && SOCIAL_BANNERS.has(pathOfAsset(logoUrl))) {
+        if (
+          typeof logoUrl === 'string' &&
+          (SOCIAL_BANNERS.has(pathOfAsset(logoUrl)) || pathOfAsset(logoUrl).startsWith('/social/'))
+        ) {
           problems.push(
             `${type} gives the social banner ${logoUrl} as its logo; use the organisation logo`
           );
@@ -428,7 +434,10 @@ export function auditStructuredData(route, html) {
           // allowed, and not rendering the content is not the same thing.
           const answer = entry && entry.acceptedAnswer && entry.acceptedAnswer.text;
           if (typeof answer !== 'string') continue;
-          const plain = answer.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+          const plain = answer
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
           if (plain.length < 20) continue;
           const answerProbe = plain.slice(0, 45);
           if (!visibleText.includes(answerProbe)) {
@@ -580,8 +589,9 @@ export function auditStructuredDataUrls(pages, routes, { origin }) {
 
           // A urlTemplate carries a {placeholder}; the path before the query
           // is what has to exist.
-          const path = (value.slice(base.length).split('#')[0].split('?')[0] || '/')
-            .replace(/\/+$/, '') || '/';
+          const path =
+            (value.slice(base.length).split('#')[0].split('?')[0] || '/').replace(/\/+$/, '') ||
+            '/';
           if (IS_ASSET.test(path)) continue;
           if (routes.has(path)) continue;
           if (

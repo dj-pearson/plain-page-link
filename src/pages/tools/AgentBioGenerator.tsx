@@ -23,7 +23,8 @@ import { PublicFooter } from '@/components/layout/PublicFooter';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { getCanonicalUrl, getOgImageUrl } from '@/config/seo.config';
+import { socialImageMeta } from '@/lib/socialImageMeta';
+import { getCanonicalUrl } from '@/config/seo.config';
 import { BIO_EXAMPLES, generateAgentBio } from '@/lib/agent-bio-generator/generator';
 import type { AgentBioInput, BioNiche, BioTone, GeneratedBio } from '@/lib/agent-bio-generator/types';
 
@@ -138,7 +139,7 @@ export default function AgentBioGenerator() {
           property="og:description"
           content="Write your real estate agent bio in a few seconds. Free, no account, five worked examples."
         />
-        <meta property="og:image" content={getOgImageUrl()} />
+        {socialImageMeta('/tools/real-estate-agent-bio-generator', 'Real Estate Agent Bio Generator (Free) + 5 Examples')}
         <meta name="twitter:card" content="summary_large_image" />
         <script type="application/ld+json">{JSON.stringify(schema)}</script>
       </Helmet>

@@ -4,9 +4,9 @@
  */
 
 import { useState } from 'react';
-import { DEFAULT_SOCIAL_IMAGE } from '@/config/og-image';
+import { socialImageMeta } from '@/lib/socialImageMeta';
 import { Helmet } from 'react-helmet-async';
-import { getCanonicalUrl, getOgImageUrl } from '@/config/seo.config';
+import { getCanonicalUrl } from '@/config/seo.config';
 import { PublicHeader } from '@/components/layout/PublicHeader';
 import { PublicFooter } from '@/components/layout/PublicFooter';
 import { PropertyDetailsForm } from '@/components/tools/listing-description-generator/PropertyDetailsForm';
@@ -521,14 +521,10 @@ export default function ListingDescriptionGenerator() {
         <meta property="og:url" content={getCanonicalUrl('/tools/listing-description-generator')} />
         <meta property="og:title" content="Free AI Listing Description Generator for Real Estate" />
         <meta property="og:description" content="Three listing description styles from one set of property details. Free, no account." />
-        <meta property="og:image" content={getOgImageUrl()} />
-        <meta property="og:image:width" content={String(DEFAULT_SOCIAL_IMAGE.width)} />
-        <meta property="og:image:height" content={String(DEFAULT_SOCIAL_IMAGE.height)} />
-        <meta property="og:image:alt" content={DEFAULT_SOCIAL_IMAGE.alt} />
+        {socialImageMeta('/tools/listing-description-generator', 'Free AI Listing Description Generator for Real Estate')}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="Free AI Listing Description Generator for Real Estate" />
         <meta name="twitter:description" content="Three listing description styles from one set of property details. Free, no account." />
-        <meta name="twitter:image" content={getOgImageUrl()} />
         <script type="application/ld+json">
           {JSON.stringify(schema)}
         </script>

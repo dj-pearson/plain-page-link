@@ -4,9 +4,9 @@
  */
 
 import { useState } from 'react';
-import { DEFAULT_SOCIAL_IMAGE } from '@/config/og-image';
+import { socialImageMeta } from '@/lib/socialImageMeta';
 import { Helmet } from 'react-helmet-async';
-import { getCanonicalUrl, getOgImageUrl } from '@/config/seo.config';
+import { getCanonicalUrl } from '@/config/seo.config';
 import { Breadcrumb } from '@/components/seo/Breadcrumb';
 import { PublicHeader } from '@/components/layout/PublicHeader';
 import { PublicFooter } from '@/components/layout/PublicFooter';
@@ -273,17 +273,13 @@ export default function InstagramBioAnalyzer() {
           property="og:description"
           content="Score your Instagram bio in 60 seconds and get three rewrites. Free, no signup."
         />
-        <meta property="og:image" content={getOgImageUrl()} />
-        <meta property="og:image:width" content={String(DEFAULT_SOCIAL_IMAGE.width)} />
-        <meta property="og:image:height" content={String(DEFAULT_SOCIAL_IMAGE.height)} />
-        <meta property="og:image:alt" content={DEFAULT_SOCIAL_IMAGE.alt} />
+        {socialImageMeta('/tools/instagram-bio-analyzer', 'Free Instagram Bio Analyzer for Real Estate Agents')}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="Free Instagram Bio Analyzer for Real Estate Agents" />
         <meta
           name="twitter:description"
           content="Score your Instagram bio in 60 seconds and get three rewrites. Free, no signup."
         />
-        <meta name="twitter:image" content={getOgImageUrl()} />
         <script type="application/ld+json">
           {JSON.stringify(schema)}
         </script>

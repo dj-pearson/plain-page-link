@@ -1,10 +1,10 @@
 import { ArrowRight, Home, TrendingUp, Users, Star, CheckCircle, MapPin } from 'lucide-react';
-import { DEFAULT_SOCIAL_IMAGE } from '@/config/og-image';
+import { socialImageMeta } from '@/lib/socialImageMeta';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { Breadcrumb } from '@/components/seo/Breadcrumb';
-import { SEO_CONFIG, getBaseUrl, getOgImageUrl, offerPriceValidUntil } from '@/config/seo.config';
+import { SEO_CONFIG, getBaseUrl, offerPriceValidUntil } from '@/config/seo.config';
 import { organizationId, websiteId } from '@/config/site-entities';
 import { getFeaturedLocations, type LocationData } from '@/data/locations';
 import { buildLocationFaqs } from './locationFaq';
@@ -165,12 +165,7 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
         <meta property="og:url" content={canonicalUrl} />
         <meta property="og:title" content={pageTitle} />
         <meta property="og:description" content={pageDescription} />
-        <meta property="og:image" content={getOgImageUrl()} />
-        {/* getOgImageUrl() with no argument is always the site default, so its
-            real size is known — 1536x1024, not the 1200x630 asserted here for
-            a year (US-174). */}
-        <meta property="og:image:width" content={String(DEFAULT_SOCIAL_IMAGE.width)} />
-        <meta property="og:image:height" content={String(DEFAULT_SOCIAL_IMAGE.height)} />
+        {socialImageMeta(canonicalUrl, pageTitle)}
         <meta property="og:locale" content={SEO_CONFIG.locale} />
 
         {/* Twitter Card */}
@@ -178,7 +173,6 @@ export default function LocationTemplate({ location }: LocationTemplateProps) {
         <meta name="twitter:site" content={SEO_CONFIG.twitterHandle} />
         <meta name="twitter:title" content={pageTitle} />
         <meta name="twitter:description" content={pageDescription} />
-        <meta name="twitter:image" content={getOgImageUrl()} />
 
         {/* Geo Tags for Local SEO */}
         <meta name="geo.region" content={`US-${stateAbbr}`} />
