@@ -3498,6 +3498,7 @@ check('SECURITY DEFINER functions pin search_path', () =>
 const DEFINER_CALLABLE = new Map([
   // Not applied yet (supabase/migrations/pending); here for the day it is.
   ['mfa_satisfied', { why: 'RLS policies; answers for auth.uid() only (US-085)' }],
+  ['set_setup_tips', { why: 'writes the caller\'s own row, from auth.uid() (US-745)' }],
   // anon + authenticated: public by design, or used by RLS policies that are
   // evaluated for visitors.
   ['has_role', { anon: true, why: 'RLS policies' }],
@@ -6757,6 +6758,53 @@ check('US-702: a setup email is claimed at most once, and unsubscribing switches
     if (row !== 'row:off:off') out.push(`after unsubscribing the settings were ${row}`);
   } catch (e) {
     out.push(String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'check raised');
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------------------
+// US-745: an agreement to setup emails is recorded only when it was given.
+// ---------------------------------------------------------------------------
+check('US-745: only an agent who agreed to setup emails is recorded as having done so', () => {
+  const [a, b, c] = ['a1', 'b1', 'c1'].map((s) => `00000000-dead-beef-0745-0000000000${s}`);
+  const out = [];
+  const setup = `
+    INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+      ('${a}', 'us745-a@example.test', '{"setup_tips_wording": " Email me tips. "}'),
+      ('${b}', 'us745-b@example.test', '{}'),
+      ('${c}', 'us745-c@example.test', jsonb_build_object('setup_tips_wording', repeat('x', 501)));`;
+  const as = (id) => `SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub = '${id}';`;
+  const see = (id) => `RESET ROLE; SELECT 'got:' || coalesce(setup_tips_wording, '-') || ':' ||
+    (setup_tips_agreed_at IS NOT NULL) || ':' || coalesce(notification_preferences ->> 'setup_tips', '-') || ':' ||
+    coalesce(notification_preferences ->> 'leads', '-') FROM public.profiles WHERE id = '${id}';`;
+  const expectRow = (what, sql, want) => {
+    try {
+      const got = q(`BEGIN; ${setup} ${sql} ROLLBACK;`).find((r) => r.startsWith('got:'));
+      if (got !== `got:${want}`) out.push(`${what}: ${got ?? 'nothing'}, expected ${want}`);
+    } catch (e) {
+      out.push(`${what}: ${String(e.stderr || e.message).split('\n').find((l) => l.includes('ERROR')) || 'raised'}`);
+    }
+  };
+  expectRow('ticked at signup', see(a), 'Email me tips.:true:-:instant');
+  expectRow('not ticked at signup', see(b), '-:false:-:instant');
+  expectRow('an unusable answer', see(c), '-:false:-:instant');
+  expectRow('switched on in Settings',
+    `UPDATE public.profiles SET notification_preferences = '{"leads": "off"}' WHERE id = '${b}';
+     ${as(b)} SELECT public.set_setup_tips(true, 'Yes please'); ${see(b)}`, 'Yes please:true:on:off');
+  expectRow('switched off keeps the record', `${as(a)} SELECT public.set_setup_tips(false); ${see(a)}`, 'Email me tips.:true:off:instant');
+  expectRow('written directly', `${as(b)} UPDATE public.profiles SET setup_tips_agreed_at = now(), setup_tips_wording = 'x' WHERE id = '${b}'; ${see(b)}`, '-:false:-:instant');
+  expectRow("another agent's", `${as(b)} SELECT public.set_setup_tips(false); ${see(a)}`, 'Email me tips.:true:-:instant');
+  for (const [what, sql] of [
+    ['agreeing without the words was accepted', `${as(b)} SELECT public.set_setup_tips(true);`],
+    ['a visitor could call set_setup_tips', `SET LOCAL ROLE anon; SELECT public.set_setup_tips(false);`],
+    ['another agent could read the agreement', `${as(b)} SELECT setup_tips_agreed_at FROM public.profiles;`],
+  ]) {
+    try {
+      q(`BEGIN; ${setup} ${sql} ROLLBACK;`);
+      out.push(what);
+    } catch {
+      // Refused, as it should be.
+    }
   }
   return out;
 });

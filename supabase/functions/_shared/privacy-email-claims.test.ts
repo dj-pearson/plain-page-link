@@ -144,6 +144,16 @@ describe('privacy policy: who sends the email', () => {
 });
 
 describe('privacy policy, section 3.3: marketing email needs an opt-in', () => {
+  it('setup emails go only to agents who ticked a box nobody ticks for them (US-745)', () => {
+    const form = read('src/pages/auth/Register.tsx');
+    expect(form).toContain("register('setupTips')");
+    expect(form).not.toMatch(/defaultValues[^}]*setupTips: true/);
+    expect(read('src/components/onboarding/OnboardingWizard.tsx')).toContain('setupTips: false');
+    expect(read('supabase/functions/scheduled-maintenance/nudges.ts')).toContain(
+      'if (!profile.setup_tips_agreed_at)'
+    );
+  });
+
   it('the free-tool forms say so beside the button that signs people up', () => {
     for (const tool of ['listing-description-generator', 'instagram-bio-analyzer']) {
       expect(read(`src/components/tools/${tool}/EmailCaptureModal.tsx`), tool).toMatch(

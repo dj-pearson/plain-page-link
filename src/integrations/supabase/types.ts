@@ -4577,6 +4577,8 @@ export type Database = {
           seo_title: string | null;
           service_cities: Json | null;
           service_zip_codes: Json | null;
+          setup_tips_agreed_at: string | null;
+          setup_tips_wording: string | null;
           signup_source: string | null;
           sms_enabled: boolean | null;
           specialties: Json | null;
@@ -4624,6 +4626,8 @@ export type Database = {
           seo_title?: string | null;
           service_cities?: Json | null;
           service_zip_codes?: Json | null;
+          setup_tips_agreed_at?: string | null;
+          setup_tips_wording?: string | null;
           signup_source?: string | null;
           sms_enabled?: boolean | null;
           specialties?: Json | null;
@@ -4671,6 +4675,8 @@ export type Database = {
           seo_title?: string | null;
           service_cities?: Json | null;
           service_zip_codes?: Json | null;
+          setup_tips_agreed_at?: string | null;
+          setup_tips_wording?: string | null;
           signup_source?: string | null;
           sms_enabled?: boolean | null;
           specialties?: Json | null;
@@ -10158,6 +10164,8 @@ export type Database = {
           seo_title: string;
           service_cities: Json;
           service_zip_codes: Json;
+          setup_tips_agreed_at: string;
+          setup_tips_wording: string;
           signup_source: string;
           sms_enabled: boolean;
           specialties: Json;
@@ -10547,6 +10555,10 @@ export type Database = {
       revoke_user_session: {
         Args: { p_reason?: string; p_session_id: string; p_user_id: string };
         Returns: boolean;
+      };
+      set_setup_tips: {
+        Args: { p_on: boolean; p_wording?: string };
+        Returns: undefined;
       };
       stop_ended_workflow_runs: {
         Args: Record<PropertyKey, never>;

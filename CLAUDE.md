@@ -816,7 +816,9 @@ step is proven but its time is not. Sample listings and leads do not count.
 
 **activation_nudges** — the claim for the setup emails scheduled-maintenance
 sends new agents (US-702): at most two, days 3 and 7 after signup, never to an
-agent older than 14 days, off unless `ACTIVATION_NUDGES_ENABLED` is `true`. The
+agent older than 14 days, off unless `ACTIVATION_NUDGES_ENABLED` is `true`, and
+only to an agent with `profiles.setup_tips_agreed_at` (US-745), which signup and
+`set_setup_tips()` write and nothing may assume. The
 step named comes from `_shared/profile-completion.ts`, which the dashboard
 checklist uses too; a new step there needs words in `STEP_WORDS`, and a fact that
 may not be readable yet is `null`, which leaves its step out (US-723). Rules in

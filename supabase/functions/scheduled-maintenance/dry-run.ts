@@ -350,13 +350,15 @@ async function activationNudges(reads: DryRunReads, opts: DryRunOptions): Promis
   return {
     detail:
       `${start} up to ${plural(due, 'setup email')} if run now (${r.first} first, ${r.second} second), ` +
-      `with ${r.waitingForDaytime} waiting for the agent's daytime and ${r.leftForNextRun} for the next run. ` +
+      `with ${r.waitingForDaytime} waiting for the agent's daytime and ${r.leftForNextRun} for the next run, ` +
+      `and ${plural(r.notAgreed, 'agent')} left out for not agreeing to them. ` +
       'A real run also leaves out unsubscribed, bounced and unconfirmed addresses',
     counts: {
       nudges_due_now: due,
       first_nudges: r.first,
       second_nudges: r.second,
       waiting_for_daytime: r.waitingForDaytime,
+      not_agreed: r.notAgreed,
       left_for_next_run: r.leftForNextRun,
       recent_signups: r.recentSignups,
     },

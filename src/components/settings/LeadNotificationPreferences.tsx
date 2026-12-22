@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { SectionLoadError } from '@/components/dashboard/SectionLoadError';
+import { SETUP_TIPS_WORDING } from '../../../supabase/functions/_shared/setup-tips-consent';
 
 const SLA_OPTIONS = [1, 2, 4, 8, 24];
 
@@ -60,6 +61,7 @@ export function LeadNotificationPreferences() {
     isError,
     refetch,
     update,
+    updateSetupTips,
   } = useNotificationPreferences();
   // US-518: the hour is read on the agent's own clock. With no zone saved, the
   // first save stores this device's (useNotificationPreferences); with neither,
@@ -67,20 +69,21 @@ export function LeadNotificationPreferences() {
   const zone = useAgentTimeZone();
   const clockZone = zone.timeZone ?? zone.detected;
 
-  const save = (next: Parameters<typeof update.mutate>[0]) =>
-    update.mutate(next, {
-      onSuccess: () =>
-        toast({
-          title: 'Preferences saved',
-          description: 'Your lead notification setting has been updated.',
-        }),
-      onError: (error: unknown) =>
-        toast({
-          title: 'Error',
-          description: error instanceof Error ? error.message : 'Failed to update preferences.',
-          variant: 'destructive',
-        }),
-    });
+  const busy = isLoading || update.isPending || updateSetupTips.isPending;
+  const saved = {
+    onSuccess: () =>
+      toast({
+        title: 'Preferences saved',
+        description: 'Your notification setting has been updated.',
+      }),
+    onError: (error: unknown) =>
+      toast({
+        title: 'Error',
+        description: error instanceof Error ? error.message : 'Failed to update preferences.',
+        variant: 'destructive',
+      }),
+  };
+  const save = (next: Parameters<typeof update.mutate>[0]) => update.mutate(next, saved);
 
   return (
     <Card>
@@ -107,7 +110,7 @@ export function LeadNotificationPreferences() {
             <Select
               value={mode}
               onValueChange={(value) => save({ leads: value as LeadNotificationMode })}
-              disabled={isLoading || update.isPending}
+              disabled={busy}
             >
               <SelectTrigger className="w-full sm:w-72">
                 <SelectValue placeholder="Select notification frequency" />
@@ -134,7 +137,7 @@ export function LeadNotificationPreferences() {
               <Select
                 value={digestMode}
                 onValueChange={(value) => save({ digest: value as DigestMode })}
-                disabled={isLoading || update.isPending}
+                disabled={busy}
               >
                 <SelectTrigger className="w-full sm:w-72" aria-labelledby="digest-label">
                   <SelectValue />
@@ -155,7 +158,7 @@ export function LeadNotificationPreferences() {
                 <Select
                   value={String(digestHour)}
                   onValueChange={(value) => save({ digest_hour: Number(value) })}
-                  disabled={isLoading || update.isPending || !clockZone}
+                  disabled={busy || !clockZone}
                 >
                   <SelectTrigger
                     className="w-full sm:w-72"
@@ -189,7 +192,7 @@ export function LeadNotificationPreferences() {
               <Select
                 value={String(slaHours)}
                 onValueChange={(value) => save({ sla_hours: Number(value) })}
-                disabled={isLoading || update.isPending}
+                disabled={busy}
               >
                 <SelectTrigger className="w-full sm:w-72">
                   <SelectValue placeholder="Select a response window" />
@@ -204,23 +207,27 @@ export function LeadNotificationPreferences() {
               </Select>
             </div>
 
-            <div className="mt-6 flex items-start justify-between gap-4">
-              <label htmlFor="setup-tips" className="min-h-[44px] flex-1 cursor-pointer space-y-2">
-                <span className="block text-sm font-medium">Setup tips</span>
-                <span id="setup-tips-hint" className="block text-xs text-muted-foreground">
-                  Up to two emails in your first two weeks, naming the next step for your page. If
-                  you used the Unsubscribe link in one of our emails, they stay off whatever you
-                  choose here.
-                </span>
-              </label>
-              <Switch
-                id="setup-tips"
-                aria-describedby="setup-tips-hint"
-                checked={setupTips}
-                onCheckedChange={(on) => save({ setup_tips: on ? 'on' : 'off' })}
-                disabled={isLoading || update.isPending}
-              />
-            </div>
+            {setupTips !== null && (
+              <div className="mt-6 flex items-start justify-between gap-4">
+                <label
+                  htmlFor="setup-tips"
+                  className="min-h-[44px] flex-1 cursor-pointer space-y-2"
+                >
+                  <span className="block text-sm font-medium">Setup tips</span>
+                  <span id="setup-tips-hint" className="block text-xs text-muted-foreground">
+                    {SETUP_TIPS_WORDING} If you used the Unsubscribe link in one of our emails, they
+                    stay off whatever you choose here.
+                  </span>
+                </label>
+                <Switch
+                  id="setup-tips"
+                  aria-describedby="setup-tips-hint"
+                  checked={setupTips}
+                  onCheckedChange={(on) => updateSetupTips.mutate(on, saved)}
+                  disabled={busy}
+                />
+              </div>
+            )}
           </>
         )}
       </CardContent>

@@ -53,10 +53,10 @@ const TABLES: Record<string, Row[]> = {
   leads: [lead(101, 1, 5), lead(102, 1, 6), lead(103, 2, 7)],
   notifications: [],
   profiles: [
-    { id: uuid(1), full_name: 'Alice Agent', notification_preferences: null, timezone: null },
+    { id: uuid(1), full_name: 'Alice Agent', notification_preferences: null, timezone: null, setup_tips_agreed_at: ago(200) },
     // 14:17 UTC is 23:17 in Tokyo: chased, but the email waits for morning.
-    { id: uuid(2), full_name: 'Bob Broker', notification_preferences: null, timezone: 'Asia/Tokyo' },
-    { id: uuid(3), full_name: 'Cy Quiet', notification_preferences: { digest: 'off' }, timezone: null },
+    { id: uuid(2), full_name: 'Bob Broker', notification_preferences: null, timezone: 'Asia/Tokyo', setup_tips_agreed_at: ago(200) },
+    { id: uuid(3), full_name: 'Cy Quiet', notification_preferences: { digest: 'off' }, timezone: null, setup_tips_agreed_at: ago(200) },
   ],
   account_deletion_scheduled: [
     { user_id: uuid(8), gdpr_request_id: null, scheduled_for: ago(24 * 90), created_at: ago(24 * 120) },
@@ -168,7 +168,7 @@ describe('a dry run over the real stores', () => {
     // Alice's edition is due (UTC, 13:00 plus catch-up); Bob's was this morning in Tokyo; Cy opted out.
     expect(tasks.digests.counts).toEqual({ digests_due_now: 1, digests_due_today: 2, agents: 3 });
     expect(tasks.activation_nudges.counts).toEqual({
-      nudges_due_now: 0, first_nudges: 0, second_nudges: 0, waiting_for_daytime: 3, left_for_next_run: 0, recent_signups: 3,
+      nudges_due_now: 0, first_nudges: 0, second_nudges: 0, waiting_for_daytime: 3, not_agreed: 0, left_for_next_run: 0, recent_signups: 3,
     });
     expect(tasks.workflow_steps.counts).toEqual({ workflow_steps_due: 2, client_emails: 1, tasks_and_lead_changes: 0, too_late: 1 });
     expect(tasks.workflow_steps.detail).toMatch(/would send up to 1 client email.*stop 1 whose step is more than 3 days late/);
@@ -254,6 +254,13 @@ describe('setup emails in a dry run (US-702)', () => {
     const task = await nudges(DAY);
     expect(task).toMatchObject({ ok: true, counts: { nudges_due_now: 2, first_nudges: 1, second_nudges: 1, waiting_for_daytime: 1 } });
     expect(task.detail).toMatch(/^would send up to 2 setup emails if run now \(1 first, 1 second\)/);
+  });
+
+  it('leaves out agents who did not agree, and says how many (US-745)', async () => {
+    const profiles = TABLES.profiles.map((p) => ({ ...p, setup_tips_agreed_at: null }));
+    const task = await nudges(DAY, fakePostgrest({ ...TABLES, profiles }));
+    expect(task).toMatchObject({ ok: true, counts: { nudges_due_now: 0, not_agreed: 3 } });
+    expect(task.detail).toContain('3 agents left out for not agreeing');
   });
 
   it('counts them while switched off, and says none would go', async () => {
