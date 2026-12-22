@@ -8,6 +8,10 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // US-697: the 5 s default failed multi-step dialog tests that take under
+    // 2 s on an idle machine but share a runner with coverage and other
+    // workers. A hung test still fails, just later.
+    testTimeout: 15_000,
     include: [
       'src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
       // Edge-function helpers. CI only runs `deno check` over

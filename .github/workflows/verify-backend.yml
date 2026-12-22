@@ -16,10 +16,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Same pinned image as ci.yml (US-697), so an image change is a commit we can
+# see rather than a surprise.
 jobs:
   edge-functions:
     name: Edge Functions (deno check)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Blocking: the deno-check baseline has been cleared (114 -> 0). New
     # genuine type errors in edge functions now fail CI. (Strictness is relaxed
     # via supabase/functions/deno.json strict:false; genuine errors like wrong
@@ -70,7 +72,7 @@ jobs:
 
   smoke-functions:
     name: Edge Functions (smoke)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # US-204. `deno check` is a type check; it cannot see a function that fails
     # at import, registers no handler, or blames the caller's missing
     # credentials on itself. Running them found all three — see
@@ -94,7 +96,7 @@ jobs:
 
   migrations:
     name: SQL Migrations (structural lint)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -107,7 +109,7 @@ jobs:
 
   schema:
     name: Applied Schema (real Postgres)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # The structural lint above only reads the migrations as text. It cannot see
     # a trigger referencing a column that does not exist, a table the app queries
     # that no migration creates, or an RPC called by a name nothing defines —

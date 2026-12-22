@@ -523,6 +523,17 @@ export function auditStructuredData(route, html) {
   return problems.map((problem) => ({ route, problem }));
 }
 
+/** Where the page's visible byline (rel="author") links to. */
+function bylineHrefs(html) {
+  const hrefs = new Set();
+  for (const [tag] of html.matchAll(/<a\b[^>]*>/gi)) {
+    if (!/\srel="(?:[^"]*\s)?author(?:\s[^"]*)?"/i.test(tag)) continue;
+    const href = tag.match(/\shref="([^"]*)"/i)?.[1];
+    if (href) hrefs.add(href);
+  }
+  return hrefs;
+}
+
 /**
  * Same-origin URLs inside JSON-LD that no page answers (US-179).
  *
@@ -536,6 +547,14 @@ export function auditStructuredData(route, html) {
  *
  * Only same-origin URLs are checked. An off-site sameAs is not ours to verify,
  * and asset paths are files rather than pages.
+ *
+ * One kind of page is real without being in the build: an agent's profile,
+ * /{username}, which functions/[username].ts serves from the database. An
+ * article's Person author is given that URL only when author_id resolved to a
+ * published profile (US-181), and the page then links it as the visible byline
+ * (rel="author"). So a Person `url` of one segment passes when the same page
+ * carries that byline link, and only then (US-697). Any other type, key or
+ * path still has to be a built page.
  *
  * @param {{route: string, html: string}[]} pages
  * @param {Set<string>} routes every path the build renders
@@ -551,6 +570,7 @@ export function auditStructuredDataUrls(pages, routes, { origin }) {
   for (const { route, html } of pages) {
     const { blocks } = readJsonLd(html);
     const seen = new Set();
+    const bylines = bylineHrefs(html);
 
     for (const block of blocks) {
       walkJsonLd(block, (node) => {
@@ -564,6 +584,14 @@ export function auditStructuredDataUrls(pages, routes, { origin }) {
             .replace(/\/+$/, '') || '/';
           if (IS_ASSET.test(path)) continue;
           if (routes.has(path)) continue;
+          if (
+            key === 'url' &&
+            node['@type'] === 'Person' &&
+            /^\/[^/]+$/.test(path) &&
+            bylines.has(value)
+          ) {
+            continue;
+          }
           if (seen.has(`${key}:${path}`)) continue;
           seen.add(`${key}:${path}`);
 

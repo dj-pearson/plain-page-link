@@ -307,8 +307,8 @@ export function OnboardingWizard({
                   step.number === currentStep
                     ? 'text-blue-600 font-semibold'
                     : step.number < currentStep
-                      ? 'text-green-600'
-                      : 'text-gray-400'
+                      ? 'text-green-700'
+                      : 'text-gray-600'
                 }`}
               >
                 {step.number < currentStep ? (
@@ -320,7 +320,7 @@ export function OnboardingWizard({
                     className={`w-8 h-8 rounded-full flex items-center justify-center ${
                       step.number === currentStep
                         ? 'bg-blue-600 text-white'
-                        : 'bg-gray-200 text-gray-500'
+                        : 'bg-gray-200 text-gray-700'
                     }`}
                   >
                     {step.number}

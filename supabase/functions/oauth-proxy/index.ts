@@ -148,7 +148,7 @@ export default async function handler(req: Request): Promise<Response> {
       }
 
       const checked = await verifyState(STATE_SECRET!, state, Math.floor(Date.now() / 1000));
-      if (!checked.ok) return jsonError(checked.error, checked.status);
+      if (checked.ok === false) return jsonError(checked.error, checked.status);
 
       const {
         nonce,
@@ -203,7 +203,7 @@ export default async function handler(req: Request): Promise<Response> {
         clientId: stateProvider === 'google' ? GOOGLE_CLIENT_ID : APPLE_CLIENT_ID,
         nowSeconds: Math.floor(Date.now() / 1000),
       });
-      if (!identity.ok) {
+      if (identity.ok === false) {
         console.error('ID token refused:', identity.error);
         return loginError(identity.status === 403 ? 'email_not_verified' : 'invalid_id_token');
       }

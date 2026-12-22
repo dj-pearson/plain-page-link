@@ -8,11 +8,12 @@ import {
   AlertCircle,
   RefreshCw,
 } from 'lucide-react';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { useAnalytics } from '@/hooks/useAnalytics';
 import { useLinks } from '@/hooks/useLinks';
 import { useProfile } from '@/hooks/useProfile';
+import { useAgentTimeZone } from '@/hooks/useAgentTimeZone';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -22,17 +23,24 @@ import { ConversionFunnel } from '@/components/dashboard/ConversionFunnel';
 import { DueFollowUps } from '@/components/dashboard/DueFollowUps';
 import { ComingUp } from '@/components/dashboard/ComingUp';
 import { PlanUsageCard } from '@/components/dashboard/PlanUsageCard';
-import { TimeZonePrompt } from '@/components/dashboard/TimeZonePrompt';
+import { LazyLoadErrorBoundary } from '@/components/LazyLoadErrorBoundary';
 import { SectionLoadError } from '@/components/dashboard/SectionLoadError';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { LeadStatusPill } from '@/components/leads/LeadStatusPill';
 import { topByClicks } from '@/lib/linkOrder';
 import { CHECKOUT_RETURN_PATH, CHECKOUT_STATUS_PARAM } from '@/lib/checkoutReturn';
 
+// Only an agent with no saved time zone ever sees this, so everyone else's first
+// screen does not carry it (US-697, the dashboard-weight budget).
+const TimeZonePrompt = lazy(() =>
+  import('@/components/dashboard/TimeZonePrompt').then((m) => ({ default: m.TimeZonePrompt }))
+);
+
 export default function Overview() {
   const { stats, recentLeads, isLoading, isError, refetch } = useAnalytics();
   const { links, isError: linksFailed, refetch: refetchLinks } = useLinks();
   const { profile } = useProfile();
+  const { timeZone, isKnown: timeZoneKnown } = useAgentTimeZone();
   const { toast } = useToast();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -81,7 +89,13 @@ export default function Overview() {
       </div>
 
       {/* US-560: agents onboarded before US-537 have no saved time zone. */}
-      <TimeZonePrompt />
+      {timeZoneKnown && timeZone === null && (
+        <LazyLoadErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <TimeZonePrompt />
+          </Suspense>
+        </LazyLoadErrorBoundary>
+      )}
 
       {/* Profile Completion Widget */}
       <ProfileCompletionWidget />

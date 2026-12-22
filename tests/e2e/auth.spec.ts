@@ -12,6 +12,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
 import { TEST_PASSWORD } from '../support/credentials';
+import { mockOwnProfile } from '../support/profilePage';
 const TEST_USER = {
   id: '00000000-0000-4000-8000-000000000001',
   email: 'e2e-user@example.com',
@@ -77,17 +78,17 @@ async function setupSupabaseMocks(page: Page) {
   // established user. US-108 moved the first-run redirect into ProtectedRoute
   // so it covers OAuth as well as password login; a profile without this
   // column is, correctly, a first-run account and goes to /onboarding/wizard.
+  const profile = {
+    id: TEST_USER.id,
+    username: TEST_USER.username,
+    full_name: TEST_USER.fullName,
+    onboarding_completed_at: '2026-01-15T09:00:00.000Z',
+  };
   await page.route('**/rest/v1/profiles**', (route) =>
-    route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({
-        id: TEST_USER.id,
-        username: TEST_USER.username,
-        full_name: TEST_USER.fullName,
-        onboarding_completed_at: '2026-01-15T09:00:00.000Z',
-      }),
-    })
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify(profile) })
   );
+
+  await mockOwnProfile(page, () => profile);
 
   // Roles list.
   await page.route('**/rest/v1/user_roles**', (route) =>

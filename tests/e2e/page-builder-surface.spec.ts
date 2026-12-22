@@ -13,6 +13,7 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
+import { mockPublicProfilePage } from '../support/profilePage';
 
 const AGENT = {
   id: '00000000-0000-4000-8000-000000000006',
@@ -60,79 +61,74 @@ async function setupMocks(page: Page, opts: { withCustomPage: boolean }) {
     route.fulfill({ contentType: 'application/json', body: '[]' })
   );
 
+  const profile = {
+    id: AGENT.id,
+    username: AGENT.username,
+    full_name: AGENT.fullName,
+    is_published: true,
+    theme: 'modern',
+    bio: 'Selling homes in Townsville.',
+  };
   await page.route('**/rest/v1/profiles**', (route) =>
-    route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({
-        id: AGENT.id,
-        username: AGENT.username,
-        full_name: AGENT.fullName,
-        is_published: true,
-        theme: 'modern',
-        bio: 'Selling homes in Townsville.',
-      }),
-    })
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify(profile) })
   );
 
+  const listings = [
+    {
+      id: 'listing-1',
+      address: LISTING_ADDRESS,
+      city: 'Townsville',
+      price: '450000',
+      bedrooms: 3,
+      bathrooms: 2,
+      square_feet: 1800,
+      status: 'active',
+      photos: [],
+      image: null,
+      sort_order: 0,
+      is_featured: false,
+      days_on_market: 10,
+      description: null,
+      property_type: 'single_family',
+      state: 'TX',
+      zip_code: '78701',
+      mls_number: null,
+      lot_size_acres: null,
+      virtual_tour_url: null,
+      highlights: null,
+      created_at: '2026-01-01T00:00:00Z',
+    },
+  ];
   await page.route('**/rest/v1/listings**', (route) =>
-    route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify([
-        {
-          id: 'listing-1',
-          address: LISTING_ADDRESS,
-          city: 'Townsville',
-          price: '450000',
-          bedrooms: 3,
-          bathrooms: 2,
-          square_feet: 1800,
-          status: 'active',
-          photos: [],
-          image: null,
-          sort_order: 0,
-          is_featured: false,
-          days_on_market: 10,
-          description: null,
-          property_type: 'single_family',
-          state: 'TX',
-          zip_code: '78701',
-          mls_number: null,
-          lot_size_acres: null,
-          virtual_tour_url: null,
-          highlights: null,
-          created_at: '2026-01-01T00:00:00Z',
-        },
-      ]),
-    })
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify(listings) })
   );
 
+  const customPage = opts.withCustomPage
+    ? {
+        id: '00000000-0000-4000-8000-0000000000c2',
+        user_id: AGENT.id,
+        slug: 'spring-listings',
+        title: 'Spring Listings',
+        theme: THEME,
+        blocks: [
+          {
+            id: 'block-1',
+            type: 'text',
+            order: 0,
+            visible: true,
+            config: { content: BLOCK_TEXT },
+          },
+        ],
+      }
+    : null;
   await page.route('**/rest/v1/custom_pages**', (route) =>
-    route.fulfill({
-      contentType: 'application/json',
-      body: opts.withCustomPage
-        ? JSON.stringify({
-            id: '00000000-0000-4000-8000-0000000000c2',
-            user_id: AGENT.id,
-            slug: 'spring-listings',
-            title: 'Spring Listings',
-            theme: THEME,
-            blocks: [
-              {
-                id: 'block-1',
-                type: 'text',
-                order: 0,
-                visible: true,
-                config: { content: BLOCK_TEXT },
-              },
-            ],
-          })
-        : 'null',
-    })
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify(customPage) })
   );
 
   await page.route('**/rest/v1/user_settings**', (route) =>
     route.fulfill({ contentType: 'application/json', body: 'null' })
   );
+  await mockPublicProfilePage(page, { profile, listings, customPage });
   await page.route('**/functions/v1/**', (route) =>
     route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true }) })
   );
